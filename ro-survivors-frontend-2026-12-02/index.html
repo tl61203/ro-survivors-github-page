@@ -892,9 +892,14 @@
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
     <button type="button" data-reset>恢復修改器設定</button>
     <output data-settings-status role="status" style="max-width:240px"></output>
-    <form id="kafra-form" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
+    <form data-points="Kafra" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
       <label>卡普拉點數 <input name="kafra" type="number" required min="0" max="999999999" step="1" style="width:9em"></label>
       <button type="submit">儲存卡普拉點數</button>
+      <output role="status" style="max-width:240px"></output>
+    </form>
+    <form data-points="Deeds" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
+      <label>可用事蹟點數 <input type="number" required min="0" max="999999999" step="1" style="width:9em"></label>
+      <button type="submit">儲存事蹟點數</button>
       <output role="status" style="max-width:240px"></output>
     </form>
   </section></details>`;
@@ -967,32 +972,34 @@
     renderSettings();
     persist();
   };
-  const pointsForm = root.querySelector('#kafra-form');
-  const points = pointsForm.elements.kafra;
-  const status = pointsForm.querySelector('output');
-  const getEditor = () => {
-    if (!globalThis.roBattleTrainerKafra) throw Error('遊戲載入中，請稍後重開面板。');
-    return globalThis.roBattleTrainerKafra;
-  };
-  panel.addEventListener('toggle', () => {
-    if (!panel.open) return;
-    status.textContent = '';
-    try {
-      points.value = getEditor()();
-    } catch (error) {
-      points.value = '';
-      status.textContent = error.message;
-    }
-  });
-  pointsForm.addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      const total = getEditor()(points.valueAsNumber);
-      status.textContent = '已儲存。餘額為 ' + total.toLocaleString('zh-TW') + ' 點。';
-    } catch (error) {
-      status.textContent = error.message;
-    }
-  });
+  for (const form of root.querySelectorAll('form[data-points]')) {
+    const input = form.querySelector('input');
+    const status = form.querySelector('output');
+    const getEditor = () => {
+      const editor = globalThis['roBattleTrainer' + form.dataset.points];
+      if (!editor) throw Error('遊戲載入中，請稍後重開面板。');
+      return editor;
+    };
+    panel.addEventListener('toggle', () => {
+      if (!panel.open) return;
+      status.textContent = '';
+      try {
+        input.value = getEditor()();
+      } catch (error) {
+        input.value = '';
+        status.textContent = error.message;
+      }
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      try {
+        const total = getEditor()(input.valueAsNumber);
+        status.textContent = '已儲存。餘額為 ' + total.toLocaleString('zh-TW') + ' 點。';
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    });
+  }
   for (const event of ['pointerdown','pointerup','click','wheel','keydown','keyup']) {
     root.addEventListener(event, e => e.stopPropagation());
   }
