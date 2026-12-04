@@ -868,19 +868,50 @@
     <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>技能無冷卻 <input type="checkbox" name="cooldown"></label>
     <label>普攻速度 <select name="speed"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
-    <button type="button">恢復原始設定</button>
+    <button type="button" data-reset>恢復戰鬥設定</button>
+    <form id="kafra-form" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
+      <label>卡普拉點數 <input name="kafra" type="number" required min="0" max="999999999" step="1" style="width:9em"></label>
+      <button type="submit">儲存卡普拉點數</button>
+      <output role="status" style="max-width:240px"></output>
+    </form>
   </section></details>`;
   const panel = root.querySelector('details');
-  for (const input of root.querySelectorAll('input,select')) {
+  for (const input of root.querySelectorAll('input[type=checkbox],select')) {
     input.onchange = () => { state[input.name] = input.type === 'checkbox' ? input.checked : Number(input.value); };
   }
-  root.querySelector('button').onclick = () => {
+  root.querySelector('[data-reset]').onclick = () => {
     Object.assign(state, defaults);
-    for (const input of root.querySelectorAll('input,select')) {
+    for (const input of root.querySelectorAll('input[type=checkbox],select')) {
       if (input.type === 'checkbox') input.checked = false;
       else input.value = '1';
     }
   };
+  const pointsForm = root.querySelector('#kafra-form');
+  const points = pointsForm.elements.kafra;
+  const status = pointsForm.querySelector('output');
+  const getEditor = () => {
+    if (!globalThis.roBattleTrainerKafra) throw Error('遊戲載入中，請稍後重開面板。');
+    return globalThis.roBattleTrainerKafra;
+  };
+  panel.addEventListener('toggle', () => {
+    if (!panel.open) return;
+    status.textContent = '';
+    try {
+      points.value = getEditor()();
+    } catch (error) {
+      points.value = '';
+      status.textContent = error.message;
+    }
+  });
+  pointsForm.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      const total = getEditor()(points.valueAsNumber);
+      status.textContent = '已儲存。餘額為 ' + total.toLocaleString('zh-TW') + ' 點。';
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
   for (const event of ['pointerdown','pointerup','click','wheel','keydown','keyup']) {
     root.addEventListener(event, e => e.stopPropagation());
   }
