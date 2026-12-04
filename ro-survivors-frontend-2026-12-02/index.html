@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, cooldown:false, speed:1, refine:false};
+  const defaults = {god:false, pickup:1, damage:1, cooldown:false, instantCast:false, autoLoot:false, background:false, speed:1, refine:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -880,8 +880,12 @@
     <label>拾取範圍 <select name="pickup"><option>1</option><option>3</option><option>10</option><option>25</option></select></label>
     <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>技能無冷卻 <input type="checkbox" name="cooldown"></label>
+    <label>技能瞬間施放 <input type="checkbox" name="instantCast"></label>
     <label>普攻速度 <select name="speed"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
+    <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
+    <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
+    <small>一般單人關卡。自動處理升級與寶箱選項。</small>
     <button type="button" data-reset>恢復修改器設定</button>
     <output data-settings-status role="status" style="max-width:240px"></output>
     <form id="kafra-form" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
