@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, cooldown:false, instantCast:false, autoLoot:false, background:false, speed:1, refine:false};
+  const defaults = {god:false, pickup:1, damage:1, gold:1, cooldown:false, instantCast:false, autoLoot:false, background:false, speed:1, refine:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -865,20 +865,24 @@
   };
   globalThis.roBattleTrainer = state;
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647';
+  host.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)';
   const root = host.attachShadow({mode:'closed'});
   root.innerHTML = `<style>
   details {background:#172130;color:#f0f5fc;padding:10px 14px;border:1px solid #70859a;
     border-radius:10px;font:15px/1.55 system-ui;box-shadow:0 4px 18px #0006}
   summary,label,button {cursor:pointer}
+  summary {touch-action:none;user-select:none;cursor:grab}
+  summary:active {cursor:grabbing}
+  section {overflow:auto;max-height:calc(100dvh - 76px)}
   section {display:grid;gap:7px;margin-top:10px}
   label {display:flex;gap:15px;justify-content:space-between;align-items:center}
   select,button {font:inherit}
   </style>
-  <details><summary>單機戰鬥修改器 · F8</summary><section>
+  <details><summary title="拖曳移動，點一下或按 F8 開啟">mod</summary><section>
     <label>無敵模式 <input type="checkbox" name="god"></label>
     <label>拾取範圍 <select name="pickup"><option>1</option><option>3</option><option>10</option><option>25</option></select></label>
     <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
+    <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>技能無冷卻 <input type="checkbox" name="cooldown"></label>
     <label>技能瞬間施放 <input type="checkbox" name="instantCast"></label>
     <label>普攻速度 <select name="speed"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
@@ -895,6 +899,46 @@
     </form>
   </section></details>`;
   const panel = root.querySelector('details');
+  const handle = root.querySelector('summary');
+  const positionKey = settingsKey + '.position';
+  let position, drag, moved = false;
+  try { position = JSON.parse(localStorage.getItem(positionKey)); } catch {}
+  function place(x, y) {
+    const rect = host.getBoundingClientRect();
+    const clamp = (value, max) => Math.min(Math.max(8, max), Math.max(8, value));
+    position = {x:clamp(x, innerWidth - rect.width - 8), y:clamp(y, innerHeight - rect.height - 8)};
+    host.style.right = 'auto';
+    host.style.left = position.x + 'px';
+    host.style.top = position.y + 'px';
+  }
+  function fit() {
+    if (Number.isFinite(position?.x) && Number.isFinite(position?.y)) place(position.x, position.y);
+  }
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag) return;
+    const rect = host.getBoundingClientRect();
+    moved = false;
+    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:rect.left, top:rect.top};
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    moved = true;
+    place(drag.left + dx, drag.top + dy);
+  });
+  handle.addEventListener('lostpointercapture', event => {
+    if (drag?.id !== event.pointerId) return;
+    drag = undefined;
+    if (moved) try { localStorage.setItem(positionKey, JSON.stringify(position)); } catch {}
+  });
+  handle.addEventListener('click', event => {
+    if (event.detail && moved) event.preventDefault();
+    moved = false;
+  });
+  panel.addEventListener('toggle', fit);
+  window.addEventListener('resize', fit);
   const controls = root.querySelectorAll('input[type=checkbox],select');
   const settingsStatus = root.querySelector('[data-settings-status]');
   const persist = () => {
@@ -959,6 +1003,7 @@
     }
   });
   document.body.append(host);
+  fit();
 })();
 </script>
 </body>
