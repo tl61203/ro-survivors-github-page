@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, pullMonsters:false, damage:1, gold:1, autoLoot:false, background:false, speed:1, refine:false};
+  const defaults = {god:false, pickup:1, pullMonsters:false, damage:1, gold:1, autoLoot:false, background:false, speed:1, refine:false, freeRefine:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -886,6 +886,7 @@
     <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>普攻速度 <select name="speed"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
+    <label>精煉不耗礦石 <input type="checkbox" name="freeRefine"></label>
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
     <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
@@ -975,6 +976,7 @@
     input.onchange = () => {
       state[input.name] = input.type === 'checkbox' ? input.checked : Number(input.value);
       persist();
+      if (input.name === 'freeRefine' || input.name === 'refine') window.dispatchEvent(new Event('ro-trainer-refine'));
     };
   }
   renderSettings();
@@ -982,6 +984,7 @@
     Object.assign(state, defaults);
     renderSettings();
     persist();
+    window.dispatchEvent(new Event('ro-trainer-refine'));
   };
   for (const form of root.querySelectorAll('form[data-points]')) {
     const input = form.querySelector('input');
