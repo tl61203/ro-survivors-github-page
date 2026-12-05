@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, gold:1, cooldown:false, instantCast:false, autoLoot:false, background:false, speed:1, refine:false};
+  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, refine:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -883,8 +883,6 @@
     <label>拾取範圍 <select name="pickup"><option>1</option><option>3</option><option>10</option><option>25</option></select></label>
     <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
-    <label>攻擊技能無冷卻 <input type="checkbox" name="cooldown"></label>
-    <label>攻擊技能瞬間施放 <input type="checkbox" name="instantCast"></label>
     <label>普攻速度 <select name="speed"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
@@ -902,10 +900,16 @@
       <button type="submit">儲存事蹟點數</button>
       <output role="status" style="max-width:240px"></output>
     </form>
-    <form id="talent-points" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
+    <form data-character-points="Talents" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
       <label>角色 <select data-character></select></label>
       <label>可用天賦點數 <input type="number" required min="0" max="999999999" step="1" style="width:9em"></label>
       <button type="submit">儲存天賦點數</button>
+      <output role="status" style="max-width:240px"></output>
+    </form>
+    <form data-character-points="Stats" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
+      <label>角色 <select data-character></select></label>
+      <label>可用素質點數 <input type="number" required min="0" max="999999999" step="1" style="width:9em"></label>
+      <button type="submit">儲存素質點數</button>
       <output role="status" style="max-width:240px"></output>
     </form>
   </section></details>`;
@@ -1006,49 +1010,50 @@
       }
     });
   }
-  const talentForm = root.querySelector('#talent-points');
-  const character = talentForm.querySelector('[data-character]');
-  const talentInput = talentForm.querySelector('input');
-  const talentStatus = talentForm.querySelector('output');
-  const talentEditor = (...args) => {
-    if (!globalThis.roBattleTrainerTalents) throw Error('遊戲載入中，請稍後重開面板。');
-    return globalThis.roBattleTrainerTalents(...args);
-  };
-  function readTalentBalance() {
-    talentInput.value = '';
-    talentStatus.textContent = '';
-    try {
-      if (!character.value) throw Error('請先建立訪客角色。');
-      talentInput.value = talentEditor(character.value);
-    } catch (error) {
-      talentStatus.textContent = error.message;
+  for (const form of root.querySelectorAll('form[data-character-points]')) {
+    const character = form.querySelector('[data-character]');
+    const pointsInput = form.querySelector('input');
+    const pointsStatus = form.querySelector('output');
+    const pointEditor = (...args) => {
+      if (!globalThis.roBattleTrainerCharacterPoints) throw Error('遊戲載入中，請稍後重開面板。');
+      return globalThis.roBattleTrainerCharacterPoints(form.dataset.characterPoints,...args);
+    };
+    function readPointBalance() {
+      pointsInput.value = '';
+      pointsStatus.textContent = '';
+      try {
+        if (!character.value) throw Error('請先建立訪客角色。');
+        pointsInput.value = pointEditor(character.value);
+      } catch (error) {
+        pointsStatus.textContent = error.message;
+      }
     }
+    panel.addEventListener('toggle', () => {
+      if (!panel.open) return;
+      const previous = character.value;
+      character.replaceChildren();
+      try {
+        const options = pointEditor();
+        for (const row of options) character.add(new Option(row.name ?? row.id, row.id));
+        if (options.some(row => row.id === previous)) character.value = previous;
+        readPointBalance();
+      } catch (error) {
+        pointsInput.value = '';
+        pointsStatus.textContent = error.message;
+      }
+    });
+    character.addEventListener('change', readPointBalance);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      try {
+        if (!character.value) throw Error('請先建立訪客角色。');
+        const total = pointEditor(character.value, pointsInput.valueAsNumber);
+        pointsStatus.textContent = '已儲存 '+total.toLocaleString('zh-TW')+' 點。若角色面板已開啟，請重開。';
+      } catch (error) {
+        pointsStatus.textContent = error.message;
+      }
+    });
   }
-  panel.addEventListener('toggle', () => {
-    if (!panel.open) return;
-    const previous = character.value;
-    character.replaceChildren();
-    try {
-      const options = talentEditor();
-      for (const row of options) character.add(new Option(row.name ?? row.id, row.id));
-      if (options.some(row => row.id === previous)) character.value = previous;
-      readTalentBalance();
-    } catch (error) {
-      talentInput.value = '';
-      talentStatus.textContent = error.message;
-    }
-  });
-  character.addEventListener('change', readTalentBalance);
-  talentForm.addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      if (!character.value) throw Error('請先建立訪客角色。');
-      const total = talentEditor(character.value, talentInput.valueAsNumber);
-      talentStatus.textContent = '已儲存 '+total.toLocaleString('zh-TW')+' 點。若天賦頁已開啟，請重開。';
-    } catch (error) {
-      talentStatus.textContent = error.message;
-    }
-  });
   for (const event of ['pointerdown','pointerup','click','wheel','keydown','keyup']) {
     root.addEventListener(event, e => e.stopPropagation());
   }
