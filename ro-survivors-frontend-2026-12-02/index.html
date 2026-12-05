@@ -856,6 +856,7 @@
     saved = JSON.parse(localStorage.getItem(settingsKey));
   } catch {}
   if ([3, 5, 10].includes(saved?.speed)) saved.speed = 2;
+  if ([3, 10, 25].includes(saved?.pickup)) saved.pickup = 0;
   const saveSettings = () => {
     try {
       localStorage.setItem(settingsKey, JSON.stringify(state));
@@ -881,7 +882,7 @@
   </style>
   <details><summary title="拖曳移動，點一下或按 F8 開啟">mod</summary><section>
     <label>無敵模式 <input type="checkbox" name="god"></label>
-    <label>拾取範圍 <select name="pickup"><option>1</option><option>3</option><option>10</option><option>25</option></select></label>
+    <label>拾取範圍 <select name="pickup"><option value="1">原範圍</option><option value="0">全圖</option></select></label>
     <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>普攻速度 <select name="speed"><option value="1">原速</option><option value="2">2 倍</option></select></label>
