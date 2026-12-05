@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, refine:false};
+  const defaults = {god:false, pickup:1, pullMonsters:false, damage:1, gold:1, autoLoot:false, background:false, speed:1, refine:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -881,6 +881,7 @@
   <details><summary title="拖曳移動，點一下或按 F8 開啟">mod</summary><section>
     <label>無敵模式 <input type="checkbox" name="god"></label>
     <label>拾取範圍 <select name="pickup"><option>1</option><option>3</option><option>10</option><option>25</option></select></label>
+    <label>全圖吸怪 <input type="checkbox" name="pullMonsters"></label>
     <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>普攻速度 <select name="speed"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
