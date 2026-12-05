@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, halfAttackCooldown:false, refine:false, freeRefine:false};
+  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, halfAttackCooldown:false, mapAttackRange:false, refine:false, freeRefine:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -886,6 +886,7 @@
     <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>普攻速度 <select name="speed"><option value="1">原速</option><option value="2">2 倍</option></select></label>
     <label>攻擊技能冷卻減半 <input type="checkbox" name="halfAttackCooldown"></label>
+    <label>普攻與攻擊技能全圖範圍 <input type="checkbox" name="mapAttackRange"></label>
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
     <label>精煉不耗礦石 <input type="checkbox" name="freeRefine"></label>
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
