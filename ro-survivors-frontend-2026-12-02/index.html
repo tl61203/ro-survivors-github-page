@@ -902,6 +902,12 @@
       <button type="submit">儲存事蹟點數</button>
       <output role="status" style="max-width:240px"></output>
     </form>
+    <form id="talent-points" style="display:grid;gap:6px;border-top:1px solid #70859a;padding-top:8px">
+      <label>角色 <select data-character></select></label>
+      <label>可用天賦點數 <input type="number" required min="0" max="999999999" step="1" style="width:9em"></label>
+      <button type="submit">儲存天賦點數</button>
+      <output role="status" style="max-width:240px"></output>
+    </form>
   </section></details>`;
   const panel = root.querySelector('details');
   const handle = root.querySelector('summary');
@@ -944,7 +950,7 @@
   });
   panel.addEventListener('toggle', fit);
   window.addEventListener('resize', fit);
-  const controls = root.querySelectorAll('input[type=checkbox],select');
+  const controls = root.querySelectorAll('input[type=checkbox],select[name]');
   const settingsStatus = root.querySelector('[data-settings-status]');
   const persist = () => {
     settingsStatus.textContent = saveSettings() ? '' : '此瀏覽器無法儲存修改器設定。';
@@ -1000,6 +1006,49 @@
       }
     });
   }
+  const talentForm = root.querySelector('#talent-points');
+  const character = talentForm.querySelector('[data-character]');
+  const talentInput = talentForm.querySelector('input');
+  const talentStatus = talentForm.querySelector('output');
+  const talentEditor = (...args) => {
+    if (!globalThis.roBattleTrainerTalents) throw Error('遊戲載入中，請稍後重開面板。');
+    return globalThis.roBattleTrainerTalents(...args);
+  };
+  function readTalentBalance() {
+    talentInput.value = '';
+    talentStatus.textContent = '';
+    try {
+      if (!character.value) throw Error('請先建立訪客角色。');
+      talentInput.value = talentEditor(character.value);
+    } catch (error) {
+      talentStatus.textContent = error.message;
+    }
+  }
+  panel.addEventListener('toggle', () => {
+    if (!panel.open) return;
+    const previous = character.value;
+    character.replaceChildren();
+    try {
+      const options = talentEditor();
+      for (const row of options) character.add(new Option(row.name ?? row.id, row.id));
+      if (options.some(row => row.id === previous)) character.value = previous;
+      readTalentBalance();
+    } catch (error) {
+      talentInput.value = '';
+      talentStatus.textContent = error.message;
+    }
+  });
+  character.addEventListener('change', readTalentBalance);
+  talentForm.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      if (!character.value) throw Error('請先建立訪客角色。');
+      const total = talentEditor(character.value, talentInput.valueAsNumber);
+      talentStatus.textContent = '已儲存 '+total.toLocaleString('zh-TW')+' 點。若天賦頁已開啟，請重開。';
+    } catch (error) {
+      talentStatus.textContent = error.message;
+    }
+  });
   for (const event of ['pointerdown','pointerup','click','wheel','keydown','keyup']) {
     root.addEventListener(event, e => e.stopPropagation());
   }
