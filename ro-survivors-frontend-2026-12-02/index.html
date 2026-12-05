@@ -848,7 +848,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false};
+  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -892,6 +892,7 @@
     <label>攻擊技能冷卻 0.5 秒 <input type="checkbox" name="fixedAttackCooldown"></label>
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
     <label>精煉不耗礦石 <input type="checkbox" name="freeRefine"></label>
+    <label>三種扭蛋無限抽 <input type="checkbox" name="unlimitedGacha"></label>
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
     <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
@@ -982,6 +983,7 @@
       state[input.name] = input.type === 'checkbox' ? input.checked : Number(input.value);
       persist();
       if (input.name === 'freeRefine' || input.name === 'refine') window.dispatchEvent(new Event('ro-trainer-refine'));
+      if (input.name === 'unlimitedGacha') window.dispatchEvent(new Event('ro-trainer-gacha'));
     };
   }
   renderSettings();
@@ -990,6 +992,7 @@
     renderSettings();
     persist();
     window.dispatchEvent(new Event('ro-trainer-refine'));
+    window.dispatchEvent(new Event('ro-trainer-gacha'));
   };
   for (const form of root.querySelectorAll('form[data-points]')) {
     const input = form.querySelector('input');
