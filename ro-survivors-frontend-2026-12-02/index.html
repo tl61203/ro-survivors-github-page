@@ -854,7 +854,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, damage:1, gold:1, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
+  const defaults = {god:false, pickup:1, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -879,21 +879,26 @@
   host.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)';
   const root = host.attachShadow({mode:'closed'});
   root.innerHTML = `<style>
-  details {background:#172130;color:#f0f5fc;padding:10px 14px;border:1px solid #70859a;
-    border-radius:10px;font:15px/1.55 system-ui;box-shadow:0 4px 18px #0006}
+  details {background:linear-gradient(180deg,#fdfdff,#f6f8fd 60%,#eef2fa);color:#21345f;
+    border:1px solid var(--ro-border,#6b7ba8);border-radius:10px;overflow:hidden;
+    color-scheme:light;font:15px/1.55 system-ui;box-shadow:0 0 0 2px #ffffff59,0 8px 24px #0006}
   summary,label,button {cursor:pointer}
-  summary {touch-action:none;user-select:none;cursor:grab}
+  summary {background:var(--ro-title,linear-gradient(180deg,#97b1e6 0%,#7d9ad6 45%,#5f7fc0 55%,#3a559a 100%));
+    color:#fff;font-weight:800;letter-spacing:.6px;text-shadow:1px 1px #1d2d57;
+    box-shadow:inset 0 1px #ffffff8c;padding:8px 14px;touch-action:none;user-select:none;cursor:grab}
   summary:active {cursor:grabbing}
-  section {overflow:auto;max-height:calc(100dvh - 76px)}
-  section {display:grid;gap:7px;margin-top:10px}
+  details[open] summary {border-bottom:1px solid #2f4a8a}
+  section {display:grid;gap:7px;padding:10px 14px;overflow:auto;max-height:calc(100dvh - 76px)}
   label {display:flex;gap:15px;justify-content:space-between;align-items:center}
-  select,button {font:inherit}
+  .fixed-rates {display:flex;flex-wrap:wrap;gap:5px 12px;padding:6px 8px;background:#e4ecfb;border-radius:5px}
+  select,button {font:inherit;color:inherit}
+  button {border:1px solid #8b9dc4;border-radius:5px;background:#e7effc;padding:3px 8px}
+  button:hover {background:#d9e5fb}
   </style>
-  <details><summary title="拖曳移動，點一下或按 F8 開啟">mod</summary><section>
+  <details><summary title="拖曳移動，點一下或按 F8 開啟">MOD</summary><section>
+    <div class="fixed-rates"><b>傷害 ×20</b><b>本局金幣 ×20</b></div>
     <label>無敵模式 <input type="checkbox" name="god"></label>
     <label>拾取範圍 <select name="pickup"><option value="1">原範圍</option><option value="0">全圖</option></select></label>
-    <label>傷害倍數 <select name="damage"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
-    <label>本局金幣倍率 <select name="gold"><option>1</option><option>2</option><option>5</option><option>10</option><option>25</option></select></label>
     <label>普攻速度 <select name="speed"><option value="1">原速</option><option value="2">2 倍</option></select></label>
     <label>攻擊技能冷卻 0.5 秒 <input type="checkbox" name="fixedAttackCooldown"></label>
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
