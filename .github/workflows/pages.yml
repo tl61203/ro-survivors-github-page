@@ -4,22 +4,77 @@ on:
   push:
     paths:
       - 'ro-survivors-frontend-2026-12-02/**'
-      - '.github/workflows/pages.yml'
+      - '.github/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'serve_local.py'
+  # No path filter: an upstream PR always receives its required Validate check.
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  validate:
+    name: Validate
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # Playwright 1.57.0 supports Ubuntu 24.04; ubuntu-latest can move ahead of it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      deploy: ${{ steps.policy.outputs.deploy }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Choose upstream or downstream checks
+        id: policy
+        env:
+          RO_CI_REPOSITORY: ${{ github.repository }}
+          RO_CI_EVENT_NAME: ${{ github.event_name }}
+          RO_CI_REF: ${{ github.ref }}
+          RO_CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/ci-policy.mjs
+      - name: Verify CI routing rules
+        run: node --test tests/ci-policy.test.mjs
+      - name: Run lightweight deployment checks
+        run: python3 scripts/check-deployment.py
+      # Step-level skipping keeps Validate successful on downstream forks;
+      # deploy never depends on a skipped full-test job.
+      - name: Run upstream full test suite
+        if: steps.policy.outputs.full_tests == 'true'
+        uses: ./.github/actions/full-tests
+
   deploy:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: validate
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      needs.validate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

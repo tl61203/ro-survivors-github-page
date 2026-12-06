@@ -1,0 +1,63 @@
+/* These overrides belong to the collection contents, never the shared NPC
+   window. Removing its wrapper restores every other NPC's original layout. */
+.standalone-collection {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(64vh, 600px);
+  max-height: min(64dvh, 600px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+}
+
+.standalone-collection .inv-filters {
+  flex-wrap: wrap;
+}
+
+.standalone-collection [data-sc-search] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+
+.standalone-collection .muted,
+.standalone-collection .cand-info small,
+.standalone-collection [data-sc-search]::placeholder {
+  color: var(--ro-blue-2);
+  opacity: 1;
+}
+
+.standalone-collection .sc-item-row {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.standalone-collection .sc-item-row--text {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.standalone-collection .sc-item-row .cand-info {
+  min-width: 0;
+}
+
+.standalone-collection .sc-item-row .cand-info b {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.standalone-collection .sc-item-row .ore-buy {
+  grid-column: auto;
+  min-width: 0;
+}
+
+.standalone-collection .sc-item-row .ore-buy .ro-btn {
+  min-height: 36px;
+  margin: 0;
+}

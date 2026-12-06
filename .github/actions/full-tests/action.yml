@@ -1,0 +1,31 @@
+name: Full test suite
+description: Run unit, standalone browser and tower tests with Node.js and Python already installed.
+runs:
+  using: composite
+  steps:
+    - name: Install test dependencies
+      shell: bash
+      run: npm ci
+    - name: Check deployment files
+      shell: bash
+      run: npm run check:light
+    - name: Run unit tests
+      shell: bash
+      run: npm test
+    - name: Install Chromium and its system dependencies
+      shell: bash
+      run: npx playwright install --with-deps chromium
+    - name: Run standalone browser tests
+      shell: bash
+      run: npm run test:browser
+    - name: Run tower browser tests
+      shell: bash
+      run: npm run test:tower
+    - name: Upload browser test results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v5
+      with:
+        name: test-results-${{ github.run_id }}-${{ github.run_attempt }}
+        path: test-results/
+        if-no-files-found: ignore
+        retention-days: 7

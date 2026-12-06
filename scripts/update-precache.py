@@ -1,0 +1,42 @@
+"""Refresh the static shell cache after changing the shipped frontend."""
+
+import base64
+import hashlib
+import json
+from pathlib import Path
+import re
+
+
+ROOT = Path(__file__).resolve().parents[1] / "ro-survivors-frontend-2026-12-02"
+
+
+def main():
+    worker = ROOT / "sw.js"
+    source = worker.read_text()
+    pattern = r"const PRECACHE = JSON\.parse\(atob\('([^']+)'\)\);"
+    match = re.search(pattern, source)
+    if not match:
+        raise SystemExit("Cannot locate the Service Worker shell manifest")
+    original = json.loads(base64.b64decode(match[1]))
+    paths = [entry[0] for entry in original]
+    for name in ("standalone-jeweler.js", "standalone-content.js", "standalone-content.css",
+                 "standalone-tower.js", "standalone-tower-runtime.js"):
+        if name not in paths:
+            paths.append(name)
+    entries = []
+    digest = hashlib.sha256()
+    for name in paths:
+        body = (ROOT / name).read_bytes()
+        entries.append([name, len(body)])
+        digest.update(name.encode())
+        digest.update(b"\0")
+        digest.update(body)
+    payload = base64.b64encode(json.dumps(entries, separators=(",", ":")).encode()).decode()
+    source = re.sub(pattern, "const PRECACHE = JSON.parse(atob('" + payload + "'));", source, count=1)
+    source = re.sub(r"const SHELL = 'ro-shell-[^']+';", "const SHELL = 'ro-shell-" + digest.hexdigest()[:12] + "';", source, count=1)
+    worker.write_text(source)
+    print(f"Updated shell precache: {len(entries)} files, {sum(n for _, n in entries):,} bytes")
+
+
+if __name__ == "__main__":
+    main()
