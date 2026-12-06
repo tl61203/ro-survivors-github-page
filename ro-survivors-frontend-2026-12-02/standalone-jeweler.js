@@ -109,7 +109,7 @@ export function createStandaloneJeweler({
   };
 
   return {
-    craft(spec) {
+    craft(spec, { quality: fixedQuality, freeDust = false } = {}) {
       return transact((stash, loose) => {
         if (typeof spec !== "string") fail("invalid");
         const recipe = checkedJewel(`${spec}.0`);
@@ -118,15 +118,19 @@ export function createStandaloneJeweler({
         if (!canCraftJewel(recipe)) fail("invalid");
         const dust = checkedAmount(stash.dust ?? 0);
         const kafra = checkedAmount(stash.kafra ?? 0);
-        if (dust < craftDust || kafra < craftKafra) fail("missing");
+        const dustCost = freeDust === true ? 0 : craftDust;
+        if (dust < dustCost || kafra < craftKafra) fail("missing");
 
-        const roll = random();
-        if (!Number.isFinite(roll) || roll < 0 || roll >= 1) fail("invalid");
-        const target = roll * totalWeight;
-        let quality = 0;
-        let cumulative = craftWeights[0];
-        while (quality < craftWeights.length - 1 && target >= cumulative) {
-          cumulative += craftWeights[++quality];
+        let quality = fixedQuality;
+        if (quality === undefined) {
+          const roll = random();
+          if (!Number.isFinite(roll) || roll < 0 || roll >= 1) fail("invalid");
+          const target = roll * totalWeight;
+          quality = 0;
+          let cumulative = craftWeights[0];
+          while (quality < craftWeights.length - 1 && target >= cumulative) {
+            cumulative += craftWeights[++quality];
+          }
         }
         const key = jewelKey({ ...recipe, quality });
         checkedJewel(key);
@@ -134,7 +138,7 @@ export function createStandaloneJeweler({
         return {
           next: {
             ...stash,
-            dust: dust - craftDust,
+            dust: dust - dustCost,
             kafra: kafra - craftKafra,
             jewels: { ...loose, [key]: quantity },
           },
