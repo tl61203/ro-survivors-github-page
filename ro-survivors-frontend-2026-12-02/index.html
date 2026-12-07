@@ -860,7 +860,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {absoluteEvade:false, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
+  const defaults = {absoluteEvade:true, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
