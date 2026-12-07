@@ -860,7 +860,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {god:false, pickup:1, pullTotems:true, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
+  const defaults = {god:false, pickup:1, pullShamans:true, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -910,7 +910,7 @@
     <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
     <label>精煉不耗礦石 <input type="checkbox" name="freeRefine"></label>
     <label>三種扭蛋無限抽 <input type="checkbox" name="unlimitedGacha"></label>
-    <label>全圖吸圖騰 <input type="checkbox" name="pullTotems"></label>
+    <label>全圖吸薩滿 <input type="checkbox" name="pullShamans"></label>
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
     <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
