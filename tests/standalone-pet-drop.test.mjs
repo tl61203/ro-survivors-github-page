@@ -20,7 +20,7 @@ const implementations = [
   extract("function un(", "const fb="),
   "const " + extract("B5=Object.fromEntries(", ";function N_(") + ";",
   extract("function z_(", "function yb("),
-  "function rollEgg(e,l=false,c=1){" + extract(
+  "function rollEgg(e,l=false,c=1){const guaranteed=false;" + extract(
     "const h=$n[e.def.id],snakeEgg=", "const m=e.def.boss===",
   ) + "}",
   "function restoreEggLocks(e){" + extract(

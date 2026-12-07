@@ -73,11 +73,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -91,6 +94,24 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/pages
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Wait for the uploaded site to be visible
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/wait-pages-artifact.mjs
       - name: Deploy the site
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+      # deploy-pages uses a separate artifact service; allow it one bounded retry.
+      - name: Wait before retrying publication
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 5
+      - name: Retry site deployment
+        if: steps.deployment.outcome == 'failure'
+        id: deployment_retry
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}

@@ -1,0 +1,241 @@
+import { TOWN_MAP, TOWN_VERSION, CHAT_INTERVAL, cleanText, validPeerId, parsePeer, validateMotion, validateLook } from "./standalone-town-protocol.js";
+import { createWhisperIdentity, createWhisperTransport } from "./standalone-town-whisper.js";
+
+export async function createTownNetwork({ config, id, metadata, area, jobs, equipment, onPeer, onMotion, onLook = () => {}, onLeave, onChat, onWhisper = () => {}, onEmote = () => {}, onStatus, onCount, clientFactory, whisperIdentity }) {
+  const identity = await (whisperIdentity ?? createWhisperIdentity());
+  const snapshot = () => ({ ...metadata(), whisperKey: identity.publicKey });
+  const createClient = clientFactory ?? (await import("./vendor/supabase-client.js")).createClient;
+  const client = createClient(config.supabaseUrl, config.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    realtime: { heartbeatIntervalMs: 20000 },
+  });
+  const peers = new Map(), pending = new Map(), chatTimes = new Map(), chatIds = new Set(), emoteTimes = new Map(), awaitingState = new Set();
+  let disposed = false, online = false, roomReady = false, inboxReady = false, trackedSeq = -1, trackedLookSeq = -1;
+  let lastChat = -Infinity, lastWhisper = -Infinity, lastEmote = -Infinity, trackingTimer = null, connectTimer = null;
+  const channelName = config.room;
+  const inbox = client.channel(`${channelName}:inbox:${id}`, { config: { broadcast: { ack: true, self: false } } });
+  const room = client.channel(channelName, { config: { broadcast: { ack: true, self: false }, presence: { key: id } } });
+  const status = value => { if (!disposed) onStatus(value); };
+  const isCurrent = () => !disposed && online;
+  const count = () => onCount(peers.size + (online ? 1 : 0));
+  async function sendInbox(to, payload) {
+    const target = client.channel(`${channelName}:inbox:${to}`, { config: { broadcast: { ack: true, self: false } } });
+    try { return (await target.httpSend("whisper", payload)).success === true; }
+    finally { await client.removeChannel(target); }
+  }
+  const whispers = createWhisperTransport({ id, room: channelName, identity, getPeer: peerId => peers.get(peerId), online: isCurrent, sendInbox, onWhisper });
+
+  function receiveMotion(peerId, value) {
+    const peer = peers.get(peerId), motion = validateMotion(value, area);
+    if (!peer || !motion || motion.seq <= peer.motion.seq) return;
+    peer.motion = motion;
+    onMotion(peerId, motion);
+  }
+  function receiveState(value) {
+    if (disposed || !online || !value || value.id === id) return;
+    const peer = parsePeer(value, value.id, area, jobs, equipment);
+    if (!peer) return;
+    if (!peers.has(peer.id)) { buffer(peer.id, { kind: "state", value }); return; }
+    receiveMotion(peer.id, peer.motion);
+    receiveLook(peer.id, { look: peer.look, seq: peer.lookSeq });
+  }
+  function receiveLook(peerId, value) {
+    const peer = peers.get(peerId);
+    if (!peer || !Number.isSafeInteger(value?.seq) || value.seq <= peer.lookSeq) return;
+    const look = validateLook(value.look, jobs, equipment);
+    if (!look) return;
+    peer.look = look; peer.lookSeq = value.seq;
+    onLook(peerId, look);
+  }
+  function buffer(peerId, message) {
+    if (!validPeerId(peerId) || pending.size >= 500 && !pending.has(peerId)) return;
+    const list = pending.get(peerId) ?? [];
+    list.push(message);
+    pending.set(peerId, list.slice(-3));
+  }
+  function receiveChat(peerId, value) {
+    const peer = peers.get(peerId);
+    if (!peer || !value || !validPeerId(value.messageId) || typeof value.text !== "string" || value.text.length > 640) return;
+    if (chatIds.has(value.messageId)) return;
+    const channel = value.channel ?? "local";
+    if (!["local", "general"].includes(channel)) return;
+    const now = performance.now(), text = cleanText(value.text);
+    if (!text || now - (chatTimes.get(peerId) ?? -Infinity) < CHAT_INTERVAL * 0.8) return;
+    chatTimes.set(peerId, now);
+    chatIds.add(value.messageId);
+    if (chatIds.size > 300) chatIds.delete(chatIds.values().next().value);
+    onChat({ id: peerId, name: peer.name, text, channel, messageId: value.messageId, self: false });
+  }
+  function receiveEmote(peerId, value) {
+    if (!peers.has(peerId) || !Number.isInteger(value) || value < 0 || value > 97) return;
+    const now = performance.now();
+    if (now - (emoteTimes.get(peerId) ?? -Infinity) < CHAT_INTERVAL * 0.8) return;
+    emoteTimes.set(peerId, now);
+    onEmote(peerId, value);
+  }
+  function receive(message) {
+    if (disposed || !online || !message || message.v !== TOWN_VERSION || message.map !== TOWN_MAP || message.id === id || !validPeerId(message.id)) return;
+    if (message.kind === "hello") {
+      if (peers.has(message.id)) void sendState(message.id).catch(() => {});
+      else if (awaitingState.size < 500) awaitingState.add(message.id);
+      return;
+    }
+    if (!["motion", "chat", "emote", "look"].includes(message.kind)) return;
+    if (!peers.has(message.id)) { buffer(message.id, { kind: message.kind, value: message.payload }); return; }
+    if (message.kind === "motion") receiveMotion(message.id, message.payload);
+    else if (message.kind === "chat") receiveChat(message.id, message.payload);
+    else if (message.kind === "look") receiveLook(message.id, message.payload);
+    else receiveEmote(message.id, message.payload);
+  }
+  async function sendState(to) {
+    if (!isCurrent() || !peers.has(to)) return;
+    const state = snapshot();
+    // Freshly joined players already advertised this exact pose through Presence.
+    if (state.motion.seq <= trackedSeq && (state.lookSeq ?? 0) <= trackedLookSeq) return;
+    const target = client.channel(`${channelName}:inbox:${to}`, { config: { broadcast: { ack: true, self: false } } });
+    try {
+      await target.httpSend("state", state);
+    } finally { await client.removeChannel(target); }
+  }
+  function syncPeers() {
+    if (disposed || !online) return;
+    const active = new Set();
+    for (const [peerId, entries] of Object.entries(room.presenceState())) {
+      if (peerId === id || active.size >= 500 || !Array.isArray(entries)) continue;
+      const peer = entries.slice(-3).map(value => parsePeer(value, peerId, area, jobs, equipment)).find(Boolean);
+      if (!peer) continue;
+      active.add(peerId);
+      if (!peers.has(peerId)) { peers.set(peerId, peer); onPeer(peer); }
+      else {
+        receiveMotion(peerId, peer.motion);
+        receiveLook(peerId, { look: peer.look, seq: peer.lookSeq });
+      }
+      const buffered = pending.get(peerId);
+      pending.delete(peerId);
+      for (const message of buffered ?? []) {
+        if (message.kind === "state") receiveState(message.value);
+        else if (message.kind === "motion") receiveMotion(peerId, message.value);
+        else if (message.kind === "chat") receiveChat(peerId, message.value);
+        else if (message.kind === "look") receiveLook(peerId, message.value);
+        else receiveEmote(peerId, message.value);
+      }
+      if (awaitingState.delete(peerId)) void sendState(peerId).catch(() => {});
+    }
+    for (const peerId of peers.keys()) {
+      if (active.has(peerId)) continue;
+      peers.delete(peerId); chatTimes.delete(peerId); emoteTimes.delete(peerId); pending.delete(peerId); awaitingState.delete(peerId);
+      onLeave(peerId);
+    }
+    count();
+  }
+  async function track() {
+    if (!isCurrent()) return false;
+    const state = snapshot();
+    const result = await room.track(state);
+    if (result === "ok") { trackedSeq = state.motion.seq; trackedLookSeq = state.lookSeq ?? 0; }
+    return result === "ok";
+  }
+  async function ready() {
+    if (disposed || online || !roomReady || !inboxReady) return;
+    online = true;
+    status("online");
+    if (!await track()) { disconnected(); return; }
+    if (!isCurrent()) return;
+    syncPeers();
+    await broadcast("hello", {});
+    clearInterval(trackingTimer);
+    trackingTimer = setInterval(() => void track().catch(() => {}), 15000);
+    clearTimeout(connectTimer);
+  }
+  function disconnected() {
+    if (disposed) return;
+    online = false;
+    whispers.disconnect();
+    clearInterval(trackingTimer);
+    for (const peerId of peers.keys()) onLeave(peerId);
+    peers.clear(); pending.clear(); awaitingState.clear(); chatTimes.clear(); emoteTimes.clear();
+    count(); status("reconnecting");
+  }
+  function subscription(kind, value) {
+    if (disposed) return;
+    if (value === "SUBSCRIBED") {
+      if (kind === "room") roomReady = true; else inboxReady = true;
+      void ready().catch(disconnected);
+    } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(value)) {
+      if (kind === "room") roomReady = false; else inboxReady = false;
+      disconnected();
+    }
+  }
+  async function broadcast(kind, payload) {
+    if (!isCurrent()) return false;
+    const result = await room.send({ type: "broadcast", event: "town", payload: { v: TOWN_VERSION, map: TOWN_MAP, id, kind, payload } });
+    return result === "ok";
+  }
+
+  room.on("presence", { event: "sync" }, syncPeers);
+  room.on("broadcast", { event: "town" }, ({ payload }) => receive(payload));
+  inbox.on("broadcast", { event: "state" }, ({ payload }) => receiveState(payload));
+  inbox.on("broadcast", { event: "whisper" }, ({ payload }) => { void whispers.receive(payload); });
+  status("connecting");
+  connectTimer = setTimeout(() => { if (!online) status("error"); }, 20000);
+  inbox.subscribe(value => subscription("inbox", value));
+  room.subscribe(value => subscription("room", value));
+
+  return Object.freeze({
+    get online() { return online && !disposed; },
+    sendMotion: motion => broadcast("motion", motion),
+    async sendLook(value, seq) {
+      const look = validateLook(value, jobs, equipment);
+      if (!look || !Number.isSafeInteger(seq) || seq < 1 || !isCurrent()) return false;
+      // Existing peers receive the look immediately; joiners get the current
+      // snapshot via hello/state. Keep Presence on its regular timer so rapid
+      // equipment or pet changes cannot exhaust the client Presence quota.
+      return broadcast("look", { look, seq });
+    },
+    peer: peerId => peers.get(peerId),
+    async sendWhisper(target, value) {
+      const text = cleanText(value);
+      if (!text || !isCurrent()) return { ok: false, reason: "offline" };
+      let peer;
+      if (target?.id) peer = peers.get(target.id);
+      else {
+        const name = cleanText(target?.name, 24).toLowerCase();
+        const matches = [...peers.values()].filter(entry => entry.name.toLowerCase() === name);
+        if (matches.length > 1) return { ok: false, reason: "ambiguous" };
+        peer = matches[0];
+      }
+      if (!peer) return { ok: false, reason: "missing" };
+      if (!peer.whisperKey) return { ok: false, reason: "unsupported" };
+      if (performance.now() - lastWhisper < CHAT_INTERVAL) return { ok: false, reason: "wait" };
+      lastWhisper = performance.now();
+      const result = await whispers.send(peer, text);
+      return { ...result, id: peer.id, name: peer.name, text };
+    },
+    async sendChat(value, channel = "local") {
+      const text = cleanText(value), now = performance.now();
+      if (!text || !isCurrent()) return { ok: false, reason: "offline" };
+      if (!["local", "general"].includes(channel)) return { ok: false, reason: "channel" };
+      if (now - lastChat < CHAT_INTERVAL) return { ok: false, reason: "wait" };
+      lastChat = now;
+      const messageId = crypto.randomUUID();
+      const ok = await broadcast("chat", { text, channel, messageId });
+      return { ok, text, channel, messageId, reason: ok ? null : "offline" };
+    },
+    async sendEmote(value) {
+      if (!isCurrent() || !Number.isInteger(value) || value < 0 || value > 97 || performance.now() - lastEmote < CHAT_INTERVAL) return false;
+      lastEmote = performance.now();
+      return broadcast("emote", value);
+    },
+    resync() { if (isCurrent()) void broadcast("hello", {}); },
+    async close() {
+      if (disposed) return;
+      disposed = true; online = false;
+      whispers.close();
+      clearInterval(trackingTimer); clearTimeout(connectTimer);
+      const removal = client.removeAllChannels();
+      client.realtime.disconnect();
+      await removal;
+      peers.clear(); pending.clear(); awaitingState.clear(); chatTimes.clear(); chatIds.clear(); emoteTimes.clear();
+    },
+  });
+}

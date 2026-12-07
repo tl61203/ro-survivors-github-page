@@ -1,0 +1,83 @@
+/* South-gate mode inherits the existing game's RO windows and buttons. */
+.sp-start-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.sp-start-actions .sp-submit { min-width: 0; margin: 0; white-space: normal; line-height: 1.35; }
+@media (min-width: 721px) and (max-width: 1100px) and (min-height: 501px) {
+  .in-lobby:not(.in-south-gate-town) #lobby-place { top: 64px; }
+}
+.in-south-gate-town #lobby-place,
+.in-south-gate-town #lobby-actions,
+.in-south-gate-town #party-frame { display: none !important; }
+
+#south-gate-town {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  color: #263b56;
+  font-family: Nunito, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* The native lobby scales direct children; viewport overlays use CSS pixels. */
+#lobby-ui > #south-gate-town { zoom: 1; }
+#south-gate-town .town-heading,
+#south-gate-town .town-actions,
+#south-gate-town .town-minimap { position: absolute; z-index: 2; pointer-events: auto; }
+#south-gate-town [hidden] { display: none !important; }
+#south-gate-town button { cursor: pointer; font: inherit; }
+#south-gate-town button:disabled { cursor: default; }
+#south-gate-town :focus-visible { outline: 2px solid #385da5; outline-offset: 3px; }
+#south-gate-town ::selection { background: #c4d6f4; color: #1d3658; }
+
+.town-heading { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); min-width: 216px; }
+.town-place-body { display: grid; gap: 3px; padding: 10px 14px; background: #f4f7fc; }
+.town-place-body strong { font-size: 14px; }
+#town-connection { color: #4a5f79; font-size: 12px; }
+[data-connection="online"] #town-connection { color: #206446; }
+[data-connection="error"] #town-connection,
+[data-connection="reconnecting"] #town-connection { color: #8c3d26; }
+.town-actions { display: flex; gap: 8px; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+.town-actions .ro-btn { min-height: 38px; margin: 0; }
+.town-minimap { top: 66px; right: max(16px, env(safe-area-inset-right)); width: 144px; }
+.town-minimap .ro-title { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
+#town-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.town-minimap-image { position: relative; margin: 6px; aspect-ratio: 1; overflow: hidden; background: #253b27; }
+.town-minimap-image img { display: block; width: 100%; height: 100%; opacity: 0.88; }
+.town-map-bounds { position: absolute; box-sizing: border-box; border: 2px solid #fff1a1; background: #ffffbf36; }
+.town-map-self { position: absolute; width: 7px; height: 7px; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 1px solid #263d73; }
+.town-coordinates { display: block; padding: 0 6px 4px; text-align: center; color: #3c526d; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.in-south-gate-town .chat-bubble { max-width: min(240px, calc(100vw - 36px)); white-space: pre-wrap; overflow-wrap: anywhere; font-family: Nunito, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+
+@media (max-width: 600px) {
+  .town-heading { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); min-width: 174px; }
+  .town-place-body { gap: 1px; padding: 6px 10px; }
+  .town-actions { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
+  .town-actions .ro-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; }
+  .town-actions .desktop-only { display: none; }
+  .town-minimap { top: 60px; right: max(8px, env(safe-area-inset-right)); width: 98px; }
+  .town-minimap .ro-title { display: grid; justify-content: center; gap: 0; text-align: center; font-size: 11px; }
+  .town-minimap-image { margin: 4px; }
+}
+@media (max-width: 360px) {
+  .town-actions { flex-direction: column; align-items: flex-end; gap: 6px; }
+  .town-minimap { top: 112px; }
+}
+/* Keep the native chat controls; only adjust town-specific mobile placement. */
+.in-south-gate-town #lobby-chat { zoom: 1; }
+.in-south-gate-town #chat-log { color: #263b56; }
+.in-south-gate-town .chat-tab.on.whisper,
+.in-south-gate-town .chat-ch.whisper { background: linear-gradient(#914580, #6e2c66); }
+.in-south-gate-town #chat-input::placeholder { color: #586b84; }
+.in-south-gate-town #chat-input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
+.in-south-gate-town #chat-toggle { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
+.in-south-gate-town .town-player-name { pointer-events: auto; cursor: pointer; }
+.in-south-gate-town .town-player-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.in-south-gate-town .town-player-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 2px; }
+@media (max-width: 600px) {
+  .in-south-gate-town #lobby-ui #lobby-chat { top: auto; bottom: calc(max(62px, env(safe-area-inset-bottom)) + var(--kb, 0px)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; }
+  .in-south-gate-town #chat-input, .in-south-gate-town #chat-channel, .in-south-gate-town #chat-emote { min-height: 42px; }
+}
+@media (max-height: 450px) {
+  .in-south-gate-town .town-minimap { display: none; }
+}

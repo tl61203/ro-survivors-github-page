@@ -1,0 +1,242 @@
+import {
+  TOWN_MAP, TOWN_VERSION, MAX_PATH_POINTS,
+  createTownArea, validateMotion,
+} from "./standalone-town-protocol.js";
+import { createTownNetwork } from "./standalone-town-network.js";
+import { installTownCameraGuard } from "./standalone-town-camera.js";
+import { createNativeTownChat } from "./standalone-town-chat.js";
+import { createWhisperIdentity } from "./standalone-town-whisper.js";
+import { createRemoteMotion, createMotionGate } from "./standalone-town-motion.js";
+
+export function prepareSouthGateMap(source, cellSize, tileSize) {
+  const area = createTownArea(source.walk, cellSize);
+  const x = area.spawn.x, y = area.spawn.y;
+  const map = {
+    ...source,
+    // The archived south-gate ambient WAV files are absent. Keep the field BGM
+    // while avoiding repeated missing-file requests from positional emitters.
+    ambient: source.ambient ? { ...source.ambient, emitters: [] } : source.ambient,
+    walk: { ...source.walk, mask: area.mask },
+    center: [(x / tileSize - source.width / 2) * source.zoom, (source.height / 2 - y / tileSize) * source.zoom],
+  };
+  return { map, area };
+}
+
+function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
+  const root = document.createElement("div");
+  root.id = "south-gate-town";
+  root.lang = "zh-Hant";
+  root.innerHTML = `
+    <div class="town-heading ro-window">
+      <div class="ro-title" role="heading" aria-level="1">普隆德拉南門</div>
+      <div class="town-place-body"><strong>南門入口廣場</strong><span id="town-connection" role="status">正在連線…</span><button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button></div>
+    </div>
+    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-exit" type="button">離開廣場</button></div>
+    <aside class="town-minimap ro-window" aria-label="南門活動範圍小地圖">
+      <div class="ro-title">活動範圍 <span id="town-count">0 人</span></div>
+      <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="普隆德拉南門地圖" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
+      <span id="town-coordinates" class="town-coordinates"></span>
+    </aside>`;
+  document.getElementById("lobby-ui").append(root);
+  const $ = selector => root.querySelector(selector);
+  $("#town-exit").addEventListener("click", onExit);
+  $("#town-character").addEventListener("click", onCharacter);
+  $("#town-character").addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+  });
+  $("#town-retry").addEventListener("click", onRetry);
+  Object.assign($(".town-map-bounds").style, {
+    left: `${area.bounds.x0 / area.w * 100}%`, top: `${area.bounds.y0 / area.h * 100}%`,
+    width: `${(area.bounds.x1 - area.bounds.x0) / area.w * 100}%`, height: `${(area.bounds.y1 - area.bounds.y0) / area.h * 100}%`,
+  });
+  return {
+    root,
+    status(value) {
+      root.dataset.connection = value;
+      $("#town-connection").textContent = ({ online: "已連線", connecting: "正在連線…", reconnecting: "連線中斷，正在重連…", error: "暫時無法連線" })[value] ?? "已離線";
+      $("#town-retry").hidden = !["error", "reconnecting"].includes(value);
+      chatUI.status(value === "online");
+    },
+    count(number) { $("#town-count").textContent = `${number} 人`; root.dataset.players = String(number); },
+    frame() {
+      const x = lobby.player.x, y = lobby.player.y;
+      const point = $(".town-map-self");
+      point.style.left = `${x / (area.w * area.cellSize) * 100}%`;
+      point.style.top = `${y / (area.h * area.cellSize) * 100}%`;
+      $("#town-coordinates").textContent = `${Math.floor(x / area.cellSize)}, ${area.h - 1 - Math.floor(y / area.cellSize)}`;
+      root.dataset.x = String(Math.round(x)); root.dataset.y = String(Math.round(y));
+    },
+    destroy() { root.remove(); },
+  };
+}
+
+export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader }) {
+  const whisperIdentity = await createWhisperIdentity();
+  const id = whisperIdentity.id, remote = new Map();
+  const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
+  let disposed = false, network = null, bootGeneration = 0;
+  let currentLook = look, lookSeq = 0;
+  let seq = 0;
+  const motionGate = createMotionGate(area.speed);
+  let previous = { x: lobby.player.x, y: lobby.player.y }, velocity = { x: 0, y: 0 };
+  let frameMotion = { type: "stop", x: previous.x, y: previous.y, seq, at: Date.now(), f: encodeFacing(lobby.player) };
+  lobby.myId = id;
+  lobby.classDef = { ...lobby.classDef, speed: lobby.classDef.speed };
+  lobby.nameLabel.classList.remove("guest");
+  document.body.classList.add("in-south-gate-town");
+  const chatUI = createNativeTownChat({ lobby, createChat, getNetwork: () => network, name, formatEmote });
+  lobby.chat = chatUI.chat;
+  const ui = createUI(lobby, area, onExit, onCharacter, () => void boot(), chatUI);
+  chatUI.system("歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
+  const makeMotion = () => {
+    const p = lobby.player;
+    const base = { x: p.x, y: p.y, at: Date.now(), seq, f: encodeFacing(p) };
+    const points = lobby.movePath?.slice(0, MAX_PATH_POINTS).map(point => ({ x: point.x, y: point.y }));
+    if (lobby.menuOpen() || document.hidden) return { ...base, type: "stop" };
+    if (points?.length && lobby.movePath.length <= MAX_PATH_POINTS) {
+      const motion = validateMotion({ ...base, type: "path", points }, area);
+      if (motion) return motion;
+    }
+    if (Math.hypot(velocity.x, velocity.y) > 0.01) return { ...base, type: "velocity", vx: velocity.x, vy: velocity.y };
+    return { ...base, type: "stop" };
+  };
+  const metadata = () => ({ v: TOWN_VERSION, map: TOWN_MAP, id, name, look: currentLook, lookSeq, motion: makeMotion() });
+  const nativeSetAvatar = lobby.setAvatar;
+  lobby.setAvatar = (parts, nextLook, profile) => {
+    if (disposed) return;
+    nativeSetAvatar.call(lobby, parts, nextLook, profile);
+    if (nextLook && JSON.stringify(nextLook) !== JSON.stringify(currentLook)) {
+      currentLook = nextLook; lookSeq++;
+      void network?.sendLook(currentLook, lookSeq).catch(() => {});
+    }
+  };
+  function setMotion(peerId, motion) {
+    const peer = remote.get(peerId);
+    if (!peer) return;
+    peer.receive(motion);
+  }
+  function addPeer(peer) {
+    lobby.others.get(peer.id)?.destroy();
+    lobby.others.delete(peer.id);
+    lobby.addOther({ id: peer.id, name: peer.name, look: peer.look, x: peer.motion.x, y: peer.motion.y, f: peer.motion.f });
+    const avatar = lobby.others.get(peer.id);
+    const choose = event => {
+      if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+      event.preventDefault(); event.stopPropagation();
+      chatUI.whisperTo(peer.id, peer.name);
+    };
+    avatar.label.classList.add("town-player-name");
+    avatar.label.setAttribute("role", "button");
+    avatar.label.setAttribute("tabindex", "0");
+    avatar.label.setAttribute("aria-label", `密語給${peer.name}`);
+    avatar.label.dataset.peerId = peer.id;
+    avatar.label.addEventListener("click", choose);
+    avatar.label.addEventListener("keydown", choose);
+    remote.set(peer.id, createRemoteMotion(peer.motion, area));
+    avatar.update = dt => {
+      const state = remote.get(peer.id);
+      if (!state) return;
+      const position = state.step(performance.now(), dt);
+      avatar.x = position.x; avatar.y = position.y;
+      avatar.pet?.update(dt, position.x, position.y);
+      if (avatar.player) applyPeerPose(avatar.player, position, position.facing, position.dx, position.dy, dt);
+    };
+  }
+  function leave(peerId) {
+    remote.delete(peerId);
+    lobby.others.get(peerId)?.destroy();
+    lobby.others.delete(peerId);
+    const bubble = lobby.bubbles.get(peerId);
+    if (bubble) { bubble.el.remove(); lobby.bubbles.delete(peerId); }
+  }
+  async function boot() {
+    const generation = ++bootGeneration;
+    ui.status("connecting");
+    const old = network; network = null;
+    await old?.close();
+    for (const peerId of [...remote.keys()]) leave(peerId);
+    ui.count(0);
+    if (disposed || generation !== bootGeneration) return;
+    try {
+      const config = await (configLoader ? configLoader() : fetch(new URL("./standalone-town-config.json", import.meta.url)).then(response => {
+        if (!response.ok) throw new Error("Configuration unavailable"); return response.json();
+      }));
+      if (disposed || generation !== bootGeneration) return;
+      if (!config.supabaseUrl?.startsWith("https://") || !config.publishableKey?.startsWith("sb_publishable_") || !/^[a-z0-9-]{1,80}$/.test(config.room)) throw new Error("Invalid town configuration");
+      const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
+        onLook: (peerId, nextLook) => { if (!disposed) lobby.others.get(peerId)?.setLook(nextLook); },
+        onStatus: value => { if (!disposed && generation === bootGeneration) ui.status(value); },
+        onCount: number => { if (!disposed && generation === bootGeneration) ui.count(number); },
+        onChat: message => { if (!disposed) { chatUI.message(message); lobby.bubble(message.id, message.text); } },
+        onWhisper: message => { if (!disposed) chatUI.whisper(message); },
+        onEmote: (peerId, value) => { if (!disposed) lobby.showEmote(peerId, value); },
+      });
+      if (disposed || generation !== bootGeneration) { await next.close(); return; }
+      network = next;
+      motionGate.reset();
+    } catch (error) {
+      if (disposed || generation !== bootGeneration) return;
+      ui.status("error"); chatUI.system("無法加入廣場，請按「重新連線」再試一次。");
+      console.warn("[south-gate] Could not connect", error.name);
+    }
+  }
+  lobby.sendPosition = dt => {
+    if (disposed) return;
+    const p = lobby.player, duration = Math.max(0.001, dt);
+    velocity = { x: (p.x - previous.x) / duration, y: (p.y - previous.y) / duration };
+    const speed = Math.hypot(velocity.x, velocity.y);
+    if (speed > area.speed) { velocity.x *= area.speed / speed; velocity.y *= area.speed / speed; }
+    previous = { x: p.x, y: p.y };
+    frameMotion = makeMotion();
+    if (network?.online && motionGate.shouldSend(frameMotion)) {
+      seq++; frameMotion.seq = seq;
+      void network.sendMotion(frameMotion).catch(() => {});
+    }
+  };
+  const render = lobby.render.bind(lobby);
+  lobby.render = () => { render(); if (!disposed) ui.frame(); };
+  // The original player menu offers trading/party actions that belong to the old server.
+  lobby.pickPlayer = () => false;
+  lobby.openMenu = () => {};
+  lobby.onlineEl.onclick = null;
+  lobby.onlineEl.classList.remove("pick");
+  const stop = () => { lobby.keys.clear(); lobby.movePath = null; velocity = { x: 0, y: 0 }; motionGate.reset(); };
+  const visibility = () => { if (document.hidden) { stop(); lobby.sendPosition(0.016); } else network?.resync(); };
+  const escape = event => {
+    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat") || document.querySelector(".overlay:not(.hidden)")) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    chatUI.input.blur(); stop();
+  };
+  const pageHide = () => { bootGeneration++; void network?.close(); network = null; };
+  const pageShow = event => { if (event.persisted && !disposed) void boot(); };
+  const offline = () => {
+    bootGeneration++; ui.status("reconnecting");
+    void network?.close(); network = null;
+    for (const peerId of [...remote.keys()]) leave(peerId);
+    ui.count(0);
+  };
+  const online = () => { if (!disposed) void boot(); };
+  window.addEventListener("blur", stop);
+  window.addEventListener("keydown", escape, true);
+  window.addEventListener("pagehide", pageHide);
+  window.addEventListener("pageshow", pageShow);
+  window.addEventListener("offline", offline);
+  window.addEventListener("online", online);
+  document.addEventListener("visibilitychange", visibility);
+  const originalDestroy = lobby.destroy.bind(lobby);
+  lobby.destroy = () => {
+    if (!disposed) {
+      disposed = true; bootGeneration++;
+      lobby.setAvatar = nativeSetAvatar;
+      restoreCamera();
+      window.removeEventListener("blur", stop); document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("keydown", escape, true); window.removeEventListener("pagehide", pageHide); window.removeEventListener("pageshow", pageShow);
+      window.removeEventListener("offline", offline); window.removeEventListener("online", online);
+      void network?.close(); network = null;
+      remote.clear(); chatUI.destroy(); lobby.chat = null; ui.destroy(); document.body.classList.remove("in-south-gate-town");
+    }
+    originalDestroy();
+  };
+  void boot();
+  return Object.freeze({ id, area, dispose: () => lobby.destroy() });
+}
