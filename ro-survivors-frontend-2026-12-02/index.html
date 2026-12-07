@@ -860,7 +860,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {absoluteEvade:false, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
+  const defaults = {god:false, absoluteEvade:false, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, background:false, speed:1, fixedAttackCooldown:false, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -903,7 +903,8 @@
   </style>
   <details><summary title="拖曳移動，點一下或按 F8 開啟">MOD</summary><section>
     <div class="fixed-rates"><b>傷害 ×100</b><b>本局金幣 ×20</b><b>掉寶率 100%</b></div>
-    <label>絕對迴避（免疫負面效果） <input type="checkbox" name="absoluteEvade"></label>
+    <label>無敵模式 <input type="checkbox" name="god"></label>
+    <label>絕對迴避 <input type="checkbox" name="absoluteEvade"></label>
     <label>拾取範圍 <select name="pickup"><option value="1">原範圍</option><option value="0">全圖</option></select></label>
     <label>普攻速度 <select name="speed"><option value="1">原速</option><option value="2">2 倍</option></select></label>
     <label>攻擊技能冷卻 0.5 秒 <input type="checkbox" name="fixedAttackCooldown"></label>
