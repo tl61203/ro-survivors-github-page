@@ -83,8 +83,9 @@ export function createStandaloneCollectionStore(adapters) {
     };
     return { id, prototype, price: price(sync(gearSellPrice, prototype), 5) };
   };
-  const cardOffer = (id) => {
-    if (!cardIds.has(id)) fail("invalid");
+  const availableCardIds = () => adapters.bossCardIds ? new Set(sync(adapters.bossCardIds)) : cardIds;
+  const cardOffer = (id, allowed) => {
+    if (!allowed.has(id)) fail("invalid");
     const definition = sync(getCard, id);
     if (!isRecord(definition) || !validBonuses(definition)) fail("unavailable");
     return { id, price: price(sync(cardSellPrice, id), 2) };
@@ -104,15 +105,18 @@ export function createStandaloneCollectionStore(adapters) {
   return Object.freeze({
     catalog(characterId) {
       const current = character(characterId);
+      const allowed = availableCardIds();
       return {
         balance: stash().kafra,
-        gear: offers(STANDALONE_GEAR_IDS, (id) => gearOffer(current, id)),
-        cards: offers(STANDALONE_CARD_IDS, cardOffer),
+        gear: adapters.bossCardIds ? [] : offers(STANDALONE_GEAR_IDS, (id) => gearOffer(current, id)),
+        cards: offers([...allowed], (id) => cardOffer(id, allowed)),
       };
     },
     buyGear(characterId, id) {
       return transaction(() => {
-        const offer = gearOffer(character(characterId), id);
+        const currentCharacter = character(characterId);
+        if (adapters.bossCardIds) fail("invalid");
+        const offer = gearOffer(currentCharacter, id);
         const current = stash();
         if (current.kafra < offer.price) fail("funds");
         const generated = sync(makeItem, id, offer.prototype.cards.length);
@@ -132,7 +136,7 @@ export function createStandaloneCollectionStore(adapters) {
     buyCard(characterId, id) {
       return transaction(() => {
         character(characterId);
-        const offer = cardOffer(id);
+        const offer = cardOffer(id, availableCardIds());
         const current = stash();
         const count = current.cards[id] ?? 0;
         if (!isAmount(count) || count === Number.MAX_SAFE_INTEGER) fail("overflow");
@@ -161,7 +165,8 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     gear: () => tr("Equipo", "Gear", "裝備", "Equipamento", "装備"),
     card: () => tr("Cartas", "Cards", "卡片", "Cartas", "カード"),
   };
-  const title = () => tr("Colección", "Collection", "收藏商店", "Coleção", "コレクション");
+  const bossOnly = typeof adapters.bossCardIds === "function";
+  const title = () => bossOnly ? tr("Cartas de jefes", "Boss cards", "王卡商店", "Cartas de chefes", "ボスカード商店") : tr("Colección", "Collection", "收藏商店", "Coleção", "コレクション");
   const errors = {
     standalone: () => tr("Solo disponible en modo individual.", "Available in standalone mode only.", "僅限單機模式使用。", "Disponível apenas no modo individual.", "ソロモード専用です。"),
     character: () => tr("El personaje ya no está disponible.", "This character is no longer available.", "此角色已無法使用。", "Este personagem não está mais disponível.", "このキャラクターは利用できません。"),
@@ -171,7 +176,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     failed: () => tr("No se pudo completar la operación.", "The transaction could not be completed.", "無法完成這筆交易。", "Não foi possível concluir a operação.", "処理を完了できませんでした。"),
   };
   const errorText = (error) => (errors[error?.code] ?? errors.failed)();
-  let category = "gear", query = "", active = true;
+  let category = bossOnly ? "card" : "gear", query = "", active = true;
   const label = (kind, id) => kind === "gear" ? (adapters.itemName?.(id) ?? String(id))
     : kind === "card" ? (adapters.cardName?.(id) ?? String(id))
       : id;
@@ -193,12 +198,12 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
       adapters.showDialog(title(), `<div class="standalone-collection"><p class="error">${escapeHTML(errorText(failure))}</p></div>`, backOptions());
       return;
     }
-    const entries = category === "gear" ? catalog.gear.filter((entry) =>
-      `${label("gear", entry.id)} ${entry.id}`.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()))
-      : catalog.cards;
-    const tabs = Object.entries(names).map(([id, name]) =>
+    const entries = (category === "gear" ? catalog.gear : catalog.cards).filter((entry) =>
+      `${label(category, entry.id)} ${entry.id}`.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()));
+    const tabs = bossOnly ? "" : Object.entries(names).map(([id, name]) =>
       `<button class="inv-chip${category === id ? " active" : ""}" data-sc-category="${id}">${escapeHTML(name())}</button>`).join("");
-    const search = category === "gear" ? `<p><input type="search" data-sc-search value="${escapeHTML(query)}" placeholder="${escapeHTML(tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索"))}" aria-label="${escapeHTML(tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索"))}"></p>` : "";
+    const searchLabel = bossOnly ? tr("Buscar cartas de jefes", "Search boss cards", "搜尋王卡", "Buscar cartas de chefes", "ボスカードを検索") : tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索");
+    const search = category === "gear" || bossOnly ? `<p><input type="search" data-sc-search value="${escapeHTML(query)}" placeholder="${escapeHTML(searchLabel)}" aria-label="${escapeHTML(searchLabel)}"></p>` : "";
     const note = category === "gear" ? tr("Equipo común de tier 1 para este personaje.", "Common tier 1 gear this character can use.", "此角色可使用的普通品質、第 1 階裝備。", "Equipamento comum do tier 1 para este personagem.", "このキャラクターが使えるTier 1のコモン装備です。") : "";
     const rows = entries.map((entry) => {
       const picture = icon(category, entry.id);
@@ -212,6 +217,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     dialog?.querySelectorAll("[data-sc-category]").forEach((button) => {
       button.onclick = () => {
         if (!Object.hasOwn(names, button.dataset.scCategory)) return;
+        query = "";
         category = button.dataset.scCategory;
         render();
       };

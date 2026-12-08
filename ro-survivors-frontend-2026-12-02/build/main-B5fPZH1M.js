@@ -1658,11 +1658,32 @@ function openCollection(characterId,onBack) {
   return showStandaloneCollection({characterId,onBack,...collectionAdapters});
 }
 
+function trainerBossCardShop(){
+  return isStandaloneGame()&&!!globalThis.roBattleTrainer&&!en()&&xa(Ir)===Ir;
+}
+function trainerBossCardIds(){
+  const isBoss=id=>Xe[id]?.boss==="mvp"||Xe[id]?.boss==="mini";
+  return [...new Set([
+    ...Object.values(Zt).filter(card=>isBoss(card.monster)).map(card=>card.id),
+    ...Object.entries(dg).filter(([monster])=>isBoss(monster)).map(([,id])=>id),
+  ])].filter(id=>Zt[id]).sort((a,b)=>jt(a).localeCompare(jt(b)));
+}
 function VU(a){const e=st(a);if(!e)return;const t=k_.filter(l=>Ae[l]&&Ao(e,Ae[l]));let s="",n=!1;const o=()=>{var h;const l=Pt(),c=t.map(m=>{const f=l.inventory.reduce((g,y)=>g+(y.itemId===m&&y.owner===a?1:0),0);return`<div class="ore-row"><img src="${Ee(m)}" alt=""><div class="cand-info"><b>${Rl(kt(m))}</b><small>${d("Arma de inicio")}</small></div><span class="qty-tag">${d("tienes {n}",{n:Wd(f)})}</span><div class="ore-buy"><button class="ro-btn small" data-weapon="${m}"${n||l.kafra<Ml?" disabled":""}>${Wd(Ml)} ${d("Puntos Kafra")}</button></div></div>`}).join(""),u=t.length?d("¿Has vendido el arma con la que empezaste? Te hago otra igual para {who} por {price}.",{who:`<b>${Rl(e.name)}</b>`,price:`<b>${Wd(Ml)} ${d("Puntos Kafra")}</b>`}):d("No tengo ningún arma que pueda llevar {who}.",{who:`<b>${Rl(e.name)}</b>`});qe(d(YA),`<p>${u}</p>${c?`<div class="ore-list">${c}</div>`:""}${s?`<p>${s}</p>`:""}<p class="muted">${Xc(l.kafra,Wd)}</p>`,[{label:d("Cerrar"),primary:!0}]);for(const m of document.querySelectorAll("#npc-text [data-weapon]"))m.onclick=()=>r(Number(m.dataset.weapon));
 if(isStandaloneGame()){
  const button=document.createElement("button");button.type="button";button.className="ro-btn primary";button.dataset.standaloneCollection="";
  button.textContent=S("Colección","Collection","收藏商店","Coleção","コレクション");
- button.onclick=()=>openCollection(a,o);document.getElementById("npc-text").append(button);
+ button.onclick=()=>openCollection(a,o);
+ const dialog=document.getElementById("npc-text");
+ dialog.append(button);
+ if(trainerBossCardShop()){
+   const bossCards=document.createElement("button");
+   bossCards.type="button";
+   bossCards.className="ro-btn primary";
+   bossCards.dataset.trainerBossCards="";
+   bossCards.textContent=S("Cartas de jefes","Boss cards","王卡商店","Cartas de chefes","ボスカード商店");
+   bossCards.onclick=()=>showStandaloneCollection({characterId:a,onBack:o,...collectionAdapters,isStandalone:trainerBossCardShop,bossCardIds:trainerBossCardIds});
+   dialog.append(" ",bossCards);
+ }
 }
 (h=document.activeElement)==null||h.blur()},i=l=>{n=!1,H.ui("ef_coin",.5),s=d("Has comprado {what} por {price}. Lo tienes en el inventario de {who}.",{what:`<b>${Rl(kt(l))}</b>`,price:`<b>${Wd(Ml)} ${d("Puntos Kafra")}</b>`,who:Rl(e.name)}),o()},r=l=>{if(n||Pt().kafra<Ml)return;if(en()){n=!0,o(),AB(l,a).then(()=>i(l)).catch(u=>{n=!1,s=Rl(u.message),o()});return}const c=Pt();c.kafra-=Ml,c.inventory.push({...Lh(l,Ae[l].cardSlots),owner:a,isNew:!0}),Yo(c),i(l)};o()}const xo=a=>document.getElementById(a),A$=a=>{var e;return!!((e=a.jewels)!=null&&e.some(Boolean))},Ns=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),j0=[{id:"all",name:"Todo",weapon:null},{id:"weapon",name:"Armas",weapon:!0},{id:"armor",name:"Armaduras",weapon:!1}];let L$="all";const j$=new Map;let Bl=!1,So=null;function WU(a,e){let t=st(a),s=null,n="",o=!1,i=!0;const r=M=>M?t.inventory.find(E=>E.uid===M):void 0,l=M=>M.quality?ia(M.quality):"inherit",c=M=>Xo(M,t.job),u=M=>{const E=M.cards.length;if(!E)return"";const $=M.cards.filter(Boolean).length;return`<span class="card-gems${$?" has":""}">${"◆".repeat($)}${"◇".repeat(E-$)}</span>`},h=()=>{const M=nu(t);return t.inventory.filter(E=>Lo(t,E)&&au(Ae[E.itemId])&&!M.has(E.uid)).sort((E,$)=>Number(Jn(t,$.uid))-Number(Jn(t,E.uid))||c($)-c(E))},m=()=>{const M=h(),E=T=>Ae[T.itemId].slot==="weapon",$=(T,q)=>T.weapon===null||E(q)===T.weapon,C=j0.find(T=>T.id===L$)??j0[0];xo("smith-filters").innerHTML=j0.map(T=>{const q=M.filter(j=>$(T,j)).length;return`<button class="inv-chip${T.id===C.id?" active":""}" data-f="${T.id}"${q||T.id==="all"?"":" disabled"}>${d(T.name)} <small>${q}</small></button>`}).join(""),xo("smith-filters").querySelectorAll(".inv-chip").forEach(T=>{T.onclick=()=>{L$=T.dataset.f,m()}});const L=M.filter(T=>$(C,T));xo("smith-list").innerHTML=L.length?L.map(T=>{const q=ua.find(N=>N.gear===Ae[T.itemId].slot).name,j=Jn(t,T.uid)?d("Equipado"):q;return`<div class="cand${T.quality?` q${T.quality}`:""}${T.uid===s?" sel":""}" data-uid="${T.uid}">
               <div class="ico"><img src="${Ee(T.itemId)}"></div>
