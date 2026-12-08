@@ -74,7 +74,8 @@ test("town appearance keeps only archived pets and their supported accessory var
 
 test("shipped town configuration contains a public browser key only", async () => {
   const config = JSON.parse(await readFile(new URL("../ro-survivors-frontend-2026-12-02/standalone-town-config.json", import.meta.url), "utf8"));
-  assert.deepEqual(Object.keys(config).sort(), ["publishableKey", "room", "supabaseUrl"]);
+  assert.deepEqual(Object.keys(config).sort(), ["publishableKey", "room", "roomsUrl", "supabaseUrl"]);
+  assert.match(config.roomsUrl, /^wss:\/\//);
   assert.match(config.publishableKey, /^sb_publishable_/);
   assert.match(config.supabaseUrl, /^https:\/\//);
 });

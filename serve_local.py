@@ -11,6 +11,7 @@ import socket
 import sys
 from threading import Thread
 import webbrowser
+from urllib.parse import urlsplit
 
 
 HOST = "127.0.0.1"
@@ -58,7 +59,11 @@ class OfflineHandler(SimpleHTTPRequestHandler):
         return True
 
     def end_headers(self):
-        self.send_header("Content-Security-Policy", CSP)
+        policy = CSP
+        rooms_origin = getattr(self.server, "rooms_origin", None)
+        if rooms_origin:
+            policy = policy.replace("connect-src 'self'", f"connect-src 'self' {rooms_origin}", 1)
+        self.send_header("Content-Security-Policy", policy)
         self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
@@ -94,9 +99,19 @@ def main():
     parser = argparse.ArgumentParser(description="啟動 RO Survivors 本機單機版")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="本機連接埠，預設為 8765")
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
+    parser.add_argument("--rooms-url", help="允許指定的 loopback 聊天室服務供本機開發")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("連接埠必須介於 0 和 65535 之間")
+    rooms_origin = None
+    if args.rooms_url:
+        try:
+            rooms = urlsplit(args.rooms_url)
+            if rooms.scheme not in ("ws", "wss") or rooms.hostname not in ("127.0.0.1", "localhost") or rooms.username or rooms.password or not rooms.port:
+                raise ValueError()
+            rooms_origin = f"{rooms.scheme}://{rooms.hostname}:{rooms.port}"
+        except ValueError:
+            parser.error("--rooms-url 僅接受指定連接埠的 loopback WebSocket 網址")
     required = ("index.html", "assets/manifest.json", "status.json")
     if any(not (GAME_ROOT / path).is_file() for path in required):
         parser.exit(1, "遊戲檔案不完整，請確認此 Git 專案已完整下載。\n")
@@ -104,6 +119,7 @@ def main():
     handler = partial(OfflineHandler, directory=str(GAME_ROOT))
     try:
         server = OfflineServer((HOST, args.port), handler)
+        server.rooms_origin = rooms_origin
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"
         if error.errno == errno.EADDRINUSE and is_running_here(args.port):

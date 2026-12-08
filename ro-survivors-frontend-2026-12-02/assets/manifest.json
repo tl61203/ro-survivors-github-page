@@ -23,7 +23,6 @@
     "ghostring": "sprites/ghostring.json",
     "eddga": "sprites/eddga.json",
     "orc_hero": "sprites/orc_hero.json",
-    "osiris": "sprites/osiris.json",
     "baphomet": "sprites/baphomet.json",
     "pupa": "sprites/pupa.json",
     "picky": "sprites/picky.json",
@@ -251,7 +250,14 @@
     "t3_caster": "sprites/t3_caster.json",
     "petite_acc": "sprites/petite_acc.json",
     "petite_pet": "sprites/petite_pet.json",
-    "goblin_leader_pet": "sprites/goblin_leader_pet.json"
+    "goblin_leader_pet": "sprites/goblin_leader_pet.json",
+    "mummy": "sprites/pyramid/mummy.json",
+    "ancient_mummy": "sprites/pyramid/ancient_mummy.json",
+    "isis": "sprites/pyramid/isis.json",
+    "matyr": "sprites/pyramid/matyr.json",
+    "mimic": "sprites/pyramid/mimic.json",
+    "osiris": "sprites/pyramid/osiris.json",
+    "fx_pyramid_blackbubble": "sprites/pyramid/fx_pyramid_blackbubble.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2133,7 +2139,31 @@
     "monster_stone": "sounds/monster_stone.wav",
     "megalith_die": "sounds/megalith_die.wav",
     "necromancer_attack": "sounds/necromancer_attack.wav",
-    "necromancer_die": "sounds/necromancer_die.wav"
+    "necromancer_die": "sounds/necromancer_die.wav",
+    "pyramid_mummy_move1": "sounds/pyramid/pyramid_mummy_move1.wav",
+    "pyramid_mummy_move2": "sounds/pyramid/pyramid_mummy_move2.wav",
+    "pyramid_mummy_attack": "sounds/pyramid/pyramid_mummy_attack.wav",
+    "pyramid_monster_clothes": "sounds/monster_clothes.wav",
+    "pyramid_mummy_damage": "sounds/pyramid/pyramid_mummy_damage.wav",
+    "pyramid_mummy_die": "sounds/pyramid/pyramid_mummy_die.wav",
+    "pyramid_isis_attack": "sounds/pyramid/pyramid_isis_attack.wav",
+    "pyramid_isis_damage": "sounds/pyramid/pyramid_isis_damage.wav",
+    "pyramid_isis_die": "sounds/pyramid/pyramid_isis_die.wav",
+    "pyramid_matyr_move": "sounds/pyramid/pyramid_matyr_move.wav",
+    "pyramid_matyr_attack": "sounds/pyramid/pyramid_matyr_attack.wav",
+    "pyramid_monster_feather": "sounds/monster_feather.wav",
+    "pyramid_matyr_damage": "sounds/pyramid/pyramid_matyr_damage.wav",
+    "pyramid_matyr_die": "sounds/pyramid/pyramid_matyr_die.wav",
+    "pyramid_mimic_move": "sounds/pyramid/pyramid_mimic_move.wav",
+    "pyramid_mimic_attack": "sounds/pyramid/pyramid_mimic_attack.wav",
+    "pyramid_monster_metal": "sounds/pyramid/pyramid_monster_metal.wav",
+    "pyramid_mimic_die2": "sounds/pyramid/pyramid_mimic_die2.wav",
+    "pyramid_mimic_die1": "sounds/pyramid/pyramid_mimic_die1.wav",
+    "pyramid_osiris_attack1": "sounds/osiris_attack1.wav",
+    "pyramid_osiris_attack2": "sounds/osiris_attack2.wav",
+    "pyramid_osiris_damage": "sounds/osiris_damage.wav",
+    "pyramid_osiris_die": "sounds/osiris_die.wav",
+    "pyramid_tarou_stand": "sounds/tarou_stand.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2169,7 +2199,8 @@
     "goblin_camp": "maps/goblin_camp/map.json",
     "goblin_pit": "maps/goblin_pit/map.json",
     "gef_fild08": "maps/gef_fild08/map.json",
-    "gef_fild09_sur": "maps/gef_fild09_sur/map.json"
+    "gef_fild09_sur": "maps/gef_fild09_sur/map.json",
+    "pyramid": "maps/pyramid/map.json"
   },
   "characters": {
     "bodies": {

@@ -2,12 +2,13 @@ import { MAX_CHAT_LENGTH, cleanText } from "./standalone-town-protocol.js";
 
 // Reuse the game's chat controller and existing DOM, including its tabs,
 // history, expression picker, keyboard focus and mobile collapse controls.
-export function createNativeTownChat({ lobby, createChat, getNetwork, name, formatEmote = value => `/e${value}` }) {
+export function createNativeTownChat({ lobby, createChat, getNetwork, name, formatEmote = value => `/e${value}`, roomCommand = () => false }) {
   let disposed = false, composing = false, selected = null, lastIncoming = null, connected = false, mode = "general", chat;
   const drafts = { general: "", whisper: "" };
   const prefix = playerName => `/w ${JSON.stringify(playerName)} `;
   chat = createChat({
     send(channel, draft) {
+      if (roomCommand(draft)) return true;
       if (draft.trim().startsWith("/")) {
         chat.input.value = draft;
         chat.system('無法辨識指令。密語請用 /w "玩家名稱" 訊息，或 /r 訊息。');
@@ -43,7 +44,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, form
         if (ok && !disposed) lobby.showEmote(lobby.myId, value);
       }).catch(() => {});
     },
-    command(text) { return lobby.command(text); },
+    command(text) { return roomCommand(text) || lobby.command(text); },
     onFocus() { lobby.keys.clear(); lobby.movePath = null; },
     pick(peerId, playerName) { whisperTo(peerId, playerName); },
     channelChanged,
