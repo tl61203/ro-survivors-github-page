@@ -133,19 +133,21 @@ export function createStandaloneCollectionStore(adapters) {
         return { kind: "gear", id, price: offer.price, item };
       });
     },
-    buyCard(characterId, id) {
+    buyCard(characterId, id, quantity = 1) {
       return transaction(() => {
         character(characterId);
         const offer = cardOffer(id, availableCardIds());
         const current = stash();
         const count = current.cards[id] ?? 0;
-        if (!isAmount(count) || count === Number.MAX_SAFE_INTEGER) fail("overflow");
-        if (current.kafra < offer.price) fail("funds");
+        if (!Number.isSafeInteger(quantity) || quantity < 1 || (!adapters.bossCardIds && quantity !== 1)) fail("invalid");
+        if (!isAmount(count) || quantity > Number.MAX_SAFE_INTEGER - count) fail("overflow");
+        if (quantity > Math.floor(current.kafra / offer.price)) fail("funds");
+        const total = offer.price * quantity;
         sync(saveStash, {
-          ...current, kafra: current.kafra - offer.price,
-          cards: { ...current.cards, [id]: count + 1 },
+          ...current, kafra: current.kafra - total,
+          cards: { ...current.cards, [id]: count + quantity },
         });
-        return { kind: "card", id, price: offer.price };
+        return { kind: "card", id, price: total };
       });
     },
   });
@@ -176,7 +178,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     failed: () => tr("No se pudo completar la operación.", "The transaction could not be completed.", "無法完成這筆交易。", "Não foi possível concluir a operação.", "処理を完了できませんでした。"),
   };
   const errorText = (error) => (errors[error?.code] ?? errors.failed)();
-  let category = bossOnly ? "card" : "gear", query = "", active = true;
+  let category = bossOnly ? "card" : "gear", query = "", quantity = "1", active = true;
   const label = (kind, id) => kind === "gear" ? (adapters.itemName?.(id) ?? String(id))
     : kind === "card" ? (adapters.cardName?.(id) ?? String(id))
       : id;
@@ -184,12 +186,19 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     : kind === "card" ? adapters.cardIcon?.(id) : null;
   const buy = (kind, id) => {
     if (!active) return;
+    const scrollTargets = () => [root()?.closest?.(".ro-body"), root()?.querySelector(".standalone-collection")];
+    const positions = scrollTargets().map(element => element?.scrollTop ?? 0);
     try {
       if (kind === "gear") store.buyGear(characterId, id);
-      else if (kind === "card") store.buyCard(characterId, id);
+      else if (kind === "card") store.buyCard(characterId, id, bossOnly ? Number(quantity) : 1);
       else return;
       render(tr("Añadido a tu colección.", "Added to your collection.", "已加入收藏。", "Adicionado à sua coleção.", "コレクションに追加しました。"));
     } catch (error) { render(errorText(error), true); }
+    finally {
+      scrollTargets().forEach((element, index) => {
+        if (element) element.scrollTop = positions[index];
+      });
+    }
   };
   const render = (message = "", error = false) => {
     if (!active) return;
@@ -205,6 +214,8 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     const searchLabel = bossOnly ? tr("Buscar cartas de jefes", "Search boss cards", "搜尋王卡", "Buscar cartas de chefes", "ボスカードを検索") : tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索");
     const search = category === "gear" || bossOnly ? `<p><input type="search" data-sc-search value="${escapeHTML(query)}" placeholder="${escapeHTML(searchLabel)}" aria-label="${escapeHTML(searchLabel)}"></p>` : "";
     const note = category === "gear" ? tr("Equipo común de tier 1 para este personaje.", "Common tier 1 gear this character can use.", "此角色可使用的普通品質、第 1 階裝備。", "Equipamento comum do tier 1 para este personagem.", "このキャラクターが使えるTier 1のコモン装備です。") : "";
+    const quantityLabel = tr("Cantidad por compra", "Quantity per purchase", "每次購買張數", "Quantidade por compra", "購入枚数");
+    const quantityInput = bossOnly ? `<p><label>${escapeHTML(quantityLabel)} <input type="number" inputmode="numeric" min="1" step="1" data-sc-quantity value="${escapeHTML(quantity)}" style="width:7em;max-width:100%"></label></p>` : "";
     const rows = entries.map((entry) => {
       const picture = icon(category, entry.id);
       const disabled = catalog.balance < entry.price;
@@ -212,7 +223,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
       return `<div class="ore-row sc-item-row${picture ? "" : " sc-item-row--text"}">${picture ? `<img src="${escapeHTML(picture)}" alt="">` : ""}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
     }).join("");
     const empty = tr("Nada para este filtro.", "No matching items.", "沒有符合條件的物品。", "Nenhum item correspondente.", "該当するアイテムがありません。");
-    adapters.showDialog(title(), `<div class="standalone-collection"><div class="inv-filters">${tabs}</div>${search}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());
+    adapters.showDialog(title(), `<div class="standalone-collection"><div class="inv-filters">${tabs}</div>${search}${quantityInput}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());
     const dialog = root();
     dialog?.querySelectorAll("[data-sc-category]").forEach((button) => {
       button.onclick = () => {
@@ -226,6 +237,24 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
       const kind = category;
       button.onclick = () => buy(kind, Number(button.dataset.scBuy));
     });
+    const countInput = dialog?.querySelector("[data-sc-quantity]");
+    if (countInput) {
+      const buttons = [...dialog.querySelectorAll("[data-sc-buy]")];
+      const updateTotals = () => {
+        quantity = countInput.value;
+        const count = countInput.valueAsNumber;
+        const valid = Number.isSafeInteger(count) && count >= 1;
+        buttons.forEach((button, index) => {
+          const price = entries[index].price;
+          const safe = valid && count <= Math.floor(Number.MAX_SAFE_INTEGER / price);
+          button.disabled = !safe || count > Math.floor(catalog.balance / price);
+          const buyLabel = tr("Comprar", "Buy", "購買", "Comprar", "購入");
+          button.textContent = safe ? `${buyLabel} ×${amount(count)} · ${amount(price * count)}` : buyLabel;
+        });
+      };
+      countInput.oninput = updateTotals;
+      updateTotals();
+    }
     const input = dialog?.querySelector("[data-sc-search]");
     if (input) input.oninput = () => {
       query = input.value;
