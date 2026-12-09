@@ -24,3 +24,17 @@
   margin: 4px 0 0;
   padding-inline-start: 24px;
 }
+
+/* Local nameplate decoration for the guest MOD. */
+.lobby-name.self.trainer-gm-name,#hud-name>.trainer-gm-name{
+  color:#ffdc35;
+  font-weight:900;
+  -webkit-text-stroke:3px #000;
+  paint-order:stroke fill;
+  text-shadow:1px 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000;
+}
+body .lobby-name.self.trainer-gm-name:after,#hud-name>.trainer-gm-name:after{
+  content:" (GM)";
+  opacity:1;
+  font-size:inherit;
+}
