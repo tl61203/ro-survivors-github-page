@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { STANDALONE_GEAR_IDS } from "../ro-survivors-frontend-2026-12-02/standalone-content.js";
 import { verifyTalentGates } from "./talent-gates-browser.mjs";
+import { verifyFalcon } from "./falcon-browser.mjs";
+import { verifyMount } from "./mount-browser.mjs";
 import { verifyPyramid } from "./pyramid-browser.mjs";
 import { verifyPyramidGameplay } from "./pyramid-gameplay-browser.mjs";
 import { verifyPyramidEdges } from "./pyramid-edge-browser.mjs";
@@ -123,6 +125,8 @@ try {
   });
   assert.equal(report.migration.length, 14);
   report.talentGates = await verifyTalentGates(page, context, url);
+  report.falcon = await verifyFalcon(page);
+  report.mount = await verifyMount(page);
 
   report.combatRules = await page.evaluate(async () => {
     const t = window.__roTest, c = t.make('swordsman');

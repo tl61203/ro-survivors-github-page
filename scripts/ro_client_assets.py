@@ -202,6 +202,30 @@ def read_sprite(data):
     return images
 
 
+def read_sprite_indexed(data):
+    """Return the raw palette indices of each indexed frame and the 256-colour palette."""
+    r = Reader(data)
+    if r.take(2) != b"SP" or r.unpack("BB") != (1, 2):
+        raise ValueError("Expected SPR 2.1")
+    indexed, rgba = r.unpack("HH")
+    if rgba:
+        raise ValueError("Unexpected truecolor sprite")
+    palette = np.frombuffer(data[-1024:], dtype=np.uint8).reshape(256, 4).copy()
+    frames = []
+    for _ in range(indexed):
+        w, h, size = r.unpack("HHH")
+        packed, pixels = Reader(r.take(size)), bytearray()
+        while packed.at < len(packed.data):
+            value = packed.one("B")
+            pixels.extend(bytes(packed.one("B")) if value == 0 else bytes([value]))
+        if len(pixels) != w*h:
+            raise ValueError("SPR RLE length mismatch")
+        frames.append(np.frombuffer(bytes(pixels), dtype=np.uint8).reshape(h, w))
+    if r.at != len(data)-1024:
+        raise ValueError("SPR data/palette boundary mismatch")
+    return frames, palette
+
+
 def read_actions(data):
     r = Reader(data)
     if r.take(2) != b"AC":

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextBattleSpeed, resolveBattleAutoChoice, canSimplifyBattleDrop } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
+import { nextBattleSpeed, resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
+
+test("party speed and skip controls stay absent before coop initialization while auto choices remain available",()=>{
+  assert.deepEqual(battleControlKeys({standaloneParty:{}}),["autoPick","autoChest"]);
+  assert.deepEqual(battleControlKeys({}),["speed","compact","autoPick","autoChest"]);
+});
 
 test("auto chest keeps replacement-only and special choices manual", () => {
   const game = {state:"levelup",autoChest:true,runItems:{slots:new Map([["artifact",{item:"old"}]])},

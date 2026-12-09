@@ -40,14 +40,18 @@ export function canSimplifyBattleDrop(drop) {
   return ["gear", "card", "egg"].includes(drop.kind) && !drop.roll && !drop.result;
 }
 
+export function battleControlKeys(game) {
+  return game.standaloneParty ? ["autoPick", "autoChest"] : ["speed", "compact", "autoPick", "autoChest"];
+}
+
 export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   pickLevel, pickChest, closePicker, checkpoint, dropName, toast, autoPickHint,
   root = document.getElementById("battle-controls"), storage }) {
-  if (!root || !enabled || game.endless || game.isStory || game.coop) return null;
+  if (!root || !enabled || game.endless || game.isStory || game.coop && !game.standaloneParty) return null;
   let compact = false, settingsStorage;
   try {
     settingsStorage = storage ?? globalThis.localStorage;
-    compact = settingsStorage?.getItem(COMPACT_KEY) === "1";
+    compact = !game.standaloneParty && settingsStorage?.getItem(COMPACT_KEY) === "1";
   } catch { /* Session-only setting. */ }
   const labels = {
     compact: () => text("Omitir presentación del botín", "Skip drop display", "略過掉落展示", "Pular exibição dos drops", "ドロップ表示を省略"),
@@ -81,7 +85,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   autoTitle.id = "battle-auto-title";
   autoTitle.className = "battle-controls-title";
   autoGroup.append(autoTitle);
-  for (const key of ["speed", "compact", "autoPick", "autoChest"]) {
+  for (const key of battleControlKeys(game)) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "battle-control";

@@ -42,12 +42,18 @@ def main():
         'standalone-tower.js',
         'standalone-tower-runtime.js',
         'standalone-town.js',
+        'standalone-town-captain.js',
         'standalone-town-network.js',
         'standalone-town-protocol.js',
         'standalone-town-camera.js',
         'standalone-town-chat.js',
+        'standalone-town-chat-feed.js',
+        'standalone-town-chat-protocol.js',
         'standalone-town-whisper.js',
         'standalone-town-motion.js',
+        'standalone-town-party.js',
+        'standalone-town-party-protocol.js',
+        'standalone-town-quick-party.js',
         'standalone-town.css',
         'standalone-town-config.json',
         'vendor/supabase-client.js',
@@ -58,7 +64,11 @@ def main():
         'standalone-pyramid-status.js',
         'standalone-pyramid.js',
         'standalone-stage-state.js',
+        'standalone-falcon.js',
     ):
+        if name not in paths:
+            paths.append(name)
+    for name in ("standalone-party-protocol.js", "standalone-party-client.js", "standalone-party-combat.js", "standalone-party-loot-feed.js", "standalone-party-healing.js", "standalone-party-chat.js", "standalone-party-invite.js", "standalone-party-ui.js", "standalone-party-window.js", "standalone-party-config.json", "standalone-party.css"):
         if name not in paths:
             paths.append(name)
     entries = []
