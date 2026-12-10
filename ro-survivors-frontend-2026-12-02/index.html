@@ -930,7 +930,7 @@
   button {border:1px solid #8b9dc4;border-radius:5px;background:#e7effc;padding:3px 8px}
   button:hover {background:#d9e5fb}
   </style>
-  <details><summary title="拖曳移動，點一下或按 F8 開啟">MOD</summary><section>
+  <details><summary title="拖曳移動，點一下或按 Ins／F8 開關選單">MOD</summary><section>
     <div class="fixed-rates"><b>本局金幣 ×20</b><b>掉寶率 100%</b></div>
     <label>絕對迴避（免疫負面效果） <input type="checkbox" name="absoluteEvade"></label>
     <label>每秒回復 100% 最大生命 <input type="checkbox" name="fullHpRegen"></label>
@@ -1025,11 +1025,15 @@
     root.addEventListener(event, e => e.stopPropagation());
   }
   window.addEventListener('keydown', e => {
-    if (e.code === 'F8' && !e.repeat) {
-      e.preventDefault();
-      panel.open = !panel.open;
+    if (e.code === 'Insert') {
+      // GM mode reserves Insert before the town's sit shortcut can handle it.
+      e.stopImmediatePropagation();
+    } else if (e.code !== 'F8') {
+      return;
     }
-  });
+    e.preventDefault();
+    if (!e.repeat) panel.open = !panel.open;
+  }, {capture:true});
   document.body.append(host);
   fit();
 })();
