@@ -1,13 +1,24 @@
-import {openParty, partyErrorText, partyServerURL} from "./standalone-party-client.js";
+import {openParty, partyErrorText, partyServerURL, savedParty, waitingPartyBattle} from "./standalone-party-client.js";
 import {PARTY_DEFAULT_TRIP, PARTY_LIMIT} from "./standalone-party-protocol.js";
 import {consumePartyInvitation,partyInvitationURL} from "./standalone-party-invite.js";
 
 const escape = value => String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 
+const loadPartyConfig=configLoader=>configLoader?configLoader():fetch(new URL("./standalone-party-config.json",import.meta.url)).then(r=>r.json());
+
+// The central plaza asks this on entry: a party battle this tab dropped out of
+// (a reload, a lost connection) that the south gate can still take it back to.
+export async function waitingStandalonePartyBattle(name,{configLoader=null}={}) {
+  try{
+    const config=await loadPartyConfig(configLoader);
+    return config?.enabled===true ? waitingPartyBattle(config.serverUrl,name) : null;
+  }catch{return null;}
+}
+
 // Extends the native NPC dialog and town action row; no second window system.
 export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,pendingRun=()=>null,abandonRun=null,onChange=()=>{},resume=null}) {
   let config;
-  try {config=await (configLoader?configLoader():fetch(new URL("./standalone-party-config.json",import.meta.url)).then(r=>r.json()));}
+  try {config=await loadPartyConfig(configLoader);}
   catch{resume?.close();return null;}
   if(config?.enabled!==true){resume?.close();return null;}
   try{partyServerURL(config.serverUrl);}catch{resume?.close();return null;}
@@ -53,7 +64,32 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     client=resume;room=resume.room;
     notice="戰鬥結束，隊伍仍保留。全員準備後，由隊長再次出發。";
     resume.rebind(handlers);updateButton();
-  }else resume?.close();
+  }else{
+    resume?.close();
+    let saved=null;try{saved=savedParty(config.serverUrl,profile()?.name);}catch{}
+    if(saved)void restore(saved);
+  }
+  // A page reload drops the connection but not the party slot: reconnect to it
+  // with the saved token, keeping the same slot and role. If the slot is gone,
+  // fall back quietly to the no-party menu.
+  async function restore(saved){
+    if(busy||client||destroyed)return;
+    // Buttons stay disabled until the service answers either way.
+    busy=true;let restoring=true,next=null;
+    const settle=()=>{if(!restoring)return false;restoring=false;busy=false;return true;};
+    try{
+      next=await openParty({serverUrl:config.serverUrl,profile:profile(),saved,...handlers,
+        onRoom:value=>{settle();handlers.onRoom(value);},
+        onError:reason=>{
+          if(!settle())return showFailure(reason);
+          if(client===next){client=null;room=null;updateButton();}
+          render();
+        }});
+      if(destroyed){next.close();return;}
+      if(next.closed)settle();else client=next;
+    }catch{settle();}
+    render();
+  }
   async function enter(join,trip=PARTY_DEFAULT_TRIP){
     if(busy||client||destroyed)return false;
     busy=true;error="";notice="";render();
@@ -141,7 +177,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         return member?`<li><strong>${escape(member.name)}${member.mid===room.leader?' <small>隊長</small>':""}</strong><span>${!member.online?"重新連線中":member.ready?"已準備":"尚未準備"}</span></li>`:'<li class="party-empty"><span>等待隊員加入</span></li>';
       }).join("");
       const full=room.members.length>=PARTY_LIMIT;
-      html=`<div class="standalone-party">${full?"":'<p class="party-note">點南門玩家即可邀請入隊。</p>'}<div class="party-trip"><div class="party-trip-text">${tripSummary(room.trip)}</div>${chooseTrip&&!leader?'<p class="party-note">由隊長選擇地圖與難度。</p>':""}</div><ul class="party-members">${rows}</ul><p class="party-note" role="status">${notice|| (connection==="online"?"全員準備後，由隊長出發。":"戰鬥連線中斷，正在重連…")}</p>${run?pendingBox(run):blocked?`<p class="error">${escape(blocked)}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}<details class="party-more"${more?" open":""}><summary>其他加入方式</summary><div class="party-more-body"><label for="party-invite-link">邀請連結</label><input id="party-invite-link" class="ro-input" value="${escape(partyInvitationURL(document.baseURI,room.code))}" readonly><p class="party-note">不在南門的朋友開啟連結，選好自己的角色後就會加入。</p><label for="party-current-code">房號</label><input id="party-current-code" class="ro-input" value="${escape(room.code)}" readonly></div></details></div>`;
+      html=`<div class="standalone-party">${full?"":'<p class="party-note">點南門玩家即可邀請入隊。</p>'}<div class="party-trip"><div class="party-trip-text">${tripSummary(room.trip)}</div>${chooseTrip&&!leader?'<p class="party-note">由隊長選擇地圖與難度。</p>':""}</div><ul class="party-members">${rows}</ul><p class="party-note" role="status">${notice|| (connection!=="online"?"戰鬥連線中斷，正在重連…":room.phase==="lobby"?"全員準備後，由隊長出發。":"隊伍正在戰鬥中，結束後可以一起再出發。")}</p>${run?pendingBox(run):blocked?`<p class="error">${escape(blocked)}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}<details class="party-more"${more?" open":""}><summary>其他加入方式</summary><div class="party-more-body"><label for="party-invite-link">邀請連結</label><input id="party-invite-link" class="ro-input" value="${escape(partyInvitationURL(document.baseURI,room.code))}" readonly><p class="party-note">不在南門的朋友開啟連結，選好自己的角色後就會加入。</p><label for="party-current-code">房號</label><input id="party-current-code" class="ro-input" value="${escape(room.code)}" readonly></div></details></div>`;
       buttons=[{label:me?.ready?"取消準備":"準備",primary:!me?.ready,key:"ready",row:"main",disabled:connection!=="online"||!!blocked,
         run:toggleReady},
         {label:navigator.share?"分享邀請連結":"複製邀請連結",key:"share",row:"sub",run:()=>void shareInvitation()},

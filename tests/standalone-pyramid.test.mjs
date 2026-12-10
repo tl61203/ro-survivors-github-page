@@ -39,7 +39,7 @@ function fixture({ stage = "pyramid", mobDmg = 1, t3Boss = false } = {}) {
   }
   vm.runInContext(extract(main, "const stageEnemyDefinitions=", "const _2="), context);
   vm.runInContext("const Ep=" + extract(main, "Ep={", ",Mo=").slice(3) + ";", context);
-  vm.runInContext("const pyramid=" + extract(data, ",pyramid:{", ",prt_castle:{").slice(9) + ";", context);
+  vm.runInContext("const pyramid=" + extract(data, ",pyramid:{", ",orc_village:{").slice(9) + ";", context);
   vm.runInContext("const methods={" + [
     extract(main, "spawnEnemy(e,t,s=!0,n,o=!1){", "addRareBoss(){"),
     extract(main, "spawn(e){var c,u;", "spawnAnchors(){"),

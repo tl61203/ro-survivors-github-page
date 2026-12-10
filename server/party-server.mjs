@@ -1,5 +1,5 @@
 import http from "node:http";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
@@ -22,23 +22,30 @@ export function partyOriginMatcher(entries) {
   return origin => typeof origin === "string" && (exact.has(origin.toLowerCase()) || patterns.some(pattern => pattern.test(origin.toLowerCase())));
 }
 
-export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,roomLifetimeMs=6*60*60*1000,now=Date.now}={}) {
+// Close codes the browser client may recover from by reconnecting with its
+// token. 1008 stays for sessions that are really over (expired, bad hello).
+export const PARTY_CLOSE = Object.freeze({replaced:4001,slow:4002,rate:4003});
+
+export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,log=()=>{}}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
   const rooms = new Map(), limits = new Map(), listed = partyOriginMatcher(origins);
   const allowedOrigin = origin => listed(origin) || allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
   const opaque = () => randomBytes(24).toString("base64url");
+  // A battle holds a dropped member's slot longer: coming back from a reload
+  // means loading the game, picking the character and walking to the south gate.
+  const graceOf = room => room.phase==="running" ? Math.max(reconnectMs,runReconnectMs) : reconnectMs;
   const sameToken = (a,b) => typeof a === "string" && typeof b === "string" && /^[A-Za-z0-9_-]{32}$/.test(b) && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
   const errors = { bad_request:400, missing:404, full:409, started:409, name_taken:409, capacity:503, rate:429, upgrade_required:426 };
   const fail = code => { throw Object.assign(Error(code),{code}); };
   const live = member => member?.ws?.readyState === WebSocket.OPEN;
   function send(member, message) {
     if (!live(member)) return false;
-    if (member.ws.bufferedAmount > PARTY_MAX_PACKET * 2) { member.ws.close(1008,"slow connection"); return false; }
+    if (member.ws.bufferedAmount > PARTY_MAX_PACKET * 2) { member.ws.close(PARTY_CLOSE.slow,"slow connection"); return false; }
     member.ws.send(JSON.stringify(message));return true;
   }
   const memberView = member => ({mid:member.mid,name:member.profile.name,look:member.profile.look});
-  const view = room => ({v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
+  const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
     trip:room.trip,run:room.run,members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
   const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
   const announce = room => broadcast(room,{t:"room",room:view(room)});
@@ -92,7 +99,8 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
         if(next)handHost(room,next);
       }
     }
-    if(room.phase==="lobby" && room.leader===member.mid){const next=[...room.members.values()].find(live);if(next)room.leader=next.mid;}
+    // The leader keeps the role through the reconnect window; remove() hands it
+    // on if they do not come back. A lobby cannot start with anyone offline.
     announce(room);
   }
   async function body(request) {
@@ -109,7 +117,16 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
     if(request.method==="OPTIONS"){response.writeHead(204);response.end();return;}
     const json=(status,value)=>{response.writeHead(status,{"content-type":"application/json; charset=utf-8"});response.end(JSON.stringify(value));};
     const path=new URL(request.url,"http://localhost").pathname;
-    if(request.method==="GET" && path==="/health"){json(200,{ok:true,v:PARTY_VERSION,limit:PARTY_LIMIT,rooms:rooms.size});return;}
+    if(request.method==="GET" && path==="/health"){
+      const at=now();
+      // Public monitoring IDs must never expose the code used to join a room.
+      const roomDetails=[...rooms.values()].map(room=>({
+        id:room.monitorId,
+        createdAt:new Date(room.createdAt).toISOString(),
+        ageSeconds:Math.max(0,Math.floor((at-room.createdAt)/1000)),
+      }));
+      json(200,{ok:true,v:PARTY_VERSION,limit:PARTY_LIMIT,rooms:roomDetails.length,roomDetails});return;
+    }
     try{
       if(request.method!=="POST")fail("missing");
       if(limited(`http:${request.socket.remoteAddress}`,1,60,60000))fail("rate");
@@ -121,7 +138,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
         if(rooms.size>=maxRooms)fail("capacity");
         const trip=validatePartyTrip(value.trip ?? PARTY_DEFAULT_TRIP);if(!trip)fail("bad_request");
         let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
-        const room={code,version,phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
+        const room={code,monitorId:randomUUID(),version,phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
         const member=add(room,profile);rooms.set(code,room);json(201,credentials(room,member));return;
       }
       const match=path.match(/^\/rooms\/([A-Z2-9]{6})\/join$/);
@@ -142,7 +159,16 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
     let room=null,member=null;
     ws.on("error",()=>{});
     const helloTimer=setTimeout(()=>ws.close(1008,"hello timeout"),5000);helloTimer.unref();
-    ws.on("close",()=>{clearTimeout(helloTimer);if(room&&member)disconnected(room,member,ws);});
+    ws.on("close",(code,reason)=>{
+      clearTimeout(helloTimer);
+      if(room&&member){
+        if(member.ws===ws)log(`party disconnect room=${room.code} mid=${member.mid} code=${code} reason=${String(reason).replace(/[^\x20-\x7e]/g,"?").slice(0,64)||"-"} phase=${room.phase}${room.leader===member.mid?" leader":""}${room.host===member.mid?" host":""}`);
+        disconnected(room,member,ws);
+      }
+    });
+    // Browsers answer protocol pings below the page, so a background tab whose
+    // timers are throttled still counts as connected.
+    ws.on("pong",()=>{if(member&&member.ws===ws)member.lastSeenAt=now();});
     ws.on("message",(raw,binary)=>{
       let packet;try{if(binary)throw Error();packet=JSON.parse(raw.toString());}catch{ws.close(1008,"invalid message");return;}
       if(!packet || typeof packet!=="object" || Array.isArray(packet)){ws.close(1008,"invalid message");return;}
@@ -151,19 +177,21 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
         room=rooms.get(packet.code);
         if(room && room.version!==packet.v){ws.close(1008,"version mismatch");return;}
         const candidate=room?.members.get(packet.mid);
-        if(!candidate || !sameToken(candidate.token,packet.token) || candidate.disconnectedAt>0&&now()-candidate.disconnectedAt>reconnectMs&&!live(candidate)){
+        const expired=!room?"room":!candidate?"member":!sameToken(candidate.token,packet.token)?"token":candidate.disconnectedAt>0&&now()-candidate.disconnectedAt>graceOf(room)&&!live(candidate)?"timeout":null;
+        if(expired){
+          log(`party session expired room=${packet.code} mid=${Number.isInteger(packet.mid)?packet.mid:"-"} why=${expired}`);
           ws.close(1008,"session expired");return;
         }
         // A valid reconnect fences a half-open transport without allocating a new slot.
         const previous=candidate.ws;
         member=candidate;member.ws=ws;member.disconnectedAt=0;member.lastSeenAt=now();member.away=false;
-        if(previous&&previous!==ws)previous.close(4001,"replaced");
+        if(previous&&previous!==ws)previous.close(PARTY_CLOSE.replaced,"replaced");
         // again:true: a finished room can return to the lobby. away:true: this
         // service accepts foreground reports.
-        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),reconnectMs,again:true,away:true});announce(room);return;
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true});announce(room);return;
       }
-      if(member.ws!==ws){ws.close(4001,"replaced");return;}
-      if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(1008,"rate limit");return;}
+      if(member.ws!==ws){ws.close(PARTY_CLOSE.replaced,"replaced");return;}
+      if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(PARTY_CLOSE.rate,"rate limit");return;}
       member.lastSeenAt=now();
       const reject=reason=>send(member,{t:"error",error:reason});
       if(packet.t==="ping"){send(member,{t:"pong",at:packet.at});return;}
@@ -221,7 +249,6 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
         member.running=false;
         if(room.phase==="finished"){
           room.phase="lobby";room.run=null;room.final=null;room.loot.clear();
-          if(!live(room.members.get(room.leader))){const next=[...room.members.values()].find(live);if(next)room.leader=next.mid;}
           room.host=room.leader;
           for(const other of room.members.values()){other.ready=false;other.running=false;}
         }
@@ -251,7 +278,10 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       if(now()-room.createdAt>roomLifetimeMs){for(const member of room.members.values())member.ws?.close(1008,"room expired");rooms.delete(room.code);continue;}
       for(const member of room.members.values()){
         if(live(member)&&now()-member.lastSeenAt>15000)member.ws.terminate();
-        else if(!live(member)&&member.disconnectedAt>0&&now()-member.disconnectedAt>reconnectMs)remove(room,member);
+        else if(live(member)&&now()-member.lastSeenAt>5000)member.ws.ping();
+        else if(!live(member)&&member.disconnectedAt>0&&now()-member.disconnectedAt>graceOf(room)){
+          log(`party removed room=${room.code} mid=${member.mid} after=${graceOf(room)}ms phase=${room.phase}`);remove(room,member);
+        }
       }
     }
     for(const [key,entry]of limits)if(now()-entry.at>60000)limits.delete(key);
@@ -263,7 +293,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
 }
 
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const app=createPartyServer({origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32)});
+  const app=createPartyServer({origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32),log:message=>console.log(message)});
   const address=await app.listen(Number(process.env.PORT??8787),process.env.HOST??"127.0.0.1");console.log(`Party room service listening at ${address}`);
   for(const signal of ["SIGTERM","SIGINT"])process.once(signal,()=>app.close().then(()=>process.exit(0)));
 }

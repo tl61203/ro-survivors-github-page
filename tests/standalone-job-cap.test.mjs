@@ -35,13 +35,15 @@ test("second jobs get no job EXP from first-job stages and full job EXP on the G
   }
   assert.equal(jobMultiplier("payon_cave", 1, 45), 1);
   assert.equal(jobMultiplier("geffen", 2, 1), 1);
-  assert.equal(jobMultiplier("pyramid", 2, 37), 1);
-  assert.equal(jobMultiplier("pyramid", 1, 49), 1);
+  assert.equal(jobMultiplier("orc_village", 2, 39), 1);
+  assert.equal(jobMultiplier("orc_village", 1, 49), 1);
 });
 
-test("second-job caps rise along the tier 3 stage order", () => {
+test("second-job caps rise along the tier 3 stage order with Orc Village at Job Lv 42 and Labyrinth Forest at 46", () => {
   const caps = stages.filter(stage => stage.tier === 3).map(stage => [stage.id, jobCap(stage.id)]);
-  assert.deepEqual(caps.map(([id]) => id), ["geffen", "goblin_camp", "goblin_throne", "pyramid"]);
+  assert.deepEqual(caps.map(([id]) => id), ["geffen", "goblin_camp", "goblin_throne", "pyramid", "orc_village", "labyrinth"]);
   for (let i = 1; i < caps.length; i++) assert.ok(caps[i][1] > caps[i - 1][1], `${caps[i][0]} cap must exceed ${caps[i - 1][0]}`);
+  assert.equal(jobCap("orc_village"), 42);
+  assert.equal(jobCap("labyrinth"), 46);
   assert.match(main, /stageJobRank\(t\.id\)>=2\?S\("2ª clase ","2nd job ","二轉 ","2ª classe ","二次職 "\):""/);
 });

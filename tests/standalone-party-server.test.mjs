@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {WebSocket} from "ws";
-import {createPartyServer,partyOriginMatcher} from "../server/party-server.mjs";
+import {createPartyServer,partyOriginMatcher,PARTY_CLOSE} from "../server/party-server.mjs";
 import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",hair:1,hairColor:0,cloth:0,equip:{weapon:1101}}});
@@ -23,8 +23,8 @@ test("allowed origins accept exact sites and one-label wildcards such as every G
   assert.equal(other.status,403);
 });
 async function request(base,path,value){const r=await fetch(base+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,...value})});return {status:r.status,...await r.json()};}
-async function connect(base,credentials){
-  const ws=new WebSocket(base.replace(/^http/,"ws")+"/socket",{origin:"http://127.0.0.1"});
+async function connect(base,credentials,options={}){
+  const ws=new WebSocket(base.replace(/^http/,"ws")+"/socket",{origin:"http://127.0.0.1",...options});
   const messages=[],waiters=[];
   ws.on("message",raw=>{const value=JSON.parse(raw);messages.push(value);for(const waiter of [...waiters])if(waiter.predicate(value)){waiters.splice(waiters.indexOf(waiter),1);clearTimeout(waiter.timer);waiter.resolve(value);}});
   const next=predicate=>new Promise((resolve,reject)=>{const waiter={predicate,resolve,timer:setTimeout(()=>reject(Error("Timed out waiting for room event")),3000)};waiters.push(waiter);});
@@ -32,6 +32,45 @@ async function connect(base,credentials){
   const welcome=next(m=>m.t==="welcome");ws.send(JSON.stringify({t:"hello",v:PARTY_VERSION,...credentials}));await welcome;
   return {ws,messages,next,send:value=>ws.send(JSON.stringify(value))};
 }
+
+test("health lists independent monitoring IDs, UTC creation times and fresh ages without invitation credentials",async t=>{
+  const start=Date.parse("2026-12-09T00:00:00Z");let at=start;
+  const app=createPartyServer({now:()=>at}),base=await app.listen();t.after(()=>app.close());
+  const health=async()=>{const response=await fetch(base+"/health");assert.equal(response.headers.get("cache-control"),"no-store");return response.json();};
+  const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
+  const first=await request(base,"/rooms",{profile:profile("監測甲")});
+  const initial=(await health()).roomDetails[0];
+  assert.equal(initial.id,first.room.id);
+  assert.equal(typeof initial.id,"string");assert.ok(initial.id.length>6);assert.notEqual(initial.id,first.code);
+  assert.deepEqual(Object.keys(initial).sort(),["ageSeconds","createdAt","id"]);
+  assert.equal(initial.createdAt,new Date(start).toISOString());assert.equal(initial.ageSeconds,0);
+  at+=4500;const second=await request(base,"/rooms",{profile:profile("監測乙")});at+=5500;
+  const snapshot=await health();assert.equal(snapshot.rooms,2);assert.equal(snapshot.roomDetails.length,2);
+  assert.deepEqual(snapshot.roomDetails[0],{...initial,ageSeconds:10});
+  assert.notEqual(snapshot.roomDetails[1].id,initial.id);
+  assert.equal(snapshot.roomDetails[1].createdAt,new Date(start+4500).toISOString());assert.equal(snapshot.roomDetails[1].ageSeconds,5);
+  for(const detail of snapshot.roomDetails)assert.deepEqual(Object.keys(detail).sort(),["ageSeconds","createdAt","id"]);
+  const serialized=JSON.stringify(snapshot);
+  for(const secret of [first.token,second.token,first.room.members[0].name,second.room.members[0].name])assert.equal(serialized.includes(secret),false);
+  assert.equal((await request(base,`/rooms/${initial.id}/join`,{profile:profile("不可用監測碼加入")})).status,404);
+  at=start-1000;assert.ok((await health()).roomDetails.every(room=>room.ageSeconds===0),"clock corrections cannot produce negative ages");
+});
+
+test("a room keeps its monitoring identity through membership changes and disappears after the last leave",async t=>{
+  const start=Date.parse("2026-12-09T00:00:00Z");let at=start;
+  const app=createPartyServer({now:()=>at}),base=await app.listen();t.after(()=>app.close());
+  const health=async()=> (await fetch(base+"/health")).json();
+  const owner=await request(base,"/rooms",{profile:profile("監測隊長")});
+  const a=await connect(base,{code:owner.code,mid:owner.mid,token:owner.token});
+  const initial=(await health()).roomDetails[0];
+  const joined=await request(base,`/rooms/${owner.code}/join`,{profile:profile("監測隊友")});
+  assert.equal(joined.room.id,initial.id);
+  const b=await connect(base,{code:joined.code,mid:joined.mid,token:joined.token});at+=3000;
+  const handedOff=b.next(message=>message.t==="room"&&message.room.leader===joined.mid);a.send({t:"leave"});await handedOff;
+  const remaining=await health();assert.equal(remaining.rooms,1);assert.deepEqual(remaining.roomDetails,[{...initial,ageSeconds:3}]);
+  const left=new Promise(resolve=>b.ws.once("close",resolve));b.send({t:"leave"});await left;
+  const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
+});
 
 test("three-player room enforces admission, ready state, host authority and live host handoff",async t=>{
   const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
@@ -141,6 +180,8 @@ test("a finished room returns to the lobby for the same team, and a running room
   const clean=c=>({code:c.code,mid:c.mid,token:c.token});
   const owner=await request(base,"/rooms",{profile:profile("甲")}),second=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
   const a=await connect(base,clean(owner)),b=await connect(base,clean(second));
+  const monitorBefore=(await (await fetch(base+"/health")).json()).roomDetails.find(room=>room.id===owner.room.id);
+  assert.ok(monitorBefore);
   assert.equal(a.messages.find(m=>m.t==="welcome").again,true);
   for(const [peer,mid] of [[a,1],[b,2]]){const ready=peer.next(m=>m.t==="room"&&m.room.members.find(x=>x.mid===mid).ready);peer.send({t:"ready",ready:true});await ready;}
   const started=b.next(m=>m.t==="start");a.send({t:"start"});const firstRun=(await started).room.run;
@@ -149,6 +190,9 @@ test("a finished room returns to the lobby for the same team, and a running room
   const finished=b.next(m=>m.t==="room"&&m.room.phase==="finished");a.send({t:"run",d:{k:"over",win:false}});await finished;
   const lobby=b.next(m=>m.t==="room"&&m.room.phase==="lobby");a.send({t:"lobby"});
   const room=(await lobby).room;
+  const monitorAfter=(await (await fetch(base+"/health")).json()).roomDetails.find(value=>value.id===room.id);
+  assert.equal(room.id,owner.room.id);assert.equal(monitorAfter.createdAt,monitorBefore.createdAt);
+  assert.ok(monitorAfter.ageSeconds>=monitorBefore.ageSeconds,"returning to the lobby does not restart the room age");
   assert.equal(room.run,null);assert.equal(room.leader,1);assert.deepEqual(room.members.map(m=>[m.mid,m.ready]),[[1,false],[2,false]]);
   // The other member returning later is harmless, and the free slot reopens.
   const again=a.next(m=>m.t==="room"&&m.room.phase==="lobby");b.send({t:"lobby"});await again;
@@ -188,4 +232,77 @@ test("a host whose tab goes to the background hands the battle to a foreground t
   a.send({t:"away",away:false});c.send({t:"away",away:true});await barrier(a);await barrier(c);
   host=c.next(m=>m.t==="runHost");b.ws.close();assert.equal((await host).mid,1);
   error=a.next(m=>m.t==="error");a.send({t:"away",away:"yes"});assert.equal((await error).error,"bad_request");
+});
+
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const closed=ws=>new Promise(resolve=>ws.once("close",code=>resolve(code)));
+
+test("protocol pongs keep a background tab connected while silent sockets still drop",async t=>{
+  let clock=1_000_000;const logs=[];
+  const app=createPartyServer({now:()=>clock,log:line=>logs.push(line)}),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲")}),guest=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
+  // a stands for a throttled background tab: it sends nothing, but the browser
+  // still answers protocol pings. b answers nothing at all.
+  const a=await connect(base,{code:owner.code,mid:owner.mid,token:owner.token});
+  const b=await connect(base,{code:guest.code,mid:guest.mid,token:guest.token},{autoPong:false});
+  const bClosed=closed(b.ws);
+  for(let step=0;step<3;step++){clock+=6000;await wait(1300);}
+  await bClosed;
+  assert.equal(a.ws.readyState,WebSocket.OPEN,"pong replies count as activity");
+  assert.ok(logs.some(line=>line.startsWith(`party disconnect room=${owner.code} mid=2 code=1006`)),logs.join("\n"));
+  assert.ok(!logs.some(line=>line.includes("mid=1 ")),"the answering tab was never dropped");
+});
+
+test("a rate-limited socket closes with a retryable code and reconnects to its slot",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲")});
+  const credentials={code:owner.code,mid:owner.mid,token:owner.token};
+  const a=await connect(base,credentials),code=closed(a.ws);
+  for(let index=0;index<300;index++)a.send({t:"ping",at:index});
+  assert.equal(await code,PARTY_CLOSE.rate);
+  const again=await connect(base,credentials);
+  assert.equal(again.messages[0].me,owner.mid);
+});
+
+test("the leader keeps the role through the reconnect window and hands it on after",async t=>{
+  let clock=1_000_000;
+  const app=createPartyServer({now:()=>clock}),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲")}),guest=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
+  const credentials={code:owner.code,mid:owner.mid,token:owner.token};
+  let a=await connect(base,credentials);
+  const b=await connect(base,{code:guest.code,mid:guest.mid,token:guest.token});
+  let offline=b.next(m=>m.t==="room"&&m.room.members.some(x=>x.mid===1&&!x.online));a.ws.close();
+  assert.equal((await offline).room.leader,1,"a dropped leader stays leader while it can still reconnect");
+  a=await connect(base,credentials);
+  assert.equal(a.messages[0].room.leader,1);
+  offline=b.next(m=>m.t==="room"&&m.room.members.some(x=>x.mid===1&&!x.online));a.ws.close();await offline;
+  const removed=b.next(m=>m.t==="room"&&m.room.members.length===1);clock+=31000;
+  assert.equal((await removed).room.leader,2,"after the window the role moves to a member who is still here");
+});
+
+test("a running battle holds a dropped member's slot long enough to reload and come back",async t=>{
+  let clock=1_000_000;
+  const app=createPartyServer({now:()=>clock}),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲")}),guest=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
+  const credentials={code:guest.code,mid:guest.mid,token:guest.token};
+  const a=await connect(base,{code:owner.code,mid:owner.mid,token:owner.token});let b=await connect(base,credentials);
+  for(const [peer,mid] of [[a,1],[b,2]]){const ready=peer.next(m=>m.t==="room"&&m.room.members.find(x=>x.mid===mid).ready);peer.send({t:"ready",ready:true});await ready;}
+  const started=b.next(m=>m.t==="start");a.send({t:"start"});await started;
+  for(const peer of [a,b]){const joined=peer.next(m=>m.t==="runWelcome");peer.send({t:"runReady"});await joined;}
+  const offline=a.next(m=>m.t==="room"&&m.room.members.some(x=>x.mid===2&&!x.online));b.ws.close();await offline;
+  // The fake clock moves in steps the connected leader answers, so only the
+  // dropped member's silence counts.
+  const advance=async ms=>{for(let left=ms;left>0;left-=10_000){clock+=Math.min(10_000,left);const pong=a.next(m=>m.t==="pong");a.send({t:"ping",at:clock});await pong;}await new Promise(resolve=>setTimeout(resolve,1100));};
+  // Well past the 30 s lobby window, still inside the battle window.
+  await advance(90_000);
+  b=await connect(base,credentials);
+  const welcome=b.messages.find(m=>m.t==="welcome");
+  assert.equal(welcome.me,2);assert.equal(welcome.room.phase,"running");assert.equal(welcome.room.members.length,2);
+  const joined=a.next(m=>m.t==="runJoin"&&m.m.mid===2);const back=b.next(m=>m.t==="runWelcome");b.send({t:"runReady"});
+  assert.equal((await back).me,2);await joined;
+  // A member who never comes back is still removed when the battle window ends.
+  const left=a.next(m=>m.t==="room"&&m.room.members.some(x=>x.mid===2&&!x.online));b.ws.close();await left;
+  await advance(170_000);assert.equal(app.rooms.get(owner.code).members.size,2);
+  const gone=a.next(m=>m.t==="room"&&m.room.members.length===1);await advance(11_000);
+  assert.deepEqual((await gone).room.members.map(m=>m.mid),[1]);
 });

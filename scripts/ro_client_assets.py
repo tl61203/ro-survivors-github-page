@@ -177,12 +177,13 @@ def read_world(data):
     return models, fires, dict(longitude=longitude, latitude=latitude, diffuse=diffuse, ambient=ambient)
 
 
-def read_sprite(data):
+def read_sprite(data, truecolor=False):
+    """Return indexed frames; with truecolor, also the RGBA frames (ACT layer kind 1)."""
     r = Reader(data)
     if r.take(2) != b"SP" or r.unpack("BB") != (1, 2):
         raise ValueError("Expected SPR 2.1")
     indexed, rgba = r.unpack("HH")
-    if rgba:
+    if rgba and not truecolor:
         raise ValueError("Unexpected truecolor sprite")
     palette = np.frombuffer(data[-1024:], dtype=np.uint8).reshape(256,4).copy()
     palette[:,3] = 255
@@ -197,9 +198,15 @@ def read_sprite(data):
         if len(pixels) != w*h:
             raise ValueError("SPR RLE length mismatch")
         images.append(Image.fromarray(palette[np.frombuffer(pixels,dtype=np.uint8).reshape(h,w)]))
+    colour = []
+    for _ in range(rgba):
+        w, h = r.unpack("HH")
+        # Stored bottom-up as ABGR.
+        abgr = np.frombuffer(r.take(w*h*4), dtype=np.uint8).reshape(h, w, 4)[::-1]
+        colour.append(Image.fromarray(np.ascontiguousarray(abgr[:, :, ::-1])))
     if r.at != len(data)-1024:
         raise ValueError("SPR data/palette boundary mismatch")
-    return images
+    return (images, colour) if truecolor else images
 
 
 def read_sprite_indexed(data):
@@ -232,7 +239,7 @@ def read_actions(data):
         raise ValueError("Expected ACT")
     minor, major = r.unpack("BB")
     version = (major, minor)
-    if version not in ((2,4), (2,5)):
+    if not (2,0) <= version <= (2,5):
         raise ValueError(f"Unsupported ACT {version}")
     count = r.one("H")
     r.take(10)
@@ -245,17 +252,22 @@ def read_actions(data):
             for _ in range(r.one()):
                 x,y,index,mirror = r.unpack("4i")
                 color = r.unpack("4B")
-                sx,sy,angle,kind = r.unpack("2f2i")
+                # ACT 2.0-2.3 store one uniform scale; 2.4+ store x and y separately.
+                sx, = r.unpack("f")
+                sy = r.one("f") if version >= (2,4) else sx
+                angle,kind = r.unpack("2i")
                 if version >= (2,5):
                     r.take(8)
                 layers.append(dict(x=x,y=y,index=index,mirror=mirror,color=color,sx=sx,sy=sy,angle=angle,kind=kind))
             sound = r.one("i")
-            r.take(r.one()*16)
+            if version >= (2,3):
+                r.take(r.one()*16)
             frames.append((layers,sound))
         actions.append({"frames": frames})
-    sounds = [r.string(40) for _ in range(r.one())]
+    sounds = [r.string(40) for _ in range(r.one())] if version >= (2,1) else []
     for action in actions:
-        action["delay"] = r.one("f")*25
+        # Before ACT 2.2 the client used its default 4 ticks (100 ms) per frame.
+        action["delay"] = r.one("f")*25 if version >= (2,2) else 100
     if r.at != len(data):
         raise ValueError("ACT trailing data")
     return actions, sounds
