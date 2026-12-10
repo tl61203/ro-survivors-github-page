@@ -892,7 +892,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {absoluteEvade:true, fullHpRegen:true, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, background:false, speed:1, refine:false, freeRefine:false, unlimitedGacha:false};
+  const defaults = {absoluteEvade:true, fullHpRegen:true, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, autoSellGear:true, autoSellCards:true, background:false, speed:1, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -941,6 +941,8 @@
     <label>三種扭蛋無限抽 <input type="checkbox" name="unlimitedGacha"></label>
     <label>全圖吸薩滿與圖騰 <input type="checkbox" name="pullShamans"></label>
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
+    <label>遠征結算出售未提升 GS 的裝備 <input type="checkbox" name="autoSellGear"></label>
+    <label>遠征結算出售超過 20 張的卡片 <input type="checkbox" name="autoSellCards"></label>
     <label>無盡塔自動選卡 <input type="checkbox" name="autoTower"></label>
     <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
