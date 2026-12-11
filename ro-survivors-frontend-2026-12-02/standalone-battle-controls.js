@@ -1,5 +1,6 @@
 const SPEEDS = [1, 2, 3];
 const COMPACT_KEY = "ro-survivors:battle-compact-drops";
+const TOOLBAR_HIDDEN_KEY = "ro-survivors:battle-toolbar-hidden";
 const AUTO_OPEN_KEY = "ro-survivors:battle-auto-open";
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const ICONS = {
@@ -80,11 +81,12 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   if (!root || !enabled || game.endless || game.isStory || game.coop && !game.standaloneParty) return null;
   // The auto group starts open on desktop and collapsed on phones (touch or narrow screens),
   // where it would cover the battle; the player's last choice is remembered either way.
-  let compact = false, settingsStorage;
+  let compact = false, toolbarHidden = false, settingsStorage;
   let autoOpen = !globalThis.matchMedia?.("(pointer: coarse), (max-width: 720px)").matches;
   try {
     settingsStorage = storage ?? globalThis.localStorage;
     compact = !game.standaloneParty && settingsStorage?.getItem(COMPACT_KEY) === "1";
+    toolbarHidden = settingsStorage?.getItem(TOOLBAR_HIDDEN_KEY) === "1";
     const saved = settingsStorage?.getItem(AUTO_OPEN_KEY);
     if (saved === "1" || saved === "0") autoOpen = saved === "1";
   } catch { /* Session-only setting. */ }
@@ -115,6 +117,25 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   root.replaceChildren();
   root.setAttribute("role", "group");
   root.setAttribute("aria-label", text("Opciones de combate", "Battle controls", "戰鬥快捷設定", "Opções de combate", "戦闘設定"));
+  const toggleRow = document.createElement("div");
+  const toolbarToggle = document.createElement("button");
+  toolbarToggle.type = "button";
+  toolbarToggle.className = "battle-controls-title";
+  toolbarToggle.innerHTML = `<span class="battle-auto-chevron" aria-hidden="true">${icon('<path d="m6 9 6 6 6-6"/>')}</span>`;
+  toggleRow.append(toolbarToggle);
+  root.append(toggleRow);
+  toolbarToggle.addEventListener("click", event => {
+    event.stopPropagation();
+    toolbarHidden = !toolbarHidden;
+    try { settingsStorage?.setItem(TOOLBAR_HIDDEN_KEY, toolbarHidden ? "1" : "0"); } catch { /* Session-only setting. */ }
+    update();
+  });
+  for (const event of ["pointerdown", "pointerup", "dblclick"]) {
+    toolbarToggle.addEventListener(event, e => e.stopPropagation());
+  }
+  toolbarToggle.addEventListener("keydown", event => {
+    if ([" ", "Enter"].includes(event.key)) event.stopPropagation();
+  });
   const autoGroup = document.createElement("div");
   autoGroup.className = "battle-auto-controls";
   autoGroup.setAttribute("role", "group");
@@ -176,10 +197,20 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   let signature = "";
   function update() {
     root.hidden = game.state === "over";
-    const state = [compact, autoOpen, game.autoPick, game.autoChest, game.autoDeity, getSpeed(), game.player.dead, labels.speed()];
+    const state = [compact, toolbarHidden, autoOpen, game.autoPick, game.autoChest, game.autoDeity, getSpeed(), game.player.dead, labels.speed()];
     const next = JSON.stringify(state);
     if (signature === next) return;
     signature = next;
+    root.classList.toggle("battle-controls-collapsed", toolbarHidden);
+    const toggleLabel = toolbarHidden
+      ? text("Mostrar controles", "Show battle controls", "顯示戰鬥工具列", "Mostrar controles", "戦闘設定を表示")
+      : text("Ocultar controles", "Hide battle controls", "隱藏戰鬥工具列", "Ocultar controles", "戦闘設定を隠す");
+    toolbarToggle.title = toggleLabel;
+    toolbarToggle.setAttribute("aria-label", toggleLabel);
+    toolbarToggle.setAttribute("aria-expanded", String(!toolbarHidden));
+    autoGroup.hidden = toolbarHidden;
+    const speedButton = buttons.get("speed");
+    if (speedButton) speedButton.hidden = toolbarHidden;
     autoTitle.querySelector(".battle-auto-title-label").textContent = text("Auto", "Auto", "自動", "Auto", "自動");
     autoTitle.setAttribute("aria-expanded", String(autoOpen));
     autoTitle.title = autoOpen ? text("Ocultar opciones auto", "Hide auto options", "收合自動設定", "Ocultar opções auto", "自動設定を閉じる")

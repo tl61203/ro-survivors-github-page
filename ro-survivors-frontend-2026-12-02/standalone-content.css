@@ -89,6 +89,11 @@
 }
 #battle-controls::-webkit-scrollbar { display: none; }
 #battle-controls[hidden] { display: none; }
+#battle-controls.battle-controls-collapsed {
+  width: 34px;
+  background: var(--hud-panel);
+}
+#battle-controls.battle-controls-collapsed > [hidden] { display: none; }
 /* The run-stats window is opened on purpose, so it sits above the battle strip and the
    party loot feed (both z-index 6 in #hud) instead of being covered by them. */
 #run-stats { z-index: 7; }
