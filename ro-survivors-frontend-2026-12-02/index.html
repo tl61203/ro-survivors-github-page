@@ -910,27 +910,24 @@
     }
   };
   globalThis.roBattleTrainer = state;
-  const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)';
-  const root = host.attachShadow({mode:'closed'});
+  const root = document.createElement('div');
+  root.id = 'trainer-ui';
   root.innerHTML = `<style>
-  details {background:linear-gradient(180deg,#fdfdff,#f6f8fd 60%,#eef2fa);color:#21345f;
-    border:1px solid var(--ro-border,#6b7ba8);border-radius:10px;overflow:hidden;
-    color-scheme:light;font:15px/1.55 system-ui;box-shadow:0 0 0 2px #ffffff59,0 8px 24px #0006}
-  summary,label,button {cursor:pointer}
-  summary {background:var(--ro-title,linear-gradient(180deg,#97b1e6 0%,#7d9ad6 45%,#5f7fc0 55%,#3a559a 100%));
-    color:#fff;font-weight:800;letter-spacing:.6px;text-shadow:1px 1px #1d2d57;
-    box-shadow:inset 0 1px #ffffff8c;padding:8px 14px;touch-action:none;user-select:none;cursor:grab}
-  summary:active {cursor:grabbing}
-  details[open] summary {border-bottom:1px solid #2f4a8a}
-  section {display:grid;gap:7px;padding:10px 14px;overflow:auto;max-height:calc(100dvh - 76px)}
-  label {display:flex;gap:15px;justify-content:space-between;align-items:center}
-  .fixed-rates {display:flex;flex-wrap:wrap;gap:5px 12px;padding:6px 8px;background:#e4ecfb;border-radius:5px}
-  select,button {font:inherit;color:inherit}
-  button {border:1px solid #8b9dc4;border-radius:5px;background:#e7effc;padding:3px 8px}
-  button:hover {background:#d9e5fb}
+  #trainer-ui {position:fixed;top:12px;right:12px;z-index:2147483647;max-width:calc(100vw - 16px)}
+  #trainer-launcher {font-weight:800}
+  #trainer-settings {display:flex;flex-direction:column;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
+  #trainer-settings.hidden {display:none}
+  #trainer-settings .ro-title {display:flex;align-items:center;gap:8px;touch-action:none;user-select:none;cursor:grab}
+  #trainer-settings .ro-title span {flex:1}
+  #trainer-settings .ro-body {display:grid;gap:7px;padding:10px 14px;overflow:auto}
+  #trainer-settings label {display:flex;gap:15px;justify-content:space-between;align-items:center;cursor:pointer}
+  #trainer-settings .fixed-rates {display:flex;flex-wrap:wrap;gap:5px 12px;padding:6px 8px;background:#e4ecfb;border-radius:5px}
+  #trainer-settings select {font:inherit;color:inherit}
   </style>
-  <details><summary title="拖曳移動，點一下或按 F8 開啟">MOD</summary><section>
+  <button id="trainer-launcher" class="ro-btn small" type="button" aria-controls="trainer-settings" aria-expanded="false" title="F8">MOD</button>
+  <section id="trainer-settings" class="ro-window hidden" aria-labelledby="trainer-title">
+  <header class="ro-title"><span id="trainer-title">MOD</span><button class="ro-btn small" type="button" data-close aria-label="關閉 MOD">×</button></header>
+  <div class="ro-body">
     <div class="fixed-rates"><b>本局金幣 ×20</b><b>掉寶率 100%</b></div>
     <label>絕對迴避（免疫負面效果） <input type="checkbox" name="absoluteEvade"></label>
     <label>每秒回復 100% 最大生命 <input type="checkbox" name="fullHpRegen"></label>
@@ -946,29 +943,44 @@
     <label>無盡塔自動選卡 <input type="checkbox" name="autoTower"></label>
     <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
-    <button type="button" data-reset>恢復修改器設定</button>
+    <button type="button" class="ro-btn small" data-reset>恢復修改器設定</button>
     <output data-settings-status role="status" style="max-width:240px"></output>
     <div class="fixed-rates"><b>塔點數、天賦、素質、事蹟、卡普拉皆無限</b></div>
-  </section></details>`;
-  const panel = root.querySelector('details');
-  const handle = root.querySelector('summary');
+  </div></section>`;
+  const panel = root.querySelector('#trainer-settings');
+  const launcher = root.querySelector('#trainer-launcher');
+  const handle = panel.querySelector('.ro-title');
+  const stage = document.getElementById('stage');
+  stage.tabIndex = -1;
+  function focusGame() {
+    stage.focus({preventScroll:true});
+  }
+  function setOpen(open) {
+    panel.classList.toggle('hidden', !open);
+    launcher.classList.toggle('hidden', open);
+    launcher.setAttribute('aria-expanded', String(open));
+    fit();
+    focusGame();
+  }
+  launcher.onclick = () => setOpen(true);
+  panel.querySelector('[data-close]').onclick = () => setOpen(false);
   const positionKey = settingsKey + '.position';
-  let position, drag, moved = false;
+  let position, drag, moved = false, pointerInput = false;
   try { position = JSON.parse(localStorage.getItem(positionKey)); } catch {}
   function place(x, y) {
-    const rect = host.getBoundingClientRect();
+    const rect = root.getBoundingClientRect();
     const clamp = (value, max) => Math.min(Math.max(8, max), Math.max(8, value));
     position = {x:clamp(x, innerWidth - rect.width - 8), y:clamp(y, innerHeight - rect.height - 8)};
-    host.style.right = 'auto';
-    host.style.left = position.x + 'px';
-    host.style.top = position.y + 'px';
+    root.style.right = 'auto';
+    root.style.left = position.x + 'px';
+    root.style.top = position.y + 'px';
   }
   function fit() {
     if (Number.isFinite(position?.x) && Number.isFinite(position?.y)) place(position.x, position.y);
   }
   handle.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || drag) return;
-    const rect = host.getBoundingClientRect();
+    if (event.button !== 0 || drag || event.target.closest('button')) return;
+    const rect = root.getBoundingClientRect();
     moved = false;
     drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:rect.left, top:rect.top};
     handle.setPointerCapture(event.pointerId);
@@ -985,11 +997,6 @@
     drag = undefined;
     if (moved) try { localStorage.setItem(positionKey, JSON.stringify(position)); } catch {}
   });
-  handle.addEventListener('click', event => {
-    if (event.detail && moved) event.preventDefault();
-    moved = false;
-  });
-  panel.addEventListener('toggle', fit);
   window.addEventListener('resize', fit);
   const controls = root.querySelectorAll('input[type=checkbox],select[name]');
   const settingsStatus = root.querySelector('[data-settings-status]');
@@ -1011,6 +1018,7 @@
     input.onchange = () => {
       state[input.name] = input.type === 'checkbox' ? input.checked : Number(input.value);
       persist();
+      if (pointerInput) focusGame();
       if (input.name === 'freeRefine' || input.name === 'refine') window.dispatchEvent(new Event('ro-trainer-refine'));
       if (input.name === 'unlimitedGacha') window.dispatchEvent(new Event('ro-trainer-gacha'));
     };
@@ -1020,19 +1028,26 @@
     Object.assign(state, defaults);
     renderSettings();
     persist();
+    if (pointerInput) focusGame();
     window.dispatchEvent(new Event('ro-trainer-refine'));
     window.dispatchEvent(new Event('ro-trainer-gacha'));
   };
-  for (const event of ['pointerdown','pointerup','click','wheel','keydown','keyup']) {
+  root.addEventListener('pointerdown', () => { pointerInput = true; });
+  root.addEventListener('keydown', event => {
+    pointerInput = false;
+    event.stopPropagation();
+  });
+  for (const event of ['pointerdown','pointerup','click','wheel']) {
     root.addEventListener(event, e => e.stopPropagation());
   }
-  window.addEventListener('keydown', e => {
-    if (e.code === 'F8' && !e.repeat) {
-      e.preventDefault();
-      panel.open = !panel.open;
-    }
-  });
-  document.body.append(host);
+  window.addEventListener('keydown', event => {
+    const open = !panel.classList.contains('hidden');
+    if (event.code !== 'F8' && !(open && event.key === 'Escape')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) setOpen(!open);
+  }, {capture:true});
+  document.body.append(root);
   fit();
 })();
 </script>
