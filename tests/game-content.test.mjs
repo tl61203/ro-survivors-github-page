@@ -139,7 +139,7 @@ test("the staged site holds exactly the files the content fingerprint covers",()
     for(const path of ["assets","backup-info","nested/backup-info"])mkdirSync(join(game,path),{recursive:true});
     for(const path of ["index.html",".nojekyll","assets/sprite.png","backup-info/old.html","nested/backup-info/kept.txt"])writeFileSync(join(game,path),path);
     symlinkSync("index.html",join(game,"start.html"));
-    const template="const SHELL = 'ro-shell-__SHELL__';\nconst ASSETS = 'ro-assets-__ASSETS__';\nconst PRECACHE = JSON.parse(atob('__PRECACHE__'));\n";
+    const template="const SHELL = 'ro-shell-__SHELL__';\nconst ASSETS = 'ro-assets-__ASSETS__';\nconst PRECACHE = JSON.parse(atob('__PRECACHE__'));\nconst RELEASE = '__RELEASE__';\n";
     writeFileSync(join(game,"sw.js"),template);
     const staged=stagePages(join(directory,"pages"),{root:directory});
     const files=[];

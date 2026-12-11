@@ -1,8 +1,10 @@
 // generado por game/pwa-plugin.ts: no editar a mano
-// SHELL, ASSETS y PRECACHE se rellenan al servir o publicar el juego (scripts/precache.py): no guardes aquí sus valores
+// SHELL, ASSETS, RELEASE y PRECACHE se rellenan al servir o publicar el juego (scripts/precache.py): no guardes aquí sus valores
 const SHELL = 'ro-shell-__SHELL__';
 const ASSETS = 'ro-assets-__ASSETS__';
 const FONTS = 'ro-fonts';
+// versión de release.json: la página solo avisa al jugador cuando cambia
+const RELEASE = '__RELEASE__';
 const PRECACHE = JSON.parse(atob('__PRECACHE__'));
 const SCOPE = new URL(self.registration.scope);
 const INDEX = new URL('index.html', SCOPE).href;
@@ -83,6 +85,7 @@ async function warm(gen, urls) {
 self.addEventListener('message', (e) => {
   const d = e.data;
   if (d === 'skip-waiting') self.skipWaiting();
+  else if (d && d.t === 'release?') e.ports[0]?.postMessage({ t: 'release', release: RELEASE });
   else if (d && (d.t === 'warm' || d.t === 'warm-stop')) {
     warmGen++;
     warmAbort?.abort();

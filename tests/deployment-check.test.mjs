@@ -21,7 +21,7 @@ function fixture(run){
   const check=()=>spawnSync("python3",[fileURLToPath(new URL("../scripts/check-deployment.py",import.meta.url)),"--root",root],{encoding:"utf8"});
   try{run({root,check});}finally{rmSync(root,{recursive:true,force:true});}
 }
-const TEMPLATE="const SHELL = 'ro-shell-__SHELL__';\nconst ASSETS = 'ro-assets-__ASSETS__';\nconst PRECACHE = JSON.parse(atob('__PRECACHE__'));\n";
+const TEMPLATE="const SHELL = 'ro-shell-__SHELL__';\nconst ASSETS = 'ro-assets-__ASSETS__';\nconst PRECACHE = JSON.parse(atob('__PRECACHE__'));\nconst RELEASE = '__RELEASE__';\n";
 const render=root=>{
   const result=spawnSync("python3",[fileURLToPath(new URL("../scripts/precache.py",import.meta.url)),"--root",root],{encoding:"utf8"});
   assert.equal(result.status,0,result.stderr);
@@ -51,6 +51,17 @@ test("a same-size change to a shell file or an asset gets a new cache version",(
   writeFileSync(join(root,"assets/manifest.json"),"[]");
   const asset=render(root);
   assert.equal(asset.shell,code.shell);assert.notEqual(asset.assets,code.assets);
+}));
+
+test("sw.js carries the release.json version, or none without a release",()=>fixture(({root})=>{
+  const release=()=>{
+    const result=spawnSync("python3",[fileURLToPath(new URL("../scripts/precache.py",import.meta.url)),"--root",root],{encoding:"utf8"});
+    assert.equal(result.status,0,result.stderr);
+    return JSON.parse(result.stdout.match(/const RELEASE = ("[^"\n]*");/)[1]);
+  };
+  assert.equal(release(),"");
+  writeFileSync(join(root,"release.json"),JSON.stringify({version:" 1.4.0 ",changes:[]}));
+  assert.equal(release(),"1.4.0");
 }));
 
 test("committed cache versions are rejected so branches stop conflicting on sw.js",()=>fixture(({root,check})=>{

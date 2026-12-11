@@ -19,7 +19,8 @@ import sys
 SHELL_TOKEN = "ro-shell-__SHELL__"
 ASSETS_TOKEN = "ro-assets-__ASSETS__"
 PRECACHE_TOKEN = "atob('__PRECACHE__')"
-TOKENS = (SHELL_TOKEN, ASSETS_TOKEN, PRECACHE_TOKEN)
+RELEASE_TOKEN = "'__RELEASE__'"
+TOKENS = (SHELL_TOKEN, ASSETS_TOKEN, PRECACHE_TOKEN, RELEASE_TOKEN)
 
 # Top-level files that are not part of the game page's offline shell.
 NOT_SHELL = {"sw.js", "status.json"}
@@ -68,6 +69,18 @@ def asset_identity(folder):
     return digest.hexdigest()[:12]
 
 
+def release_version(root):
+    """The release.json version. Players in game are told about an update only when it changes."""
+    path = Path(root) / "release.json"
+    if not path.is_file():
+        return ""
+    try:
+        version = json.loads(path.read_text()).get("version")
+    except (ValueError, AttributeError) as error:
+        raise TemplateError(f"release.json is not a valid release: {error}") from error
+    return version.strip() if isinstance(version, str) else ""
+
+
 def check_template(source):
     for token in TOKENS:
         if source.count(token) != 1:
@@ -77,7 +90,7 @@ def check_template(source):
 
 
 def render(root):
-    """Return root/sw.js with its shell manifest, shell identity and asset revision filled in."""
+    """Return root/sw.js with its shell manifest, shell identity, asset revision and release version filled in."""
     root = Path(root)
     source = (root / "sw.js").read_text()
     check_template(source)
@@ -86,7 +99,8 @@ def render(root):
     return (source
             .replace(SHELL_TOKEN, "ro-shell-" + shell)
             .replace(ASSETS_TOKEN, "ro-assets-" + asset_identity(root / "assets"))
-            .replace(PRECACHE_TOKEN, "atob('" + payload + "')"))
+            .replace(PRECACHE_TOKEN, "atob('" + payload + "')")
+            .replace(RELEASE_TOKEN, json.dumps(release_version(root))))
 
 
 def inputs_signature(root):
