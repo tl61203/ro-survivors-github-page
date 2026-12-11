@@ -1665,8 +1665,8 @@ function trainerSellExpeditionLoot(character,drops){
       const sameSlot=equipped.filter(({slot})=>def.slot==="acc"?slot==="acc1"||slot==="acc2":slot===def.slot);
       // With two accessory slots, sell only if neither slot would improve.
       if(sameSlot.length<(def.slot==="acc"?2:1))return true;
-      const score=Xo(item,character.job);
-      if(!sameSlot.every(entry=>score<=Xo(entry.inst,character.job)))return true;
+      const tier=En(item), score=Xo(item,character.job);
+      if(!sameSlot.every(({inst})=>tier<=En(inst)&&score<=Xo(inst,character.job)))return true;
       sold.gear++;
       sold.kafra+=Kd(item);
       return false;
