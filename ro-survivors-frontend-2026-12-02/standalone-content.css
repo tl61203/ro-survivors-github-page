@@ -61,6 +61,23 @@
   min-height: 36px;
   margin: 0;
 }
+
+#cp-inv-head .inv-chip,
+#cp-inv-equip {
+  min-height: 24px;
+}
+
+#cp-inv-head .inv-chip small {
+  font-size: inherit;
+  opacity: 1;
+}
+
+#cp-inv-head .inv-chip.active,
+#cp-inv-equip {
+  color: #fff;
+  background: linear-gradient(var(--ro-blue-2), var(--ro-blue-3));
+}
+
 /* A narrow tool strip beside the minimap, using the native HUD chrome. */
 #battle-controls {
   --battle-target: 36px;
@@ -216,3 +233,50 @@
 .special-dungeons-window .diff-bank { justify-content: flex-start; margin-top: 0; }
 .special-dungeons-window .diff-note { display: block; margin-top: 6px; }
 body.pad-nav #sd-close { display: none; }
+
+.talent.advanced {
+  border-color: #9364bd;
+  background: #f5effb;
+}
+.talent.advanced.can, .talent.advanced.some {
+  border-color: #9364bd;
+  box-shadow: 0 0 6px #9364bd55;
+}
+.talent.advanced.maxed {
+  border-color: #74439e;
+  background: #e4d4f3;
+  box-shadow: 0 0 8px #9364bd66;
+}
+.talent.advanced .rank { color: #74439e; border-color: #9364bd; }
+.talent.advanced.maxed .rank { color: white; background: #74439e; border-color: #633787; }
+.talent.advanced::before {
+  content: "進";
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  padding: 0 3px;
+  border: 1px solid #9364bd;
+  border-radius: 4px;
+  background: #f5effb;
+  color: #633787;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.talent.advanced.locked { filter: none; opacity: .55; }
+.talent.advanced.locked img { filter: grayscale(1); }
+.advanced-talent-kind { margin: 5px 0; color: #74439e; }
+.advanced-skill-info p { margin: 5px 0 0; line-height: 1.5; }
+.advanced-talent-bonuses {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ro-line);
+}
+.advanced-talent-bonuses p { margin: 2px 0 0; line-height: 1.5; }
+.advanced-talent-current { color: var(--ro-blue-3); }
+.advanced-talent-next { color: var(--ro-muted); }
+
+.tree-head .spec-tag {
+  font-size: var(--fs-sm);
+  text-shadow: none;
+}

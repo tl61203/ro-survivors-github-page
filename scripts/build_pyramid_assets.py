@@ -59,7 +59,7 @@ def connected_mask(mask):
     return result,component,int(mask.sum())-len(component)
 
 
-def build_map(client, target, name="moc_pryd06"):
+def build_map(client, target, name="moc_pryd06", map_id="pyramid"):
     target.mkdir(parents=True)
     r = Reader(client.read(f"data/{name}.gnd"))
     if r.take(4) != b"GRGN" or r.unpack("BB") != (1,7):
@@ -157,7 +157,7 @@ def build_map(client, target, name="moc_pryd06"):
     np.asarray(model_data,dtype="<f4").tofile(target/"models.bin")
     dump(target/"models.json",{"textures":[f"models/t{i}.png" for i in range(len(texture_ids))],
          "models":models,"instances":[{"m":model_files.index(item["file"]),**{k:v for k,v in item.items() if k!="file"}} for item in instances],"light":lighting})
-    dump(target/"map.json",{"name":"pyramid","source":name,"models":"models.json","ambient":None,
+    dump(target/"map.json",{"name":map_id,"source":name,"models":"models.json","ambient":None,
          "collision":{"file":"walk.bin","w":gw,"h":gh},"altitude":{"file":"altitude.bin","w":gw,"h":gh},
          "width":width,"height":height,"zoom":zoom,"lightmapCell":6,"atlas":"atlas.png","cells":"cells.bin",
          "heights":"heights.bin","walls":"walls.bin","shadow":"shadow.png","light":"light.png","minimap":"minimap.png",
@@ -168,12 +168,17 @@ def build_map(client, target, name="moc_pryd06"):
             "discardedDisconnectedCells":discarded,"models":len(models),"instances":len(instances)}
 
 
-def build_sprite(client,name,target,manifest,source=None,effect=False,sound_files=None):
+def build_sprite(client,name,target,manifest,source=None,effect=False,sound_files=None,
+                 folder="pyramid",truecolor=False,states=None):
     source = source or f"data/sprite/몬스터/{name}"
-    images = read_sprite(client.read(source+'.spr'))
+    if truecolor:
+        images,colour = read_sprite(client.read(source+'.spr'),truecolor=True)
+    else:
+        images,colour = read_sprite(client.read(source+'.spr')),[]
     actions,sounds = read_actions(client.read(source+'.act'))
     directions = 1 if effect else 8
-    states = ("a0",) if effect else ("idle","walk","attack","hurt","die")
+    if states is None:
+        states = ("a0",) if effect else ("idle","walk","attack","hurt","die")
     rendered,lookup,exported = [],{},{}
     for group,state in enumerate(states):
         dirs,events = [],{}
@@ -185,9 +190,9 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
                 for layer in layers:
                     if layer["index"] < 0:
                         continue
-                    if layer["kind"]:
+                    if layer["kind"] and not truecolor:
                         raise ValueError("Unexpected truecolor ACT layer")
-                    image = images[layer["index"]].copy()
+                    image = (colour if layer["kind"] else images)[layer["index"]].copy()
                     if layer["mirror"]:
                         image = ImageOps.mirror(image)
                     if layer["sx"] < 0:
@@ -218,12 +223,12 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
                 if 0 <= sound < len(sounds) and sounds[sound].lower().endswith('.wav'):
                     wav_source = 'data/wav/'+sounds[sound]
                     if wav_source.replace('\\','/').casefold() in client.files:
-                        sound_id = 'pyramid_' + Path(sounds[sound].replace('\\','/')).stem
+                        sound_id = folder + '_' + Path(sounds[sound].replace('\\','/')).stem
                         data = client.read(wav_source)
                         digest = hashlib.sha256(data).digest()
                         sound_path = sound_files.get(digest) if sound_files is not None else None
                         if sound_path is None:
-                            sound_path = f"sounds/pyramid/{sound_id}.wav"
+                            sound_path = f"sounds/{folder}/{sound_id}.wav"
                             path = target.parent.parent/sound_path
                             path.parent.mkdir(parents=True,exist_ok=True)
                             path.write_bytes(data)
@@ -236,9 +241,9 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
     sheet,frames,packed = pack_sprite_atlas(rendered)
     save_png(sheet,target/(name+'.png'),source_metadata(source+'.spr / .act'))
     dump(target/(name+'.json'),{"image":name+'.png',"frames":frames,"actions":exported})
-    manifest['sprites'][name] = 'sprites/pyramid/'+name+'.json'
+    manifest['sprites'][name] = f'sprites/{folder}/'+name+'.json'
     return {"id":name,"source":source,"sourceFrames":len(images),"compositedFrames":len(frames),
-            "packedFrames":packed,"mirroredFrames":sum(len(frame)>7 for frame in frames),
+            "truecolorFrames":len(colour),"packedFrames":packed,"mirroredFrames":sum(len(frame)>7 for frame in frames),
             "atlasSize":list(sheet.size),"directions":directions,"sourceActions":len(actions)}
 
 

@@ -37,6 +37,7 @@ export function validatePartyProfile(value) {
     result.look.promotion = look.promotion;
   }
   if (look.peco === true) result.look.peco = true;
+  if (look.advancedOutfit === true) result.look.advancedOutfit = true;
   if (look.pet !== undefined) {
     if (typeof look.pet !== "string" || !/^[a-z0-9_]{1,64}$/.test(look.pet)) return null;
     result.look.pet = look.pet;
@@ -85,9 +86,8 @@ export function validatePartyTrip(value) {
     diff.pick = value.diff.pick;
   }
   // The leader picks the battle speed for the whole party (same steps as solo).
-  // Tier-3 challenge stages always run at real time, like the solo dialog.
   if (value.diff.pace !== undefined && !PARTY_PACES.includes(value.diff.pace)) return null;
-  diff.pace = challengeStages.has(value.stage) ? 1 : value.diff.pace ?? 1;
+  diff.pace = value.diff.pace ?? 1;
   return {stage:value.stage,diff};
 }
 
@@ -104,6 +104,8 @@ function boundedJSON(value, depth = 0, budget = {left:40000}) {
 
 export function validateBattleData(value) {
   if (!record(value) || !kinds.has(value.k) || !boundedJSON(value)) return false;
+  if (["mobs","win","over"].includes(value.k) && value.balls !== undefined
+    && (!Array.isArray(value.balls) || value.balls.length > 32 || value.balls.some(ball => ![0,1,2].includes(ball)))) return false;
   const lists = keys => keys.every(key => Array.isArray(value[key]));
   const rows = (key,min,max=16) => Array.isArray(value[key]) && value[key].every(row => Array.isArray(row) && row.length>=min && row.length<=max);
   const numbers = key => Array.isArray(value[key]) && value[key].every(finite);

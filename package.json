@@ -30,7 +30,9 @@
     "test:party:snake": "node tests/standalone-party-snake-browser.mjs",
     "test:party:castle": "node tests/standalone-party-castle-story-browser.mjs",
     "test:party:labyrinth": "node tests/standalone-party-labyrinth-browser.mjs",
-    "test:town-services": "node --test tests/standalone-town-services.test.mjs && node tests/standalone-town-services-browser.mjs"
+    "test:town-services": "node --test tests/standalone-town-services.test.mjs && node tests/standalone-town-services-browser.mjs",
+    "test:advanced:effects": "node tests/advanced-skill-effects-browser.mjs",
+    "test:advanced:unlocks": "node tests/advanced-skill-card-unlocks-browser.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
