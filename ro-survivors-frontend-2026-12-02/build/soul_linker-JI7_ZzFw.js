@@ -4863,12 +4863,12 @@ ${n.fragmentShader.slice(0,i)}  ${a}
       const uniform=material.uniforms?.trainerAttackAlpha??material.uniforms?.alpha??material.uniforms?.opacity;
       if(uniform&&Number.isFinite(uniform.value)){
         const value=uniform.value;
-        uniform.value=value*.2;
+        uniform.value=value*.5;
         material.uniformsNeedUpdate=true;
         restore=()=>{uniform.value=value;material.uniformsNeedUpdate=true};
       }else if(!material.isShaderMaterial&&material.transparent){
         const value=material.opacity;
-        material.opacity=value*.2;
+        material.opacity=value*.5;
         restore=()=>{material.opacity=value};
       }
     };
@@ -5267,7 +5267,7 @@ finalCooldown(e){if(trainerFixedAttackCooldown(this,e))return On(this)?1:.5;var 
 const trainerAttackTypes=new Set(["single","multi","aoe","projectile","zone","orbit"]);
 const trainerNonAttackSkills=new Set(["heal","aqua_benedicta","counter_kick"]);
 function addAttackEffectToEntityLayer(run,view){
-  if(run.trainerAttackFx)view.trainerAttackOpacity=.2;
+  if(run.trainerAttackFx)view.trainerAttackOpacity=.5;
   run.entityLayer.addChild(view);
 }
 function trainerFixedAttackCooldown(skill,run){
