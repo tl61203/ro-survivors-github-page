@@ -170,7 +170,7 @@ test("area silence warns at a fixed point, interrupts skills and keeps basic att
   const weaponStart = main.indexOf("applyDarkLordSilence(duration) {");
   const weaponEnd = main.indexOf("addBuff(e,t,s,n,o){", weaponStart);
   const methods = vm.runInContext("({" + main.slice(weaponStart, weaponEnd)
-    .replace(/\n(canUseRunWeapon|updateRunWeapons|renderSilenceMark)\(/g, ",\n$1(") + "})", scope);
+    .replace(/\n(canUseRunWeapon|renderSkillEffects|updateRunWeapons|renderSilenceMark)\(/g, ",\n$1(") + "})", scope);
   const game = {
     ...methods, player: { dead: false }, basicAttack: "sword",
     addBuff: (id, value, duration, skill) => buffs.set(id, { value, duration, skill }),
