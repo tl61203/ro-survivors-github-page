@@ -1698,19 +1698,18 @@ canUseRunWeapon(weapon) {
 }
 updateRunWeapons(dt) {
   if (globalThis.roBattleTrainer && trainerSolo(this) && !this.replayMoves) {
-    let basic, skillActed = false;
-    for (const weapon of this.weapons) {
-      if (weapon.id === this.basicAttack) {
-        basic = weapon;
+    const basic = this.weapons.find(weapon => weapon.id === this.basicAttack);
+    let skillActed = false;
+    for (const offensive of [true,false]) for (const weapon of this.weapons) {
+      if (weapon === basic || weapon.isTrainerAttack() !== offensive) continue;
+      if (!this.canUseRunWeapon(weapon) ||
+          (!offensive && !weapon.casting && weapon.hasTrainerSupportEffect(this))) {
+        weapon.timer = Math.max(0,weapon.timer - dt);
         continue;
       }
-      if (this.canUseRunWeapon(weapon)) {
-        const casts = weapon.casts;
-        weapon.update(dt,this);
-        if (weapon.casting || weapon.casts !== casts) skillActed = true;
-      } else {
-        weapon.timer = Math.max(0,weapon.timer - dt);
-      }
+      const casts = weapon.casts;
+      weapon.update(dt,this);
+      if (weapon.casting || weapon.casts !== casts) skillActed = true;
     }
     if (basic) {
       if (skillActed) basic.timer = Math.max(0,basic.timer - dt);
@@ -1917,7 +1916,7 @@ dropPickup(e,t,s,n,o=0,i=-1,r="",l=!1){if(!l&&this.walk&&!this.walk.reachable(t,
     const target = attacker ?? this.player;
     meteor.fire(this, { kind: "ground", x: target.x, y: target.y, r: 0 });
   }
-  hurtPlayer(e,t,s=!1){var h,m,f;if(this.player.dead||this.god||pyramidLootProtected(this)||this.state==="cutscene"||this.buffValue("immune")>0||this.pickShieldUntil>this.time)return;t&&t.weakUntil>this.time&&(e*=1-t.weak),this.endless&&(e*=this.endless.hurtMult);const n=this.player,o=this.buffValue("flee"),i=o>0?1-(1-this.stats.flee)*(1-o):this.stats.flee;if(trainerAbsoluteEvade(this)||!s&&ge()<i){this.addFx(hd(ze("fx_miss",n.x,n.y-95,{add:!1,ms:600}),95));const g=this.stats.ext.dodgeDmg;g&&this.addBuff("dodgeDmg",g,CP,"g_trickery");return}(h=this.yggdrasil)!=null&&h.circle.contains(n.x,n.y)&&(e*=1-TP);const r=()=>{const g=this.buffValue("brace"),y=Math.min(Math.max(.75,g),this.stats.damageReduction+this.buffValue("reduction")+this.buffValue("soulWard")+this.buffValue("advancedWard")+g+this.monsterCardResistance(t));return s?Math.round(e):Math.max(1,Math.round((e-this.stats.armor-this.buffValue("armor"))*(1-y)*(1-Jr(this.stats.def))))};let l=r();for(const g of ns.hurt)l=g(this,l,t);if(l<=0)return;this.hp-l<this.stats.maxHp*o7&&this.weapons.some(g=>this.canUseRunWeapon(g)&&g.onLowHp(this))&&(l=r()),t&&!t.dead&&this.buffValue("brace")>0&&this.runItems.deityLevel("enlarge_weight")&&(this.applyStatus(t,{knock:320,fromX:n.x,fromY:n.y}),this.addFx(hd(gc(t.x,t.y),40)),Kn(this,t,34,16765802,260));const c=this.bastion;if(c&&c.hp>0){const g=Math.min(l,c.hp);if(c.hp-=g,c.absorbed+=g,l-=g,c.dome.hit(),this.addNumber(g,n.x-12,n.y,100,JS,1.2),l<=0)return}this.hp -= l;
+  hurtPlayer(e,t,s=!1){var h,m,f;if(this.player.dead||this.god||pyramidLootProtected(this)||this.state==="cutscene"||this.buffValue("immune")>0||this.pickShieldUntil>this.time)return;t&&t.weakUntil>this.time&&(e*=1-t.weak),this.endless&&(e*=this.endless.hurtMult);const n=this.player,o=this.buffValue("flee"),i=o>0?1-(1-this.stats.flee)*(1-o):this.stats.flee;if(trainerAbsoluteEvade(this)||!s&&ge()<i){this.addFx(hd(ze("fx_miss",n.x,n.y-95,{add:!1,ms:600}),95));const g=this.stats.ext.dodgeDmg;g&&this.addBuff("dodgeDmg",g,CP,"g_trickery");return}(h=this.yggdrasil)!=null&&h.circle.contains(n.x,n.y)&&(e*=1-TP);const r=()=>{const g=this.buffValue("brace"),y=Math.min(Math.max(.75,g),this.stats.damageReduction+this.buffValue("reduction")+this.buffValue("soulWard")+this.buffValue("advancedWard")+g+this.monsterCardResistance(t));return s?Math.round(e):Math.max(1,Math.round((e-this.stats.armor-this.buffValue("armor"))*(1-y)*(1-Jr(this.stats.def))))};let l=r();for(const g of ns.hurt)l=g(this,l,t);if(l<=0)return;this.hp-l<this.stats.maxHp*o7&&this.weapons.some(g=>this.canUseRunWeapon(g)&&!(globalThis.roBattleTrainer&&trainerSolo(this)&&!this.replayMoves&&!g.isTrainerAttack()&&g.hasTrainerSupportEffect(this))&&g.onLowHp(this))&&(l=r()),t&&!t.dead&&this.buffValue("brace")>0&&this.runItems.deityLevel("enlarge_weight")&&(this.applyStatus(t,{knock:320,fromX:n.x,fromY:n.y}),this.addFx(hd(gc(t.x,t.y),40)),Kn(this,t,34,16765802,260));const c=this.bastion;if(c&&c.hp>0){const g=Math.min(l,c.hp);if(c.hp-=g,c.absorbed+=g,l-=g,c.dome.hit(),this.addNumber(g,n.x-12,n.y,100,JS,1.2),l<=0)return}this.hp -= l;
     this.castDarkLordMeteor(t);
     if (!s) {
       this.applyKillerMantisBleed(t);
