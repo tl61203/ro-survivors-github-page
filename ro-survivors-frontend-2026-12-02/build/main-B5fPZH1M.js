@@ -1706,7 +1706,7 @@ canUseRunWeapon(weapon) {
   return weapon.id === this.basicAttack || this.buffValue("silence") <= 0;
 }
 renderSkillEffects(skill,callback){
-  const fade=(skill?.id==="meteor_storm"||skill?.id==="storm_gust")&&!!globalThis.roBattleTrainer&&trainerSolo(this)&&!this.replayMoves;
+  const fade=(skill?.id==="meteor_storm"||skill?.id==="storm_gust"||skill?.id==="signum_crucis")&&!!globalThis.roBattleTrainer&&trainerSolo(this)&&!this.replayMoves;
   return fade!==!!this.trainerAttackFx?withTrainerAttackFx(this,callback,fade):callback();
 }
 updateRunWeapons(dt) {
