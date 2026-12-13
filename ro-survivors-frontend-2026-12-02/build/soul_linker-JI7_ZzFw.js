@@ -4863,12 +4863,12 @@ ${n.fragmentShader.slice(0,i)}  ${a}
       const uniform=material.uniforms?.trainerAttackAlpha??material.uniforms?.alpha??material.uniforms?.opacity;
       if(uniform&&Number.isFinite(uniform.value)){
         const value=uniform.value;
-        uniform.value=value*.5;
+        uniform.value=value*.1;
         material.uniformsNeedUpdate=true;
         restore=()=>{uniform.value=value;material.uniformsNeedUpdate=true};
       }else if(!material.isShaderMaterial&&material.transparent){
         const value=material.opacity;
-        material.opacity=value*.5;
+        material.opacity=value*.1;
         restore=()=>{material.opacity=value};
       }
     };
@@ -5255,9 +5255,6 @@ constructor(e){_(this,"id");_(this,"effects",[]);_(this,"effUp",{});_(this,"effP
   return !On(this)&&trainerAttackTypes.has(this.type)&&!trainerNonAttackSkills.has(this.id)&&
     this.tags.some(tag=>tag==="physical"||tag==="magic"||tag==="hybrid");
 }
-hasTrainerAttackVisuals(){
-  return this.isTrainerAttack()||this.id==="aqua_benedicta"||this.id==="counter_kick";
-}
 hasTrainerSupportEffect(run){
   if(this.id==="hiding"&&run.hiddenUntil>run.time)return true;
   if(this.id==="mirror_image"&&run.player.mirrorDecoy)return true;
@@ -5270,7 +5267,7 @@ finalCooldown(e){if(trainerFixedAttackCooldown(this,e))return On(this)?1:.5;var 
 const trainerAttackTypes=new Set(["single","multi","aoe","projectile","zone","orbit"]);
 const trainerNonAttackSkills=new Set(["heal","aqua_benedicta","counter_kick"]);
 function addAttackEffectToEntityLayer(run,view){
-  if(run.trainerAttackFx)view.trainerAttackOpacity=.5;
+  if(run.trainerAttackFx)view.trainerAttackOpacity=.1;
   run.entityLayer.addChild(view);
 }
 function trainerFixedAttackCooldown(skill,run){
