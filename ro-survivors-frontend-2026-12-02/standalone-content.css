@@ -280,3 +280,29 @@ body.pad-nav #sd-close { display: none; }
   font-size: var(--fs-sm);
   text-shadow: none;
 }
+
+/* The socket overlay is zoomed with the rest of the character UI. */
+#cp-sock {
+  box-sizing: border-box;
+  padding: 8px;
+}
+#cp-sock .sock-window {
+  box-sizing: border-box;
+  width: min(520px, 100%, calc((100vw - 16px) / var(--ui, 1)));
+  min-height: 0;
+  max-height: min(100%, calc((100dvh - 16px) / var(--ui, 1)));
+}
+#cp-sock .ro-title,
+#cp-sock .btn-row.pad {
+  flex-shrink: 0;
+}
+#cp-sock-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#cp-sock-body .sock-cards {
+  max-height: none;
+  overflow: visible;
+}
