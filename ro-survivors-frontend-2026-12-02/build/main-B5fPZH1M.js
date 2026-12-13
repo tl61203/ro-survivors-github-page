@@ -1678,6 +1678,27 @@ canUseRunWeapon(weapon) {
   return weapon.id === this.basicAttack || this.buffValue("silence") <= 0;
 }
 updateRunWeapons(dt) {
+  if (globalThis.roBattleTrainer && trainerSolo(this) && !this.replayMoves) {
+    let basic, skillActed = false;
+    for (const weapon of this.weapons) {
+      if (weapon.id === this.basicAttack) {
+        basic = weapon;
+        continue;
+      }
+      if (this.canUseRunWeapon(weapon)) {
+        const casts = weapon.casts;
+        weapon.update(dt,this);
+        if (weapon.casting || weapon.casts !== casts) skillActed = true;
+      } else {
+        weapon.timer = Math.max(0,weapon.timer - dt);
+      }
+    }
+    if (basic) {
+      if (skillActed) basic.timer = Math.max(0,basic.timer - dt);
+      else basic.update(dt,this);
+    }
+    return;
+  }
   for (const weapon of this.weapons) {
     if (this.canUseRunWeapon(weapon)) weapon.update(dt,this);
     else weapon.timer = Math.max(0,weapon.timer - dt);
