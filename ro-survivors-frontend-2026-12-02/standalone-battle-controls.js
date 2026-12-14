@@ -72,7 +72,8 @@ export function canSimplifyBattleDrop(drop) {
 }
 
 export function battleControlKeys(game) {
-  return game.standaloneParty ? ["autoPick", "autoChest", "autoDeity"] : ["speed", "compact", "autoPick", "autoChest", "autoDeity"];
+  // Party runs and world boss runs keep a fixed speed: no speed button.
+  return game.standaloneParty || game.script?.worldRun ? ["autoPick", "autoChest", "autoDeity"] : ["speed", "compact", "autoPick", "autoChest", "autoDeity"];
 }
 
 export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,

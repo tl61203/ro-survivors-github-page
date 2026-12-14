@@ -5,6 +5,9 @@ import { nextBattleSpeed, resolveBattleAutoChoice, canSimplifyBattleDrop, battle
 test("party speed and skip controls stay absent before coop initialization while auto choices remain available",()=>{
   assert.deepEqual(battleControlKeys({standaloneParty:{}}),["autoPick","autoChest","autoDeity"]);
   assert.deepEqual(battleControlKeys({}),["speed","compact","autoPick","autoChest","autoDeity"]);
+  // A world boss run keeps its fixed speed: no speed button (practice keeps it).
+  assert.deepEqual(battleControlKeys({script:{worldRun:true}}),["autoPick","autoChest","autoDeity"]);
+  assert.deepEqual(battleControlKeys({script:{}}),["speed","compact","autoPick","autoChest","autoDeity"]);
 });
 
 test("auto chest keeps replacement-only choices manual, even with a deity missing", () => {

@@ -271,7 +271,21 @@
     "khalitzburg": "sprites/glast_heim/khalitzburg.json",
     "abysmal_knight": "sprites/glast_heim/abysmal_knight.json",
     "dark_lord": "sprites/glast_heim/dark_lord.json",
-    "npc_princess_traveler": "sprites/story/npc_princess_traveler.json"
+    "npc_princess_traveler": "sprites/story/npc_princess_traveler.json",
+    "nightmare": "sprites/geffen_dungeon/nightmare.json",
+    "deviruchi": "sprites/geffen_dungeon/deviruchi.json",
+    "marionette": "sprites/geffen_dungeon/marionette.json",
+    "doppelganger": "sprites/geffen_dungeon/doppelganger.json",
+    "fx_biolab_aura": "sprites/biolab/fx_biolab_aura.json",
+    "maya": "sprites/ant_hell/maya.json",
+    "maya_enraged": "sprites/ant_hell/maya_enraged.json",
+    "andre": "sprites/ant_hell/andre.json",
+    "deniro": "sprites/ant_hell/deniro.json",
+    "piere": "sprites/ant_hell/piere.json",
+    "soldier_andre": "sprites/ant_hell/soldier_andre.json",
+    "vitata": "sprites/ant_hell/vitata.json",
+    "giearth": "sprites/ant_hell/giearth.json",
+    "ant_egg": "sprites/ant_hell/ant_egg.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2236,7 +2250,53 @@
     "glast_heim_dark_lord_stand": "sounds/glast_heim/glast_heim_dark_lord_stand.wav",
     "glast_heim_dark_lord_attack": "sounds/glast_heim/glast_heim_dark_lord_attack.wav",
     "glast_heim_dark_lord_damage": "sounds/glast_heim/glast_heim_dark_lord_damage.wav",
-    "glast_heim_dark_lord_die": "sounds/glast_heim/glast_heim_dark_lord_die.wav"
+    "glast_heim_dark_lord_die": "sounds/glast_heim/glast_heim_dark_lord_die.wav",
+    "geffen_dungeon_nightmare_stand1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_stand1.wav",
+    "geffen_dungeon_nightmare_stand2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_stand2.wav",
+    "geffen_dungeon_nightmare_step2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_step2.wav",
+    "geffen_dungeon_nightmare_step3": "sounds/geffen_dungeon/geffen_dungeon_nightmare_step3.wav",
+    "geffen_dungeon_nightmare_step1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_step1.wav",
+    "geffen_dungeon_nightmare_attack1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_attack1.wav",
+    "geffen_dungeon_nightmare_attack2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_attack2.wav",
+    "geffen_dungeon_nightmare_damage1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_damage1.wav",
+    "geffen_dungeon_nightmare_damage2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_damage2.wav",
+    "geffen_dungeon_nightmare_die": "sounds/geffen_dungeon/geffen_dungeon_nightmare_die.wav",
+    "geffen_dungeon_deviruchi_stand": "sounds/geffen_dungeon/geffen_dungeon_deviruchi_stand.wav",
+    "geffen_dungeon_deviruchi_move": "sounds/geffen_dungeon/geffen_dungeon_deviruchi_move.wav",
+    "geffen_dungeon_deviruchi_attack": "sounds/geffen_dungeon/geffen_dungeon_deviruchi_attack.wav",
+    "geffen_dungeon_marionette_stand": "sounds/geffen_dungeon/geffen_dungeon_marionette_stand.wav",
+    "geffen_dungeon_marionette_attack": "sounds/geffen_dungeon/geffen_dungeon_marionette_attack.wav",
+    "geffen_dungeon_marionette_die": "sounds/geffen_dungeon/geffen_dungeon_marionette_die.wav",
+    "geffen_dungeon__swordman_attack": "sounds/geffen_dungeon/geffen_dungeon__swordman_attack.wav",
+    "geffen_dungeon_monster_clothes": "sounds/monster_clothes.wav",
+    "geffen_dungeon_doppleganger_damage": "sounds/geffen_dungeon/geffen_dungeon_doppleganger_damage.wav",
+    "geffen_dungeon_doppleganger_die": "sounds/doppleganger_die.wav",
+    "monk_fury": "sounds/monk_fury.wav",
+    "ant_hell_maya_move": "sounds/ant_hell/ant_hell_maya_move.wav",
+    "ant_hell_maya_attack1": "sounds/ant_hell/ant_hell_maya_attack1.wav",
+    "ant_hell_maya_attack2": "sounds/ant_hell/ant_hell_maya_attack2.wav",
+    "ant_hell_monster_flesh": "sounds/monster_flesh.wav",
+    "ant_hell_maya_die1": "sounds/ant_hell/ant_hell_maya_die1.wav",
+    "ant_hell_maya_die2": "sounds/ant_hell/ant_hell_maya_die2.wav",
+    "ant_hell_horn_scaraba_stand": "sounds/ant_hell/ant_hell_horn_scaraba_stand.wav",
+    "ant_hell_andre_stand": "sounds/ant_hell/ant_hell_andre_stand.wav",
+    "ant_hell_andre_move": "sounds/ant_hell/ant_hell_andre_move.wav",
+    "ant_hell_andre_attack": "sounds/ant_hell/ant_hell_andre_attack.wav",
+    "ant_hell_monster_shell": "sounds/monster_shell.wav",
+    "ant_hell_monster_insect": "sounds/monster_insect.wav",
+    "ant_hell_andre_die": "sounds/ant_hell/ant_hell_andre_die.wav",
+    "ant_hell_soldier_andre_stand": "sounds/ant_hell/ant_hell_soldier_andre_stand.wav",
+    "ant_hell_soldier_andre_move": "sounds/ant_hell/ant_hell_soldier_andre_move.wav",
+    "ant_hell_soldier_andre_attack": "sounds/ant_hell/ant_hell_soldier_andre_attack.wav",
+    "ant_hell_soldier_andre_damage": "sounds/ant_hell/ant_hell_soldier_andre_damage.wav",
+    "ant_hell_soldier_andre_die": "sounds/ant_hell/ant_hell_soldier_andre_die.wav",
+    "ant_hell_vitata_attack": "sounds/ant_hell/ant_hell_vitata_attack.wav",
+    "ant_hell_vitata_die": "sounds/ant_hell/ant_hell_vitata_die.wav",
+    "ant_hell_giearth_move": "sounds/ant_hell/ant_hell_giearth_move.wav",
+    "ant_hell_giearth_attack": "sounds/ant_hell/ant_hell_giearth_attack.wav",
+    "ant_hell_monster_clothes": "sounds/monster_clothes.wav",
+    "ant_hell_giearth_die": "sounds/ant_hell/ant_hell_giearth_die.wav",
+    "ant_hell_ant_egg_die": "sounds/ant_hell/ant_hell_ant_egg_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2254,7 +2314,9 @@
     "geffen": "bgm/geffen.mp3",
     "orc_village": "bgm/orc_village.mp3",
     "labyrinth": "bgm/labyrinth.mp3",
-    "glast_heim": "bgm/glast_heim.mp3"
+    "glast_heim": "bgm/glast_heim.mp3",
+    "geffen_dungeon": "bgm/geffen_dungeon.mp3",
+    "ant_hell": "bgm/ant_hell.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2279,7 +2341,9 @@
     "pyramid": "maps/pyramid/map.json",
     "gef_fild10": "maps/gef_fild10/map.json",
     "prt_maze02": "maps/prt_maze02/map.json",
-    "gl_chyard": "maps/gl_chyard/map.json"
+    "gl_chyard": "maps/gl_chyard/map.json",
+    "gef_dun01": "maps/gef_dun01/map.json",
+    "anthell02": "maps/anthell02/map.json"
   },
   "characters": {
     "bodies": {
@@ -13431,7 +13495,7 @@
       "name": "Ghoul Card",
       "image": "cards/4110.png",
       "description": [
-        "Armor +1. Recover 10 HP per second.",
+        "Armor +1. Recover 5 HP per second.",
         "_______________________",
         "Type: Card",
         "Compound on: Headgear",
@@ -14258,6 +14322,79 @@
         "_______________________",
         "Type: Card",
         "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4113": {
+      "name": "Marionette Card",
+      "image": "cards/4113.png",
+      "description": [
+        "Flee +3%.",
+        "Dodging creates a clone with 100% of your max HP for 2 seconds. Cooldown: 8 seconds.",
+        "Only one clone can exist at a time, including the Ninja's Mirror Image.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4122": {
+      "name": "Deviruchi Card",
+      "image": "cards/4122.png",
+      "description": [
+        "STR +1.",
+        "Reduces the duration of enemy silence by 50%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4127": {
+      "name": "Nightmare Card",
+      "image": "cards/4127.png",
+      "description": [
+        "AGI +1.",
+        "Reduces the duration of enemy slows by 50%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4166": {
+      "name": "Nightmare Terror Card",
+      "image": "cards/4166.png",
+      "description": [
+        "6% chance when taking damage to curse the attacker, increasing damage taken by 25% for 4 seconds.",
+        "Movement speed -50% for 4 seconds (2 seconds for bosses). The damage increase does not stack with Napalm Vulcan.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4204": {
+      "name": "Mini Demon Card",
+      "image": "cards/4204.png",
+      "description": [
+        "Base and Job EXP from all monster kills +20%.",
+        "Damage taken +10%.",
+        "Does not affect in-run EXP gems.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4142": {
+      "name": "Doppelganger Card",
+      "image": "cards/4142.png",
+      "description": [
+        "Basic attack speed +15%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
         "Weight: 1"
       ]
     }
@@ -18567,6 +18704,13 @@
     "tex_kobold_sword": "fxtex/tex_kobold_sword.png",
     "tex_goblin_spear": "fxtex/tex_goblin_spear.png",
     "tex_goblin_trident": "fxtex/tex_goblin_trident.png",
-    "tex_silence_mark": "fxtex/tex_silence_mark.png"
+    "tex_silence_mark": "fxtex/tex_silence_mark.png",
+    "tex_fury_ring_red": "fxtex/tex_fury_ring_red.png",
+    "tex_fury_current": "fxtex/tex_fury_current.png",
+    "tex_fury_super1": "fxtex/tex_fury_super1.png",
+    "tex_fury_super2": "fxtex/tex_fury_super2.png",
+    "tex_fury_super3": "fxtex/tex_fury_super3.png",
+    "tex_fury_super4": "fxtex/tex_fury_super4.png",
+    "tex_fury_super5": "fxtex/tex_fury_super5.png"
   }
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" translate="no" data-game-mode="standalone">
+<html lang="en" translate="no" data-game-mode="standalone" data-pvp-fair-ui="false">
   <head>
     <meta charset="UTF-8" />
     <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
@@ -40,6 +40,7 @@
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
     <link rel="stylesheet" crossorigin href="./build/main-hOcO6pzu.css">
     <link rel="stylesheet" href="./standalone-content.css">
+    <link rel="stylesheet" href="./save-transfer.css">
     <link rel="stylesheet" href="./standalone-splash.css">
     <link rel="stylesheet" href="./standalone-town.css">
   <link rel="stylesheet" href="./standalone-town-rooms.css">
@@ -100,7 +101,7 @@
 
     <div id="lobby-ui" class="hidden">
       <div id="lobby-labels"></div>
-      <div id="lobby-place"><b>Prontera</b><small>Plaza de la fuente</small><small id="lobby-online"></small><button class="ro-btn small" id="lobby-quick" type="button" lang="zh-Hant" hidden>快速組隊</button></div>
+      <div id="lobby-place"><b>Prontera</b><small>Plaza de la fuente</small><small id="lobby-online"></small><button class="ro-btn small" id="lobby-quick" type="button" lang="zh-Hant" hidden>快速組隊</button><button class="ro-btn small" id="lobby-pvp-build" type="button" lang="zh-Hant">PVP 配置</button></div>
       <div id="lobby-actions">
         <button class="ro-btn" id="lobby-town" type="button" lang="zh-Hant">南門組隊聊天</button>
         <button class="ro-btn" id="lobby-friends">Amigos <span id="lobby-friends-on" class="fr-badge on hidden"></span><span id="lobby-friends-n" class="fr-badge hidden"></span></button>
@@ -224,10 +225,18 @@
     <div id="charselect" class="overlay menu hidden">
       <div class="brand"><div class="brand-name"><span>RO</span><b>Survivors</b></div><small>Un survivors inspirado en Ragnarok Online</small></div>
       <div class="ro-window select-window">
-        <div class="ro-title">Selección de personaje</div>
+        <div class="ro-title">
+          <span>Selección de personaje</span>
+          <div id="save-code-actions" class="hidden">
+            <button class="ro-btn small" type="button" id="save-copy-code">Copy save code</button>
+            <button class="ro-btn small" type="button" id="save-paste-code">Paste save code</button>
+          </div>
+        </div>
         <div id="save-transfer-actions" class="hidden">
           <button class="ro-btn small" type="button" id="save-export">Export save</button>
           <button class="ro-btn small" type="button" id="save-import">Import save</button>
+          <button class="ro-btn small" type="button" id="save-history">Save history</button>
+          <button class="ro-btn small" type="button" id="btn-pvp-build" lang="zh-Hant" disabled>PVP 配置</button>
           <input type="file" id="save-import-file" accept=".json,application/json" hidden>
         </div>
         <div class="ro-body">
@@ -241,6 +250,7 @@
             <button class="ro-btn" id="btn-options">⚙ Opciones</button>
             <span class="spacer"></span>
             <button class="ro-btn" id="btn-create">Crear</button>
+            <button class="ro-btn hidden" id="btn-vendor" type="button" disabled></button>
             <button class="ro-btn" id="btn-town" type="button" lang="zh-Hant" disabled>南門組隊聊天</button>
             <button class="ro-btn primary" id="btn-play">Jugar</button>
           </div>
@@ -442,6 +452,7 @@
         <!-- a los campos se sale desde el capitán de expediciones del lobby -->
         <div class="btn-row pad cp-foot">
           <button class="ro-btn" id="cp-back">Cambiar personaje</button>
+          <button class="ro-btn" id="cp-pvp-build" type="button" lang="zh-Hant">PVP 配置</button>
         </div>
       </div>
       <div id="cp-sock" class="sock-overlay hidden">
@@ -725,6 +736,7 @@
         <div class="ro-body center">
           <button class="ro-btn" id="btn-resume">Continuar</button>
           <button class="ro-btn" id="btn-pause-options">Opciones</button>
+          <button class="ro-btn" id="pause-pvp-build" type="button" lang="zh-Hant">PVP 配置</button>
           <button class="ro-btn" id="btn-quit">Salir al menú</button>
           <button class="ro-btn hidden" id="btn-endrun">Terminar la partida</button>
         </div>
@@ -887,7 +899,7 @@
       </div>
     </div>
 
-    <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div></div>
+    <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant">PVP 開場配置</button></div>
 
     <!--/email_off-->
   
