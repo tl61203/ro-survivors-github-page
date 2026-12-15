@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {WebSocket} from "ws";
 import {createPartyServer,partyOriginMatcher,PARTY_CLOSE} from "../server/party-server.mjs";
+import {createWorldBoss} from "../server/world-boss.mjs";
 import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",hair:1,hairColor:0,cloth:0,equip:{weapon:1101}}});
@@ -109,6 +110,24 @@ test("a room keeps its monitoring identity through membership changes and disapp
   const remaining=await health();assert.equal(remaining.rooms,1);assert.deepEqual(remaining.roomDetails,[{...initial,ageSeconds:3}]);
   const left=new Promise(resolve=>b.ws.once("close",resolve));b.send({t:"leave"});await left;
   const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
+});
+
+test("an Ant Hell target cannot launch after the world hunt ends while players ready up",async t=>{
+  let now=Date.UTC(2026,11,14,4,29);
+  const worldBoss=createWorldBoss({now:()=>now,times:"always",minutes:30});
+  const app=createPartyServer({worldBoss}),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲"),trip:{stage:"ant_nest",diff:{world:1}}});
+  const mate=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
+  const join=({code,mid,token})=>connect(base,{code,mid,token});
+  const leader=await join(owner),other=await join(mate);
+  assert.equal(worldBoss.view().active,true);
+  const ready=leader.next(m=>m.t==="room"&&m.room.members.every(x=>x.ready));
+  leader.send({t:"ready",ready:true});other.send({t:"ready",ready:true});await ready;
+  now+=120000;
+  const error=leader.next(m=>m.t==="error");
+  leader.send({t:"start"});
+  assert.equal((await error).error,"world_boss_closed");
+  assert.equal(other.messages.some(m=>m.t==="start"),false);
 });
 
 test("a party can form at Glast Heim and change to Geffen Dungeon with challenges",async t=>{

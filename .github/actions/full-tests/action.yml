@@ -45,6 +45,9 @@ runs:
     - name: Run one-player-per-team PvP browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --duel
+    - name: Verify ten-second shared PvP chests and native gold costs
+      shell: bash
+      run: node tests/standalone-pvp-timed-chests-browser.mjs
     - name: Run character equipment PvP browser tests
       shell: bash
       run: node tests/standalone-pvp-character-browser.mjs
@@ -60,6 +63,18 @@ runs:
     - name: Run named PvP duel and skill chest browser tests
       shell: bash
       run: node tests/standalone-pvp-challenge-browser.mjs --duel
+    - name: Verify accepted 1v1 challenges survive a lost encrypted receipt
+      shell: bash
+      run: node tests/standalone-pvp-challenge-browser.mjs --duel --lost-receipt --invite-only
+    - name: Verify direct duel entries stay hidden
+      shell: bash
+      run: node tests/standalone-duel-browser.mjs --entry-hidden
+    - name: Run direct 1v1 duel draft and combat browser tests
+      shell: bash
+      run: node tests/standalone-duel-browser.mjs --invite
+    - name: Verify native duel shields, reflection and healing
+      shell: bash
+      run: node tests/standalone-duel-browser.mjs --combat-fast
     - name: Run cross-scene PvP build configuration browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --build-only

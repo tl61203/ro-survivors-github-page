@@ -1,4 +1,5 @@
-import {validPvpMonster} from "./standalone-pvp-protocol.js";
+import {WORLD_BOSS_PACE} from "./standalone-world-boss-protocol.js";
+import {validPvpMonster,PVP_TIMED_CHEST_LIMIT} from "./standalone-pvp-protocol.js";
 export const PARTY_VERSION = 2;
 export const PARTY_LIMIT = 3;
 export const PARTY_MAX_PACKET = 262144;
@@ -66,14 +67,14 @@ export const PARTY_PACES = Object.freeze([1,2,3]);
 export const partyStageAllowed = stage => typeof stage === "string" && partyStages.has(stage);
 // The world boss (Maya in Ant Hell, standalone-world-boss.js) can be hunted as a
 // party. It is not an expedition stage: its trip always says world: 1 and runs at
-// the fixed standard difficulty and normal speed; only the level-up banking and the
-// card pick time are the leader's. Ant Nest Practice stays solo.
+// the fixed standard difficulty and world boss speed; only level-up banking and the
+// card pick time are the leader's.
 export const PARTY_WORLD_BOSS_STAGE = "ant_nest";
 const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1});
 
 function worldBossTrip(value) {
   if (!record(value.diff) || value.diff.world !== 1) return null;
-  const diff = {...STANDARD_DIFF, world:1};
+  const diff = {...STANDARD_DIFF, world:1, pace:WORLD_BOSS_PACE};
   if (value.diff.bank !== undefined) {
     if (![0,1].includes(value.diff.bank)) return null;
     diff.bank = value.diff.bank;
@@ -123,6 +124,11 @@ function boundedJSON(value, depth = 0, budget = {left:40000}) {
   return keys.length <= 40 && keys.every(key => key.length <= 64 && !["__proto__","constructor","prototype"].includes(key) && boundedJSON(value[key],depth + 1,budget));
 }
 
+// Whole percentage points, from at most two cards on each accessory.
+export function validStemWormPct(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 40 && value % 10 === 0;
+}
+
 export function validateBattleData(value) {
   if (!record(value) || !kinds.has(value.k) || !boundedJSON(value)) return false;
   if (["mobs","win","over"].includes(value.k) && value.balls !== undefined
@@ -134,12 +140,17 @@ export function validateBattleData(value) {
     case "mobs": return rows("n",7) && value.n.every(row=>finite(row[0])&&typeof row[1]==="string"&&/^[a-z0-9_]{1,64}$/.test(row[1])&&row.slice(2).every(finite))
       && rows("u",5) && value.u.every(row=>row.slice(0,5).every(finite)&&row.slice(5).every(n=>n===null||finite(n))) && numbers("d") && numbers("g")
       && (value.pn===undefined || rows("pn",7)) && (value.pg===undefined || numbers("pg")) && (value.e===undefined || numbers("e")&&value.e.length===7)
-      && (value.ps===undefined || rows("ps",8,8)&&value.ps.every(row=>row.every(n=>finite(n)&&n>=0)&&Number.isSafeInteger(row[0])&&row[0]>0&&[0,1].includes(row[5])&&Number.isSafeInteger(row[6])&&Number.isSafeInteger(row[7])))
+      && (value.ps===undefined || rows("ps",8,9)&&value.ps.every(row=>row.every(n=>finite(n)&&n>=0)&&Number.isSafeInteger(row[0])&&row[0]>0&&[0,1].includes(row[5])&&Number.isSafeInteger(row[6])&&Number.isSafeInteger(row[7])&&(row.length===8||row[8]>0)))
+      && (value.pb===undefined || rows("pb",6,6)&&value.pb.every(row=>Number.isSafeInteger(row[0])&&row[0]>0&&row[1]>0&&row.slice(1).every(n=>finite(n)&&n>=0&&n<=1e12)))
       && (value.pv===undefined || numbers("pv")&&value.pv.length<=1024&&value.pv.every(n=>Number.isSafeInteger(n)&&n>0))
+      && (value.ptc===undefined || numbers("ptc")&&value.ptc.length<=PVP_TIMED_CHEST_LIMIT&&value.ptc.every(n=>Number.isSafeInteger(n)&&n>0&&n<=PVP_TIMED_CHEST_LIMIT))
+      && (value.poc===undefined || numbers("poc")&&value.poc.length<=PVP_TIMED_CHEST_LIMIT&&value.poc.every(n=>Number.isSafeInteger(n)&&n>0))
+      && (value.pnx===undefined || finite(value.pnx)&&Number.isSafeInteger(value.pnx)&&value.pnx>0)
       && (value.pk===undefined || Array.isArray(value.pk)&&value.pk.length<=256&&value.pk.every(k=>Number.isSafeInteger(k?.nid)&&k.nid>0&&validPvpMonster(k.monster)));
     case "hits": return lists(["h"]) && value.h.every(row => Array.isArray(row) && row.length === 2 && row.every(finite))
       && (value.c===undefined || rows("c",7)) && (value.x===undefined || numbers("x")) && (value.z===undefined || rows("z",3));
     case "me": return ["x","y","f","hp","mhp"].every(key => finite(value[key])) && Math.abs(value.x)<=1000000 && Math.abs(value.y)<=1000000
+      && (value.sw === undefined || validStemWormPct(value.sw))
       // A Mirror Image clone standing in for the sender.
       && (value.dc === undefined || numbers("dc") && value.dc.length === 2 && value.dc.every(n => Math.abs(n) <= 1000000));
     case "acts": return rows("a",3,3);
@@ -154,7 +165,7 @@ export function validateBattleData(value) {
     case "rollPick": return finite(value.id) && ["need","greed","pass"].includes(value.c);
     case "rolled": return finite(value.id) && finite(value.win) && rows("r",3,3);
     case "go": case "win": return finite(value.secs) && value.secs >= 0;
-    case "chest": return finite(value.cost) && value.cost >= 0;
+    case "chest": return finite(value.cost) && value.cost >= 0 && (value.pct===undefined || finite(value.pct)&&Number.isSafeInteger(value.pct)&&value.pct>0);
     case "over": return typeof value.win === "boolean";
     default: return true;
   }

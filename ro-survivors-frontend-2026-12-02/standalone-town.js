@@ -1,3 +1,4 @@
+import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {createTownPvpChallenges} from "./standalone-town-pvp.js";
 import {mountTownPvpChallengeView} from "./standalone-town-pvp-ui.js";
 import {PVP_FAIR_UI_ENABLED} from "./standalone-pvp-protocol.js";
@@ -166,7 +167,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   };
   const metadata = () => {
     const seeking = quickParty?.presence();
-    return { v: TOWN_VERSION, map: TOWN_MAP, id, name, look: currentLook, lookSeq, motion: makeMotion(), ...(pvpChallenges&&partyUI?{pvpChallenges:1,pvpBusy:pvpChallenges.busy?1:0,pvpParty:pvpChallenges.presence()}:{}), ...(seeking ? { quick: seeking } : {}) };
+    return { v: TOWN_VERSION, map: TOWN_MAP, id, name, look: currentLook, lookSeq, motion: makeMotion(), ...(pvpChallenges&&partyUI?{pvpChallenges:1,...DUEL_UI_ENABLED?{pvpDuels:1}:{},pvpBusy:pvpChallenges.busy?1:0,pvpParty:pvpChallenges.presence()}:{}), ...(seeking ? { quick: seeking } : {}) };
   };
   const nativeSetAvatar = lobby.setAvatar;
   lobby.setAvatar = (parts, nextLook, profile) => {

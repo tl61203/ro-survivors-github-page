@@ -226,6 +226,7 @@
     "wanderer": "sprites/wanderer.json",
     "npc_lantern_girl": "sprites/npc_lantern_girl.json",
     "dark_snake_lord_pet": "sprites/dark_snake_lord_pet.json",
+    "maya_pet": "sprites/maya_pet.json",
     "kobold_2": "sprites/kobold_2.json",
     "kobold_3": "sprites/kobold_3.json",
     "kobold_archer": "sprites/kobold_archer.json",
@@ -285,7 +286,14 @@
     "soldier_andre": "sprites/ant_hell/soldier_andre.json",
     "vitata": "sprites/ant_hell/vitata.json",
     "giearth": "sprites/ant_hell/giearth.json",
-    "ant_egg": "sprites/ant_hell/ant_egg.json"
+    "ant_egg": "sprites/ant_hell/ant_egg.json",
+    "punk": "sprites/clock_tower/punk.json",
+    "rideword": "sprites/clock_tower/rideword.json",
+    "clock": "sprites/clock_tower/clock.json",
+    "alarm": "sprites/clock_tower/alarm.json",
+    "elder": "sprites/clock_tower/elder.json",
+    "c_tower_manager": "sprites/clock_tower/c_tower_manager.json",
+    "timeholder": "sprites/clock_tower/timeholder.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2296,7 +2304,21 @@
     "ant_hell_giearth_attack": "sounds/ant_hell/ant_hell_giearth_attack.wav",
     "ant_hell_monster_clothes": "sounds/monster_clothes.wav",
     "ant_hell_giearth_die": "sounds/ant_hell/ant_hell_giearth_die.wav",
-    "ant_hell_ant_egg_die": "sounds/ant_hell/ant_hell_ant_egg_die.wav"
+    "ant_hell_ant_egg_die": "sounds/ant_hell/ant_hell_ant_egg_die.wav",
+    "clock_tower_punk_attack": "sounds/clock_tower/clock_tower_punk_attack.wav",
+    "clock_tower_rideword_stand": "sounds/clock_tower/clock_tower_rideword_stand.wav",
+    "clock_tower_monster_book": "sounds/clock_tower/clock_tower_monster_book.wav",
+    "clock_tower_clock_stand": "sounds/clock_tower/clock_tower_clock_stand.wav",
+    "clock_tower_monster_woodenmail": "sounds/monster_woodenmail.wav",
+    "clock_tower_alarm_move": "sounds/clock_tower/clock_tower_alarm_move.wav",
+    "clock_tower_were_wolf_attack": "sounds/clock_tower/clock_tower_were_wolf_attack.wav",
+    "clock_tower_monster_mechanic": "sounds/clock_tower/clock_tower_monster_mechanic.wav",
+    "clock_tower_alarm_die": "sounds/clock_tower/clock_tower_alarm_die.wav",
+    "clock_tower_elder_attack": "sounds/clock_tower/clock_tower_elder_attack.wav",
+    "clock_tower_c_tower_manager_stand": "sounds/clock_tower/clock_tower_c_tower_manager_stand.wav",
+    "clock_tower_c_tower_manager_attack": "sounds/clock_tower/clock_tower_c_tower_manager_attack.wav",
+    "clock_tower_c_tower_manager_die": "sounds/clock_tower/clock_tower_c_tower_manager_die.wav",
+    "clock_tower_c_tower_manager_die2": "sounds/clock_tower/clock_tower_c_tower_manager_die2.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2316,7 +2338,8 @@
     "labyrinth": "bgm/labyrinth.mp3",
     "glast_heim": "bgm/glast_heim.mp3",
     "geffen_dungeon": "bgm/geffen_dungeon.mp3",
-    "ant_hell": "bgm/ant_hell.mp3"
+    "ant_hell": "bgm/ant_hell.mp3",
+    "clock_tower": "bgm/clock_tower.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2343,7 +2366,8 @@
     "prt_maze02": "maps/prt_maze02/map.json",
     "gl_chyard": "maps/gl_chyard/map.json",
     "gef_dun01": "maps/gef_dun01/map.json",
-    "anthell02": "maps/anthell02/map.json"
+    "anthell02": "maps/anthell02/map.json",
+    "c_tower2": "maps/c_tower2/map.json"
   },
   "characters": {
     "bodies": {
@@ -11052,6 +11076,15 @@
         "Type: Monster Egg"
       ]
     },
+    "9149": {
+      "name": "Maya Egg",
+      "slots": 0,
+      "icon": "items/9009.png",
+      "description": [
+        "Join a successful world boss hunt in Ant Hell to receive Maya’s egg at settlement if you do not own her yet.",
+        "Type: Monster Egg"
+      ]
+    },
     "10003": {
       "name": "Transparent Head Protector",
       "slots": 0,
@@ -13686,6 +13719,17 @@
         "Weight: 1"
       ]
     },
+    "4146": {
+      "name": "Maya Card",
+      "image": "cards/4146.png",
+      "description": [
+        "10% chance to negate a hit and fire a magic counter (10x the higher of ATK or MATK).",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
     "4147": {
       "name": "Baphomet Card",
       "image": "cards/4147.png",
@@ -14392,6 +14436,110 @@
       "image": "cards/4142.png",
       "description": [
         "Basic attack speed +15%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4313": {
+      "name": "Punk Card",
+      "image": "cards/4313.png",
+      "description": [
+        "Flee +3%.",
+        "Dodging an attack grants 20% movement speed for 2 seconds. Cooldown: 6 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4185": {
+      "name": "Rideword Card",
+      "image": "cards/4185.png",
+      "description": [
+        "INT +2.",
+        "Acolyte classes gain an additional 1 INT and 1 Armor.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4299": {
+      "name": "Clock Card",
+      "image": "cards/4299.png",
+      "description": [
+        "Reduces a hit that would cost at least 20% of max HP by 40% after defense and shields.",
+        "Subject to the damage reduction cap. Does not affect pure damage. Cooldown: 8 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4244": {
+      "name": "Alarm Card",
+      "image": "cards/4244.png",
+      "description": [
+        "VIT +1.",
+        "Max HP +5%.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4251": {
+      "name": "Elder Card",
+      "image": "cards/4251.png",
+      "description": [
+        "Magic damage against minibosses and MVPs +15%.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4626": {
+      "name": "Angry Clock Card",
+      "image": "cards/4626.png",
+      "description": [
+        "Physical damage against normal and elite monsters +15%.",
+        "Excludes minibosses and MVPs.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4229": {
+      "name": "Clock Tower Manager Card",
+      "image": "cards/4229.png",
+      "description": [
+        "INT +3.",
+        "Cast speed +5.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4625": {
+      "name": "Timeholder Card",
+      "image": "cards/4625.png",
+      "description": [
+        "MATK +15%.",
+        "Direct magic hits stop normal and elite monsters within 160 units of impact for 1.5 seconds. Cooldown: 10 seconds.",
+        "Cannot stop bosses or players. Damage over time and reflected damage do not trigger this effect.",
+        "Does not stack with another copy of this card.",
         "_______________________",
         "Type: Card",
         "Compound on: Weapon",

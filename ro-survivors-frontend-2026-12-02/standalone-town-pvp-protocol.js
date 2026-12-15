@@ -16,8 +16,9 @@ export function validPvpChallenge(value){
   const base={type:value.type,inviteId:value.inviteId};
   if(["pvp-request","pvp-team","pvp-stage"].includes(value.type)){
     const {size,teams,rooms,mids,expiresAt}=value;
+    if(value.rules!==undefined&&!["character","duel"].includes(value.rules)||value.rules==="duel"&&size!==1)return null;
     if(![1,2].includes(size)||!Number.isSafeInteger(expiresAt)||!Array.isArray(teams)||teams.length!==2||!teams.every(t=>Array.isArray(t)&&t.length===size&&t.every(peer))||new Set(teams.flat()).size!==size*2||!Array.isArray(rooms)||rooms.length!==2||!rooms.every(r=>r===null||peer(r))||!Array.isArray(mids)||mids.length!==2||!mids.every(t=>Array.isArray(t)&&t.length===size&&t.every(mid)&&new Set(t).size===size)||size===2&&rooms.some(r=>!r)||rooms[0]&&rooms[0]===rooms[1]||rooms.some((room,i)=>room===null?size!==1||mids[i][0]!==0:mids[i].some(n=>n<1)))return null;
-    const data={...base,size,teams:teams.map(t=>[...t]),rooms:[...rooms],mids:mids.map(t=>[...t]),expiresAt};
+    const data={...base,...value.rules==="duel"?{rules:"duel"}:{},size,teams:teams.map(t=>[...t]),rooms:[...rooms],mids:mids.map(t=>[...t]),expiresAt};
     if(value.type==="pvp-stage"){
       if(typeof value.code!=="string"||!/^[A-HJ-NP-Z2-9]{6}$/.test(value.code)||!Number.isInteger(value.slot)||value.slot<1||value.slot>=size*2)return null;
       data.code=value.code;data.slot=value.slot;
@@ -29,4 +30,4 @@ export function validPvpChallenge(value){
   if(["pvp-armed","pvp-launch","pvp-launch-ack","pvp-cancel"].includes(value.type))return base;
   return null;
 }
-export const challengeIdentity=c=>JSON.stringify([c.inviteId,c.size,c.teams,c.rooms,c.mids,c.expiresAt]);
+export const challengeIdentity=c=>JSON.stringify([c.inviteId,c.size,c.teams,c.rooms,c.mids,c.expiresAt,c.rules??"character"]);

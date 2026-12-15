@@ -1,3 +1,4 @@
+import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {pvpRoomLimit} from "./standalone-pvp-protocol.js";
 import {PARTY_LIMIT} from "./standalone-party-protocol.js";
 import {TOWN_INVITE_LIFETIME, validTownPartyMessage} from "./standalone-town-party-protocol.js";
@@ -125,10 +126,10 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     const name=document.createElement("b");name.textContent=peer.name;menu.append(name);
     const actions=[["邀請組隊","invite",()=>void invite(peer.id)],...(inspect?[["查看裝備","inspect",()=>void inspect(peer.id)]]:[]),["密語","whisper",()=>whisperTo(peer.id,peer.name)],["關閉","close",()=>{}]];
     const challenge=getChallenge();
-    if(challenge)actions.splice(1,0,["邀請 1v1 對戰","pvp-1v1",()=>void challenge.request(peer.id,1)],["邀請 2v2 對戰","pvp-2v2",()=>void challenge.request(peer.id,2)]);
+    if(challenge)actions.splice(1,0,...(DUEL_UI_ENABLED?[["邀請 1v1 決鬥","pvp-duel",()=>void challenge.request(peer.id,1,"duel")]]:[]),["邀請 1v1 送怪戰","pvp-1v1",()=>void challenge.request(peer.id,1)],["邀請 2v2 送怪戰","pvp-2v2",()=>void challenge.request(peer.id,2)]);
     for(const [label,action,run] of actions){
       const button=document.createElement("button");button.type="button";button.className="ro-btn small";button.textContent=label;button.dataset.townParty=action;
-      if(action.startsWith("pvp-")){const reason=challenge.eligibility(peer.id,action==="pvp-1v1"?1:2);button.disabled=!!reason;if(reason)button.title=reason;}
+      if(action.startsWith("pvp-")){const reason=challenge.eligibility(peer.id,action==="pvp-2v2"?2:1,action==="pvp-duel"?"duel":"character");button.disabled=!!reason;if(reason)button.title=reason;}
       button.onclick=()=>{lobby.closeMenu();run();};menu.append(button);
     }
     if(challenge){const hint=document.createElement("p");hint.className="menu-note pvp-menu-note";hint.textContent=challenge.eligibility(peer.id,2)??"2v2 將邀請對方整支隊伍，由其隊長接受。";menu.append(hint);}

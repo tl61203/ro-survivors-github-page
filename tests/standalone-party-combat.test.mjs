@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partySpawnExtras,partyBossTimers} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
+import {mayaReplicaHp,capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partyExtraGemChance,partySpawnExtras,partyBossTimers} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
 import {restoreBossFury,bossAttackRate} from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
 import {validateBattleData} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
@@ -56,4 +56,42 @@ test("multiple local hits survive intervening host damage and a local kill",()=>
   capturePendingPartyDamage(enemy);
   assert.equal(takePendingPartyDamage(enemy),75);
   assert.equal(takePendingPartyDamage(enemy),0);
+});
+
+test("a delayed Maya snapshot at double speed cannot imitate a burrow after a large local hit",()=>{
+  const enemy={maxHp:1000,hp:700,netHp:700};
+  enemy.hp-=200;
+  capturePendingPartyDamage(enemy);
+  enemy.hp=mayaReplicaHp(enemy,700,false);
+  assert.equal(enemy.hp,500);
+  assert.equal(takePendingPartyDamage(enemy),200);
+  assert.equal(mayaReplicaHp(enemy,500,false),500);
+  assert.equal(mayaReplicaHp(enemy,1000,true),1000);
+  assert.equal(mayaReplicaHp({hp:100,maxHp:1000,wbHostHp:200},1000,false),1000);
+});
+
+test("each player's Stem Worm cards count once regardless of battle host",()=>{
+  for(const [cards,expected] of [
+    [[0,0],0], [[4,0],.2], [[4,4],.4], [[1,2,4],7/30], [[4,4,4],.4],
+  ]){
+    for(const [host,count] of cards.entries()){
+      const mates=new Map();
+      for(const [id,n] of cards.entries())if(id!==host)mates.set(id,{avatar:{player:{}},stemWormPct:n*10});
+      const own=count*.1;
+      assert.equal(partyExtraGemChance({extraGemChance:own,ext:{stemWormChance:own}},mates),expected);
+    }
+  }
+});
+
+test("Stem Worm follows the shared EXP roster without averaging Steal",()=>{
+  const stats={extraGemChance:.4+.06,ext:{stemWormChance:.4}};
+  const mates=new Map([[1,{avatar:{player:{}},stemWormPct:20}],[2,{avatar:{player:null},stemWormPct:40}]]);
+  const check=bonus=>assert.ok(Math.abs(partyExtraGemChance(stats,mates)-(.06+bonus))<1e-12);
+  check(.3);
+  mates.delete(1);
+  check(.4);
+  mates.set(1,{avatar:{player:{}}}); // A client without the optional card field.
+  check(.2);
+  mates.get(1).stemWormPct=40;
+  check(.4);
 });

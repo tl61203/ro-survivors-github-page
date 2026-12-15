@@ -1,15 +1,43 @@
-// Ant Hell: Maya's floor (anthell02), the first world boss. Phase one of the
-// world boss is "Ant Nest Practice" (巢穴練習), a local run from the special
-// dungeon NPC: same map, same queen and her three phases, driven by her own HP
-// instead of a server-wide pool. It is not part of the expedition list and gives
-// normal EXP only: no gear, cards or world boss rewards.
+// Ant Hell (anthell02). New hunts use the shared world boss. The local stage
+// remains available to the save loader for runs started before this change.
 // Design: docs/world-boss-design.md.
+
+import { WORLD_BOSS_RUN_SECS } from "./standalone-world-boss-protocol.js";
 
 export const ANT_NEST_STAGE = "ant_nest";
 
 // The enraged queen of the last phase uses the client's darker Illusion Maya
 // (ill_maya). Naming it in Maya's definition also makes the stage preload it.
 export const MAYA_ENRAGED_SPRITE = "maya_enraged";
+
+// Only old local saves use the ordinary pet roll. World hunts have a separate
+// participation reward after both the shared pool and the local queen fall.
+export const MAYA_PET = Object.freeze({
+  // Maya's 165 px frames at 60% match the 99 px Evil Snake Lord companion.
+  scale: .60,
+  extraGap: 32, // Keep her abdomen clear of the player while standing beside them.
+  canDrop(game, queen) {
+    return game.localStageLoot && game.stageId === ANT_NEST_STAGE && !game.coop
+      && !queen.wbInit && game.difficulty?.world !== 1 && queen.def.boss === "mvp";
+  },
+  hint(text) {
+    return text(
+      "Nido de hormigas · Premio de participación",
+      "Ant Hell · World boss participation reward",
+      "螞蟻地獄 · 世界王參與獎",
+      "Formigueiro Infernal · Prêmio de participação",
+      "蟻地獄 · ワールドボス参加報酬"
+    );
+  },
+  lines(text) {
+    return {
+      start: [text("¡Sígueme y no pises los huevos!", "Follow me. Mind the eggs!", "跟緊本后，別踩到蛋！", "Siga-me. Cuidado com os ovos!", "ついておいで。卵を踏まぬように！")],
+      hurt: [text("¡Detrás de mí, rápido!", "Quick, behind me!", "快躲到本后身後！", "Depressa, fique atrás de mim!", "早くわらわの後ろへ！")],
+      streak: [text("¡Te nombro capitán de mi guardia!", "I name you captain of my guard!", "本后封你為兵蟻隊長！", "Você vai comandar minha guarda!", "そなたを兵隊アリの隊長に任ずる！")],
+      death: [text("Volvamos al nido. Mañana lucharemos.", "Back to the nest. We fight tomorrow.", "回巢吧，明天再戰。", "De volta ao ninho. Amanhã lutaremos.", "巣に戻ろう。明日また戦うのじゃ。")],
+    };
+  },
+});
 
 // Ant Hell residents, a Lv 44–50 band between Orc Village and Labyrinth Forest.
 // Monster strength still comes from the stage's own scaling.
@@ -40,8 +68,7 @@ export const ANT_HELL_MOB_LEVELS = Object.freeze({
   andre: 44, piere: 45, deniro: 45, vitata: 46, giearth: 47, soldier_andre: 48, ant_egg: 44,
 });
 
-// Workers first, then the guards; the queen arrives at 2:00 and the waves thin
-// out around her so the fight stays about her.
+// The old local stage retains its original spawn schedule for suspended runs.
 export const ANT_HELL_WAVES = Object.freeze([
   { from: 0, to: 60, pool: ["andre", "piere", "deniro"], perSecond: 1.4, maxAlive: 60 },
   { from: 60, to: 120, pool: ["andre", "piere", "deniro", "vitata", "giearth"], perSecond: 2.4, maxAlive: 110 },
@@ -63,24 +90,49 @@ export const ANT_NEST_SCRIPT = {
   bossHp: { maya: Math.round(32e5 / .95) }, gemExp: 1.3,
 };
 
-// A world boss run is about the queen, but a fresh character starts at level 1:
-// it needs a short, dense warm-up to pick up skills, and fodder and chests for
-// the rest of the run. So in a world run (practice is unchanged):
-// - the ants come at full speed from the start (no half-speed opening), many and
-//   weak (mobHp), and the queen arrives at 0:30;
-// - spawning goes on after she arrives (keepWaves), at a calmer rate;
-// - an elite, which drops a chest, every 15 s (eliteEvery) instead of from 0:45.
-// The player starts in the middle of the map, the large chamber whose south edge
-// is the map centre (collision cells; the centre itself is the mouth of a narrow
-// passage), and she emerges in the same chamber.
+// Start in the central chamber with Maya already on the first spawn tick.
+// The guards and elites keep spawning throughout the hunt.
 export const ANT_NEST_WORLD_WAVES = Object.freeze([
-  { from: 0, to: 30, pool: ["andre", "piere", "deniro"], perSecond: 5, maxAlive: 90 },
-  { from: 30, to: 1e9, pool: ["andre", "piere", "deniro", "giearth", "vitata", "soldier_andre"], perSecond: 2.5, maxAlive: 60 },
+  { from: 0, to: 1e9, pool: ["andre", "deniro", "giearth", "vitata", "soldier_andre"], perSecond: 2.5, maxAlive: 60 },
 ].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool) })));
 export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
-  start: Object.freeze([150, 136]), mvpAt: Object.freeze([162, 135]), bosses: Object.freeze([{ t: 30, id: "maya" }]),
+  runLength: WORLD_BOSS_RUN_SECS,
+  start: Object.freeze([150, 136]), mvpAt: Object.freeze([162, 135]), bosses: Object.freeze([{ t: 0, id: "maya" }]),
   waves: ANT_NEST_WORLD_WAVES, mobHp: .35, fullStart: true, keepWaves: true, eliteEvery: 15, worldRun: true,
 });
+
+// Every burrow drops a chest for the run, and one item from this
+// table, by weight, with WORLD_BOSS_BURROW_LOOT_CHANCE. There is no sure drop.
+// Tiara and Safety Ring are the queen's original drops (no monster dropped either
+// before); Crown comes from other royal MVPs. Tiara keeps its fixed bonuses; Crown
+// (★ INT and Haste) and Safety Ring (★ Armor and damage taken) grow with the tier.
+// Participation and rank prizes also use this table. The card is last-hit only.
+export const MAYA_WORLD_LOOT = Object.freeze([
+  Object.freeze({ id: 2234, weight: 4 }), // Tiara
+  Object.freeze({ id: 2235, weight: 3 }), // Crown
+  Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
+]);
+export const WORLD_BOSS_BURROW_LOOT_CHANCE = .1;
+// Her world loot is top-tier gear whatever stage tier the nest has (it is not on
+// the stage list, so it would count as tier 1, item level 10): tier 4 at the level
+// of the T4 stage (Geffen Dungeon, Lv 56–60). Burrow and participation gear use the
+// usual tier 3+ MVP roll. Contribution and last-hit gear are always Relic.
+export const MAYA_WORLD_LOOT_TIER = 4;
+export const MAYA_WORLD_LOOT_LEVEL = 60;
+export const MAYA_RELIC_QUALITY = 5;
+
+// The item one burrow drops, or null.
+export function mayaBurrowItem(chance = WORLD_BOSS_BURROW_LOOT_CHANCE, random = Math.random) {
+  if (!(random() < chance)) return null;
+  return mayaWorldGear(random);
+}
+
+export function mayaWorldGear(random = Math.random) {
+  const total = MAYA_WORLD_LOOT.reduce((sum, item) => sum + item.weight, 0);
+  let roll = random() * total;
+  for (const item of MAYA_WORLD_LOOT) if ((roll -= item.weight) < 0) return item.id;
+  return MAYA_WORLD_LOOT.at(-1).id;
+}
 
 // The queen's phases, by the share of HP she has left. In the world boss they
 // will follow the server-wide pool; in practice they follow her own HP.
@@ -106,17 +158,11 @@ export function mayaEggSpots(x, y, count, random) {
   });
 }
 
-// Entering the practice: only solo for now. Party play comes with the world
-// boss server (phase two).
-export function antNestBlock(inParty) {
-  return inParty ? "巢穴練習目前只能單人進行，請先離開隊伍。" : null;
-}
-
 // Text for the stage, its monsters and the queen's skills. The game's keys are
 // its Spanish source strings.
 export const ANT_HELL_TEXT = Object.freeze({
   "zh-TW": Object.freeze({
-    "Nido de hormigas": "螞蟻地獄", "Práctica del nido": "巢穴練習", "Práctica del nido: Maya": "巢穴練習：蟻后",
+    "Nido de hormigas": "螞蟻地獄",
     Maya: "蟻后", Andre: "工蟻", Piere: "皮爾", Deniro: "迪尼羅", Vitata: "維塔塔", Giearth: "吉爾斯",
     "Soldier Andre": "兵蟻", "Ant Egg": "蟻卵",
     "Mandíbulas de la reina": "女王之顎", "Temblor del hormiguero": "天地震動", "Asalto subterráneo": "地底突襲",
@@ -124,21 +170,21 @@ export const ANT_HELL_TEXT = Object.freeze({
     "Época de puesta": "產卵期", "Furia de la reina": "狂怒女王",
   }),
   en: Object.freeze({
-    "Nido de hormigas": "Ant Hell", "Práctica del nido": "Ant Nest Practice", "Práctica del nido: Maya": "Ant Nest Practice: Maya",
+    "Nido de hormigas": "Ant Hell",
     "Soldier Andre": "Soldier Andre", "Ant Egg": "Ant Egg",
     "Mandíbulas de la reina": "Queen's Jaws", "Temblor del hormiguero": "Nest Tremor", "Asalto subterráneo": "Underground Assault",
     "¡Soldados, a mí!": "Soldiers, to me!", "Puesta de huevos": "Egg Laying", "Carga de la reina": "Queen's Charge",
     "Época de puesta": "Laying Season", "Furia de la reina": "Queen's Fury",
   }),
   "pt-BR": Object.freeze({
-    "Nido de hormigas": "Formigueiro Infernal", "Práctica del nido": "Treino do Ninho", "Práctica del nido: Maya": "Treino do Ninho: Maya",
+    "Nido de hormigas": "Formigueiro Infernal",
     "Soldier Andre": "Andre Soldado", "Ant Egg": "Ovo de Formiga",
     "Mandíbulas de la reina": "Mandíbulas da Rainha", "Temblor del hormiguero": "Tremor do Formigueiro", "Asalto subterráneo": "Ataque Subterrâneo",
     "¡Soldados, a mí!": "Soldados, comigo!", "Puesta de huevos": "Postura de Ovos", "Carga de la reina": "Investida da Rainha",
     "Época de puesta": "Época de Postura", "Furia de la reina": "Fúria da Rainha",
   }),
   ja: Object.freeze({
-    "Nido de hormigas": "蟻地獄", "Práctica del nido": "巣の練習", "Práctica del nido: Maya": "巣の練習：マヤー",
+    "Nido de hormigas": "蟻地獄",
     Maya: "マヤー", Andre: "アンドレ", Piere: "ピエール", Deniro: "デニーロ", Vitata: "ヴィタタ", Giearth: "ギアース",
     "Soldier Andre": "ソルジャーアンドレ", "Ant Egg": "蟻の卵",
     "Mandíbulas de la reina": "女王の顎", "Temblor del hormiguero": "巣の震動", "Asalto subterráneo": "地中強襲",

@@ -10,6 +10,12 @@ test("party speed and skip controls stay absent before coop initialization while
   assert.deepEqual(battleControlKeys({script:{}}),["speed","compact","autoPick","autoChest","autoDeity"]);
 });
 
+test("direct duel drafting cannot bypass its counted choices with expedition auto controls",()=>{
+ const game={standaloneParty:{room:{pvpRules:"duel"}},state:"levelup",autoPick:true,pendingLevelUps:1,hand:{level:[{id:"bash"}]}};
+ assert.deepEqual(battleControlKeys(game),[]);
+ assert.equal(resolveBattleAutoChoice(game,"autoPick",{closePicker:()=>assert.fail("Must retain the counted draft offer")}),false);
+});
+
 test("auto chest keeps replacement-only choices manual, even with a deity missing", () => {
   const game = {state:"levelup",autoChest:true,autoDeity:true,runItems:{slots:new Map([["artifact",{item:"old"}]])},
     hand:{chest:[{slot:"artifact",item:"replacement"}]},needsSkillDeity:()=>true,skillDeitySkills:()=>["bash"],

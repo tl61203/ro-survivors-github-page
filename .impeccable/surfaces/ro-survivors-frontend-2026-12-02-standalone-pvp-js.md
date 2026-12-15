@@ -2,29 +2,49 @@
 version: 1
 slug: "ro-survivors-frontend-2026-12-02-standalone-pvp-js"
 primary_target: "ro-survivors-frontend-2026-12-02/standalone-pvp.js"
-related_targets: ["ro-survivors-frontend-2026-12-02/standalone-party-ui.js","ro-survivors-frontend-2026-12-02/standalone-party.css","ro-survivors-frontend-2026-12-02/standalone-town.css"]
+related_targets: ["ro-survivors-frontend-2026-12-02/standalone-party-ui.js","ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js","ro-survivors-frontend-2026-12-02/standalone-pvp-balance.js"]
 ---
 
-# PvP entry port
+# PvP Orc Village and gradual growth
 
-Operate: port the merged irons163 PvP experience into upstream dev. Preserve upstream co-op speed confirmation, world-boss behavior and local saves. No deployment or visual-system replacement.
+Operate: current user request is 「血量 +10%、攻擊 +5%，可來回疊」 plus one extra native run chest per team every ten seconds; user confirmed the normal gold opening fee. The prior Orc Village map and natural-growth change remain. Preserve the established RO interface, named-party invitations, quick matches, native run chests and permanent-save isolation. No production deployment or Oracle restart.
 
 ## Direction contract
 
-THESIS: The south-gate player can find quick PvP beside quick co-op and choose an actual 1v1 or 2v2 character-equipment match.
+THESIS: All PvP entry paths start the same Orc Village battle with explicit per-transfer stacking and timed chest rules.
 
-OWN-WORLD: Inherit the native blue beveled RO windows, pale dialog surfaces, pixel scenery and existing buttons. Retain the fork's established composition.
+OWN-WORLD: Reuse the native gef_fild10 map, Orc Village residents and music, blue beveled RO windows and existing battle HUD. No new assets, identity, composition or motion.
 
-STORY: Choose quick battle or create a private PvP room; wait with cancellation; ready up; load and count down; fight on separate team battlefields; read the result and return to town. Keep fair-build controls hidden.
+STORY: Create, quick-match or accept a named challenge; read Orc Village and the current rules; load the same map on both sides at its native walkable entrance, keeping the initial players clear of the central tree/roof cluster; fight native orcs, collect EXP and run chests. Natural spawn strength grows to at most 2x HP and 1.5x attack over ten minutes. Forwarded monsters multiply current HP by 1.10 and attack by 1.05 on every trip; speed and defenses do not compound. Preserve precise current strength and lineage through retransmission, replica sync and captain handoff. Every ten seconds after combat starts, each team receives one extra native run chest, with normal gold fees and team sharing. Deliveries are receipted and deduplicated across resends and handoffs; original kill drops remain. Mismatched frontend/backend PvP versions refuse safely, while ordinary co-op stays compatible.
 
-FIRST VIEWPORT: Quick co-op and PvP share the upper shortcut group. On phones they stack above the minimap, clear the place heading and leave NPC prompts free. Native dialogs show format, roster and primary action. The signature interaction is automatic matched departure after all clients load; the countdown is the only added timed presentation.
+FIRST VIEWPORT: The existing PvP room summary and battle panel identify Orc Village. Room and HUD copy describe 10%/5% stacking, ten-second team chests, normal gold fees and the retained natural-growth curve. The native map/minimap and orc sprites prove the chosen location. Existing portrait card-picker adaptations remain. Verify 1v1 and 2v2 desktop/portrait plus room copy at landscape.
 
-FORM: seed: none (pinned). User: “PvP 入口可以從irons163發pr到上游嗎”. Code-led extension using existing UI and art; no new raster assets.
+TYPE: Inherit native RO typography, hierarchy and buttons; update rule copy only.
 
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance. This ordinary extension preserves the incumbent system and does not create or rewrite DESIGN.md.
+MATERIAL: Reuse native wood-chest pickups and existing card faces. GROUND: Retain Orc Village and opaque incumbent RO panels.
 
-## Verification
+FORM: seed: none (pinned). User specified the existing map and behavior change. Code-led extension, no comp or image-generation round.
 
-Ported merged fork PRs 48 and 60 onto upstream dev 998eccb. Six viewport sizes checked for the existing entry and format selector; 1v1 result and desktop/mobile solo and premade queue states also inspected. The finish review requested one truthful-copy fix for solo cancellation; its verdict scored that fix resolved and returned ship for that scope. The incumbent visual system is preserved; no new raster assets or DESIGN.md change.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance. This ordinary extension preserves the incumbent visual system and does not create or rewrite DESIGN.md.
 
-624 unit tests, deployment checks, character 1v1 and premade quick 2v2 flows passed. The latter verifies cancellation preserving the duo, automatic departure, locked snapshots on reconnect, save isolation and elimination/return. Existing detector findings remain unchanged and unsuppressed. The unmerged fork PR67 background-combat fix is a disclosed functional follow-up, outside this merged-code port.
+## Previous map-change verification — 2026-12-14
+
+- Full unit suite: 644/644 passed after integrating upstream #195/#196. Lightweight deployment checks: 109 cached files, 93 JavaScript files.
+- Four-client fair PvP: 23 checks passed, including delivery deduplication, replica synchronization, captain handoff of the original strength basis, re-forwarding, elimination and return. One hundred forwarding round trips do not compound strength.
+- Native character 1v1/2v2: equipped abilities and immutable snapshots, refresh recovery, walkable Orc Village entrance and completion passed. Named premade 2v2: original-party refusal/failed admission/refresh recovery, real EXP choices, team chests and permanent-save isolation passed.
+- Real Orc Village spawn samples at 0/300/599 seconds: HP approximately 92/138/183.85, attack 7/8.75/10.49; speed 86 and both defenses unchanged. Native opening calibration is preserved.
+- Rendered ten current room/battle captures across desktop, portrait and room landscape for both formats. Fresh finish reviewer verdict: **ship**, no material fixes. Detector returned zero findings on the changed UI source; unrelated pre-existing cross-page findings remain standing and no ignores were added.
+- No new raster assets or visual-world changes. No production deployment or Oracle restart. Frontend and backend must adopt rules version 2 together.
+
+Current change is code-led, seed: none (pinned), reusing native chest pickups and card faces. Direct-duel entry stays hidden. No new assets, layout or design-system changes; no production deployment or Oracle restart.
+
+
+## Current stacking and timed-chest verification — 2026-12-14
+
+- Full units: 682/682 passed. Deployment check: 112 cached files / 96 JavaScript files.
+- Four-client fair PvP: all 23 checks passed, including exact three-second forwarding, repeated 10%/5% amplification, fractional max HP and attack on replicas, host handoff, permanent death, reconnect, elimination and unchanged permanent characters.
+- Native 1v1 and 2v2 chest fixtures passed the ten-second boundary, one pickup per team, insufficient-gold rejection, original gold fee, actual native cards for each teammate only and permanent-save isolation. Real captain handoffs with duplicate deliveries did not spawn another box. Opening all prior boxes before a second handoff preserved the allocation cursor for the next delivery.
+- Timed boxes use native collision placement below/left of a living team player so the right HUD does not hide them. Opened pickup IDs are synchronized; former-host dead copies are swept before resync so unopened boxes remain visible. The original 1e12 numeric limit stays, without a new gameplay multiplier cap.
+- Opened and inspected all 18 room/drop/card captures for 1v1 and 2v2 at desktop 1280×900, portrait 390×844 and landscape 844×390. Only the screenshot fixture extends card decision time; production timing and fees are unchanged. Added a rendered map-name assertion after correcting a label issue found during inspection.
+- Fresh finish reviewer disposition: **ship**, no material fixes. One changed-UI detector scan returned zero findings; no ignores added. Established RO identity, native art and card flow retained; no new raster assets or DESIGN.md changes. Unrelated pre-existing contrast findings remain standing.
+- Rules version 3 / pvp-orc-v3 requires coordinated frontend/backend update; v2 peers refuse safely and ordinary co-op remains compatible. Direct-duel entry stays hidden. No production deployment or Oracle restart.

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
+  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossLastHitItem,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // The world boss: one shared pool of hunt points per scheduled event. Players
@@ -14,24 +14,17 @@ import {
 // the HTTP layer decides which key a request may use). Limits are per player, not
 // per run, so extra tabs do not add speed:
 // - a rate bucket of WORLD_BOSS_MAX_POINTS_PER_SEC with a WORLD_BOSS_RESERVE;
-// - one counting run at a time: a newer run takes over, the older one is "replaced";
-// - a soft ceiling: beyond WORLD_BOSS_PLAYER_SHARE of the pool, points still rank
-//   but take only WORLD_BOSS_OVERFLOW_RATE off the pool.
+// - one counting run at a time: a newer run takes over, the older one is "replaced".
 //
 // The event keeps a short feed of what happens in it: a player joins, someone
 // makes the queen burrow, the pool enters a new phase or runs low, the last hit,
 // the escape. Players see the others' entries while they fight.
 //
-// times: ["HH:MM", ...] in Taiwan time, or "always" for back-to-back events (local trials).
+// times: "always" for hourly starts, or ["HH:MM", ...] in Taiwan time.
 export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES,
-  firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {} } = {}) {
+  firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {}, random = Math.random } = {}) {
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) throw new RangeError("WORLD_BOSS_MINUTES must be 1–1440");
-  const length = minutes * 6e4;
-  const windowAt = at => {
-    if (times !== "always") return worldBossWindow(at, { times, minutes });
-    const start = Math.floor(at / length) * length, id = start => `T${new Date(start).toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
-    return { current: { id: id(start), startsAt: start, endsAt: start + length }, next: { id: id(start + length), startsAt: start + length, endsAt: start + 2 * length } };
-  };
+  const windowAt = at => worldBossWindow(at, { times, minutes });
   // aliases: an anonymous key linked to an account key; requests under the old key count for the account.
   let pool = firstPool, event = null, dirty = false, noticed = null;
   // Announcements for the south gate stream (party-server.mjs): "soon" before an
@@ -83,7 +76,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!event || event.result) return;
     event.result = result;
     event.endedAt = at;
-    say(result, at, player);
+    say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
     const players = [...event.players.values()].filter(player => player.points > 0).length;
     pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players }, minutes);
     dirty = true;
@@ -93,8 +86,10 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // Opens the current event, closes an expired one. Called on every request.
   function tick(at = now()) {
     if (event && !event.result && at >= event.endsAt) finish("escaped", event.endsAt);
-    const { current } = windowAt(at);
-    if (current && current.id !== event?.id) {
+    const { current, next } = windowAt(at);
+    // A snapshot may still contain a half-hour event from the old schedule.
+    // Never replace it with an earlier start or reopen the same time slot.
+    if (current && (!event || current.startsAt > event.startsAt)) {
       event = { id: current.id, startsAt: current.startsAt, endsAt: current.endsAt, max: pool, left: pool,
         result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
       dirty = true;
@@ -103,7 +98,6 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     }
     // The coming event is announced once, WORLD_BOSS_NOTICE_MINUTES before it, but
     // not while the current one is still being fought (back-to-back events).
-    const { next } = windowAt(at);
     const fighting = event && !event.result && at >= event.startsAt && at < event.endsAt;
     if (next && !fighting && next.startsAt - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4 && noticed !== next.id && next.id !== event?.id) {
       noticed = next.id;
@@ -139,10 +133,19 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // go up, so a retried report is acknowledged without being counted twice.
   // burrows: how many times the queen burrowed since the last report; it only
   // feeds the event's feed, and needs at least the burrow bonus in accepted points.
-  function report({ key, name, job, run: runId, seq, points, burrows = 0 }, at = now()) {
+  function report({ key, name, job, run: runId, seq, points, burrows = 0, eventId }, at = now()) {
     tick(at);
-    if (!event || event.result || at < event.startsAt) return { accepted: 0, pooled: 0, reason: "closed" };
+    if (!event || at < event.startsAt || (eventId && event.id !== eventId))
+      return { accepted: 0, pooled: 0, reason: "closed" };
     key = resolve(key);
+    if (event.result) {
+      // Only a retry of the exact winning report can recover its receipt.
+      // This private tuple never appears in a public state, notice or feed.
+      const hit = event.winningReport;
+      if (hit && resolve(hit.key) === key && hit.run === runId && hit.seq === seq)
+        return { accepted: 0, pooled: 0, reason: "duplicate", lastHitReward: event.lastHit.reward };
+      return { accepted: 0, pooled: 0, reason: "closed" };
+    }
     let player = event.players.get(key);
     if (!player) {
       if (event.players.size >= 100000) return { accepted: 0, pooled: 0, reason: "full" };
@@ -167,7 +170,8 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     player.tokens = Math.min(WORLD_BOSS_RESERVE, player.tokens + (at - player.refilledAt) / 1000 * WORLD_BOSS_MAX_POINTS_PER_SEC);
     player.refilledAt = at;
     const accepted = Math.max(0, Math.min(points, player.tokens));
-    const pooled = worldBossPoolTake(accepted, player.pooled, event.max, event.left);
+    // Every accepted point deals one damage. Only overkill counts toward rank alone.
+    const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));
     player.tokens -= accepted;
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
@@ -175,14 +179,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (burrowed > 0) say("burrow", at, player, { count: burrowed });
     if (event.left <= 1e-6) {
       event.left = 0;
-      event.lastHit = { name: player.name, job: player.job };
+      event.lastHit = { name: player.name, job: player.job, reward: worldBossLastHitItem(random) };
+      event.winningReport = { key, run: runId, seq };
       finish("defeated", at, player);
+      // Do not wait for the periodic snapshot to persist a completed draw.
+      try { save(); } catch (error) { log(`world boss save failed: ${error.message}`); }
     } else {
       const share = worldBossShare(event.left, event.max), next = worldBossPhase(share);
       if (next > phase) say("phase", at, player, { phase: next });
       if (!event.low && share <= WORLD_BOSS_LOW_SHARE) { event.low = true; say("low", at, player); }
     }
-    return { accepted, pooled, reason: accepted < points ? "capped" : pooled < accepted ? "ceiling" : "ok" };
+    return { accepted, pooled, reason: accepted < points ? "capped" : "ok",
+      ...event.lastHit ? { lastHitReward: event.lastHit.reward } : {} };
   }
 
   // Accounts, later: once a player signs in, the browser's anonymous key is linked

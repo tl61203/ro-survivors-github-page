@@ -520,3 +520,12 @@ html.touch #hud > #run-party { left: max(12px, env(safe-area-inset-left)); top: 
   color: #fff;
   background: linear-gradient(#3a5bb4, #24418e);
 }
+
+/* Direct duels have no kill rewards, money or timed chest drops. */
+body:has(#pvp-scoreboard.duel-panel) #timer-box .hud-chips { display: none; }
+#pvp-scoreboard.duel-panel [role="status"] { overflow-wrap: anywhere; }
+@media (max-height: 500px) {
+  body:has(#picker:not(.hidden)) #pvp-scoreboard.duel-panel {
+    top: 190px; right: 10px; max-height: calc(100dvh - 200px); overflow-y: auto;
+  }
+}
