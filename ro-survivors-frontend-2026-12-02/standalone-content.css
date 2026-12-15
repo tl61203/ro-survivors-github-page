@@ -42,6 +42,24 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.standalone-collection .sc-item-row--boss {
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+}
+
+.standalone-collection .sc-card-preview {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.standalone-collection .sc-owned {
+  color: var(--ro-blue-2);
+  font-variant-numeric: tabular-nums;
+}
+
 .standalone-collection .sc-item-row .cand-info {
   min-width: 0;
 }

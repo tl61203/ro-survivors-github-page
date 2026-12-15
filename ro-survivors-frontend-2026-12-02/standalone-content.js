@@ -107,10 +107,14 @@ export function createStandaloneCollectionStore(adapters) {
     catalog(characterId) {
       const current = character(characterId);
       const allowed = availableCardIds();
+      const currentStash = stash();
       return {
-        balance: stash().kafra,
+        balance: currentStash.kafra,
         gear: adapters.bossCardIds ? [] : offers(STANDALONE_GEAR_IDS, (id) => gearOffer(current, id)),
-        cards: offers([...allowed], (id) => cardOffer(id, allowed)),
+        cards: offers([...allowed], (id) => {
+          const offer = cardOffer(id, allowed);
+          return adapters.bossCardIds ? { ...offer, owned: currentStash.cards[id] ?? 0 } : offer;
+        }),
       };
     },
     buyGear(characterId, id) {
@@ -219,9 +223,15 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     const quantityInput = bossOnly ? `<p><label>${escapeHTML(quantityLabel)} <input type="number" inputmode="numeric" min="1" step="1" data-sc-quantity value="${escapeHTML(quantity)}" style="width:7em;max-width:100%"></label></p>` : "";
     const rows = entries.map((entry) => {
       const picture = icon(category, entry.id);
+      const image = picture ? `<img src="${escapeHTML(picture)}" alt="">` : "";
+      const owned = bossOnly ? escapeHTML(tr(
+        `Tienes ${amount(entry.owned)}`, `Owned: ${amount(entry.owned)}`,
+        `持有 ${amount(entry.owned)} 張`, `Você tem ${amount(entry.owned)}`, `所持 ${amount(entry.owned)} 枚`,
+      )) : "";
+      const preview = bossOnly ? `<div class="sc-card-preview">${image}<small class="sc-owned">${owned}</small></div>` : image;
       const disabled = catalog.balance < entry.price;
       const text = `${tr("Comprar", "Buy", "購買", "Comprar", "購入")} · ${amount(entry.price)}`;
-      return `<div class="ore-row sc-item-row${picture ? "" : " sc-item-row--text"}">${picture ? `<img src="${escapeHTML(picture)}" alt="">` : ""}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
+      return `<div class="ore-row sc-item-row${bossOnly ? " sc-item-row--boss" : picture ? "" : " sc-item-row--text"}">${preview}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
     }).join("");
     const empty = tr("Nada para este filtro.", "No matching items.", "沒有符合條件的物品。", "Nenhum item correspondente.", "該当するアイテムがありません。");
     adapters.showDialog(title(), `<div class="standalone-collection"><div class="inv-filters">${tabs}</div>${search}${quantityInput}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());

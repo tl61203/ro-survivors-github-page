@@ -220,12 +220,12 @@ test("synchronous adapter contract rejects async item factories", () => {
 });
 
 function dialogFixture(f, presentation = {}) {
-  let latest, categories = [], purchases = [], input, removed = 0;
+  let latest, categories = [], purchases = [], input, quantity, removed = 0;
   const wrapper = { remove() { removed++; } };
   const root = {
     querySelectorAll: (selector) => selector === "[data-sc-category]" ? categories
       : selector === "[data-sc-buy]" ? purchases : [],
-    querySelector: (selector) => selector === ".standalone-collection" ? wrapper : input,
+    querySelector: (selector) => selector === ".standalone-collection" ? wrapper : selector === "[data-sc-quantity]" ? quantity : input,
   };
   let backs = 0;
   const view = showStandaloneCollection({
@@ -240,6 +240,7 @@ function dialogFixture(f, presentation = {}) {
         .map((match) => ({ dataset: { scCategory: match[1] } }));
       purchases = [...html.matchAll(/data-sc-buy="([^"]+)"/g)]
         .map((match) => ({ dataset: { scBuy: match[1] } }));
+      quantity = html.includes("data-sc-quantity") ? { value: "1", valueAsNumber: 1 } : null;
       input = html.includes("data-sc-search") ? { value: "", selectionStart: 0, focus() {}, setSelectionRange() {} } : null;
     },
     ...presentation,
@@ -290,6 +291,16 @@ test("existing-dialog UI escapes names, attributes and searches; its purchase an
   dialog.view.close();
   staleButton.onclick();
   assert.equal(f.commits(), count);
+});
+
+test("boss card icons show owned copies, including zero, and refresh after purchase", () => {
+  const f = fixture({ bossCardIds: () => [4003, 4007] });
+  const dialog = dialogFixture(f);
+  const counts = () => [...dialog.latest().html.matchAll(/<img src="card.png" alt=""><small class="sc-owned">([^<]+)<\/small>/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(counts(), ["持有 2 張", "持有 0 張"]);
+  dialog.purchase(4007).onclick();
+  assert.deepEqual(counts(), ["持有 2 張", "持有 1 張"]);
 });
 
 test("the dialog reports a stale unaffordable offer without modifying the account", () => {
