@@ -36,6 +36,46 @@ export function prepareSouthGateMap(source, cellSize, tileSize) {
   return { map, area };
 }
 
+// The native chat writes --kb on its own element. Measure the remaining
+// space only when the keyboard, viewport or town controls change.
+function fitMobileChat(town, chat) {
+  const lobbyUI = town.parentElement;
+  const mobile = window.matchMedia("(max-width: 600px), (any-pointer: coarse)");
+  const controls = [...town.querySelectorAll(".town-heading, .town-actions, .town-quick-actions, .town-minimap")];
+  function fit() {
+    const keyboardHeight = parseFloat(chat.style.getPropertyValue("--kb")) || 0;
+    const height = window.innerHeight - keyboardHeight;
+    // A full minimap needs about 280px plus space for the composer.
+    // At less than 250px even the normal heading and the composer compete.
+    const raised = mobile.matches && keyboardHeight > 0 && chat.getClientRects().length > 0;
+    const tight = raised && height < 250;
+    town.classList.toggle("town-compact-bar", tight);
+    town.classList.toggle("town-hide-map", raised && height < 410);
+    chat.classList.toggle("town-compact-chat", tight);
+    if (!mobile.matches) {
+      lobbyUI.style.removeProperty("--town-chat-top");
+      return;
+    }
+    const edge = Math.max(...controls.map(node => node.getBoundingClientRect().bottom));
+    lobbyUI.style.setProperty("--town-chat-top", Math.ceil(edge + 8) + "px");
+  }
+  const resize = new ResizeObserver(fit);
+  for (const node of controls) resize.observe(node);
+  const keyboard = new MutationObserver(fit);
+  keyboard.observe(chat, { attributes: true, attributeFilter: ["style"] });
+  window.addEventListener("resize", fit);
+  mobile.addEventListener("change", fit);
+  fit();
+  return () => {
+    window.removeEventListener("resize", fit);
+    mobile.removeEventListener("change", fit);
+    resize.disconnect();
+    keyboard.disconnect();
+    lobbyUI.style.removeProperty("--town-chat-top");
+    chat.classList.remove("town-compact-chat");
+  };
+}
+
 function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   const root = document.createElement("div");
   root.id = "south-gate-town";
@@ -69,6 +109,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     else { $(".town-minimap").before(actions); actions.append(exit); }
   };
   layout(); compact.addEventListener("change", layout);
+  const releaseChatLayout = fitMobileChat(root, chatUI.chat.root);
   let local = 0, battles = null;
   const renderCounts = () => {
     const connected = root.dataset.connection === "online" && local > 0;
@@ -98,7 +139,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
       $("#town-coordinates").textContent = `${Math.floor(x / area.cellSize)}, ${area.h - 1 - Math.floor(y / area.cellSize)}`;
       root.dataset.x = String(Math.round(x)); root.dataset.y = String(Math.round(y));
     },
-    destroy() { compact.removeEventListener("change", layout); root.remove(); },
+    destroy() { releaseChatLayout(); compact.removeEventListener("change", layout); root.remove(); },
   };
 }
 

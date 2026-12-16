@@ -5,6 +5,7 @@ import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {createPartyServer} from '../server/party-server.mjs';
+import {pvpNaturalGrowth,pvpSpeedGrowth} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-balance.js';
 import {townRealtimeFixture} from './fixtures/town-realtime.mjs';
 const duel=process.argv.includes('--duel'),size=duel?1:2,root=new URL('../',import.meta.url),results=new URL('../test-results/pvp-challenges/',import.meta.url);await mkdir(results,{recursive:true});
 const inviteOnly=process.argv.includes('--invite-only'),lostReceipt=process.argv.includes('--lost-receipt');
@@ -158,13 +159,13 @@ try{
  for(const seconds of [0,300,599]){
   time=room.pvp.view().startAt+seconds*1000;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.publish();
   await a.page.waitForFunction(left=>Math.abs(window.__challengeTest.world().pvp.remaining()-left)<1,600-seconds);
-  growth.push(await a.page.evaluate(()=>{const g=window.__challengeTest.world(),e=g.spawnEnemy('orc_warrior',g.mobHp,false);if(!e)throw Error('Orc Village spawn failed');const stats={hp:e.maxHp,damage:e.damage,speed:e.def.speed,def:e.def.def??0,mdef:e.def.mdef??0};g.vanishEnemy(e);return stats;}));
+  growth.push(await a.page.evaluate(()=>{const g=window.__challengeTest.world(),e=g.spawnEnemy('orc_warrior',g.mobHp,false);if(!e)throw Error('Orc Village spawn failed');const base=Object.getPrototypeOf(g).spawnEnemy.call(g,'orc_warrior',g.mobHp,false);const stats={hp:e.maxHp,damage:e.damage,baseHp:base.maxHp,baseDamage:base.damage,speed:e.def.speed,worldSpeed:g.difficulty.speed,def:e.def.def??0,mdef:e.def.mdef??0};g.vanishEnemy(e);g.vanishEnemy(base);return stats;}));
  }
  for(const [i,seconds]of [0,300,599].entries()){
-  assert.ok(Math.abs(growth[i].hp/growth[0].hp-(1+seconds/600))<.02,JSON.stringify(growth));assert.ok(Math.abs(growth[i].damage/growth[0].damage-(1+seconds/1200))<.02,JSON.stringify(growth));
-  for(const key of ['speed','def','mdef'])assert.equal(growth[i][key],growth[0][key]);
+  assert.ok(Math.abs(growth[i].hp/growth[i].baseHp-pvpNaturalGrowth(seconds).hp)<.02,JSON.stringify(growth));assert.ok(Math.abs(growth[i].damage/growth[i].baseDamage-pvpNaturalGrowth(seconds).damage)<.02,JSON.stringify(growth));
+  for(const key of ['speed','def','mdef'])assert.equal(growth[i][key],growth[0][key]);assert.ok(Math.abs(growth[i].worldSpeed-pvpSpeedGrowth(seconds))<.01);
  }
- report.naturalGrowth=growth;report.checks.push('all clients really load Orc Village; natural orc HP/attack follow the ten-minute cap and speed/defenses remain unchanged');
+ report.naturalGrowth=growth;report.checks.push('all clients really load Orc Village; natural orc HP/attack follow the new ten-minute cap; world movement accelerates without changing transfer speeds or defenses');
  }
 
  assert.deepEqual(report.errors,[]);report.ok=true;

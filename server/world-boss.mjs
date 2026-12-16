@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossLastHitItem,
+  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossLastHitItem, WORLD_BOSS_RANK_LIMIT, mayaWorldGear,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // The world boss: one shared pool of hunt points per scheduled event. Players
@@ -76,9 +76,13 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!event || event.result) return;
     event.result = result;
     event.endedAt = at;
+    // Freeze the final standings and the one counting run per player before
+    // notifying listeners. These records are private to the event snapshot.
+    if (result === "defeated") event.rankWinners = ranking().slice(0, WORLD_BOSS_RANK_LIMIT)
+      .map(({ key, active }, index) => ({ key, run: active, rank: index + 1 }));
     say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
     const players = [...event.players.values()].filter(player => player.points > 0).length;
-    pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players }, minutes);
+    pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players });
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
   }
@@ -138,15 +142,17 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!event || at < event.startsAt || (eventId && event.id !== eventId))
       return { accepted: 0, pooled: 0, reason: "closed" };
     key = resolve(key);
-    if (event.result) {
-      // Only a retry of the exact winning report can recover its receipt.
-      // This private tuple never appears in a public state, notice or feed.
-      const hit = event.winningReport;
-      if (hit && resolve(hit.key) === key && hit.run === runId && hit.seq === seq)
-        return { accepted: 0, pooled: 0, reason: "duplicate", lastHitReward: event.lastHit.reward };
-      return { accepted: 0, pooled: 0, reason: "closed" };
-    }
     let player = event.players.get(key);
+    let run = player?.runs.get(runId);
+    // The browser has at most one outstanding batch. A replay must recover
+    // its receipt (including a partial acceptance) without spending twice.
+    const hit = event.winningReport;
+    const won = hit && resolve(hit.key) === key && hit.run === runId && hit.seq === seq;
+    if (won || (run?.seq === seq && run.lastAccepted != null && (event.result || player.active === runId))) {
+      return { accepted: 0, pooled: 0, reason: "duplicate", previousAccepted: run?.lastAccepted,
+        ...won ? { lastHitReward: event.lastHit.reward } : {} };
+    }
+    if (event.result) return { accepted: 0, pooled: 0, reason: "closed" };
     if (!player) {
       if (event.players.size >= 100000) return { accepted: 0, pooled: 0, reason: "full" };
       player = { key, ids: [key], name, job, points: 0, pooled: 0, firstAt: at,
@@ -156,20 +162,20 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       say("join", at, player);
     }
     player.name = name; player.job = job;
-    let run = player.runs.get(runId);
     if (!run) {
       if (player.runs.size >= 500) return { accepted: 0, pooled: 0, reason: "runs" };
       run = { seq: 0, points: 0 };
       player.runs.set(runId, run);
       player.active = runId;
     }
+    if (player.active !== runId) return { accepted: 0, pooled: 0, reason: "replaced" };
     if (seq <= run.seq) return { accepted: 0, pooled: 0, reason: "duplicate" };
     run.seq = seq;
     dirty = true;
-    if (player.active !== runId) return { accepted: 0, pooled: 0, reason: "replaced" };
     player.tokens = Math.min(WORLD_BOSS_RESERVE, player.tokens + (at - player.refilledAt) / 1000 * WORLD_BOSS_MAX_POINTS_PER_SEC);
     player.refilledAt = at;
     const accepted = Math.max(0, Math.min(points, player.tokens));
+    run.lastAccepted = accepted;
     // Every accepted point deals one damage. Only overkill counts toward rank alone.
     const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));
@@ -191,6 +197,31 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     }
     return { accepted, pooled, reason: accepted < points ? "capped" : "ok",
       ...event.lastHit ? { lastHitReward: event.lastHit.reward } : {} };
+  }
+
+  // Keep check, draw and snapshot synchronous. Only retries of the original
+  // settlement can recover its receipt. Public views never include it.
+  function claimRankReward({ key, run, eventId, claimId }, at = now()) {
+    tick(at);
+    if (event?.result !== "defeated" || event.id !== eventId || !event.rankWinners)
+      return { status: "ineligible" };
+    const owner = resolve(key);
+    const winners = event.rankWinners.filter(winner => resolve(winner.key) === owner);
+    const winner = winners.find(entry => entry.run === run);
+    if (!winner) return { status: "ineligible" };
+    const claimed = winners.find(entry => entry.receipt);
+    if (claimed) {
+      if (winner !== claimed || claimed.receipt.claimId !== claimId) return { status: "claimed" };
+      return { status: "replayed", receipt: { ...claimed.receipt } };
+    }
+    winner.receipt = { eventId, run, claimId, rank: winner.rank, id: mayaWorldGear(random) };
+    dirty = true;
+    try { save(); } catch (error) {
+      delete winner.receipt;
+      log(`world boss rank claim save failed: ${error.message}`);
+      return { status: "unavailable" };
+    }
+    return { status: "granted", receipt: { ...winner.receipt } };
   }
 
   // Accounts, later: once a player signs in, the browser's anonymous key is linked
@@ -216,5 +247,5 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return true;
   }
 
-  return { view, report, link, tick, save, subscribe, get pool() { return pool; } };
+  return { view, report, claimRankReward, link, tick, save, subscribe, get pool() { return pool; } };
 }

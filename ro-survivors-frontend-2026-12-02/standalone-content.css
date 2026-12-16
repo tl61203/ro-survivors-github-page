@@ -172,6 +172,40 @@ body:has(#shop:not(.hidden)) .sp-top {
   transform: translateY(5%) scale(1.48);
 }
 
+/* Keep the two bosses for each timestamp together on narrow screens. */
+#stg-detail .stg-bosses.lab-pairs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#stg-detail .lab-pairs .stg-boss {
+  width: auto;
+  padding-block: 5px;
+  background: rgba(107, 147, 210, .09);
+  border-radius: 8px;
+}
+
+#stg-detail .lab-pairs .stg-boss:nth-child(3),
+#stg-detail .lab-pairs .stg-boss:nth-child(4) {
+  background: rgba(151, 119, 199, .10);
+}
+
+@media (max-width: 940px) {
+  #stg-detail .stg-bosses.lab-pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The laboratory banner already includes a group portrait. */
+#stg-detail .stg-banner:has([data-mvp="lab_hunter"]) {
+  background-position: center, center 32%, center;
+}
+
+#stg-detail .stg-banner-mvp[data-mvp="lab_hunter"] {
+  display: none;
+}
+
 @media (max-width: 720px), (max-height: 500px) {
   #minimap[data-map="gef_dun01"] .ro-title {
     padding-inline: 3px;
@@ -531,3 +565,20 @@ body:has(#wb-hud) #announce { top: auto; bottom: 24%; font-size: var(--fs-xl); }
 #wb-result .wb-result-grid small { grid-column: 1 / -1; justify-self: end; color: var(--ro-muted, #6c7896); }
 #wb-result .wb-off { margin: 6px 0 0; color: #b3541e; }
 @media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }
+
+/* Keep the selected job, skill and effect readable on hover and touch. */
+#jw-content .inv-chip.active {
+  background: #335fa7;
+  color: white;
+  text-shadow: none;
+}
+
+#jw-content .jw-odd small {
+  color: var(--ro-text);
+  overflow-wrap: anywhere;
+}
+
+#jw-content .jw-odd,
+#jw-content .jw-preview > div {
+  min-width: 0;
+}

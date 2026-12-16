@@ -2,7 +2,9 @@
 // remains available to the save loader for runs started before this change.
 // Design: docs/world-boss-design.md.
 
-import { WORLD_BOSS_RUN_SECS } from "./standalone-world-boss-protocol.js";
+import { WORLD_BOSS_RUN_SECS, MAYA_WORLD_LOOT, mayaWorldGear } from "./standalone-world-boss-protocol.js";
+
+export { MAYA_WORLD_LOOT, mayaWorldGear };
 
 export const ANT_NEST_STAGE = "ant_nest";
 
@@ -107,11 +109,6 @@ export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
 // before); Crown comes from other royal MVPs. Tiara keeps its fixed bonuses; Crown
 // (★ INT and Haste) and Safety Ring (★ Armor and damage taken) grow with the tier.
 // Participation and rank prizes also use this table. The card is last-hit only.
-export const MAYA_WORLD_LOOT = Object.freeze([
-  Object.freeze({ id: 2234, weight: 4 }), // Tiara
-  Object.freeze({ id: 2235, weight: 3 }), // Crown
-  Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
-]);
 export const WORLD_BOSS_BURROW_LOOT_CHANCE = .1;
 // Her world loot is top-tier gear whatever stage tier the nest has (it is not on
 // the stage list, so it would count as tier 1, item level 10): tier 4 at the level
@@ -125,13 +122,6 @@ export const MAYA_RELIC_QUALITY = 5;
 export function mayaBurrowItem(chance = WORLD_BOSS_BURROW_LOOT_CHANCE, random = Math.random) {
   if (!(random() < chance)) return null;
   return mayaWorldGear(random);
-}
-
-export function mayaWorldGear(random = Math.random) {
-  const total = MAYA_WORLD_LOOT.reduce((sum, item) => sum + item.weight, 0);
-  let roll = random() * total;
-  for (const item of MAYA_WORLD_LOOT) if ((roll -= item.weight) < 0) return item.id;
-  return MAYA_WORLD_LOOT.at(-1).id;
 }
 
 // The queen's phases, by the share of HP she has left. In the world boss they

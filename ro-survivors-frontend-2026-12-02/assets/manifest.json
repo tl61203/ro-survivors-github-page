@@ -293,7 +293,20 @@
     "alarm": "sprites/clock_tower/alarm.json",
     "elder": "sprites/clock_tower/elder.json",
     "c_tower_manager": "sprites/clock_tower/c_tower_manager.json",
-    "timeholder": "sprites/clock_tower/timeholder.json"
+    "timeholder": "sprites/clock_tower/timeholder.json",
+    "whikebain": "sprites/biolab_b1/whikebain.json",
+    "kavac": "sprites/biolab_b1/kavac.json",
+    "armaia": "sprites/biolab_b1/armaia.json",
+    "erend": "sprites/biolab_b1/erend.json",
+    "rawrel": "sprites/biolab_b1/rawrel.json",
+    "ygnizem": "sprites/biolab_b1/ygnizem.json",
+    "lab_knight": "sprites/biolab_b1/lab_knight.json",
+    "lab_priest": "sprites/biolab_b1/lab_priest.json",
+    "lab_assassin": "sprites/biolab_b1/lab_assassin.json",
+    "lab_wizard": "sprites/biolab_b1/lab_wizard.json",
+    "lab_blacksmith": "sprites/biolab_b1/lab_blacksmith.json",
+    "lab_hunter": "sprites/biolab_b1/lab_hunter.json",
+    "npc_lab_director": "sprites/biolab_b1/npc_lab_director.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2318,7 +2331,15 @@
     "clock_tower_c_tower_manager_stand": "sounds/clock_tower/clock_tower_c_tower_manager_stand.wav",
     "clock_tower_c_tower_manager_attack": "sounds/clock_tower/clock_tower_c_tower_manager_attack.wav",
     "clock_tower_c_tower_manager_die": "sounds/clock_tower/clock_tower_c_tower_manager_die.wav",
-    "clock_tower_c_tower_manager_die2": "sounds/clock_tower/clock_tower_c_tower_manager_die2.wav"
+    "clock_tower_c_tower_manager_die2": "sounds/clock_tower/clock_tower_c_tower_manager_die2.wav",
+    "biolab_b1__attack_dagger": "sounds/attack_dagger.wav",
+    "biolab_b1_doppleganger_damage": "sounds/geffen_dungeon/geffen_dungeon_doppleganger_damage.wav",
+    "biolab_b1_doppleganger_die": "sounds/doppleganger_die.wav",
+    "biolab_b1__attack_bow": "sounds/biolab_b1/biolab_b1__attack_bow.wav",
+    "biolab_b1__attack_axe": "sounds/biolab_b1/biolab_b1__attack_axe.wav",
+    "biolab_b1__attack_rod": "sounds/biolab_b1/biolab_b1__attack_rod.wav",
+    "biolab_b1__attack_sword": "sounds/geffen_dungeon/geffen_dungeon__swordman_attack.wav",
+    "biolab_b1__attack_katar": "sounds/biolab_b1/biolab_b1__attack_katar.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2339,7 +2360,8 @@
     "glast_heim": "bgm/glast_heim.mp3",
     "geffen_dungeon": "bgm/geffen_dungeon.mp3",
     "ant_hell": "bgm/ant_hell.mp3",
-    "clock_tower": "bgm/clock_tower.mp3"
+    "clock_tower": "bgm/clock_tower.mp3",
+    "biolab_b1": "bgm/biolab_b1.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2367,7 +2389,9 @@
     "gl_chyard": "maps/gl_chyard/map.json",
     "gef_dun01": "maps/gef_dun01/map.json",
     "anthell02": "maps/anthell02/map.json",
-    "c_tower2": "maps/c_tower2/map.json"
+    "c_tower2": "maps/c_tower2/map.json",
+    "lhz_dun01": "maps/lhz_dun01/map.json",
+    "lhz_dun01_arena": "maps/lhz_dun01/arena/map.json"
   },
   "characters": {
     "bodies": {

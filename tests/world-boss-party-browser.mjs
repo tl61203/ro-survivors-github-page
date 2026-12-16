@@ -119,7 +119,7 @@ try{
     await p.page.waitForFunction(()=>document.querySelector('.standalone-party .party-trip-text')?.textContent.includes("世界王討伐：蟻后"),null,{timeout:15000});
   }
   report.trip=await member.page.locator('.standalone-party .party-trip-text').textContent();
-  assert.match(report.trip,/2 倍速.*一場 10 分鐘/);
+  assert.match(report.trip,/2 倍速.*一場 15 分鐘/);
   async function startHunt(){
     for(const p of [leader,member]){
       if(!await p.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(p);
@@ -150,7 +150,7 @@ try{
   const [host,mate]=await startHunt();
   for(const p of [host,mate]){
     const left=await run(p,()=>window.__wbParty.run().left());
-    assert.ok(left>570&&left<=600,"Both players start with ten minutes after Maya arrives: "+left);
+    assert.ok(left>870&&left<=900,"Both players start with fifteen minutes after Maya arrives: "+left);
   }
   report.copies=await Promise.all([host,mate].map(p=>run(p,()=>{const m=window.__wbParty.maya();return{floor:m.hpFloor,scale:m.def.scale,maxHp:Math.round(m.maxHp)};})));
   for(const copy of report.copies)assert.equal(copy.floor,1,"every copy keeps her alive: "+JSON.stringify(report.copies));
@@ -179,7 +179,7 @@ try{
   report.feed=boss.view().event.feed.map(e=>`${e.type}:${e.name??""}`);
   assert.ok(report.feed.includes(`burrow:${host.name}`),"the host's burrow reaches the feed: "+JSON.stringify(report.feed));
 
-  // Ten minutes after she arrived the host makes her leave; both get their result.
+  // Fifteen minutes after she arrived the host makes her leave; both get their result.
   await run(host,()=>{const w=window.__wbParty.world(),r=window.__wbParty.run();w.time+=r.left()-.2;});
   for(const p of [host,mate])await p.page.waitForFunction(()=>window.__wbParty.world()?.state==="over"&&document.querySelector("#wb-result")?.textContent.includes("#"),null,{timeout:30000});
   report.results=await Promise.all([host,mate].map(p=>run(p,()=>({ended:window.__wbParty.run().ended,victory:document.body.innerText.includes("勝利！"),title:document.querySelector("#go-title").textContent,result:document.querySelector("#wb-result").textContent,hud:!!document.querySelector("#wb-hud")}))));
@@ -209,7 +209,7 @@ try{
   for(let i=0;i<25&&boss.view().event.left>100;i++)
     boss.report({key:`anon:finish-${String(i).padStart(16,"0")}`,name:"外部",job:"wizard",run:`run-finish-${i}`,seq:1,points:Math.min(1000,boss.view().event.left-100)});
   // Both see the victory. Only the winning member gets the card at settlement.
-  // Leave the member's winning points unsent until the host reaches 10:00.
+  // Leave the member's winning points unsent until the host reaches 15:00.
   await run(finalMate,async()=>{const r=window.__wbParty.run();await r.flush();r.add(500);});
   await run(finalHost,()=>{const w=window.__wbParty.world();w.time+=window.__wbParty.run().left();});
   const victory="全服已擊敗蟻后！ 最後一擊: "+finalMate.name+"，獲得[蟻后卡片]";

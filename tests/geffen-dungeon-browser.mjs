@@ -493,10 +493,11 @@ try {
     const cast=hit(55,()=>{brain.gcd=0;brain.ready[0]=0});
     game.state="paused";
     return {damage,expected:Math.round(boss.damage*.30),dodge,escaped,cast,
-      optedIn:Object.values(t.Xe).filter(e=>e.bossMelee).map(e=>e.id)};
+      optedIn:Object.values(t.Xe).filter(e=>e.bossMelee).map(e=>e.id).sort()};
   });
   assert.ok(meleeChecks.damage>0);
-  assert.deepEqual(meleeChecks,{damage:meleeChecks.expected,expected:meleeChecks.expected,dodge:0,escaped:0,cast:0,optedIn:["doppelganger"]});
+  assert.deepEqual(meleeChecks,{damage:meleeChecks.expected,expected:meleeChecks.expected,dodge:0,escaped:0,cast:0,
+    optedIn:["doppelganger","lab_assassin","lab_blacksmith","lab_knight"]});
   const rates = await measureFury(page);
   const near = (actual, expected) => assert.ok(Math.abs(actual - expected) <= 20,
     `Expected ${expected} ms within one game tick, observed ${actual} ms`);
