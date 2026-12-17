@@ -5463,7 +5463,7 @@ hasTrainerSupportEffect(run){
 }
 finalCooldown(e){
   if(trainerFixedAttackCooldown(this,e)){
-    if(this.id==="charge_attack")return 5;
+    if(this.id==="charge_attack")return 10;
     return On(this)?1:.5;
   }
   const a = kr.skills.includes(this.id) ? e.buffValue("adrenaline")/100 : 0;
