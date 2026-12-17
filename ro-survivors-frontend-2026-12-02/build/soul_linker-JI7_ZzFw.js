@@ -5462,7 +5462,10 @@ hasTrainerSupportEffect(run){
   return false;
 }
 finalCooldown(e){
-  if(trainerFixedAttackCooldown(this,e))return On(this)?1:.5;
+  if(trainerFixedAttackCooldown(this,e)){
+    if(this.id==="charge_attack")return 5;
+    return On(this)?1:.5;
+  }
   const a = kr.skills.includes(this.id) ? e.buffValue("adrenaline")/100 : 0;
   const interval = (this.cdBase ?? this.cooldown()) * sf(e.stats.haste + this.mod(e).cd + e.buffValue("haste")/100 + a)
     * (e.endless?.cdMult ?? 1);
