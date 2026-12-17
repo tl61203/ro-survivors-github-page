@@ -52,17 +52,29 @@ export class GameAudio {
     this.assets = assets;
     this.settings = settings;
     this.update = update;
-    observe(() => this.applyVolumes());
-    const visibility = () => {
+    observe(() => {
+      this.applyVolumes();
+      this.resumeEffects();
+    });
+    const visibility = event => {
       const mute = (document.hidden || !document.hasFocus()) && settings.muteHidden;
       if (mute !== this.hiddenMute) {
         this.hiddenMute = mute;
         this.applyVolumes();
       }
+      if (event.type !== "blur") this.resumeEffects();
     };
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("blur", visibility);
     window.addEventListener("focus", visibility);
+    window.addEventListener("pageshow", visibility);
+
+    // Safari may require a fresh gesture after an interruption. Capture it
+    // before game controls stop propagation or play their button sound.
+    const resume = () => this.resumeEffects();
+    for (const event of ["touchend", "click", "keydown"]) {
+      document.addEventListener(event, resume, { capture: true, passive: true });
+    }
   }
 
   get muted() { return this.settings.muted; }
@@ -101,7 +113,16 @@ export class GameAudio {
       }
       this.applyVolumes();
     }
-    if (this.ctx.state === "suspended") this.ctx.resume();
+    this.resumeEffects();
+  }
+
+  resumeEffects() {
+    const ctx = this.ctx;
+    if (!ctx || (ctx.state !== "suspended" && ctx.state !== "interrupted")) return;
+    if (document.hidden || this.silent() || this.settings.master <= 0) return;
+    // The music element can keep playing while the UI and combat graph stalls.
+    // Leave it alone and retry Web Audio on the next gesture if blocked.
+    ctx.resume().catch(() => {});
   }
 
   memory() {

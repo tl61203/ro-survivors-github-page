@@ -362,6 +362,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   return Object.freeze({
     get room(){return room;},
     get working(){return busy||starting||destroyed;},
+    get canReceiveInvite(){return !challengeLocked&&!busy&&!starting&&!destroyed&&!room&&!interactionBlocked(true);},
     get busy(){return challengeLocked||busy||starting||destroyed||!!room?.quickQueue||interactionBlocked();},
     challengeState:()=>({room,me:client?.me??null,blocked:busy||starting||destroyed||!!proposal||!!room?.quickQueue||!!client&&connection!=="online"||!challengeLocked&&interactionBlocked()}),
     lockChallenge(value){if(!value){stagedChallenge?.close();stagedChallenge=null;pendingStorage.removeItem();}challengeGeneration++;challengeLocked=!!value;if(value&&opened){opened=false;hideDialog();}button.disabled=challengeLocked;syncQuickButton();changed();render();},

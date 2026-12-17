@@ -102,6 +102,10 @@ export async function verifyExtensions(browser, url, index) {
     const menu = [index.media.portraits, index.media.rewards, ...index.media.morePortraits, index.media.items, index.media.banners, ...index.media.cards];
     const menuRequests = () => requests.filter(path => menu.some(pack => path.endsWith(pack.file)));
     assert.deepEqual(menuRequests(), [], "the title should not start the plaza downloads");
+    const stageArtwork = () => requests.filter(p => /\/stages\/(ant_hell|prontera)\.jpg$/.test(p));
+    const titleArtwork = [new URL("assets/stages/prontera.jpg", url).pathname];
+    assert.deepEqual(stageArtwork(), titleArtwork, "load the field once for the title");
+    assert.ok(!requests.some(p => p.endsWith("/splash/geffen.jpg")), "the old tower effect must not fetch a second scene");
     let releaseRewards;
     const held = new Promise(resolve => { releaseRewards = resolve; });
     await page.route("**/assets/"+index.media.rewards.file, async route => { await held; await route.continue(); });
@@ -123,7 +127,7 @@ export async function verifyExtensions(browser, url, index) {
     await page.locator("#stg-close").click();
     assert.ok(!requests.some(p=>p.includes("/assets/maps/") && !p.includes("/maps/prontera_plaza/")));
     assert.ok(!requests.some(p=>p.includes("/entry-prt_fild08-") || p.endsWith("collision.wasm")));
-    assert.ok(!requests.some(p=>/\/stages\/(ant_hell|prontera)\.jpg$/.test(p)));
+    assert.deepEqual(stageArtwork(), titleArtwork, "the stage list must not request additional full-size banners");
     assert.ok(!requests.some(p=>p.includes("/sprites/") && p.endsWith(".png") && !p.includes("/fx_")),
       "the stage list must not fetch any combat sheets");
     const [width,height,frameWidth,frameHeight] = await page.evaluate(() => extensionTest.portrait("eddga"));

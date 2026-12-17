@@ -2,6 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GameAudio, SoundBank } from "../ro-survivors-frontend-2026-12-02/standalone-audio.js";
 
+function mockGlobals(t, globals) {
+  for (const [key, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+}
+
 test("sound requests share one decode and back off on transient errors without caching failures", async () => {
   let now = 0, hits = 0, decodes = 0;
   const bank = new SoundBank(async () => ++hits === 1 ? new Response("", { status: 503 }) : new Response("audio"), () => now);
@@ -29,11 +37,7 @@ test("unlock downloads nothing, first hit plays once, mute and voice limits appl
     createBufferSource() { return { ...connects, start() { sources.push(this); } }; }
     decodeAudioData() { return { length: 250000, numberOfChannels: 1 }; }
   }
-  for (const [key, value] of Object.entries({ AudioContext: FakeContext, window: new EventTarget(), document: new EventTarget() })) {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
-  }
+  mockGlobals(t, { AudioContext: FakeContext, window: new EventTarget(), document: new EventTarget() });
   const settings = { muted: true, master: 1, sfx: 1, ui: 1, ambient: 1 };
   const assets = { sounds: new Map([["a", "hit.wav"], ["b", "hit.wav"], ["c", "other.wav"]]) };
   const audio = new GameAudio(assets, settings, callback => callback(), data => Object.assign(settings, data));
@@ -60,6 +64,47 @@ test("unlock downloads nothing, first hit plays once, mute and voice limits appl
   assert.deepEqual(calls, ["hit.wav", "other.wav"]);
 });
 
+test("Web Audio recovers on foreground or the next tap without restarting music or overriding mute", async t => {
+  const doc = Object.assign(new EventTarget(), { hidden: false, hasFocus: () => true });
+  const win = new EventTarget();
+  mockGlobals(t, { document: doc, window: win });
+  const settings = { master: 1, music: 1, muted: false, muteHidden: true };
+  const audio = new GameAudio({}, settings, () => {}, () => {});
+  const tap = () => doc.dispatchEvent(new Event("touchend"));
+  tap();
+  assert.equal(audio.ctx, null, "don't create a context before unlock");
+  let attempts = 0;
+  audio.ctx = {
+    state: "interrupted",
+    async resume() {
+      if (++attempts === 1) throw new Error("needs a gesture");
+      this.state = "running";
+    },
+  };
+  audio.bgmEl = { play: () => assert.fail("music is already playing") };
+  doc.hidden = true;
+  doc.dispatchEvent(new Event("visibilitychange"));
+  tap();
+  assert.equal(attempts, 0);
+  doc.hidden = false;
+  doc.dispatchEvent(new Event("visibilitychange"));
+  await Promise.resolve();
+  assert.equal(attempts, 1);
+  tap();
+  assert.equal(audio.ctx.state, "running");
+  doc.dispatchEvent(new Event("click"));
+  assert.equal(attempts, 2, "the click after a successful tap does not resume twice");
+  audio.ctx.state = "suspended";
+  settings.muted = true;
+  tap();
+  win.dispatchEvent(new Event("focus"));
+  assert.equal(attempts, 2);
+  settings.muted = false;
+  win.dispatchEvent(new Event("pageshow"));
+  assert.equal(audio.ctx.state, "running");
+  assert.equal(attempts, 3);
+});
+
 test("music waits for unlock and volume, and switching songs cancels the old transfer", t => {
   const events = [];
   class Track {
@@ -69,11 +114,7 @@ test("music waits for unlock and volume, and switching songs cancels the old tra
     removeAttribute(name) { assert.equal(name, "src"); delete this.src; }
     load() { assert.equal(this.src, undefined); events.push("cancel"); }
   }
-  for (const [key, value] of Object.entries({ Audio: Track, window: new EventTarget(), document: new EventTarget() })) {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
-  }
+  mockGlobals(t, { Audio: Track, window: new EventTarget(), document: new EventTarget() });
   const settings = { music: 1, master: 1, muted: false };
   const audio = new GameAudio({bgm:new Map([["title","title.mp3"],["town","town.mp3"]])},settings,()=>{},()=>{});
   audio.music("title");

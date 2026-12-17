@@ -88,7 +88,7 @@
   }
 }
 
-body:has(#shop:not(.hidden)) .sp-top {
+body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
   display: none;
 }
 

@@ -180,5 +180,6 @@ export function parsePeer(value, id, area, jobs, equipment) {
   if (!Number.isSafeInteger(lookSeq) || lookSeq < 0) return null;
   const quick = validQuickSeek(value.quick);
   const pvpParty=value.pvpChallenges===1?validPvpParty(value.pvpParty):null;
-  return { id, name, look, lookSeq, motion, partyInvites: value.partyInvites === 1, inspect: value.inspect === 1 && validWhisperKey(value.whisperKey), ...(value.pvpChallenges===1?{pvpChallenges:true,...value.pvpDuels===1?{pvpDuels:true}:{},pvpBusy:value.pvpBusy===1,...pvpParty?{pvpParty}:{}}:{}), ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}), ...(quick && value.partyInvites === 1 ? { quick } : {}) };
+  const contact = validPeerId(value.friendContact) ? {friendContact: value.friendContact} : {};
+  return { id, name, look, lookSeq, motion, ...contact, partyInvites: value.partyInvites === 1, inspect: value.inspect === 1 && validWhisperKey(value.whisperKey), ...(value.pvpChallenges===1?{pvpChallenges:true,...value.pvpDuels===1?{pvpDuels:true}:{},pvpBusy:value.pvpBusy===1,...pvpParty?{pvpParty}:{}}:{}), ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}), ...(quick && value.partyInvites === 1 ? { quick } : {}) };
 }

@@ -7,7 +7,7 @@ const failures = {missing:"對方已離開南門。",unsupported:"對方尚未�
 
 // Guest invitations use south-gate session IDs, never a possibly duplicated name.
 // Room admission and the three-person limit remain enforced by the party server.
-export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperTo,getQuick=()=>null,getChallenge=()=>null,inspect=null}) {
+export function mountTownPartyInvites({lobby,townFriends,getNetwork,getParty,system,whisperTo,getQuick=()=>null,getChallenge=()=>null,inspect=null}) {
   let incoming=null,accepting=false,destroyed=false,sending=false;
   const outgoing=new Map(),seen=new Set(),cooldowns=new Map(),receivedAt=new Map();
   const placeAbove=lobby.placeAbove;
@@ -18,6 +18,8 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     if(dx||dy)node.style.transform+=` translate(${dx}px, ${dy}px)`;
   };
   const panel=document.createElement("aside");panel.id="town-party-invitation";panel.className="ro-window";panel.hidden=true;
+  const friends=document.getElementById("game-friends");
+  const restorePanel=()=>{if(!destroyed&&friends?.contains(panel))document.getElementById("lobby-ui").append(panel);};
   panel.setAttribute("aria-label","組隊邀請");
   const title=document.createElement("div");title.className="ro-title";title.textContent="組隊邀請";
   const body=document.createElement("div");body.className="town-invite-body";
@@ -26,6 +28,7 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
   const buttons=document.createElement("div");buttons.className="town-invite-actions";
   const accept=document.createElement("button"),decline=document.createElement("button");
   for(const button of [accept,decline]){button.type="button";button.className="ro-btn";}
+  accept.className="ro-btn primary";
   accept.textContent="接受並入隊";accept.dataset.townParty="accept";
   decline.textContent="拒絕";decline.dataset.townParty="decline";
   buttons.append(accept,decline);body.append(text,note,buttons);panel.append(title,body);document.getElementById("lobby-ui").append(panel);
@@ -33,18 +36,25 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
   panel.onpointerdown=event=>{lobby.keys.clear();lobby.movePath=null;event.stopPropagation();};
   panel.onfocusin=()=>{lobby.keys.clear();lobby.movePath=null;};
   const reply=(invitation,status)=>getNetwork()?.sendParty(invitation.id,{type:"reply",inviteId:invitation.data.inviteId,status}).catch(()=>{});
-  function clear(){incoming=null;panel.hidden=true;}
+  function clear(){incoming=null;panel.hidden=true;restorePanel();}
   function expire(){
     if(incoming&&!accepting&&(Date.now()>=incoming.data.expiresAt||!getNetwork()?.peer(incoming.id))){
       void reply(incoming,"expired");system("組隊邀請已失效，請對方重新邀請。");clear();
     }
     for(const [id,entry] of outgoing)if(Date.now()>=entry.expiresAt){outgoing.delete(id);if(!entry.quiet)system(`給 ${entry.name} 的邀請已過期。`);}
   }
-  decline.onclick=()=>{if(!incoming||accepting)return;void reply(incoming,"declined");clear();};
+  decline.onclick=()=>{
+    if(!incoming||accepting)return;
+    expire();if(!incoming)return;
+    void reply(incoming,"declined");
+    system(`已拒絕 ${incoming.name} 的組隊邀請。`);
+    clear();
+  };
   accept.onclick=async()=>{
     if(!incoming||accepting)return;
     expire();if(!incoming)return;
     const invitation=incoming,party=getParty();
+    if(friends?.contains(panel))friends.close();
     if(!party||party.busy||party.room){void reply(invitation,"busy");clear();system("目前已有隊伍或正在加入，請先離隊再接受新的邀請。");return;}
     accepting=true;accept.disabled=true;decline.disabled=true;note.textContent="正在加入隊伍…";
     try{
@@ -110,12 +120,17 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
       void quick.accept(data.code,invitation).then(joined=>reply(invitation,joined?"accepted":"unavailable"),()=>reply(invitation,"unavailable"));
       return;
     }
-    if(!party||party.busy||party.room||incoming||accepting){void reply(invitation,"busy");return;}
+    if(!party||(party.busy&&!(friends?.open&&party.canReceiveInvite))||party.room||incoming||accepting){void reply(invitation,"busy");return;}
     if(Date.now()-(receivedAt.get(message.id)??0)<10000){void reply(invitation,"busy");return;}
     receivedAt.set(message.id,Date.now());if(receivedAt.size>500)receivedAt.delete(receivedAt.keys().next().value);
     incoming=invitation;panel.hidden=false;
+    if(friends?.open){
+      friends.querySelector(".ro-body").prepend(panel);
+      friends.addEventListener("close",restorePanel,{once:true});
+      panel.scrollIntoView({block:"nearest"});
+    }
     text.textContent=`${message.name} 邀請你加入隊伍。`;
-    note.textContent="使用你目前的角色入隊。邀請 60 秒內有效；入隊後準備，由隊長出發。";
+    note.textContent="邀請 60 秒內有效。接受後將使用目前的角色入隊。";
     system(`${message.name} 傳來組隊邀請，請在邀請視窗接受或拒絕。`);
   }
   function openMenu(value){
@@ -127,6 +142,10 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     const actions=[["邀請組隊","invite",()=>void invite(peer.id)],...(inspect?[["查看裝備","inspect",()=>void inspect(peer.id)]]:[]),["密語","whisper",()=>whisperTo(peer.id,peer.name)],["關閉","close",()=>{}]];
     const challenge=getChallenge();
     if(challenge)actions.splice(1,0,...(DUEL_UI_ENABLED?[["邀請 1v1 決鬥","pvp-duel",()=>void challenge.request(peer.id,1,"duel")]]:[]),["邀請 1v1 送怪戰","pvp-1v1",()=>void challenge.request(peer.id,1)],["邀請 2v2 送怪戰","pvp-2v2",()=>void challenge.request(peer.id,2)]);
+    const friend=document.createElement("button");
+    friend.type="button";friend.className="ro-btn small";friend.dataset.townParty="friend";
+    friend.textContent="加入好友";friend.disabled=true;
+    menu.append(friend);
     for(const [label,action,run] of actions){
       const button=document.createElement("button");button.type="button";button.className="ro-btn small";button.textContent=label;button.dataset.townParty=action;
       if(action.startsWith("pvp-")){const reason=challenge.eligibility(peer.id,action==="pvp-2v2"?2:1,action==="pvp-duel"?"duel":"character");button.disabled=!!reason;if(reason)button.title=reason;}
@@ -135,8 +154,9 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     if(challenge){const hint=document.createElement("p");hint.className="menu-note pvp-menu-note";hint.textContent=challenge.eligibility(peer.id,2)??"2v2 將邀請對方整支隊伍，由其隊長接受。";menu.append(hint);}
     menu.onkeydown=event=>{event.stopPropagation();if(event.key==="Escape"){event.preventDefault();event.stopPropagation();lobby.closeMenu();document.querySelector(`.town-player-name[data-peer-id="${peer.id}"]`)?.focus();}};
     document.getElementById("lobby-ui").append(menu);lobby.menu={id:peer.id,el:menu,follow:true};
-    menu.querySelector("button").focus({preventScroll:true});
+    townFriends?.updateMenu(peer.id);
+    menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
   }
   const timer=setInterval(expire,1000);
-  return {receive,openMenu,inviteQuick,destroy(){destroyed=true;if(placeAbove)lobby.placeAbove=placeAbove;lobby.closeMenu?.();clearInterval(timer);panel.remove();outgoing.clear();seen.clear();cooldowns.clear();receivedAt.clear();}};
+  return {receive,openMenu,invite,inviteQuick,destroy(){destroyed=true;if(placeAbove)lobby.placeAbove=placeAbove;lobby.closeMenu?.();clearInterval(timer);panel.remove();outgoing.clear();seen.clear();cooldowns.clear();receivedAt.clear();}};
 }

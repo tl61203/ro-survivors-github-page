@@ -1,3 +1,25 @@
+/* The roster keeps the splash behind its transparent menu. Phone portrait
+   crops the same artwork separately to align the horizon with the sprites. */
+:root {
+  --entry-field: url("./assets/stages/prontera.jpg") 55% center / cover no-repeat;
+}
+
+#splash .sp-bg {
+  background: var(--entry-field);
+  filter: none;
+}
+
+/* The original blur mask and tower lighting only fit the Geffen artwork. */
+#splash .sp-bg::before {
+  content: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+#splash .sp-veil,
+#splash.menu .sp-veil {
+  background: linear-gradient(transparent 56%, rgb(19 38 33 / 20%) 76%, rgb(19 38 33 / 48%));
+}
+
 /* Keep the existing logo and native RO windows. The second row gives the
    latest release its own reading space without covering the play controls. */
 #splash:has(#sp-today:not([hidden])):not(.menu, .sp-updating, .sp-checking) {

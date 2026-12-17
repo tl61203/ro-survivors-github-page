@@ -33,6 +33,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" src="./standalone-phone.js"></script>
     <script type="module" crossorigin src="./build/main-B5fPZH1M.js"></script>
     <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js">
     <link rel="modulepreload" crossorigin href="./build/CanvasPool-bLqDWbUq.js">
@@ -40,11 +41,21 @@
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
     <link rel="stylesheet" crossorigin href="./build/main-hOcO6pzu.css">
     <link rel="stylesheet" href="./standalone-content.css">
-    <link rel="stylesheet" href="./save-transfer.css">
+    <template data-scene-styles>
+      <link rel="stylesheet" href="./standalone-inventory-skills.css">
+      <link rel="stylesheet" href="./save-transfer.css">
+    </template>
     <link rel="stylesheet" href="./standalone-splash.css">
+    <link rel="stylesheet" href="./cloud-save.css">
     <link rel="stylesheet" href="./standalone-town.css">
-  <link rel="stylesheet" href="./standalone-town-rooms.css">
-    <link rel="stylesheet" href="./standalone-party.css">
+    <template data-scene-styles>
+      <link rel="stylesheet" href="./standalone-town-rooms.css">
+      <link rel="stylesheet" href="./standalone-party.css">
+    </template>
+    <template id="phone-styles"><link rel="stylesheet" href="./standalone-phone.css"></template>
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-play.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save-sync.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/builtins.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/gear.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/index.js" />
@@ -62,6 +73,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-audio.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-awakening.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-controls.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-effects.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-aura.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab.js" />
@@ -78,10 +90,12 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-entry-media.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-falcon.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-friends.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-gear-score.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-geffen-dungeon.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-inventory-skills.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-item-pages.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-jeweler.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-labyrinth.js" />
@@ -321,6 +335,9 @@
           <button class="ro-btn small" type="button" id="save-import">Import save</button>
           <button class="ro-btn small" type="button" id="save-history">Save history</button>
           <button class="ro-btn small" type="button" id="btn-pvp-build" lang="zh-Hant" disabled>PVP 配置</button>
+          <button class="ro-btn small" type="button" id="save-cloud" hidden>Cloud save</button>
+          <button class="ro-btn small" type="button" id="save-friends" hidden>Friends</button>
+          <small class="cloud-sync-status" role="status" hidden></small>
           <input type="file" id="save-import-file" accept=".json,application/json" hidden>
         </div>
         <div class="ro-body">
@@ -498,7 +515,9 @@
             <div class="browse-layout">
               <div class="inv-box"><div class="box-title">Inventario <span id="cp-kafra" class="kafra"></span></div><div id="cp-inv-filters" class="inv-filters"></div>
                 <div id="cp-inv-head" class="inv-sort hidden" role="group"></div>
-                <div id="cp-inv-sort" class="inv-sort"></div><div id="cp-inv-tier" class="inv-sort"></div><div id="cp-inventory" class="item-grid"></div></div>
+                <div id="cp-inv-sort" class="inv-sort"></div><div id="cp-inv-tier" class="inv-sort"></div>
+                <div id="cp-inv-skills" class="gear-skills" hidden></div>
+                <div id="cp-inventory" class="item-grid"></div></div>
               <div id="cp-inv-detail" class="inv-box browse-detail"></div>
             </div>
           </div>
@@ -607,6 +626,7 @@
           <div id="shop-sell">
             <div id="shop-filters" class="inv-filters"></div>
             <div id="shop-tiers" class="shop-quality"></div>
+            <div id="shop-skills" class="gear-skills" hidden></div>
             <div id="shop-quality" class="shop-quality"></div>
             <div id="shop-items" class="item-grid shop-grid"></div>
             <div id="shop-info" class="info-panel"></div>
@@ -779,6 +799,7 @@
         <div class="ro-body smith-body">
           <div class="smith-side">
             <div id="smith-filters" class="inv-filters"></div>
+            <div id="smith-skills" class="gear-skills" hidden></div>
             <div id="smith-list" class="cand-list"></div>
           </div>
           <div id="smith-detail" class="smith-detail"></div>
@@ -878,18 +899,28 @@
             <button role="tab" data-sp-tab="login">Entrar</button>
             <button role="tab" data-sp-tab="register">Crear cuenta</button>
           </div>
+          <div class="sp-tabs" id="sp-account-tabs" role="tablist" hidden>
+            <button id="sp-guest-tab" type="button" role="tab" data-cloud-tab="guest" aria-controls="sp-guest-panel" aria-selected="true" class="active">Invitado</button>
+            <button id="sp-login-tab" type="button" role="tab" data-cloud-tab="login" aria-controls="sp-login-panel" aria-selected="false" tabindex="-1">Entrar</button>
+            <button id="sp-register-tab" type="button" role="tab" data-cloud-tab="register" aria-controls="sp-register-panel" aria-selected="false" tabindex="-1">Registro</button>
+          </div>
           <!-- invitado: la partida vive en este navegador, como hasta ahora -->
-          <div class="sp-pane" data-sp-pane="guest">
+          <div class="sp-pane" id="sp-guest-panel" data-sp-pane="guest">
             <div class="sp-feat"><img src="assets/items/1101.png" alt="" />Elige job, empuña tu arma y aguanta la horda. Sin descargas.</div>
-            <div class="sp-feat"><img src="assets/items/501.png" alt="" />Tus personajes y su equipo se guardan en tu cuenta.</div>
-            <div class="sp-feat"><img src="assets/items/2220.png" alt="" />A comerciar en la plaza y a jugar con tus personajes desde cualquier sitio.</div>
+            <div class="sp-feat" data-legacy-account-copy><img src="assets/items/501.png" alt="" />Tus personajes y su equipo se guardan en tu cuenta.</div>
+            <div class="sp-feat" data-legacy-account-copy><img src="assets/items/2220.png" alt="" />A comerciar en la plaza y a jugar con tus personajes desde cualquier sitio.</div>
+            <p id="sp-cloud-identity" hidden></p>
             <div class="sp-start-actions">
               <button class="ro-btn primary sp-submit" id="sp-play" disabled><i class="sp-fill"></i><span>Cargando…</span></button>
               <button class="ro-btn sp-submit" id="sp-town" type="button" lang="zh-Hant" disabled>南門組隊聊天</button>
+              <button class="ro-btn sp-submit" id="sp-cloud" type="button" aria-haspopup="dialog" aria-controls="cloud-save" hidden>Partida en la nube</button>
+              <small class="cloud-sync-status" role="status" hidden></small>
             </div>
             <!-- con la sesión de una cuenta guardada: cerrarla y volver a Invitado / Entrar / Crear cuenta -->
             <button class="ro-btn small sp-leave hidden" id="sp-leave" type="button">Salir</button>
           </div>
+          <div class="sp-pane sp-account-pane" id="sp-login-panel" role="tabpanel" aria-labelledby="sp-login-tab" hidden></div>
+          <div class="sp-pane sp-account-pane" id="sp-register-panel" role="tabpanel" aria-labelledby="sp-register-tab" hidden></div>
           <!-- cuentas (usuario + contraseña, sin email): account.ts -->
           <form class="sp-pane hidden" data-sp-pane="login" id="sp-login" autocomplete="on">
             <fieldset class="sp-form">
@@ -983,6 +1014,60 @@
       </div>
     </div>
 
+    <button id="friend-notice" class="ro-btn" type="button" hidden></button>
+    <dialog id="game-friends" class="ro-window friends-window" aria-labelledby="game-friends-title">
+      <h2 class="ro-title" id="game-friends-title" tabindex="-1" autofocus>Friends</h2>
+      <div class="ro-body">
+        <p id="friends-owner-id" hidden></p>
+        <form autocomplete="off" hidden>
+          <label for="friends-player-id">Player ID</label>
+          <input id="friends-player-id" type="text" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" enterkeyhint="search" required autocapitalize="none" spellcheck="false">
+          <button class="ro-btn primary" type="submit">Search</button>
+        </form>
+        <div id="friends-lookup"></div>
+        <p id="friends-status" role="status" aria-atomic="true"></p>
+        <form id="friend-chat" hidden autocomplete="off">
+          <label for="friend-message"></label>
+          <div role="log" aria-live="polite"></div>
+          <input id="friend-message" type="text" maxlength="160" enterkeyhint="send" required>
+          <button class="ro-btn primary" type="submit"></button>
+          <button class="ro-btn" type="button"></button>
+        </form>
+        <div id="friends-lists"></div>
+      </div>
+      <div class="btn-row pad">
+        <button class="ro-btn" type="button" id="friends-close">Close</button>
+        <span class="spacer"></span>
+        <button class="ro-btn" type="button" id="friends-account" hidden>Open account</button>
+        <button class="ro-btn" type="button" id="friends-refresh" hidden>Refresh</button>
+      </div>
+    </dialog>
+
+    <dialog id="cloud-device" class="ro-window" aria-labelledby="cloud-device-title">
+      <h2 class="ro-title" id="cloud-device-title"></h2>
+      <div class="ro-body"><p role="status"></p></div>
+      <div class="btn-row pad">
+        <button class="ro-btn" type="button" id="cloud-device-exit"></button>
+        <span class="spacer"></span>
+        <button class="ro-btn primary" type="button" id="cloud-device-retry"></button>
+        <button class="ro-btn primary" type="button" id="cloud-device-takeover" hidden></button>
+      </div>
+    </dialog>
+
+    <dialog id="cloud-save" class="ro-window" aria-labelledby="cloud-save-title">
+      <h2 class="ro-title" id="cloud-save-title" tabindex="-1"></h2>
+      <div class="ro-body">
+        <div id="cloud-save-content"></div>
+        <p id="cloud-save-status" role="status" aria-atomic="true"></p>
+        <div id="cloud-save-download"></div>
+      </div>
+      <div class="btn-row pad">
+        <button class="ro-btn" type="button" id="cloud-save-close"></button>
+        <span class="spacer"></span>
+        <div id="cloud-save-actions"></div>
+      </div>
+    </dialog>
+
     <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant">PVP 開場配置</button></div>
 
     <!--/email_off-->
@@ -1006,11 +1091,16 @@
       return false;
     }
   };
-  globalThis.roBattleTrainer = state;
+  const isCloudPlayer = () => document.body.classList.contains('cloud-player');
+  Object.defineProperty(globalThis, 'roBattleTrainer', {
+    configurable: true,
+    get: () => isCloudPlayer() ? undefined : state,
+  });
   const root = document.createElement('div');
   root.id = 'trainer-ui';
   root.innerHTML = `<style>
   #trainer-ui {position:fixed;top:12px;right:12px;z-index:2147483647;max-width:calc(100vw - 16px)}
+  .cloud-player #trainer-ui {display:none}
   #trainer-launcher {font-weight:800}
   #trainer-settings {display:flex;flex-direction:column;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
   #trainer-settings.hidden {display:none}
@@ -1138,7 +1228,7 @@
   }
   window.addEventListener('keydown', event => {
     const open = !panel.classList.contains('hidden');
-    if (event.code !== 'F8' && !(open && event.key === 'Escape')) return;
+    if (isCloudPlayer() || (event.code !== 'F8' && !(open && event.key === 'Escape'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (!event.repeat) setOpen(!open);
