@@ -49,6 +49,8 @@ export class GameAudio {
   hush = false;
 
   constructor(assets, settings, observe, update) {
+    this.ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     this.assets = assets;
     this.settings = settings;
     this.update = update;
@@ -62,7 +64,10 @@ export class GameAudio {
         this.hiddenMute = mute;
         this.applyVolumes();
       }
-      if (event.type !== "blur") this.resumeEffects();
+      if (event.type !== "blur") {
+        this.resumeEffects();
+        this.resumeMusic();
+      }
     };
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("blur", visibility);
@@ -71,7 +76,10 @@ export class GameAudio {
 
     // Safari may require a fresh gesture after an interruption. Capture it
     // before game controls stop propagation or play their button sound.
-    const resume = () => this.resumeEffects();
+    const resume = () => {
+      this.resumeEffects(true);
+      this.resumeMusic();
+    };
     for (const event of ["touchend", "click", "keydown"]) {
       document.addEventListener(event, resume, { capture: true, passive: true });
     }
@@ -86,6 +94,7 @@ export class GameAudio {
     for (const [key, channel] of this.channels) channel.gain.value = volume[key] * settings[key];
     if (this.bgmEl) {
       const level = this.silent() ? 0 : Math.min(1, volume.music * settings.music * settings.master);
+      this.syncPlaybackSession(level > 0 && !!this.bgmEl.dataset?.id);
       this.bgmEl.volume = level;
       this.bgmEl.muted = level <= 0;
     }
@@ -94,9 +103,32 @@ export class GameAudio {
     }
   }
 
+  // Match Web Audio to the music's media session on iOS. Only change a
+  // default session and release our override when the music is muted.
+  syncPlaybackSession(audible) {
+    if (!this.ios) return;
+    try {
+      const session = navigator.audioSession;
+      if (!session) return;
+      if (audible && session.type === "auto") {
+        session.type = "playback";
+        this.ownsPlayback = true;
+      } else if (!audible && this.ownsPlayback) {
+        if (session.type === "playback") session.type = "auto";
+        this.ownsPlayback = false;
+      }
+    } catch { /* The session API is optional. Keep the normal audio path. */ }
+  }
+
   unlock() {
     if (!this.ctx) {
-      try { this.ctx = new AudioContext({ sampleRate: 22050, latencyHint: "balanced" }); }
+      if (this.pendingTrack && !this.silent() && this.settings.music > 0 && this.settings.master > 0) {
+        this.syncPlaybackSession(true);
+      }
+      // Let iOS choose the output sample rate when routing between the
+      // built-in speaker and headphones. Other platforms keep the memory cap.
+      const options = this.ios ? { latencyHint: "interactive" } : { sampleRate: 22050, latencyHint: "balanced" };
+      try { this.ctx = new AudioContext(options); }
       catch { this.ctx = new AudioContext({ latencyHint: "balanced" }); }
       this.master = this.ctx.createGain();
       const limiter = this.ctx.createDynamicsCompressor();
@@ -111,15 +143,33 @@ export class GameAudio {
         channel.connect(this.master);
         this.channels.set(key, channel);
       }
+      // Request Web Audio from the gesture before starting the queued music.
+      this.resumeEffects();
       this.applyVolumes();
+      return;
     }
     this.resumeEffects();
   }
 
-  resumeEffects() {
+  resumeEffects(gesture = false) {
     const ctx = this.ctx;
-    if (!ctx || (ctx.state !== "suspended" && ctx.state !== "interrupted")) return;
-    if (document.hidden || this.silent() || this.settings.master <= 0) return;
+    if (!ctx || document.hidden || this.silent() || this.settings.master <= 0) return;
+    if (ctx.state === "running") {
+      if (!gesture || !this.ios) return;
+      // WebKit can report "running" while its rendering clock is frozen.
+      // Compare separate gestures, never the touchend/click pair of one tap.
+      const now = performance.now();
+      if (this.clockTime !== ctx.currentTime) {
+        this.clockTime = ctx.currentTime;
+        this.clockAt = now;
+      } else if (now - this.clockAt >= 1000) {
+        this.clockTime = null;
+        ctx.suspend().then(() => this.resumeEffects()).catch(() => {});
+      }
+      return;
+    }
+    if (ctx.state !== "suspended" && ctx.state !== "interrupted") return;
+    this.clockTime = null;
     // The music element can keep playing while the UI and combat graph stalls.
     // Leave it alone and retry Web Audio on the next gesture if blocked.
     ctx.resume().catch(() => {});
@@ -208,28 +258,46 @@ export class GameAudio {
     const url = this.assets.bgm.get(id);
     if (!url) return;
     this.pendingTrack = null;
-    if (this.bgmEl?.dataset.id === id) {
-      if (this.bgmEl.paused && !this.silent()) this.bgmEl.play().catch(() => {});
-      return;
-    }
-    if (this.bgmEl) {
+    if (this.bgmEl?.dataset.id === id) return this.resumeMusic();
+    this.musicRetryAt = null;
+    if (this.bgmEl?.dataset.id) {
       this.bgmEl.pause();
       this.bgmEl.removeAttribute("src");
       this.bgmEl.load(); // Abort the previous track's remaining network transfer.
-      this.bgmEl = null;
+      delete this.bgmEl.dataset.id;
     }
     if (!this.ctx || this.silent() || this.settings.music <= 0 || this.settings.master <= 0) {
+      this.syncPlaybackSession(false);
       this.pendingTrack = id;
       return;
     }
-    const audio = new Audio();
+    // Safari grants playback permission per element. A map can finish loading
+    // long after the tap that started the expedition, so keep that same player.
+    const audio = this.bgmEl ??= new Audio();
     audio.preload = "none";
     audio.src = url;
     audio.dataset.id = id;
     audio.loop = true;
-    this.bgmEl = audio;
     this.applyVolumes();
-    audio.play().catch(() => {});
+    this.resumeMusic(true);
+  }
+
+  resumeMusic(newTrack = false) {
+    const audio = this.bgmEl;
+    if (!audio?.dataset?.id || document.hidden || this.silent() ||
+        this.settings.music <= 0 || this.settings.master <= 0) return;
+    if (!newTrack && !audio.paused && !audio.error && this.musicRetryAt == null) return;
+    if (this.musicRetryAt > performance.now()) return;
+    if (audio.error) audio.load();
+    this.musicRetryAt = null;
+    // A quick track change can reject an older play promise. Only retry the
+    // latest request. Back off after network errors, but allow an immediate tap
+    // to unlock playback when a gesture is required.
+    const request = this.musicRequest = audio.play();
+    request.catch(error => {
+      if (this.musicRequest !== request) return;
+      this.musicRetryAt = error.name === "NotAllowedError" ? 0 : performance.now() + 5000;
+    });
   }
 
   toggleMute() {

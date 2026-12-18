@@ -3,7 +3,7 @@ const renewMs = 25000;
 const playMs = 58000;
 const handoffGraceMs = 4200;
 
-export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, retry, exit, flush, confirmedImports, onLeaseChange, onFriend}) {
+export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, retry, exit, flush, confirmedImports, onLeaseChange, onFriend, onGuild}) {
   const dialog = document.getElementById("cloud-device");
   const again = dialog.querySelector("#cloud-device-retry");
   const leave = dialog.querySelector("#cloud-device-exit");
@@ -56,6 +56,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     clearTimeout(timer);
     lease = undefined;
     nextCheck = Date.now() + 15000;
+    onLeaseChange?.();
     block(key);
   }
 
@@ -159,6 +160,9 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     if (player !== identity) return;
     let joined = false;
     channel = getClient().channel("ro-play:" + identity.owner, {config: {private: true}});
+    if (onGuild) channel.on("broadcast", {event: "guild"}, ({payload}) => {
+      if (player === identity && valid() && !transferring()) onGuild(payload?.kind);
+    });
     if (onFriend) channel.on("broadcast", {event: "friend"}, ({payload}) => {
       if (player === identity && valid() && !transferring()) onFriend(payload);
     });
@@ -171,6 +175,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
       else if (valid() && !transferring()) void claim().catch(() => {});
     }).subscribe(status => {
       if (player !== identity || status !== "SUBSCRIBED") return;
+      if (joined && valid() && !transferring()) onGuild?.("reconnect");
       if (joined && valid() && !transferring()) void claim().catch(() => {});
       joined = true;
     });
@@ -190,7 +195,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     if (owner) block("syncBusy");
     else unblock();
     // Wait for the Supabase Auth callback to release its session lock.
-    if (owner && (flush || onFriend)) {
+    if (owner && (flush || onFriend || onGuild)) {
       const identity = player;
       setTimeout(() => listen(identity), 0);
     }

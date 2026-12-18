@@ -1,7 +1,8 @@
 /* South-gate mode inherits the existing game's RO windows and buttons. */
 .sp-start-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .sp-start-actions .sp-submit { min-width: 0; margin: 0; white-space: normal; line-height: 1.35; }
-@media (min-width: 721px) and (max-width: 1100px) and (min-height: 501px) {
+/* The row with the Guild button needs room on either side of the plaza sign. */
+@media (min-width: 721px) and (max-width: 1440px) and (min-height: 501px) {
   .in-lobby:not(.in-south-gate-town) #lobby-place { top: 64px; }
 }
 .in-south-gate-town #lobby-place,
@@ -32,7 +33,17 @@
 .town-heading { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); min-width: 216px; }
 .town-place-body { display: grid; gap: 3px; padding: 10px 14px; background: #f4f7fc; }
 .town-place-body strong { font-size: 14px; }
-#town-connection { color: #4a5f79; font-size: 12px; }
+#town-connection {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  min-width: 0;
+  max-width: 19em;
+  color: #4a5f79;
+  font-size: 12px;
+}
+#town-account { white-space: nowrap; }
+#town-player-id { color: #263b56; min-width: 0; word-break: break-all; }
 [data-connection="online"] #town-connection { color: #206446; }
 [data-connection="error"] #town-connection,
 [data-connection="reconnecting"] #town-connection { color: #8c3d26; }
@@ -112,11 +123,31 @@
 @media (max-width: 600px) {
   #south-gate-town .town-quick-actions:has(#town-quick-pvp):has(#town-quick:not([hidden])) ~ .town-minimap { top: max(108px, calc(env(safe-area-inset-top) + 100px)); }
 }
+/* Keep the castle crests clear of the map on portrait phones. */
+@media (max-width: 480px) and (orientation: portrait) {
+  #south-gate-town[data-castle-banners] .town-minimap {
+    width: min(var(--town-map-width), clamp(78px, 50vw - 108px, 124px));
+  }
+  #south-gate-town[data-castle-banners] #town-count {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 5px;
+  }
+  #south-gate-town[data-castle-banners] #town-count .town-divider { display: none; }
+}
 /* Keep the native chat controls; only adjust town-specific mobile placement. */
 .in-south-gate-town #lobby-chat { zoom: 1; }
 .in-south-gate-town #chat-log { color: #263b56; }
 .in-south-gate-town .chat-tab.on.whisper,
 .in-south-gate-town .chat-ch.whisper { background: linear-gradient(#914580, #6e2c66); }
+.in-south-gate-town .chat-tab.on.guild,
+.in-south-gate-town .chat-ch.guild { background: linear-gradient(#238061, #105c47); }
+.in-south-gate-town .chat-line.guild { color: #106047; }
+.in-south-gate-town .chat-tab.on.party,
+.in-south-gate-town .chat-ch.party { background: linear-gradient(#bd6216, #914306); }
+.in-south-gate-town .chat-line.party { color: #a34b06; }
+.in-south-gate-town .chat-line:is(.guild, .party).self b { color: inherit; }
 .in-south-gate-town #chat-input::placeholder { color: #586b84; }
 .in-south-gate-town #chat-input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
 .in-south-gate-town .town-player-name { pointer-events: auto; cursor: pointer; }
@@ -190,3 +221,39 @@
 }
 .in-south-gate-town .town-service-name { cursor: pointer; pointer-events: auto; }
 .in-south-gate-town .town-service-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* A short public notice below the world boss ticker. Leave the map clickable. */
+#south-gate-town .town-war-news {
+  position: absolute;
+  top: max(104px, calc(env(safe-area-inset-top) + 94px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(480px, 92vw);
+  box-sizing: border-box;
+  padding: 9px 18px;
+  border: 1px solid #a7c5ff;
+  border-radius: 12px;
+  box-shadow: 0 2px 7px #101b3e60, inset 0 0 0 2px #ffffff16;
+  color: white;
+  background: linear-gradient(#334f84f5, #1a3059f5);
+  text-shadow: 0 1px 2px #081c43;
+  text-align: center;
+  line-height: 1.4;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.town-war-news .guild-crest { width: 36px; height: 36px; flex: none; }
+.town-war-news strong { display: block; color: #ffe098; font-size: 16px; }
+.town-war-news span { font-size: 13px; font-variant-numeric: tabular-nums; }
+#south-gate-town .town-war-news[data-kind="result"] { border-color: #ffdd92; }
+@media (max-width: 600px) and (orientation: portrait) {
+  #south-gate-town .town-war-news { top: clamp(184px, 34vh, 300px); padding: 7px 12px; }
+  .town-war-news strong { font-size: 14px; }
+  .town-war-news span { font-size: 12px; }
+}

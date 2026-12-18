@@ -1,3 +1,5 @@
+import {serveGuildWarRecords} from "./guild-war-records.mjs";
+import {guildWarFromEnv,mountGuildWar} from "./guild-war-socket.mjs";
 import {createDuelMatch} from "./duel-match.mjs";
 import {DUEL_CAPABILITY,isDuel} from "../ro-survivors-frontend-2026-12-02/standalone-duel-protocol.js";
 import http from "node:http";
@@ -44,7 +46,7 @@ export const anonymousWorldBossIdentity = ask => ask.kind==="anon" ? `anon:${ask
 export const WORLD_BOSS_STREAM_LIMIT = 5000, WORLD_BOSS_STREAM_PER_IP = 12;
 const streamState = view => view && JSON.stringify({now:view.now,active:view.active,next:view.next,event:view.event&&(({top,feed,...event})=>event)(view.event)});
 
-export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWorldBossIdentity,trustedProxies=[],origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
+export function createPartyServer({guildWar=null,worldBoss=null,worldBossIdentity=anonymousWorldBossIdentity,trustedProxies=[],origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
   const rooms = new Map(), limits = new Map(), redirects = new Map(), cancelledQuick = new Map(), listed = partyOriginMatcher(origins);
@@ -75,7 +77,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     return true;
   }
   const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
-    trip:room.trip,run:room.run,...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
+    trip:room.trip,run:room.run,...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
   const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
   const announce = room => broadcast(room,{t:"room",room:view(room)});
   const active = room => [...room.members.values()].filter(member => member.running && live(member));
@@ -88,14 +90,19 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
   }
   // Send a snapshot immediately, then only changes and a 25-second heartbeat.
   // A slow reader must not accumulate queued updates indefinitely.
-  function sendBattleCount(response,count) {
-    if (!response.write(`event: battle-count\ndata: ${count}\n\n`)) {
-      townStreams.delete(response);
-      response.destroy();
-      return;
-    }
-    townStreams.set(response,count);
+  function sendTownEvent(response, payload) {
+    if (response.write(payload)) return true;
+    townStreams.delete(response);
+    response.destroy();
+    return false;
   }
+  function sendBattleCount(response,count) {
+    if (sendTownEvent(response,`event: battle-count\ndata: ${count}\n\n`)) townStreams.set(response,count);
+  }
+  const unsubscribeWar = guildWar?.arena.subscribe(notice => {
+    const payload = `event: guild-war\ndata: ${JSON.stringify(notice)}\n\n`;
+    for (const response of townStreams.keys()) sendTownEvent(response, payload);
+  });
   // A hidden tab stops its frame loop, so the battle host must be a member whose
   // game is in the foreground whenever one is available.
   const nextHost = (room,team=null) => { const list=active(room).filter(member=>team===null||member.team===team); return list.find(member => !member.away) ?? list[0]; };
@@ -194,15 +201,45 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     for await(const chunk of request){size+=chunk.length;if(size>16384)fail("bad_request");chunks.push(chunk);}
     try{return JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{fail("bad_request");}
   }
+  // A private key for this lobby connection proves one member's consent.
+  // Public room codes and names cannot reserve a spot for another player.
+  function warRoom(proof){
+    const room=rooms.get(proof?.code);
+    if(!room||room.mode!=="coop"||room.phase!=="lobby"||room.quickQueue||
+       room.members.size<2||!Array.isArray(proof.mids)||proof.mids.length!==room.members.size||
+       !sameToken(room.members.get(proof.mid)?.ws?.warKey,proof.key))return null;
+    if([...room.members.values()].some((m,i)=>!live(m)||m.mid!==proof.mids[i]))return null;
+    return room;
+  }
+  function warWaiting(room,waiting){
+    room.warWaiting=waiting;
+    if(waiting)for(const m of room.members.values())m.ready=false;
+    announce(room);
+  }
+  const war=guildWar && mountGuildWar(guildWar,{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting});
   const server=http.createServer(async(request,response)=>{
     const origin=request.headers.origin;
-    if(origin && !allowedOrigin(origin)){response.writeHead(403);response.end();return;}
+    const {pathname:path,searchParams:params}=new URL(request.url,"http://localhost");
+    // The public page lives on the battle host, not a game origin. Browsers
+    // send Origin even when its module scripts are loaded from that same host.
+    const localRecordRead=request.method==="GET" && path.startsWith("/guild-war/") &&
+      origin==="https://"+request.headers.host;
+    if(origin && !localRecordRead && !allowedOrigin(origin)){response.writeHead(403);response.end();return;}
     if(origin)response.setHeader("Access-Control-Allow-Origin",origin);
     response.setHeader("Vary","Origin");response.setHeader("Cache-Control","no-store");
     response.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");response.setHeader("Access-Control-Allow-Headers","content-type");
     if(request.method==="OPTIONS"){response.writeHead(204);response.end();return;}
     const json=(status,value)=>{response.writeHead(status,{"content-type":"application/json; charset=utf-8"});response.end(JSON.stringify(value));};
-    const path=new URL(request.url,"http://localhost").pathname;
+    if(request.method==="GET" && path==="/guild-war"){
+      if(!war)return json(404,{error:"disabled"});
+      if(limited("war:status:"+clientAddress(request),1,120,60000))return json(429,{error:"rate"});
+      return json(200,war.status());
+    }
+    if(path.startsWith("/guild-war/")){
+      if(!war||request.method!=="GET")return json(404,{error:"missing"});
+      if(limited("war:records:"+clientAddress(request),1,120,60000))return json(429,{error:"rate"});
+      return serveGuildWarRecords(path,params,response,war,json,log);
+    }
     if(request.method==="GET" && path==="/town/stream"){
       if(townStreams.size>=5000){json(503,{error:"capacity"});return;}
       response.writeHead(200,{"Content-Type":"text/event-stream","X-Accel-Buffering":"no"});
@@ -219,7 +256,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
         createdAt:new Date(room.createdAt).toISOString(),
         ageSeconds:Math.max(0,Math.floor((at-room.createdAt)/1000)),
       }));
-      json(200,{ok:true,v:PARTY_VERSION,worldBoss:!!worldBoss,limit:PARTY_LIMIT,modes:["coop","pvp"],quickPvp:true,pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,pvpRules:PVP_RULES,pvpRulesVersion:PVP_RULES_VERSION,pvpStage:PVP_TRIP.stage,rooms:roomDetails.length,roomDetails});return;
+      json(200,{ok:true,v:PARTY_VERSION,...war?{guildWar:true}:{},worldBoss:!!worldBoss,limit:PARTY_LIMIT,modes:["coop","pvp"],quickPvp:true,pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,pvpRules:PVP_RULES,pvpRulesVersion:PVP_RULES_VERSION,pvpStage:PVP_TRIP.stage,rooms:roomDetails.length,roomDetails});return;
     }
     // World boss: GET is the public status; POST asks for one's own standing
     // and may carry a report of hunt points (server/world-boss.mjs).
@@ -310,6 +347,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
   });
   const sockets=new WebSocketServer({noServer:true,maxPayload:PARTY_MAX_PACKET,perMessageDeflate:false});
   server.on("upgrade",(request,socket,head)=>{
+    if(war&&new URL(request.url,"http://localhost").pathname==="/guild-war/socket")return war.upgrade(request,socket,head);
     if(new URL(request.url,"http://localhost").pathname!=="/socket" || !allowedOrigin(request.headers.origin) || sockets.clients.size>=maxRooms*PVP_LIMIT*2){
       socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");socket.destroy();return;
     }
@@ -362,7 +400,8 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
         if(previous&&previous!==ws)previous.close(PARTY_CLOSE.replaced,"replaced");
         // again:true: a finished room can return to the lobby. away:true: this
         // service accepts foreground reports.
-        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
+        if(war&&room.mode==="coop")ws.warKey=opaque();
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
       }
       if(member.ws!==ws){
         if(packet.t==="leave"&&member.movedTo){const next=member.movedTo;if(!next.member.ws&&rooms.get(next.room.code)===next.room)remove(next.room,next.member);}
@@ -373,6 +412,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
       const reject=reason=>send(member,{t:"error",error:reason});
       if(packet.t==="ping"){send(member,{t:"pong",at:packet.at});return;}
       if(packet.t==="leave"){remove(room,member);queue.match();ws.close(1000,"left");return;}
+      if(room.warWaiting&&["ready","start","trip","pvpQueue"].includes(packet.t))return reject("war_wait");
       if(packet.t==="pvpQueue"){
         const error=queue.enqueue(room,member,packet.teamSize);if(error)return reject(error);return;
       }
@@ -519,6 +559,8 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     async close(){
       clearInterval(sweep);
       clearInterval(pvpTick);
+      unsubscribeWar?.();
+      war?.close();
       clearInterval(worldBossSave);
       clearInterval(worldBossStream);
       unsubscribeWorldBoss?.();
@@ -542,7 +584,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
     firstPool:env.WORLD_BOSS_FIRST_POOL?Number(env.WORLD_BOSS_FIRST_POOL):undefined,
     file:env.WORLD_BOSS_FILE||null,log:message=>console.log(message)});
   const trustedProxies=(env.PARTY_TRUSTED_PROXIES??"").split(",").map(ip=>ip.trim()).filter(Boolean);
-  const app=createPartyServer({worldBoss,trustedProxies,origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32),log:message=>console.log(message)});
+  const app=createPartyServer({guildWar:guildWarFromEnv(env),worldBoss,trustedProxies,origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32),log:message=>console.log(message)});
   const address=await app.listen(Number(process.env.PORT??8787),process.env.HOST??"127.0.0.1");console.log(`Party room service listening at ${address}`);
   for(const signal of ["SIGTERM","SIGINT"])process.once(signal,()=>app.close().then(()=>process.exit(0)));
 }

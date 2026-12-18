@@ -198,15 +198,19 @@ function mountPhone() {
   refreshSlots();
 
   const map = byId("minimap");
-  const openMap = button(map, "phone-map-toggle", "close", () => {
+  // Tapping the canvas changes its size. The separate × hides it at either size.
+  const openMap = add(byId("minimap-body"), "button", "phone-map-toggle");
+  openMap.type = "button";
+  openMap.onclick = () => {
     openMap.setAttribute("aria-expanded", String(map.classList.toggle("phone-expanded")));
-  });
+  };
   openMap.setAttribute("aria-expanded","false");
   const resetMap = () => {
     map.classList.remove("phone-expanded");
     openMap.setAttribute("aria-expanded","false");
   };
   cleanup.push(resetMap);
+  byId("minimap-toggle").addEventListener("click", resetMap, {signal});
   observe(byId("hud"), {attributes:true, attributeFilter:["class"]}, () => {
     if (byId("hud").classList.contains("hidden")) resetMap();
   });

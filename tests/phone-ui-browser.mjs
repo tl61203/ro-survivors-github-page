@@ -14,6 +14,12 @@ const main = await readFile(new URL(entry, root), "utf8");
 const hook = `
 window.phoneFixture = {
   mapZoom() { return yt.minimap.zoomIndex; },
+  watchFirstTap() {
+    this.audioOnTouch = [];
+    for (const type of ["touchstart", "touchend"]) {
+      window.addEventListener(type, () => this.audioOnTouch.push([type, !!H.ctx]), { capture:true, once:true });
+    }
+  },
   track() { return H.bgmEl?.dataset.id ?? H.pendingTrack; },
   playing() { return !!H.bgmEl && !H.bgmEl.paused && H.bgmEl.currentTime > 0; },
   rememberTitle() { this.title = H.bgmEl; },
@@ -171,7 +177,10 @@ try {
     await shot("home-"+size.width);
   }
   await shot("home");
+  await page.evaluate(()=>window.phoneFixture.watchFirstTap());
   await page.touchscreen.tap(192,148);
+  assert.deepEqual(await page.evaluate(()=>window.phoneFixture.audioOnTouch),
+    [["touchstart", false], ["touchend", true]], "initialize audio on touch release");
   if (!useWebkit) {
     await page.waitForFunction(()=>window.phoneFixture.playing());
     await page.evaluate(()=>window.phoneFixture.rememberTitle());
@@ -248,7 +257,28 @@ try {
   assert.equal(await page.evaluate(()=>window.phoneFixture.track()),"title");
   await page.evaluate(()=>window.phoneFixture.battle());
   assert.equal(await page.evaluate(()=>window.phoneFixture.track()),"field");
+  if (!useWebkit) {
+    assert.equal(await page.evaluate(()=>window.phoneFixture.sameTitle()),true,"reuse the unlocked player for the field");
+    await page.waitForFunction(()=>window.phoneFixture.playing());
+  }
   const rate='[data-battle-control="speed"]';
+  const minimapToggle = "#minimap-toggle";
+  async function closeMap() {
+    const map = await bounds("#minimap"), close = await bounds(minimapToggle);
+    assert.ok(close.width >= 40 && close.height >= 40);
+    assert.ok(Math.abs(close.x + close.width - map.x - map.width) <= 2 && Math.abs(close.y - map.y) <= 2);
+    assert.equal(await page.locator("#minimap .mm-close").isVisible(),true);
+    await tap(minimapToggle);
+    assert.equal(await page.locator("#minimap-body").isVisible(),false);
+    assert.equal(await page.locator("#minimap .mm-map").isVisible(),true);
+    assert.equal(await page.locator("#minimap .mm-close").isVisible(),false);
+    assert.equal(await page.locator(minimapToggle).getAttribute("aria-label"),"開啟小地圖");
+    const folded = await bounds("#minimap"), pause = await bounds(".tc-pause");
+    assert.equal(folded.width,44);
+    assert.equal(folded.height,44);
+    assert.ok(pause.x+pause.width<=folded.x);
+    assert.equal(await page.locator("#minimap").innerText(),"");
+  }
   for (const size of [dims(390,844),dims(844,390),dims(320,480),dims(568,320),dims(440,956),dims(956,440)]) {
     await page.setViewportSize(size);
     await page.waitForTimeout(120);
@@ -274,6 +304,11 @@ try {
       assert.equal(await page.locator(".phone-map-toggle").getAttribute("aria-expanded"),"false");
     }
     await shot("battle-"+size.width);
+    await closeMap();
+    await shot("map-closed-"+size.width);
+    await tap(minimapToggle);
+    assert.equal(await page.locator("#minimap canvas").isVisible(),true);
+    assert.equal(await page.locator(".phone-map-toggle").getAttribute("aria-expanded"),"false");
     await tap("#battle-auto-title");
   }
   await tap(rate);
@@ -285,6 +320,11 @@ try {
   await page.evaluate(()=>window.phoneFixture.resize());
   await shot("map");
   await tap(".phone-map-toggle");
+  assert.equal(await page.locator(".phone-map-toggle").getAttribute("aria-expanded"),"false");
+  await tap(".phone-map-toggle");
+  await closeMap();
+  await tap(minimapToggle);
+  assert.equal(await page.locator(".phone-map-toggle").getAttribute("aria-expanded"),"false");
   const skill="#skillbar [data-skill]:first-child", empty="#runitems .run-slot:first-child";
   const potion='#runitems [data-item="potion"]', buff="#buffs [data-buff]";
   const tip=page.locator("#skill-tip");

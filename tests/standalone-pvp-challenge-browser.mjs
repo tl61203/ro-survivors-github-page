@@ -27,7 +27,23 @@ function contrast(style){
  assert.ok(backgrounds.length);return Math.min(...backgrounds.map(v=>(Math.max(foreground,v)+.05)/(Math.min(foreground,v)+.05)));
 }
 const until=async fn=>{const end=Date.now()+15000;while(!fn()){if(Date.now()>end)throw Error('server state did not converge');await new Promise(r=>setTimeout(r,20));}};
+const battle = player => player.page.locator('#player-menu [data-town-party="pvp"]');
 async function menu(person,peer){await person.page.evaluate(id=>window.__challengeTest.lobby().openMenu({id}),peer.id);await person.page.locator('#player-menu').waitFor();}
+const modes = player => player.page.locator('#npc-dialog:not(.hidden) .town-pvp-modes');
+const mode = (player,n) => modes(player).locator(`[data-challenge-size="${n}"]`);
+async function chooseMode(player,peer){
+ await menu(player,peer);
+ await battle(player).click();
+ await modes(player).waitFor();
+}
+async function cancelMode(player){
+ await player.page.locator('#npc-options').getByRole('button',{name:'取消'}).click();
+ await modes(player).waitFor({state:'hidden'});
+}
+async function sendChallenge(player,peer){
+ await chooseMode(player,peer);
+ await mode(player,size).click();
+}
 async function picture(page,name,viewport){if(viewport)await page.setViewportSize(viewport);await page.waitForTimeout(200);await page.screenshot({path:fileURLToPath(new URL(name+'.png',results)),animations:'disabled'});}
 try{
  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
@@ -46,20 +62,54 @@ try{
  for(const p of people)await p.page.locator('.town-player-name').filter({hasText:'邀戰玩家'}).first().waitFor();
  if(!duel){
   for(const [captain,ally]of [[people[0],people[1]],[people[2],people[3]]]){
-   await menu(captain,ally);assert.equal(await captain.page.locator('[data-town-party="pvp-2v2"]').isDisabled(),true);await captain.page.locator('[data-town-party="invite"]').click();await ally.page.locator('[data-town-party="accept"]').click();
+   await menu(captain,ally);
+   await captain.page.locator('[data-town-party="invite"]').click();await ally.page.locator('[data-town-party="accept"]').click();
    for(const p of [captain,ally])await p.page.locator('#town-party-window .pw-heading').filter({hasText:'組隊 2/3'}).waitFor();
+   await ally.page.locator('[data-party-action="close"]').click();
   }
-  report.checks.push('2v2 requires existing two-person parties; native direct invitations create both original pairs');
+  for(const [player,opponent,reason] of [[people[1],people[2],/隊長/],[people[0],people[1],/自己的隊伍/]]){
+   await chooseMode(player,opponent);
+   assert.ok(await mode(player,1).isDisabled());
+   assert.ok(await mode(player,2).isDisabled());
+   assert.match(await modes(player).textContent(),reason);
+   await cancelMode(player);
+  }
+  report.checks.push('the chooser explains why teammates and non-captains cannot challenge');
  }
  const a=people[0],b=people[size],target=people.at(-1);
  // Presence propagates capability and party membership independently of motion.
- for(let i=0;i<100;i++){
-  await menu(a,target);if(await a.page.locator(`[data-town-party="pvp-${duel?'1v1':'2v2'}"]`).isEnabled())break;await a.page.evaluate(()=>window.__challengeTest.lobby().closeMenu());await a.page.waitForTimeout(100);
+ async function waitForMode(){
+  for(let i=0;i<100;i++){
+   await chooseMode(a,target);
+   const ready=await mode(a,size).isEnabled();
+   await cancelMode(a);
+   if(ready)return;
+   await a.page.waitForTimeout(100);
+  }
+  assert.fail('challenge mode did not become available');
  }
+ await waitForMode();
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}],['landscape',{width:844,height:390}]]){
-  await a.page.setViewportSize(viewport);await menu(a,target);await picture(a.page,`menu-${size}v${size}-${label}`);const box=await a.page.locator('#player-menu').boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=viewport.width&&box.y+box.height<=viewport.height,JSON.stringify({label,box}));assert.equal(await a.page.locator(`[data-town-party="pvp-${duel?'1v1':'2v2'}"]`).isEnabled(),true);
+  await a.page.setViewportSize(viewport);await menu(a,target);await picture(a.page,`menu-${size}v${size}-${label}`);const box=await a.page.locator('#player-menu').boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=viewport.width&&box.y+box.height<=viewport.height,JSON.stringify({label,box}));
+  assert.deepEqual(await a.page.locator('#player-menu [data-town-party^="pvp"]').allTextContents(),['邀請對戰']);
+  await battle(a).click();
+  await modes(a).waitFor();
+  assert.deepEqual(await modes(a).getByRole('button').allTextContents(),['1v1 送怪戰','2v2 送怪戰']);
+  assert.equal(await modes(a).locator('b').textContent(),`邀戰玩家${people.length-1}`);
+  assert.ok(await mode(a,size).isEnabled());
+  assert.ok(await mode(a,3-size).isDisabled());
+  await picture(a.page,`modes-${size}v${size}-${label}`);
+  const dialog=a.page.locator('#npc-dialog .npc-window');
+  if(label==='desktop')await dialog.screenshot({path:fileURLToPath(new URL(`modes-${size}v${size}.png`,results)),animations:'disabled'});
+  const rect=await dialog.boundingBox();
+  assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=viewport.width&&rect.y+rect.height<=viewport.height,JSON.stringify({label,rect}));
+  if(label==='mobile')await cancelMode(a);
+  else {await a.page.keyboard.press('Escape');await modes(a).waitFor({state:'hidden',timeout:3000});}
+  for(const participant of people)assert.ok(await participant.page.locator('#town-pvp-challenge').isHidden());
  }
- await a.page.setViewportSize({width:1280,height:900});await menu(a,target);await a.page.locator(`[data-town-party="pvp-${duel?'1v1':'2v2'}"]`).click();await b.page.locator('[data-pvp-challenge="accept"]').waitFor();
+ report.checks.push('both modes are shown, disabled choices respect party size, Cancel and Escape send nothing');
+ await a.page.setViewportSize({width:1280,height:900});await sendChallenge(a,target);await b.page.locator('[data-pvp-challenge="accept"]').waitFor();
+ assert.equal(await b.page.locator('#town-pvp-challenge .ro-title').textContent(),duel?'1v1 送怪戰 對戰邀請':'2v2 送怪戰 對戰邀請');
  report.acceptContrast=[];
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}],['landscape',{width:844,height:390}]]){
   await b.page.mouse.move(0,0);await picture(b.page,`invite-${size}v${size}-${label}`,viewport);
@@ -73,7 +123,7 @@ try{
  const saved=await sessions();
  let failedSeat=false;
  await people.at(-1).page.route(base+'/rooms/*/join',async route=>{failedSeat=true;await route.fulfill({status:503,json:{error:'capacity'}});},{times:1});
- await menu(a,target);await a.page.locator(`[data-town-party="pvp-${duel?'1v1':'2v2'}"]`).click();await b.page.locator('[data-pvp-challenge="accept"]').click();await until(()=>failedSeat);
+ await sendChallenge(a,target);await b.page.locator('[data-pvp-challenge="accept"]').click();await until(()=>failedSeat);
  for(const p of people)await p.page.locator('#town-pvp-challenge').waitFor({state:'hidden'});await until(()=>app.rooms.size===(duel?0:2));
  assert.deepEqual(await sessions(),saved);
  assert.ok((await Promise.all(people.map(p=>p.page.evaluate(()=>sessionStorage.getItem('ro-party.pvp-challenge-pending.v1'))))).every(v=>v===null));
@@ -82,7 +132,7 @@ try{
  if(!duel){
   let releaseReload,seenReload;const reached=new Promise(r=>seenReload=r),reloadGate=new Promise(r=>releaseReload=r);
   await people.at(-1).page.route(base+'/rooms/*/join',async route=>{seenReload();await reloadGate;await route.continue().catch(()=>{});},{times:1});
-  await menu(a,target);await a.page.locator('[data-town-party="pvp-2v2"]').click();await b.page.locator('[data-pvp-challenge="accept"]').click();await reached;
+  await sendChallenge(a,target);await b.page.locator('[data-pvp-challenge="accept"]').click();await reached;
   // These contexts model separate players. Keep their sockets/timers alive,
   // but do not make three idle town renderers compete with the reloading GPU.
   for(const p of people.slice(1))await p.page.evaluate(()=>window.__challengeTest.pauseRender());
@@ -93,12 +143,12 @@ try{
   for(const p of people){await p.page.locator('#town-pvp-challenge').waitFor({state:'hidden'});await p.page.locator('#town-party-window .pw-heading').filter({hasText:'組隊 2/3'}).waitFor();}
   await until(()=>app.rooms.size===2);assert.deepEqual(await sessions(),saved);report.checks.push('a refresh during room preparation recovers the original party instead of adopting an unfinished match');
   for(const p of people)await p.page.evaluate(()=>window.__challengeTime+=11000);
-  for(let i=0;i<100;i++){await menu(a,target);if(await a.page.locator('[data-town-party="pvp-2v2"]').isEnabled())break;await a.page.waitForTimeout(100);}
+  await waitForMode();
  }
  let release,held;const waiting=new Promise(r=>held=r),gate=new Promise(r=>release=r);
  await people.at(-1).page.route(base+'/rooms/*/join',async route=>{held();await gate;await route.continue();});
  if(lostReceipt)dropReceiptFor=a.id;
- await menu(a,target);await a.page.locator(`[data-town-party="pvp-${duel?'1v1':'2v2'}"]`).click();await b.page.locator('[data-pvp-challenge="accept"]').click();await waiting;
+ await sendChallenge(a,target);await b.page.locator('[data-pvp-challenge="accept"]').click();await waiting;
  if(lostReceipt){
   assert.ok(missedReceipt,'the encrypted invitation receipt was actually intercepted');
   await a.page.waitForTimeout(6500); // The real inbox timeout is six seconds.

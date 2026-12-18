@@ -1,3 +1,5 @@
+import {guildService} from "./standalone-guilds.js";
+
 const copy = {
   title: ["Amigos", "Friends", "好友", "Amigos", "フレンド"],
   close: ["Cerrar", "Close", "關閉", "Fechar", "閉じる"],
@@ -175,6 +177,11 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
       }
     }
     if (presence?.name) actions.append(button("inspect", () => interact(contact,"inspect")));
+    if (guildService?.canInvite()) {
+      const invite = button("invite", () => guildService.invitePlayer(contact.handle,{value:contact.handle}));
+      invite.textContent = "邀請入會";
+      actions.append(invite);
+    }
     if (actions.childElementCount) row.append(actions);
   }
 

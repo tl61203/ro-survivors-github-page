@@ -1,4 +1,5 @@
 import {progressDigest, reconcileProgress, sameProgress} from "./cloud-save-sync.js";
+import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
 
@@ -133,6 +134,17 @@ const copy = {
 const table = "ro_cloud_saves";
 const profiles = "ro_player_profiles";
 const passwordProofMs = 10 * 60 * 1000;
+
+// The local HUD needs no email, internal account UUID or network subscription.
+let localProfile = {signedIn: false, playerId: null};
+const profileListeners = new Set();
+
+export function watchLocalProfile(listener) {
+  profileListeners.add(listener);
+  listener(localProfile);
+  return () => profileListeners.delete(listener);
+}
+
 const metadata = "revision,updated_at";
 const configUrl = new URL("./cloud-save-config.json", import.meta.url);
 
@@ -161,6 +173,8 @@ async function loadConfig() {
       // Its origin cannot authenticate against that site's game gateway.
       preferLogin: !allowedOrigins || allowedOrigins.includes(location.origin),
       emailRedirectTo, emailSubject, friendsEnabled: friendsEnabled === true,
+      guildsEnabled: settings.guildsEnabled === true && settings.townFriendsEnabled === true &&
+        friendsEnabled === true && settings.saveProtection === true,
       townFriendsEnabled: settings.townFriendsEnabled === true && settings.saveProtection === true,
       saveProtection: settings.saveProtection === true,
       confirmedImports: settings.saveProtection === true && settings.confirmedImports === true,
@@ -248,11 +262,17 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let busy = false;
   let accountGeneration = 0;
   let splashTab = "guest";
+  // One form is shared by the two account tabs and the in-game dialog.
+  // Keep inactive title flows only in this page, never in the game save.
+  const tabDrafts = new Map();
+  let activeFlow = {};
   let pendingEntry;
+  let guildReturn;
   const gameReady = new MutationObserver(enterCharacters);
   const play = config.saveProtection ? createCloudPlay({
     getClient: () => client, storageKey, label, setPlayBlocked, confirmedImports: config.confirmedImports,
-    onLeaseChange: () => friends?.refreshTown(),
+    onLeaseChange: () => { friends?.refreshTown(); guilds?.leaseChanged(); },
+    onGuild: config.guildsEnabled ? kind => guilds?.receive(kind) : null,
     onFriend: config.townFriendsEnabled && config.friendsEnabled ? event => friends?.receiveTown(event) : null,
     flush: config.liveHandoff ? flushForHandoff : null,
     retry: () => run(() => synchronize(true)),
@@ -269,6 +289,14 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     accountLabel: label,
     savePlayerId,
     openAccount: () => openers.find(button => button.getClientRects().length)?.click(),
+  }) : null;
+
+  const guilds = config.guildsEnabled ? installGuilds({
+    getClient: () => client,
+    getOwner: () => user?.id,
+    ready: () => play.valid() && !play.transferring(),
+    openAccount: openGuildAccount,
+    game: friendGame,
   }) : null;
 
   function label(key, values = {}) {
@@ -296,6 +324,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   function renderProfileName() {
     const name = user ? playerId || label("signedIn") : label("guestTab");
     if (profileName.textContent !== name) profileName.textContent = name;
+    const id = user ? playerId ?? null : null;
+    if (localProfile.signedIn === Boolean(user) && localProfile.playerId === id) return;
+    localProfile = {signedIn: Boolean(user), playerId: id};
+    for (const listener of profileListeners) listener(localProfile);
   }
 
   function render() {
@@ -369,6 +401,12 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     } else {
       renderAccount();
     }
+    if (activeFlow.fields && !user && !dialog.open) {
+      for (const input of content.querySelectorAll("input")) {
+        if (activeFlow.fields.has(input.name)) input.value = activeFlow.fields.get(input.name);
+      }
+      if (!busy) delete activeFlow.fields;
+    }
     if (backupLink) {
       backupLink.textContent = label("download");
       download.append(backupLink);
@@ -403,7 +441,30 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
+  function clearTabDrafts() {
+    for (const draft of tabDrafts.values()) disposeRecovery(draft.recovery);
+    tabDrafts.clear();
+  }
+
+  function switchTab(value) {
+    if (value === splashTab || dialog.open) return;
+    if (!user && splashTab !== "guest") {
+      const fields = new Map();
+      for (const input of content.querySelectorAll('input[type="password"], input[name="code"]')) {
+        fields.set(input.name, input.value);
+      }
+      const email = content.querySelector('input[type="email"]:not([hidden])');
+      tabDrafts.set(splashTab, {flow: activeFlow, accountView, pendingEmail,
+        address: email?.value ?? address, rememberAccount, notice, recovery, fields});
+      // Transfer ownership of the isolated recovery client to the paused tab.
+      recovery = undefined;
+    }
+    selectSplashTab(value);
+  }
+
   function resetAccountView() {
+    activeFlow = {};
+    guildReturn = undefined;
     stopCountdown?.();
     accountGeneration++;
     verification?.abort();
@@ -423,6 +484,19 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     gameReady.disconnect();
     splashTab = value;
     resetAccountView();
+    const draft = tabDrafts.get(value);
+    if (draft && !user) {
+      tabDrafts.delete(value);
+      ({accountView, pendingEmail, address, rememberAccount, notice, recovery} = draft);
+      activeFlow = draft.flow;
+      activeFlow.fields = draft.fields;
+      if (recovery?.expiresAt && Date.now() >= recovery.expiresAt) {
+        clearRecovery();
+        activeFlow = {};
+        accountView = "resetPassword";
+        result("passwordExpired", true);
+      }
+    }
     for (const tab of tabs) {
       const key = tab.dataset.cloudTab;
       const selected = key === value;
@@ -717,10 +791,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function renderPlayerIdSettings() {
+    title.textContent = label("choosePlayerId");
     paragraph("playerIdRule");
     const form = formFor("cloud-save-player-id", data => run(() => choosePlayerId(data.get("playerId")), "playerIdError"));
     field(form, "playerId", {pattern: "[A-Za-z0-9_]{3,20}", maxlength: "20", autocomplete: "off", autocapitalize: "none"});
-    action("cancel", () => showAccountView("account"));
+    action("cancel", () => guildReturn ? returnToGuild() : showAccountView("account"));
     action("savePlayerId", null, {primary: true, form});
   }
 
@@ -833,6 +908,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   async function run(work, fallback = "connection") {
     if (busy) return;
+    const tab = splashTab;
+    const flow = activeFlow;
     busy = true;
     notice = undefined;
     render();
@@ -840,9 +917,15 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       if (syncPromise) await syncPromise;
       await work();
     } catch (error) {
-      if (error?.name !== "AbortError") result(guardError(error) ?? fallback, true);
+      if (error?.name !== "AbortError") {
+        const key = guardError(error) ?? fallback;
+        const draft = tabDrafts.get(tab);
+        if (draft?.flow === flow) draft.notice = {key, error: true};
+        else if (flow === activeFlow || user) result(key, true);
+      }
     } finally {
       busy = false;
+      finishGuildAccount();
       enterCharacters();
       render();
       if (urgentPending) queueImportant();
@@ -852,6 +935,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   function setUser(next) {
     const changed = user?.id !== next?.id;
     if (changed) {
+      if (user) guildReturn = undefined;
+      clearTabDrafts();
+      activeFlow = {};
       pendingEntry = undefined;
       gameReady.disconnect();
       play?.reset(next?.id);
@@ -861,6 +947,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       lastUpload = retryUploadAt = 0;
       historyRows = undefined;
       friends?.reset();
+      guilds?.reset();
       clearRecovery();
       authGeneration++;
       lastSync = 0;
@@ -936,6 +1023,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function showRegistered(email) {
+    clearTabDrafts();
     if (dialog.open) showAccountView("password");
     else selectSplashTab("login");
     if (address.toLowerCase() !== email.toLowerCase()) rememberAccount = false;
@@ -952,7 +1040,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const email = (pendingEmail ?? (verifyPassword ? user.email : address)).trim();
     const generation = accountGeneration;
     const owner = user?.id;
-    const current = () => accountPanel() && accountGeneration === generation && user?.id === owner;
+    const flow = activeFlow;
+    const tab = splashTab;
+    const current = () => accountPanel() && activeFlow === flow && user?.id === owner;
     const key = await mailKey(email, registering);
     if (!current()) return;
     if (resetting && !recovery) {
@@ -1007,14 +1097,27 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     } else {
       setCooldown(key, 60);
     }
+    // A send may finish while the other tab is visible. Only advance the
+    // originating flow, never a new form opened after cancellation or login.
     if (current()) pendingEmail = email;
+    else {
+      const draft = tabDrafts.get(tab);
+      if (draft?.flow === flow) {
+        draft.pendingEmail = email;
+        draft.fields.clear();
+      }
+    }
+  }
+
+  function disposeRecovery(pending) {
+    if (!pending) return;
+    const {auth} = pending;
+    void auth.signOut({scope: "local"}).finally(() => auth.dispose());
   }
 
   function clearRecovery() {
-    if (!recovery) return;
-    const {auth} = recovery;
+    disposeRecovery(recovery);
     recovery = undefined;
-    void auth.signOut({scope: "local"}).finally(() => auth.dispose());
   }
 
   async function verify(token) {
@@ -1026,11 +1129,17 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       const pending = recovery;
       const {session} = check(await pending.auth.verifyOtp({...credentials, type: "email"}));
       if (!session?.user) throw new Error("Missing password recovery session");
-      if (!accountPanel() || recovery !== pending || accountGeneration !== generation) return;
       pending.email = session.user.email;
       pending.expiresAt = Date.now() + passwordProofMs;
-      pendingEmail = undefined;
-      accountView = "setPassword";
+      const draft = tabDrafts.get("login");
+      if (draft?.recovery === pending) {
+        draft.pendingEmail = undefined;
+        draft.accountView = "setPassword";
+        draft.fields.clear();
+      } else if (accountPanel() && recovery === pending) {
+        pendingEmail = undefined;
+        accountView = "setPassword";
+      }
       return;
     }
     if (verifiedView !== "register" && !(verifiedView === "verifyPassword" && owner)) return;
@@ -1058,6 +1167,16 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         return;
       }
       check(await pending.auth.updateUser({password}));
+      const draft = tabDrafts.get("login");
+      if (draft?.recovery === pending) {
+        disposeRecovery(pending);
+        draft.recovery = undefined;
+        draft.accountView = "password";
+        draft.address = pending.email;
+        draft.fields.clear();
+        draft.notice = {key: "passwordReset"};
+        return;
+      }
       if (pending !== recovery) return;
       address = pending.email;
       showAccountView("password");
@@ -1248,6 +1367,12 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         // An explicit deletion of the last character on an already synced device
         // is progress too. A fresh browser can have only default-valued save keys.
         hasLocal: hasLocal(local) || Boolean(base?.owner === owner && entries.size)});
+      // A guest may sign in from a live plaza. Leave it only when cloud
+      // progress needs the character selector for a restore or a choice.
+      if (guildReturn && dialog.open && !canManage() &&
+          (decision === "restore" || decision === "conflict" || (imported && row && decision !== "adopt"))) {
+        friendGame?.returnToSelect?.();
+      }
       if (imported && row && decision !== "adopt") {
         syncState = {key: "importPending", error: true};
         return;
@@ -1317,7 +1442,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }).finally(() => {
       syncPromise = undefined;
       if (current() && checked) play?.ready(syncState?.key === "connection");
-      if (current() && checked) enterCharacters();
+      if (current() && checked) { finishGuildAccount(); enterCharacters(); }
       if (checked) render();
       if (urgentPending && !busy) queueImportant();
     });
@@ -1457,14 +1582,44 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   dialog.addEventListener("close", () => {
     if (splashTab === "guest" && !dialog.open) resetAccountView();
   });
+  function returnToGuild() {
+    const resume = guildReturn.resume;
+    guildReturn = undefined;
+    dialog.close();
+    resume();
+  }
+
+  function finishGuildAccount() {
+    // Only the account dialog opened from Guild can consume this return.
+    // Keep the existing conflict, import and device handoff UI in front.
+    if (!guildReturn || !dialog.open || !user || accountView !== "account" ||
+        busy || syncPromise || preview || historyRows || notice?.error ||
+        !play.valid() || play.blocked() || play.transferring()) return;
+    if (guildReturn.login && syncState && syncState.key !== "synced") return;
+    returnToGuild();
+  }
+
+  function openGuildAccount(resume) {
+    if (dialog.open || busy || (!canManage() && !["plaza", "town"].includes(friendGame?.scene().place))) return false;
+    showAccountDialog({resume, login: !user});
+    return true;
+  }
+
   function openAccount() {
     if (!canManage() || dialog.open || busy) return;
+    showAccountDialog();
+  }
+
+  function showAccountDialog(fromGuild) {
     selectSplashTab("guest");
     resetAccountView();
+    guildReturn = fromGuild;
+    if (fromGuild && !fromGuild.login) accountView = "playerId";
     dialog.showModal();
     title.focus();
     render();
-    void run(connect);
+    if (accountView === "playerId") content.querySelector("input")?.focus();
+    else void run(connect);
   }
   splashPanels.guest.setAttribute("role", "tabpanel");
   splashPanels.guest.setAttribute("aria-labelledby", guestTab.id);
@@ -1474,7 +1629,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     button.onkeydown = event => event.stopPropagation();
     button.onclick = openAccount;
   }
-  for (const tab of tabs) tab.onclick = () => selectSplashTab(tab.dataset.cloudTab);
+  for (const tab of tabs) tab.onclick = () => switchTab(tab.dataset.cloudTab);
   splashTabs.addEventListener("keydown", event => {
     event.stopPropagation();
     const current = tabs.indexOf(document.activeElement);
@@ -1488,7 +1643,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
     event.preventDefault();
     tabs[next].focus();
-    selectSplashTab(tabs[next].dataset.cloudTab);
+    switchTab(tabs[next].dataset.cloudTab);
   });
   for (const key of ["login", "register"]) {
     splashPanels[key].addEventListener("keydown", event => event.stopPropagation());
@@ -1497,6 +1652,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   for (const button of startButtons) {
     button.addEventListener("click", event => {
       if (splashTab !== "guest" || (user && play && !play.valid())) event.stopImmediatePropagation();
+      else clearTabDrafts();
     }, true);
   }
   window.addEventListener("ro-lang", render);

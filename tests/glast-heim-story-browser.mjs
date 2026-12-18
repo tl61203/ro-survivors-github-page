@@ -201,6 +201,7 @@ try {
   const requirements = page.locator("#stg-detail .stg-reqs");
   const openGlast = async id => {
     const index = await page.evaluate(id => window.glastTest.open(id), id);
+    await page.locator("#stg-pages button").nth(1).click();
     await page.locator(`#stg-list .stg-card[data-i="${index}"]`).click();
   };
   await page.evaluate(() => window.glastTest.make("glast-browser", "knight", false));

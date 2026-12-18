@@ -7,7 +7,7 @@
     "https://unknown-ai-game.github.io",
     "https://irons163.github.io"
   ],
-  "sharedPassword": true,
+  "sharedPassword": false,
   "emailRedirectTo": "https://xaidating.com/auth/callback?client=ro-survivors",
   "emailSubject": "RO Survivors 登入驗證碼",
   "signupEmailSubject": "RO Survivors 註冊驗證碼",
@@ -16,6 +16,7 @@
   "turnstileSiteKey": "0x4AAAAAAGyf6_GvdrO9XvE1",
   "friendsEnabled": true,
   "townFriendsEnabled": true,
+  "guildsEnabled": true,
   "saveProtection": true,
   "confirmedImports": true,
   "liveHandoff": true

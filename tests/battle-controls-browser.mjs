@@ -74,6 +74,27 @@ try {
   const graphics = () => page.evaluate(() => window.__battleTest.graphics());
   const slowFrames = count => page.evaluate(n => window.__battleTest.slowFrames(n), count);
   const desktop = await graphics();
+  const minimapToggle = page.locator("#minimap-toggle");
+  const mapCanvas = page.locator("#minimap canvas");
+  assert.equal(await minimapToggle.getAttribute("aria-label"), "關閉小地圖");
+  await page.locator('#minimap [data-zoom="in"]').click();
+  await minimapToggle.click();
+  assert.equal(await minimapToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await mapCanvas.isVisible(), false);
+  assert.equal(await page.locator(".mm-zoom").isVisible(), false);
+  assert.equal(await page.evaluate(() => {
+    const map = window.__battleTest.hud().minimap, before = map.blink;
+    map.update(0.1);
+    return map.blink === before;
+  }), true, "A folded minimap skips drawing");
+  await page.locator("#dps-toggle").click();
+  assert.equal(await page.locator("#dps").isVisible(), true);
+  await page.locator("#dps-toggle").click();
+  await minimapToggle.press("Enter");
+  assert.equal(await mapCanvas.isVisible(), true);
+  assert.equal(await page.evaluate(() => window.__battleTest.hud().minimap.zoomIndex), 1);
+  await minimapToggle.press("Space");
+  assert.equal(await minimapToggle.getAttribute("aria-label"), "開啟小地圖");
   assert.equal(await control("speed").count(), 1);
   assert.equal(await page.locator("#battle-controls > button").getAttribute("data-battle-control"), "speed");
   const autoTitle = page.locator("#battle-auto-title");
@@ -86,6 +107,9 @@ try {
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1, "Collapsing does not touch battle state");
   await page.evaluate(() => window.__battleTest.start());
   assert.equal(await autoTitle.getAttribute("aria-expanded"), "false", "The collapsed group is remembered");
+  assert.equal(await mapCanvas.isVisible(), false, "The next battle remembers the folded minimap");
+  await minimapToggle.click();
+  assert.equal(await mapCanvas.isVisible(), true, "A remounted minimap toggles just once");
   await autoTitle.click();
   assert.equal(await control("autoPick").isVisible(), true);
   assert.deepEqual(await page.locator(".battle-auto-controls .battle-control-label").allTextContents(), ["略過展示", "選取卡片", "選取寶箱", "選取神祇"]);

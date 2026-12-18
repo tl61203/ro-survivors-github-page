@@ -75,7 +75,8 @@ async function participant(name, mobile = false, gender = "m", skew = 0, jitter 
     for (const [label,width,height] of mobile ? [["mobile",390,844]] : [["desktop",1280,900],["compact",800,540]]) {
       await page.setViewportSize({width,height});
       const left=await page.locator("#sp-play").boundingBox(),right=await page.locator("#sp-town").boundingBox();
-      assert.ok(left.x+left.width<=right.x+1 && Math.abs(left.y-right.y)<1,"title shortcut is on the right of Start");
+      if (mobile) assert.ok(left.y+left.height<=right.y+1 && Math.abs(left.x-right.x)<1,"phone town shortcut starts the row below Start");
+      else assert.ok(left.x+left.width<=right.x+1 && Math.abs(left.y-right.y)<1,"title shortcut is on the right of Start");
       assert.ok(left.x>=0 && right.x+right.width<=width,"both title actions fit the viewport");
       await page.screenshot({path:fileURLToPath(new URL(`splash-entry-${label}.png`,results)),animations:"disabled"});
     }

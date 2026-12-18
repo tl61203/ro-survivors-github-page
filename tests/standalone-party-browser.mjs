@@ -263,6 +263,27 @@ try{
       assert.ok(box.y+box.height<=prompt.y||box.x>=prompt.x+prompt.width,"phone party window clears the NPC talk prompt");
     }
   }
+  // Lobby team chat must use the room socket, never the general chat relay.
+  const teamLine="南門組隊限定";
+  await a.page.locator("#chat-tabs .general").click();
+  await a.page.locator("#chat-input").fill(teamLine);
+  await a.page.locator("#chat-input").press("Control+Enter");
+  await b.page.locator("#chat-tabs .party.new").click();
+  await b.page.locator("#chat-log .party").filter({hasText:teamLine}).waitFor();
+  assert.equal(await a.page.locator("#chat-tabs .general.on").count(),1);
+  await a.page.locator("#chat-tabs .party").click();
+  await a.page.locator("#chat-log .party.self").filter({hasText:teamLine}).waitFor();
+  await b.page.locator("#chat-input").fill("只有隊友收到");
+  await b.page.locator("#chat-input").press("Enter");
+  await a.page.locator("#chat-log .party").filter({hasText:"只有隊友收到"}).waitFor();
+  for(const p of [a.page,b.page]) {
+    await p.locator("#chat-tabs .general").click();
+    await p.locator("#chat-input").blur();
+    assert.equal(await p.locator("#chat-log").getByText(teamLine,{exact:false}).count(),0);
+  }
+  assert.equal(await observer.page.locator("#chat-tabs .party").count(),0);
+  assert.ok(!JSON.stringify(townBus?.packets??[]).includes(teamLine));
+  report.southGateTeamChat=true;
   await a.page.screenshot({path:fileURLToPath(new URL("party-window-desktop.png",results)),animations:"disabled"});
   await c.page.screenshot({path:fileURLToPath(new URL("party-window-mobile.png",results)),animations:"disabled"});
   const toggle=a.page.locator('#town-party-window .pw-toggle');
@@ -311,6 +332,8 @@ try{
     const o=observer.page;
     await openPartyUI(observer);await o.locator('[data-party-action="create"]').click();await o.locator('.party-members').waitFor();
     await o.locator('[data-party-action="close"]').click();
+    await o.locator("#chat-tabs .party").click();
+    await o.locator("#chat-input").fill("離隊時清除");
     const leave=o.locator('#town-party-window [data-party-window="leave"]');await leave.waitFor();
     assert.equal((await leave.textContent()).trim(),'退出');
     await leave.click();assert.equal((await leave.textContent()).trim(),'確定退出？');
@@ -320,6 +343,8 @@ try{
     await leave.click();await leave.click();
     await o.locator('#town-party-window').waitFor({state:'hidden'});
     assert.equal((await o.locator('#town-party').textContent()).trim(),'組隊');
+    assert.equal(await o.locator("#chat-tabs .party").count(),0);
+    assert.equal(await o.locator("#chat-input").inputValue(),"");
     report.partyWindowLeave=true;
   }
   report.partyWindow=true;
@@ -582,6 +607,9 @@ try{
   const inventories=await Promise.all(people.map(person=>person.page.evaluate(()=>window.__partyTest.character().inventory.length)));
   // Catalog bindings are module-scoped; expose only the two fixture IDs through the existing test hook.
   const lootCatalog=await host.page.evaluate(()=>window.__partyTest.lootCatalog());
+  await c.page.locator('#minimap-toggle').tap();
+  assert.equal(await c.page.locator('#minimap canvas').isVisible(),false);
+  assert.equal(await a.page.locator('#minimap canvas').isVisible(),true,"Minimap visibility is local to each player");
   for(const [kind,id] of [['loot',1101],['card',lootCatalog.card],['egg',lootCatalog.egg]]){
     await host.page.evaluate(({kind,id})=>window.__partyTest.world().coop.lootRoll(kind,id,0),{kind,id});
     // Shared drops land in the top-right feed without pausing anyone.
@@ -593,6 +621,10 @@ try{
     }
   }
   for(const person of people)assert.equal(await person.page.locator('#party-loot-feed .party-loot').count(),3);
+  const lootTop=await c.page.locator('#party-loot-feed').evaluate(feed=>feed.getBoundingClientRect().top);
+  assert.ok(lootTop>=await c.page.locator('#timer-box').evaluate(timer=>timer.getBoundingClientRect().bottom));
+  await c.page.locator('#minimap-toggle').tap();
+  assert.ok(await c.page.locator('#party-loot-feed').evaluate((feed,y)=>feed.getBoundingClientRect().top>y,lootTop));
   report.sharedLootCornerFeed=true;
   const receipt=report.sharedReceipts.find(item=>item.kind==='loot');
   await host.page.evaluate(loot=>window.__partyTest.world().coop.link.shareLoot(loot),receipt);await host.page.waitForTimeout(150);

@@ -271,6 +271,117 @@ async function verifyRejectedFirstUpload(base) {
   await page.context().close();
 }
 
+async function verifySplashProgress(base) {
+  const page = await startDevice(base, {width: 390, height: 740}, null);
+  await page.clock.setFixedTime(new Date());
+  const login = page.locator("#sp-login-panel");
+  const registration = page.locator("#sp-register-panel");
+  const tab = name => page.locator("#sp-" + name + "-tab");
+  const field = (panel, name) => panel.locator('input[name="' + name + '"]');
+  const loginCode = field(login, "code");
+  const before = otpRequests;
+  const switchDuring = async (path, button) => {
+    let release;
+    const paused = new Promise(resolve => { release = resolve; });
+    let started;
+    const received = new Promise(resolve => { started = resolve; });
+    await page.route("**/auth/v1/" + path + "*", async route => {
+      started();
+      await paused;
+      await route.fallback();
+    }, {times: 1});
+    await login.getByRole("button", {name: button, exact: true}).click();
+    await received;
+    await tab("register").click();
+    release();
+    await registration.locator("input[name=email]:enabled").waitFor({timeout: 5000});
+    assert.ok(await field(registration, "confirmPassword").isVisible());
+    await tab("login").click();
+  };
+
+  await field(login, "email").fill(email);
+  await field(login, "password").fill("typed-login-secret");
+  await login.getByRole("checkbox", {name: "記住帳號"}).check();
+  await tab("register").click();
+  assert.equal(await field(registration, "email").inputValue(), "");
+  await tab("login").click();
+  assert.equal(await field(login, "password").inputValue(), "typed-login-secret");
+  assert.ok(await login.getByRole("checkbox", {name: "記住帳號"}).isChecked());
+  await login.getByRole("button", {name: "忘記密碼"}).click();
+  await field(login, "email").fill(email);
+  await switchDuring("otp", "寄送驗證碼");
+  await assertCountdown(login);
+  await loginCode.fill("083");
+  await tab("guest").click();
+  await tab("register").click();
+  assert.equal(await field(registration, "email").inputValue(), "");
+  await field(registration, "email").fill("other@example.test");
+  await field(registration, "password").fill("in-memory-test");
+  await field(registration, "confirmPassword").fill("in-memory-test");
+  await advanceTime(page, 14);
+  await tab("register").press("ArrowLeft");
+  await login.getByText(new RegExp(resetEmailSubject)).waitFor({timeout: 4000});
+  assert.equal(await loginCode.inputValue(), "083");
+  await login.getByRole("button", {name: "重新寄送（46 秒）"}).waitFor({timeout: 4000});
+  assert.equal(otpRequests, before + 1);
+  await loginCode.fill("083912");
+  await switchDuring("verify", "確認驗證碼");
+  await field(login, "password").fill("new-password-draft");
+  await tab("register").click();
+  assert.equal(await field(registration, "email").inputValue(), "other@example.test");
+  assert.equal(await field(registration, "password").inputValue(), "in-memory-test");
+  assert.equal(await field(registration, "confirmPassword").inputValue(), "in-memory-test");
+  assert.ok(await page.evaluate(() => ![localStorage, sessionStorage].some(storage =>
+    Object.values(storage).some(value => /in-memory-test|new-password-draft|083912|other@example\.test/.test(value)))));
+  await tab("login").click();
+  assert.equal(await field(login, "password").inputValue(), "new-password-draft");
+  assert.ok(await page.locator("#sp-cloud-identity").isHidden());
+  await saveNewPassword(login, resetPassword);
+  await checkPasswordLogin(login);
+  assert.equal(await field(login, "password").inputValue(), "");
+  assert.equal(otpRequests, before + 1);
+
+  // An explicit back action must not resurrect the old verification step.
+  await advanceTime(page, 61);
+  await login.getByRole("button", {name: "忘記密碼"}).click();
+  await login.getByRole("button", {name: "寄送驗證碼"}).click();
+  await assertCountdown(login);
+  await loginCode.fill("234");
+  await login.getByRole("button", {name: "重新輸入信箱"}).click();
+  await tab("guest").click();
+  await tab("login").click();
+  assert.equal(await field(login, "email").inputValue(), email);
+  assert.ok(await loginCode.isHidden());
+  await login.getByRole("button", {name: "輸入驗證碼", exact:true}).click();
+  assert.equal(await loginCode.inputValue(), "");
+  await login.getByRole("button", {name: "返回登入"}).click();
+  await tab("register").click();
+  await tab("login").click();
+  await checkPasswordLogin(login);
+  assert.equal(otpRequests, before + 2);
+
+  await advanceTime(page, 61);
+  await login.getByRole("button", {name: "忘記密碼"}).click();
+  await login.getByRole("button", {name: "寄送驗證碼"}).click();
+  await loginCode.fill("083912");
+  await login.getByRole("button", {name: "確認驗證碼"}).click();
+  await field(login, "password").fill("expired-password");
+  await tab("guest").click();
+  await advanceTime(page, 601);
+  await tab("login").click();
+  await login.getByText("請重新驗證信箱。").waitFor();
+  assert.ok(await field(login, "password").isHidden());
+  assert.equal(otpRequests, before + 3);
+
+  await tab("guest").click();
+  await page.locator("#sp-play").click();
+  await page.locator("#pb-exit").click();
+  await tab("register").click();
+  assert.equal(await field(registration, "email").inputValue(), "");
+  assert.equal(await field(registration, "password").inputValue(), "");
+  await page.context().close();
+}
+
 async function verifyLoginOptions(base) {
   row = null;
   const page = await startDevice(base, {width: 1280, height: 900}, oldCharacter);
@@ -755,7 +866,7 @@ try {
   assert.equal(await origin.locator("#sp-play").isVisible(), true);
   await guestTab.press("End");
   assert.equal(await registerTab.getAttribute("aria-selected"), "true");
-  assert.equal(await account.locator('input[name="password"]').inputValue(), "");
+  assert.equal(await account.locator('input[name="password"]').inputValue(), firstPassword);
   await account.locator('input[name="email"]').fill(email);
   await account.locator('input[name="password"]').fill(firstPassword.slice(0, 7));
   await account.locator('input[name="confirmPassword"]').fill(firstPassword.slice(0, 7));
@@ -782,7 +893,10 @@ try {
   assert.ok(await origin.evaluate(address => !Object.entries(localStorage)
     .some(([key, value]) => key.endsWith(":mail-cooldowns") && value.includes(address)), email));
   await registrationCode.fill("083");
+  await loginTab.click();
+  assert.equal(await loginPanel.locator("input[name=email]").inputValue(), email);
   await advanceTime(origin, 30);
+  await registerTab.click();
   await account.getByRole("button", {name: "重新寄送（30 秒）", exact: true}).waitFor({timeout: 4000});
   assert.equal(await registrationCode.inputValue(), "083");
   assert.ok(await waiting.isDisabled());
@@ -948,6 +1062,8 @@ try {
   await verifyLoginOptions(base);
   console.log("Checking existing-account registration guidance and recovery");
   await verifyExistingAccount(base);
+  console.log("Checking independent splash tabs, partial codes and verified recovery");
+  await verifySplashProgress(base);
   assert.deepEqual(errors, []);
   console.log("Cloud save verified in independent desktop and mobile browser contexts");
 } finally {

@@ -166,12 +166,14 @@ try {
   });
   const card = id => page.locator('#stg-list [data-i="' + indices.indexOf(id) + '"]');
   const story = page.locator("#stg-story"), skip = page.locator("#stg-skip");
+  await page.locator("#stg-pages button").nth(1).click();
   await card("clock_tower").click();
   assert.equal(await story.isVisible(), false);
   await card(BIOLAB_ID).click();
   assert.equal(await story.isDisabled(), true);
   assert.equal(await card(BIOLAB_ID).evaluate(el => Number(el.previousElementSibling.dataset.i)), indices.indexOf("clock_tower"));
   await page.evaluate(() => window.labTest.open("lab"));
+  await page.locator("#stg-pages button").nth(1).click();
   await card(BIOLAB_ID).click();
   assert.equal(await story.isEnabled(), true);
   assert.equal(await skip.isVisible(), false);
@@ -415,11 +417,13 @@ try {
   assert.deepEqual(clear.regular, [false,true]);
   assert.deepEqual(clear.canSkip, [false,true]);
   await page.evaluate(() => window.labTest.open("skip"));
+  await page.locator("#stg-pages button").nth(1).click();
   await card(BIOLAB_ID).click();
   assert.equal(await skip.isVisible(), true);
   await skip.click();
   await page.locator("#npc-options button.primary").click();
   await page.waitForFunction(() => window.labTest.st("skip").stagesCleared.includes("biolab_story"));
+  await page.locator("#stg-pages button").nth(1).click();
   await card(BIOLAB_ID).click();
   assert.equal(await story.isDisabled(), true);
   assert.equal(await skip.isVisible(), false);

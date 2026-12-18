@@ -48,6 +48,8 @@ const routes = {
   ro_friend_presence: ["presence", 48], ro_friend_packet: ["friend-packet", 100],
   ro_cloud_history: ["history", 30], ro_cloud_saves: ["read", 60],
   ro_player_profiles: ["profile", 36],
+  ro_guild_war_pass: ["war-pass", 12], ro_redeem_guild_war_pass: ["war-check", 360],
+  ro_guild_snapshot: ["guild-read", 120], ro_guild_action: ["guild-write", 60],
 };
 
 function reject(status, code, wait = 0) {

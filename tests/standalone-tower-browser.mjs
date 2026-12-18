@@ -103,6 +103,12 @@ try{
     return {run:current.standaloneTower.session.run,cut:w.endless.resumeTick(),ticks:w.ticks,seed:w.seed,frozenStr,earned:current.endless.earned};
   });
   assert.ok(report.scoreCheckpoint.cut>=100);
+  const minimap = page.locator('#minimap-toggle');
+  assert.equal(await minimap.getAttribute('aria-expanded'),'true');
+  await minimap.click();
+  assert.equal(await page.locator('#minimap canvas').isVisible(),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('ro-survivors:battle-minimap-open')),null,
+    'Folding the tower minimap leaves the regular minimap alone');
   await page.evaluate(()=>window.__towerTest.suspend());
   await page.locator('#npc-options button').last().click();
   // Use a cold scene for each dependency, preserving the same saved run.
@@ -129,6 +135,7 @@ try{
   await worldReady();
   assert.ok(await page.evaluate(()=>window.__towerTest.scene().sheetInfo("lunatic").loaded));
   await page.waitForFunction(()=>window.__towerTest.world()?.replayMoves===null);
+  assert.equal(await minimap.getAttribute('aria-expanded'),'false','Tower resume keeps the minimap folded');
   report.resumed=await page.evaluate(()=>{
     const t=window.__towerTest,w=t.world();return {seed:w.seed,str:t.character().stats.str,ticks:w.ticks,earned:t.st('tower-browser').endless.earned,checkpoint:t.st('tower-browser').standaloneTower.session.checkpoint.ticks};
   });
@@ -138,6 +145,11 @@ try{
   assert.equal(report.resumed.ticks,report.scoreCheckpoint.cut);
   assert.equal(report.resumed.checkpoint,report.scoreCheckpoint.cut);
   assert.equal(report.resumed.earned,report.scoreCheckpoint.earned);
+  // Finish the restored skill choice and resume play before tapping the HUD.
+  await page.evaluate(()=>window.__towerTest.choose());
+  await page.locator('#btn-resume').click();
+  await minimap.click();
+  assert.equal(await page.locator('#minimap canvas').isVisible(),true);
   await page.evaluate(()=>{const t=window.__towerTest;t.settle(false,true);t.close();t.hideOver();});
   assert.equal(await page.evaluate(()=>window.__towerTest.store.info('tower-browser').suspended),null);
 

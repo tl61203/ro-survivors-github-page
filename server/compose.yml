@@ -13,6 +13,10 @@ services:
       WORLD_BOSS: ${WORLD_BOSS:-on}
       WORLD_BOSS_TIMES: ${WORLD_BOSS_TIMES:-always}
       WORLD_BOSS_MINUTES: ${WORLD_BOSS_MINUTES:-30}
+      GUILD_WAR: ${GUILD_WAR:-off}
+      GUILD_WAR_SUPABASE_URL: ${GUILD_WAR_SUPABASE_URL:-}
+      GUILD_WAR_PUBLIC_KEY: ${GUILD_WAR_PUBLIC_KEY:-}
+      GUILD_WAR_FILE: /data/guild-war.json
       WORLD_BOSS_FILE: /data/world-boss.json
     ports:
       - "127.0.0.1:${PARTY_LOCAL_PORT:-8787}:8787"

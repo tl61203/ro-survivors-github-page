@@ -67,6 +67,7 @@ test("party speed and skip controls stay absent before coop initialization while
   assert.deepEqual(battleControlKeys({}),["speed","compact","autoPick","autoChest","autoDeity"]);
   // A world boss run keeps its fixed speed: no speed button (practice keeps it).
   assert.deepEqual(battleControlKeys({script:{worldRun:true}}),["autoPick","autoChest","autoDeity"]);
+  assert.deepEqual(battleControlKeys({script:{guildWar:true}}),["autoPick","autoChest","autoDeity"]);
   assert.deepEqual(battleControlKeys({script:{}}),["speed","compact","autoPick","autoChest","autoDeity"]);
 });
 

@@ -47,6 +47,11 @@
     </template>
     <link rel="stylesheet" href="./standalone-splash.css">
     <link rel="stylesheet" href="./cloud-save.css">
+    <link rel="stylesheet" href="./standalone-guilds.css">
+    <template data-scene-styles>
+      <link rel="stylesheet" href="./standalone-guild-war.css">
+      <link rel="stylesheet" href="./standalone-guild-war-history.css">
+    </template>
     <link rel="stylesheet" href="./standalone-town.css">
     <template data-scene-styles>
       <link rel="stylesheet" href="./standalone-town-rooms.css">
@@ -95,6 +100,8 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-geffen-dungeon.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-guild-war-emblem.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-guilds.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-inventory-skills.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-item-pages.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-jeweler.js" />
@@ -131,6 +138,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stealth.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-time-stop.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-tower-runtime.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-tower-skills.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-tower.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-town-chat-feed.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-town-chat-protocol.js" />
@@ -175,9 +183,22 @@
         <button class="ro-btn small hidden" id="bank-btn" type="button"><span id="bank-label">Subidas</span> <b id="bank-n">0</b><kbd class="desktop-only">B</kbd><kbd class="pad-key">Y</kbd></button>
       </div>
       <div id="minimap" class="ro-window">
-        <div class="ro-title"><span id="minimap-name"></span> <span id="minimap-coords"></span></div>
-        <canvas></canvas>
-        <div class="mm-zoom"><button class="ro-btn small" data-zoom="out" aria-label="Alejar minimapa">−</button><button class="ro-btn small" data-zoom="in" aria-label="Acercar minimapa">+</button></div>
+        <button id="minimap-toggle" type="button" aria-controls="minimap-body" aria-expanded="true">
+          <svg class="mm-close" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M6 18 18 6"/>
+          </svg>
+          <svg class="mm-map" viewBox="0 0 28 28" aria-hidden="true">
+            <path fill="#d6e7ff" d="M2 7l8-3 8 3 8-3v17l-8 3-8-3-8 3Z"/>
+            <path fill="#98bfef" d="M10 4v17l8 3V7Z"/>
+            <path fill="#e95353" stroke="#993445" d="M19 15c-1.3-1.6-5-5.5-5-8a5 5 0 1 1 10 0c0 2.5-3.7 6.4-5 8Z"/>
+            <circle cx="19" cy="7" r="2" fill="#fff" stroke="none"/>
+          </svg>
+        </button>
+        <div id="minimap-body">
+          <div class="ro-title"><span id="minimap-name"></span> <span id="minimap-coords"></span></div>
+          <canvas></canvas>
+          <div class="mm-zoom"><button class="ro-btn small" data-zoom="out" aria-label="Alejar minimapa">−</button><button class="ro-btn small" data-zoom="in" aria-label="Acercar minimapa">+</button></div>
+        </div>
       </div>
       <div id="skillbar"></div>
       <div id="runitems"></div>
@@ -203,6 +224,7 @@
       <div id="lobby-actions">
         <button class="ro-btn" id="lobby-town" type="button" lang="zh-Hant">南門組隊聊天</button>
         <button class="ro-btn" id="lobby-friends">Amigos <span id="lobby-friends-on" class="fr-badge on hidden"></span><span id="lobby-friends-n" class="fr-badge hidden"></span></button>
+        <button class="ro-btn" id="lobby-guild" type="button" data-open-guild hidden>公會</button>
         <button class="ro-btn" id="lobby-char">Personaje <kbd class="desktop-only">C</kbd></button>
         <button class="ro-btn" id="lobby-switch">Cambiar personaje <kbd class="desktop-only">X</kbd></button>
         <button class="ro-btn" id="lobby-options" aria-label="Opciones">⚙ <kbd class="desktop-only">Esc</kbd></button>
@@ -337,6 +359,7 @@
           <button class="ro-btn small" type="button" id="btn-pvp-build" lang="zh-Hant" disabled>PVP 配置</button>
           <button class="ro-btn small" type="button" id="save-cloud" hidden>Cloud save</button>
           <button class="ro-btn small" type="button" id="save-friends" hidden>Friends</button>
+          <button class="ro-btn small" type="button" id="save-guild" data-open-guild hidden>公會</button>
           <small class="cloud-sync-status" role="status" hidden></small>
           <input type="file" id="save-import-file" accept=".json,application/json" hidden>
         </div>
@@ -587,7 +610,13 @@
       <div class="ro-window stages-window">
         <div class="ro-title">Expediciones</div>
         <div class="ro-body stages-body">
-          <div class="stg-side"><div id="stg-gs" class="stg-gs"></div><div id="stg-list" class="stg-list"></div></div>
+          <div class="stg-side">
+            <div class="stg-toolbar">
+              <div id="stg-gs" class="stg-gs"></div>
+              <nav id="stg-pages"></nav>
+            </div>
+            <div id="stg-list" class="stg-list"></div>
+          </div>
           <div id="stg-detail" class="stg-detail"></div>
         </div>
         <div class="btn-row pad">
@@ -595,7 +624,7 @@
           <span class="spacer"></span>
           <button class="ro-btn stg-go hidden" id="stg-skip">Saltar historia</button>
           <button class="ro-btn stg-go hidden" id="stg-story">Historia</button>
-          <button class="ro-btn primary stg-go" id="stg-go">Partir</button>
+          <button class="ro-btn primary stg-go" id="stg-go" aria-keyshortcuts="Space">Partir</button>
         </div>
       </div>
     </div>
@@ -854,7 +883,7 @@
         <div class="ro-body center">
           <div id="go-stats"></div>
         </div>
-        <div class="btn-row pad"><button class="ro-btn primary" id="btn-restart">Volver al personaje</button></div>
+        <div class="btn-row pad"><button class="ro-btn primary" id="btn-restart" aria-keyshortcuts="Space">Volver al personaje</button></div>
       </div>
     </div>
 
@@ -1014,6 +1043,18 @@
       </div>
     </div>
 
+    <dialog id="game-guild" lang="zh-Hant" class="ro-window" aria-labelledby="guild-title">
+      <h2 class="ro-title" id="guild-title" tabindex="-1" autofocus>公會</h2>
+      <nav id="guild-tabs" aria-label="公會功能"></nav>
+      <div class="ro-body" id="guild-content"></div>
+      <p id="guild-status" role="status" aria-live="polite"></p>
+      <div class="btn-row pad">
+        <button class="ro-btn" type="button" id="guild-close">關閉</button>
+        <span class="spacer"></span>
+        <button class="ro-btn" type="button" id="guild-refresh">重新整理</button>
+      </div>
+    </dialog>
+
     <button id="friend-notice" class="ro-btn" type="button" hidden></button>
     <dialog id="game-friends" class="ro-window friends-window" aria-labelledby="game-friends-title">
       <h2 class="ro-title" id="game-friends-title" tabindex="-1" autofocus>Friends</h2>
@@ -1038,6 +1079,7 @@
       <div class="btn-row pad">
         <button class="ro-btn" type="button" id="friends-close">Close</button>
         <span class="spacer"></span>
+        <button class="ro-btn" type="button" id="friends-guild" data-open-guild hidden>公會</button>
         <button class="ro-btn" type="button" id="friends-account" hidden>Open account</button>
         <button class="ro-btn" type="button" id="friends-refresh" hidden>Refresh</button>
       </div>

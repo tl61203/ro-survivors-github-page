@@ -1,3 +1,4 @@
+import {appendGuildLabel, guildService} from "./standalone-guilds.js";
 import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {pvpRoomLimit} from "./standalone-pvp-protocol.js";
 import {PARTY_LIMIT} from "./standalone-party-protocol.js";
@@ -139,21 +140,43 @@ export function mountTownPartyInvites({lobby,townFriends,getNetwork,getParty,sys
     lobby.keys.clear();lobby.movePath=null;
     const menu=document.createElement("div");menu.className="player-menu town-player-menu";menu.id="player-menu";
     const name=document.createElement("b");name.textContent=peer.name;menu.append(name);
-    const actions=[["邀請組隊","invite",()=>void invite(peer.id)],...(inspect?[["查看裝備","inspect",()=>void inspect(peer.id)]]:[]),["密語","whisper",()=>whisperTo(peer.id,peer.name)],["關閉","close",()=>{}]];
-    const challenge=getChallenge();
-    if(challenge)actions.splice(1,0,...(DUEL_UI_ENABLED?[["邀請 1v1 決鬥","pvp-duel",()=>void challenge.request(peer.id,1,"duel")]]:[]),["邀請 1v1 送怪戰","pvp-1v1",()=>void challenge.request(peer.id,1)],["邀請 2v2 送怪戰","pvp-2v2",()=>void challenge.request(peer.id,2)]);
-    const friend=document.createElement("button");
-    friend.type="button";friend.className="ro-btn small";friend.dataset.townParty="friend";
-    friend.textContent="加入好友";friend.disabled=true;
-    menu.append(friend);
-    for(const [label,action,run] of actions){
-      const button=document.createElement("button");button.type="button";button.className="ro-btn small";button.textContent=label;button.dataset.townParty=action;
-      if(action.startsWith("pvp-")){const reason=challenge.eligibility(peer.id,action==="pvp-2v2"?2:1,action==="pvp-duel"?"duel":"character");button.disabled=!!reason;if(reason)button.title=reason;}
-      button.onclick=()=>{lobby.closeMenu();run();};menu.append(button);
+    function button(label,action,run,reason){
+      const node=document.createElement("button");
+      node.type="button";node.className="ro-btn small";node.textContent=label;node.dataset.townParty=action;
+      node.disabled=!run||!!reason;
+      if(reason)node.title=reason;
+      if(run)node.onclick=()=>{lobby.closeMenu();run();};
+      return node;
     }
-    if(challenge){const hint=document.createElement("p");hint.className="menu-note pvp-menu-note";hint.textContent=challenge.eligibility(peer.id,2)??"2v2 將邀請對方整支隊伍，由其隊長接受。";menu.append(hint);}
+    menu.append(button("加入好友","friend"),button("邀請組隊","invite",()=>void invite(peer.id)));
+    const challenge=getChallenge();
+    if(challenge){
+      if(DUEL_UI_ENABLED)menu.append(button("邀請 1v1 決鬥","pvp-duel",()=>void challenge.request(peer.id,1,"duel"),challenge.eligibility(peer.id,1,"duel")));
+      const battle=button("邀請對戰","pvp",()=>getParty().chooseChallenge(peer,challenge));
+      battle.setAttribute("aria-haspopup","dialog");
+      menu.append(battle);
+    }
+    const lastInvite=menu.lastElementChild;
+    const tag=document.createElement("small");
+    const canRecruit=()=>peer.guildInvites&&peer.friendContact&&guildService?.canInvite();
+    const recruit=button("邀請入會","guild",()=>{
+      if(canRecruit())guildService.invitePlayer(peer.name,{peer:peer.id,contact:peer.friendContact});
+    });
+    function updateGuild(){
+      if(peer.guild){
+        tag.replaceChildren();
+        appendGuildLabel(tag,peer.guild);
+        name.after(tag);
+      }
+      else tag.remove();
+      if(canRecruit())lastInvite.after(recruit);
+      else recruit.remove();
+    }
+    updateGuild();
+    if(inspect)menu.append(button("查看裝備","inspect",()=>void inspect(peer.id)));
+    menu.append(button("密語","whisper",()=>whisperTo(peer.id,peer.name)),button("關閉","close",()=>{}));
     menu.onkeydown=event=>{event.stopPropagation();if(event.key==="Escape"){event.preventDefault();event.stopPropagation();lobby.closeMenu();document.querySelector(`.town-player-name[data-peer-id="${peer.id}"]`)?.focus();}};
-    document.getElementById("lobby-ui").append(menu);lobby.menu={id:peer.id,el:menu,follow:true};
+    document.getElementById("lobby-ui").append(menu);lobby.menu={id:peer.id,el:menu,follow:true,updateGuild};
     townFriends?.updateMenu(peer.id);
     menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
   }

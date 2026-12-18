@@ -19,7 +19,7 @@ export async function waitingStandalonePartyBattle(name,{configLoader=null}={}) 
 }
 
 // Extends the native NPC dialog and town action row; no second window system.
-export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,pendingRun=()=>null,abandonRun=null,pvpBuild=null,onChange=()=>{},onBattleCount,resume=null,beforeQuickPvp=()=>{}}) {
+export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,pendingRun=()=>null,abandonRun=null,pvpBuild=null,onChange=()=>{},onChat,onBattleCount,onWarNotice,resume=null,beforeQuickPvp=()=>{}}) {
   let config;
   try {config=await loadPartyConfig(configLoader);}
   catch{resume?.close();return null;}
@@ -57,6 +57,31 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     if(!room?.quickQueue)return;
     if(room.members.length===1)leaveParty();else client?.cancelQuick();
     closeDialog();
+  }
+  function chooseChallenge({id,name},challenge){
+    if(destroyed||starting)return;
+    opened=false;
+    // Check before showing the blocking dialog. request() checks again after it closes.
+    const modes=[1,2].map(size=>({size,reason:challenge.eligibility(id,size)}));
+    showDialog("選擇對戰模式",`<div class="town-pvp-modes"><p>邀請 <b>${escape(name)}</b> 對戰</p></div>`,[{label:"取消"}]);
+    const body=dialogRoot().querySelector(".town-pvp-modes");
+    for(const {size,reason} of modes){
+      const action=document.createElement("button");
+      action.type="button";
+      action.className="ro-btn";
+      action.dataset.challengeSize=String(size);
+      action.textContent=`${size}v${size} 送怪戰`;
+      action.disabled=!!reason;
+      action.onclick=()=>{hideDialog();void challenge.request(id,size);};
+      body.append(action);
+      if(reason||size===2){
+        const hint=document.createElement("small");
+        hint.id=`town-challenge-note-${size}`;
+        hint.textContent=reason??"將邀請對方整支隊伍，由對方隊長接受。";
+        action.setAttribute("aria-describedby",hint.id);
+        body.append(hint);
+      }
+    }
   }
   function chooseQuickPvp(){
     if(destroyed||starting||busy||challengeLocked)return;
@@ -105,6 +130,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   }
   // Notifies the south-gate party window; battle uses its own teammate frame.
   const readyBlocked=()=>{
+    if(room?.warWaiting)return true;
     if(challengeLocked||proposal||!client||!room||room.phase!=="lobby"||connection!=="online"||busy||starting||destroyed)return true;
     try{return !!canStart(queueTrip(),queueMode(),queueRules());}catch{return true;}
   };
@@ -118,6 +144,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   const updateButton=()=>{syncQuickButton();button.textContent=room?`${isDuel(room)?"決鬥":room.mode==="pvp"?"PVP":"組隊"} ${room.members.length}/${room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT}`:"組隊";changed();};
   function showFailure(reason){clearProposal();changed();error=partyErrorText(reason);if(!destroyed)render();else onError(error);}
   const handlers={
+    onChat:message=>onChat?.(message),
     onRoom:value=>{const wasQueued=!!room?.quickQueue;room=value;
       if(proposal){if(room.phase!=="lobby"||room.leader!==client?.me)clearProposal();else if(JSON.stringify(room.trip)===JSON.stringify(proposal.trip))clearProposal(proposal.confirmed);}
       if(room.mode==="pvp"&&room.phase==="finished")notice=room.pvp?.cancelled??"這場對戰已結束，請返回南門重新加入。";if(wasQueued&&!room.quickQueue&&room.phase==="lobby")notice="已取消快速對戰配對，原隊伍保留。";if(!room.quickQueue)quickAck=null;updateButton();render();autoReadyQuick();},
@@ -358,10 +385,24 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     if(ruleFocus)dialogRoot()?.querySelector(`[name="party-pvp-rules"][value="${ruleFocus}"]`)?.focus();
   }
   window.addEventListener("hashchange",receiveInvitation);receiveInvitation();
-  const stopCounting = subscribeBattleCount(config.serverUrl,onBattleCount);
+  const stopCounting = subscribeBattleCount(config.serverUrl,onBattleCount,globalThis.EventSource,onWarNotice);
   return Object.freeze({
+    serverUrl: config.serverUrl,
     get room(){return room;},
+    say:text=>!destroyed&&!starting&&room?.phase==="lobby"&&client?.online&&client.say(text),
     get working(){return busy||starting||destroyed;},
+    warParty(){
+      if(challengeLocked||proposal||busy||starting||destroyed)return null;
+      return client?.warParty();
+    },
+    takeWarParty(){
+      if(!client||!room||destroyed||starting)return null;
+      // The siege has its own transport. Keep the lobby alive for the return
+      // to town without letting a regular expedition start in the background.
+      starting=true;
+      client.rebind();
+      return client;
+    },
     get canReceiveInvite(){return !challengeLocked&&!busy&&!starting&&!destroyed&&!room&&!interactionBlocked(true);},
     get busy(){return challengeLocked||busy||starting||destroyed||!!room?.quickQueue||interactionBlocked();},
     challengeState:()=>({room,me:client?.me??null,blocked:busy||starting||destroyed||!!proposal||!!room?.quickQueue||!!client&&connection!=="online"||!challengeLocked&&interactionBlocked()}),
@@ -371,6 +412,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     toggleReady,
     configurePvp:editPvpBuild,
     quickPvp:chooseQuickPvp,
+    chooseChallenge,
     // The party window's 退出: leaves and, if the menu is open, shows it without a party.
     quit(){if(challengeLocked||busy||starting||destroyed||!client)return false;leaveParty();return true;},
     hide(){opened=false;},

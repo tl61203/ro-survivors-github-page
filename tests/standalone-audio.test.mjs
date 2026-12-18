@@ -105,6 +105,58 @@ test("Web Audio recovers on foreground or the next tap without restarting music 
   assert.equal(attempts, 3);
 });
 
+test("an iPhone with a frozen running audio clock retries only on a fresh gesture", async t => {
+  const doc = new EventTarget(), events = [];
+  let ms = 0;
+  mockGlobals(t, { document: doc, window: new EventTarget(), navigator: {userAgent: "iPhone"},
+    performance: { now: () => ms } });
+  const audio = new GameAudio({}, { master: 1, music: 1 }, () => {}, () => {});
+  audio.ctx = {
+    state: "running", currentTime: 1,
+    async suspend() { events.push("suspend"); this.state = "suspended"; },
+    async resume() { events.push("resume"); this.state = "running"; },
+  };
+  const tap = () => doc.dispatchEvent(new Event("touchend"));
+  tap();
+  ms = 1500;
+  audio.ctx.currentTime = 2;
+  tap();
+  ms += 30;
+  doc.dispatchEvent(new Event("click"));
+  assert.deepEqual(events, [], "a normal audio clock and a synthetic click must not interrupt sound");
+  ms += 1500;
+  tap();
+  await Promise.resolve();
+  assert.deepEqual(events, ["suspend", "resume"]);
+});
+
+test("iOS uses the device sample rate and shares music playback without taking over another session", t => {
+  const session = { type: "auto" }, changes = [];
+  const node = { connect(next) { return next; } };
+  class Context {
+    constructor(options) { changes.push(options.sampleRate); }
+    state = "running";
+    currentTime = 1;
+    createGain() { return { ...node, gain: { setTargetAtTime() {} } }; }
+    createDynamicsCompressor() { return { ...node, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} }; }
+  }
+  mockGlobals(t, { document: new EventTarget(), window: new EventTarget(), AudioContext: Context,
+    navigator: {userAgent: "iPhone", audioSession: session} });
+  const settings = { master: 1, music: 1, muted: false, ui: 1, sfx: 1, ambient: 1 };
+  const audio = new GameAudio({}, settings, () => {}, () => {});
+  audio.bgmEl = { dataset: { id: "field" } };
+  audio.unlock();
+  assert.deepEqual(changes, [undefined]);
+  assert.equal(session.type, "playback");
+  settings.muted = true;
+  audio.applyVolumes();
+  assert.equal(session.type, "auto");
+  session.type = "play-and-record";
+  settings.muted = false;
+  audio.applyVolumes();
+  assert.equal(session.type, "play-and-record");
+});
+
 test("music waits for unlock and volume, and switching songs cancels the old transfer", t => {
   const events = [];
   class Track {
@@ -125,8 +177,64 @@ test("music waits for unlock and volume, and switching songs cancels the old tra
   assert.deepEqual(events, []);
   settings.muted = false;
   audio.applyVolumes();
+  const player = audio.bgmEl;
   audio.music("title");
   audio.music("town");
+  assert.equal(audio.bgmEl, player, "keep the player that was unlocked by a gesture");
   assert.equal(audio.bgmEl.preload, "none");
   assert.deepEqual(events, ["play title.mp3","pause title.mp3","cancel","play town.mp3"]);
+});
+
+test("a blocked map track retries on a tap, skipping stale tracks, mute and active playback", async t => {
+  const doc = new EventTarget(), attempts = [];
+  let rejectField, now = 0;
+  class Track {
+    dataset = {};
+    paused = true;
+    play() {
+      attempts.push(this.src);
+      if (this.src === "field.mp3") return new Promise((_, reject) => { rejectField = reject; });
+      if (this.src === "boss.mp3" && attempts.length === 3) {
+        return Promise.reject(new DOMException("tap required", "NotAllowedError"));
+      }
+      if (this.src === "sewer.mp3" && attempts.length === 5) {
+        return Promise.reject(new DOMException("network unavailable", "NetworkError"));
+      }
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() { this.paused = true; }
+    removeAttribute() { delete this.src; }
+    load() {}
+  }
+  mockGlobals(t, { Audio: Track, window: new EventTarget(), document: doc, performance: { now: () => now } });
+  const settings = { master: 1, music: 1, muted: false };
+  const bgm = new Map(["title", "field", "boss", "sewer"].map(id => [id, id + ".mp3"]));
+  const audio = new GameAudio({ bgm }, settings, () => {}, () => {});
+  audio.ctx = { state: "running" };
+  audio.music("title");
+  audio.music("field");
+  audio.music("boss");
+  rejectField(new DOMException("track changed", "AbortError"));
+  await Promise.resolve();
+  const tap = () => doc.dispatchEvent(new Event("touchend"));
+  settings.muted = true;
+  tap();
+  settings.muted = false;
+  settings.music = 0;
+  tap();
+  assert.equal(attempts.length, 3);
+  settings.music = 1;
+  tap();
+  tap();
+  assert.deepEqual(attempts, ["title.mp3", "field.mp3", "boss.mp3", "boss.mp3"]);
+  assert.equal(audio.bgmEl.paused, false);
+  audio.music("sewer");
+  await Promise.resolve();
+  tap();
+  assert.equal(attempts.length, 5, "ordinary taps do not hammer an unavailable track");
+  now = 5001;
+  tap();
+  assert.deepEqual(attempts.slice(4), ["sewer.mp3", "sewer.mp3"]);
+  assert.equal(audio.bgmEl.paused, false);
 });
