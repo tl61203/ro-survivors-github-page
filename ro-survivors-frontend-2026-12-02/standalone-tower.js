@@ -171,7 +171,7 @@ export function createStandaloneTowerStore(adapters) {
   const store = {
     info(id) { return describe(read(id)); },
 
-    start(id, { mode = "score", rechoose = false } = {}) {
+    start(id, { mode = "score", rechoose = false, freeSkills = false } = {}) {
       const state = read(id);
       if (mode !== "score" && mode !== "floors") fail("mode");
       const last = integer(sync(maxFloor, state.character));
@@ -186,7 +186,7 @@ export function createStandaloneTowerStore(adapters) {
       const session = {
         run: `${id}:tower:${state.metadata.serial}`, mode,
         seed: mode === "floors" ? floors.seed : nextSeed(), wave, last,
-        char: snapshotCharacter(state),
+        char: { ...snapshotCharacter(state), ...(freeSkills === true ? { trainerTowerFreeSkills: true } : {}) },
         preset: mode === "floors" ? (rechoose ? { rechoose: true } : presetOf(floors)) : null,
         creditedThrough: wave - 1, points: 0, score: 0,
         status: "active", resumed: false, checkpoint: null,

@@ -65,6 +65,18 @@ test("viewing local progress preserves legacy balances and makes no writes", () 
   assert.equal(f.writes(), 0);
 });
 
+test("free GM tower skills are frozen in new runs without changing the character or normal runs", () => {
+  const f = fixture();
+  const normal = f.store.start("hero");
+  assert.equal(normal.char.trainerTowerFreeSkills, undefined);
+  const gm = f.store.start("hero", { freeSkills: true });
+  assert.equal(gm.char.trainerTowerFreeSkills, true);
+  assert.equal(f.read().trainerTowerFreeSkills, undefined);
+  assert.deepEqual(gm.char.endless.skills, ["bash"]);
+  const after = f.store.start("hero");
+  assert.equal(after.char.trainerTowerFreeSkills, undefined);
+});
+
 test("new score sessions freeze the initial build without recursively embedding prior sessions", () => {
   const f = fixture(), first = f.store.start("hero");
   f.replace({ ...f.read(), jobLevel: 9, endless: { ...f.read().endless, skills: ["magnum"] } });
