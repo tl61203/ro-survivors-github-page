@@ -430,6 +430,15 @@ function trainerAllSpecializations(character){
   return isStandaloneGame()&&!en()&&xa(Cw)===Cw&&(_e(character.job).rank??1)>=2&&
     (!!globalThis.roBattleTrainer||character.trainerAllSpecializations===true);
 }
+function trainerFreeTalentPaths(character){
+  return isStandaloneGame()&&!en()&&xa(Cw)===Cw&&!character.pvpWeapon&&!character.warTalentIds&&
+    (trainerUnlimitedPoints()||character.trainerFreeTalentPaths===true);
+}
+function trainerMaxTalents(character){
+  const jobs=new Set(ao(character.job)),advanced=activeAdvancedTalents(character);
+  const entries=Object.values(It).filter(node=>jobs.has(node.job)&&(!node.advanced||advanced.has(node))).map(node=>[node.id,node.maxRank]);
+  return PE(entries,character.job,Infinity,Mv(character),true);
+}
 function trainerTalentBudget(character){
   if(trainerUnlimitedPoints())return Infinity;
   const adjustment=character.talentPointAdjustment;
@@ -445,7 +454,7 @@ function trainerStatBalance(character,stats=character.stats){
 function trainerCanRaiseStat(character,id){
   return character.stats[id]<ul&&trainerStatBalance(character)>=lw(character.stats[id]);
 }
-function standaloneSecondJobCharacter(a){if(!isStandaloneGame()||a.dev||!a.promotion||a.job===a.promotion||Ah(a.id))return a;const e=_e(a.promotion);if(e.id!==a.promotion||e.rank!==2||e.base!==a.job)return a;return{...a,standalonePromotion:a.standalonePromotion??{version:1,baseJob:a.job,baseJobLevel:a.jobLevel??1,baseJobExp:a.jobExp??0},job:e.id,jobLevel:1,jobExp:0}}function BI(a){const e={...a,job:a.job==="novice"?"swordsman":a.job,level:a.level??1,exp:a.exp??0,jobLevel:a.jobLevel??1,jobExp:a.jobExp??0,talents:RI(a.talents,a.job),stats:DI(a.stats),equipped:a.equipped??{}};HI(e);const t=e.look.cloth;t>=4&&t<17&&(e.look={...e.look,cloth:{4:1,5:2,6:3,7:1,8:2}[t]??0});const s=e.levelRules??1;if(s<2&&e.level>1){const n=e.exp/Zg(e.level,1);e.level=Math.min(kh,2*e.level-1),e.exp=n*Zg(e.level,2)}if(s<3&&(e.jobLevel=Math.max(1,Math.min(Wi(e),qL(e.level))),e.jobExp=0),s<4&&(e.exp=Math.floor(e.exp/Zg(e.level,Math.max(2,s))*Zr(e.level)),s===3&&(e.jobExp=Math.floor(e.jobExp/_L(e.jobLevel)*uk(e.jobLevel))),e.levelRules=4),(e.levelRules??1)<5){let n=e.jobExp;for(let o=1;o<e.jobLevel;o++)n+=uk(o);[e.jobLevel,e.jobExp]=Qu(1,0,n,level=>xh(level,e),Wi(e)),e.jobExp=Math.floor(e.jobExp),e.levelRules=5}const budget=e.trainerUnlimitedBuild===true&&xa(Cw)===Cw?Infinity:trainerTalentBudget(e);return(IL(e.job,budget,e.talents)||!RL(e.talents))&&(e.talents=PE(Object.entries(e.talents),e.job,budget,Mv(e))),e.promotion&&!(isStandaloneGame()&&e.promotion===e.job&&(_e(e.job).rank??1)===2)&&!sr(e.job).some(n=>n.id===e.promotion)&&delete e.promotion,castleAwaitsPromotion(e,"prt_castle")&&e.stagesCleared?.includes("prt_castle")&&(e.stagesCleared=e.stagesCleared.filter(n=>n!=="prt_castle")),trainerStatBalance(e)<0&&!(e.trainerUnlimitedBuild===true&&xa(Cw)===Cw)&&(e.stats=zi()),standaloneSecondJobCharacter(e)}function DI(a){const e=zi();for(const t of Object.keys(e)){const s=Math.floor(Number(a==null?void 0:a[t]));Number.isFinite(s)&&(e[t]=Math.max(el,Math.min(ul,s)))}return e}function rC(a){for(const e of zu[a.job]??zu[_e(a.job).base??""]??[]){const t=Ae[e];if(!t)continue;const s={...Lh(e,t.cardSlots),owner:a.id};a.inventory.push(s);const n=ua.find(o=>o.gear===t.slot&&!a.equipped[o.id]);n&&(a.equipped[n.id]=s.uid)}a.starterGiven=!0}function lC(a,e){var n;if(a.storyWeapon||(n=a.storyWeaponIds)!=null&&n.length)return[];const t=Ch(e),s=xn(e);return(qE[_e(a.job).base??a.job]??[]).map(o=>({id:o,quality:Fr,affixes:Sh(Fr,s,o,a.job),ilvl:t,tier:s}))}function Tw(a,e){(qE[_e(a.job).base??a.job]??[]).includes(e)&&(a.storyWeapon=!0,a.storyWeaponIds=[e])}function NI(a,e){const t=lC(a,e)[0];return t?(Tw(a,t.id),[t]):[]}function OI(a,e=!1,t=zi()){const s={id:"",job:a,inventory:[],equipped:{}};return e&&rC(s),{level:1,exp:0,jobLevel:1,jobExp:0,talents:{},stats:{...t},inventory:s.inventory,cards:{},equipped:s.equipped,starterGiven:e,levelRules:5}}function Aw(a,e){if(e&&!sr(a.job).some(t=>t.id===e))return!1;e?(a.promotion=e,Object.assign(a,standaloneSecondJobCharacter(a))):delete a.promotion;return io(a),!0}function Oc(a){const e=_e(a.job);if(!a.promotion)return e;const t=_e(a.promotion);return{...e,hp:t.hp,speed:t.speed}}function FI(a){return _e(a.promotion??a.job)}function Ju(a){
+function standaloneSecondJobCharacter(a){if(!isStandaloneGame()||a.dev||!a.promotion||a.job===a.promotion||Ah(a.id))return a;const e=_e(a.promotion);if(e.id!==a.promotion||e.rank!==2||e.base!==a.job)return a;return{...a,standalonePromotion:a.standalonePromotion??{version:1,baseJob:a.job,baseJobLevel:a.jobLevel??1,baseJobExp:a.jobExp??0},job:e.id,jobLevel:1,jobExp:0}}function BI(a){const e={...a,job:a.job==="novice"?"swordsman":a.job,level:a.level??1,exp:a.exp??0,jobLevel:a.jobLevel??1,jobExp:a.jobExp??0,talents:RI(a.talents,a.job),stats:DI(a.stats),equipped:a.equipped??{}};HI(e);const t=e.look.cloth;t>=4&&t<17&&(e.look={...e.look,cloth:{4:1,5:2,6:3,7:1,8:2}[t]??0});const s=e.levelRules??1;if(s<2&&e.level>1){const n=e.exp/Zg(e.level,1);e.level=Math.min(kh,2*e.level-1),e.exp=n*Zg(e.level,2)}if(s<3&&(e.jobLevel=Math.max(1,Math.min(Wi(e),qL(e.level))),e.jobExp=0),s<4&&(e.exp=Math.floor(e.exp/Zg(e.level,Math.max(2,s))*Zr(e.level)),s===3&&(e.jobExp=Math.floor(e.jobExp/_L(e.jobLevel)*uk(e.jobLevel))),e.levelRules=4),(e.levelRules??1)<5){let n=e.jobExp;for(let o=1;o<e.jobLevel;o++)n+=uk(o);[e.jobLevel,e.jobExp]=Qu(1,0,n,level=>xh(level,e),Wi(e)),e.jobExp=Math.floor(e.jobExp),e.levelRules=5}const budget=e.trainerUnlimitedBuild===true&&xa(Cw)===Cw?Infinity:trainerTalentBudget(e);return(IL(e.job,budget,e.talents)||!RL(e.talents,trainerFreeTalentPaths(e)))&&(e.talents=PE(Object.entries(e.talents),e.job,budget,Mv(e),trainerFreeTalentPaths(e))),e.promotion&&!(isStandaloneGame()&&e.promotion===e.job&&(_e(e.job).rank??1)===2)&&!sr(e.job).some(n=>n.id===e.promotion)&&delete e.promotion,castleAwaitsPromotion(e,"prt_castle")&&e.stagesCleared?.includes("prt_castle")&&(e.stagesCleared=e.stagesCleared.filter(n=>n!=="prt_castle")),trainerStatBalance(e)<0&&!(e.trainerUnlimitedBuild===true&&xa(Cw)===Cw)&&(e.stats=zi()),standaloneSecondJobCharacter(e)}function DI(a){const e=zi();for(const t of Object.keys(e)){const s=Math.floor(Number(a==null?void 0:a[t]));Number.isFinite(s)&&(e[t]=Math.max(el,Math.min(ul,s)))}return e}function rC(a){for(const e of zu[a.job]??zu[_e(a.job).base??""]??[]){const t=Ae[e];if(!t)continue;const s={...Lh(e,t.cardSlots),owner:a.id};a.inventory.push(s);const n=ua.find(o=>o.gear===t.slot&&!a.equipped[o.id]);n&&(a.equipped[n.id]=s.uid)}a.starterGiven=!0}function lC(a,e){var n;if(a.storyWeapon||(n=a.storyWeaponIds)!=null&&n.length)return[];const t=Ch(e),s=xn(e);return(qE[_e(a.job).base??a.job]??[]).map(o=>({id:o,quality:Fr,affixes:Sh(Fr,s,o,a.job),ilvl:t,tier:s}))}function Tw(a,e){(qE[_e(a.job).base??a.job]??[]).includes(e)&&(a.storyWeapon=!0,a.storyWeaponIds=[e])}function NI(a,e){const t=lC(a,e)[0];return t?(Tw(a,t.id),[t]):[]}function OI(a,e=!1,t=zi()){const s={id:"",job:a,inventory:[],equipped:{}};return e&&rC(s),{level:1,exp:0,jobLevel:1,jobExp:0,talents:{},stats:{...t},inventory:s.inventory,cards:{},equipped:s.equipped,starterGiven:e,levelRules:5}}function Aw(a,e){if(e&&!sr(a.job).some(t=>t.id===e))return!1;e?(a.promotion=e,Object.assign(a,standaloneSecondJobCharacter(a))):delete a.promotion;return io(a),!0}function Oc(a){const e=_e(a.job);if(!a.promotion)return e;const t=_e(a.promotion);return{...e,hp:t.hp,speed:t.speed}}function FI(a){return _e(a.promotion??a.job)}function Ju(a){
   const advanced = a.advancedJob && hasGlastAdvancement(a) && glastAdvancement(a);
   return advanced ? glastText(advanced.en, advanced.zh) : La(FI(a),a.look.gender);
 }function cC(a){return _e(a.job).mount==="peco"&&(a.talents[DL(a.job)]??0)>0}function Cn(a){const e=a.promotion??a.job;return cC(a)?`${e}_peco`:e}function characterSpriteLook(character, look = character.look) {
@@ -3374,12 +3383,33 @@ const Se=a=>document.getElementById(a),ot=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;
 // Both the character screen and the siege draft use the same talent screen.
 // Only the owning screen decides where a point change is saved.
 function createTalentPanel({read,board,tooltip,reset,specReset,onChange,onJob,onBranch,onSpec,onDevJob,locked=false,gm=false}) {
-  const canAdd=(hero,node)=>!locked&&ob(node,hero.job,gm?trainerTalentBudget(hero):hero.jobLevel,hero.talents,Mv(hero));
+  let maxTalentsButton;
+  if(gm){
+    maxTalentsButton=Se("cp-talent-max")??document.createElement("button");
+    maxTalentsButton.id="cp-talent-max";
+    maxTalentsButton.type="button";
+    maxTalentsButton.className="ro-btn small hidden";
+    reset.before(maxTalentsButton);
+    maxTalentsButton.onclick=()=>{
+      const hero=read();
+      if(locked||!trainerUnlimitedPoints())return;
+      const maximum=trainerMaxTalents(hero);
+      if(!Object.entries(maximum).some(([id,rank])=>rank>(hero.talents[id]??0)))return;
+      hero.talents={...hero.talents,...maximum};
+      hero.trainerFreeTalentPaths=true;
+      if(trainerAllSpecializations(hero))hero.trainerAllSpecializations=true;
+      close();
+      H.ui("ef_blessing",.3);
+      onChange();
+    };
+  }
+  const canAdd=(hero,node)=>!locked&&ob(node,hero.job,gm?trainerTalentBudget(hero):hero.jobLevel,hero.talents,Mv(hero),gm&&trainerFreeTalentPaths(hero));
   const canRemove=(hero,node)=>!locked&&Bk(node,hero.talents);
   function change(node,delta) {
     const hero=read();
     if(!(delta>0?canAdd(hero,node):canRemove(hero,node)))return false;
     if(gm&&delta>0&&node.job===hero.job&&trainerAllSpecializations(hero))hero.trainerAllSpecializations=true;
+    if(gm&&delta>0&&trainerFreeTalentPaths(hero))hero.trainerFreeTalentPaths=true;
     const rank=(hero.talents[node.id]??0)+delta;
     if(rank>0)hero.talents[node.id]=rank;
     else delete hero.talents[node.id];
@@ -3408,7 +3438,7 @@ function createTalentPanel({read,board,tooltip,reset,specReset,onChange,onJob,on
     }
   }
   function hover(node,event){
-    tooltip.innerHTML=zf(read(),node);
+    tooltip.innerHTML=zf(read(),node,gm&&trainerFreeTalentPaths(read()));
     tooltip.classList.remove("hidden");
     const ui=Xi();
     tooltip.style.left=Math.max(0,Math.min(innerWidth-tooltip.offsetWidth*ui-8,event.clientX+14))/ui+"px";
@@ -3418,7 +3448,7 @@ function createTalentPanel({read,board,tooltip,reset,specReset,onChange,onJob,on
     const icon=board.querySelector('.talent[data-t="'+node.id+'"]');
     if(!icon)return close();
     const hero=read();
-    tooltip.innerHTML=zf(hero,node)+'<div class="tp-btns">'+
+    tooltip.innerHTML=zf(hero,node,gm&&trainerFreeTalentPaths(hero))+'<div class="tp-btns">'+
       '<button class="ro-btn" data-d="-1" '+(canRemove(hero,node)?"":"disabled")+'>−</button>'+
       '<span>'+(hero.talents[node.id]??0)+'/'+node.maxRank+'</span>'+
       '<button class="ro-btn primary" data-d="1" '+(canAdd(hero,node)?"":"disabled")+'>+</button></div>';
@@ -3439,7 +3469,13 @@ function createTalentPanel({read,board,tooltip,reset,specReset,onChange,onJob,on
   }
   function render(job,branch,effect){
     const hero=read(),future=job===Iu&&ao(hero.job).length<2;
-    board.innerHTML=qG(hero,job)+(future?_G(hero,branch):FA(hero,branch,false,job))+(onDevJob?IG(hero):"");
+    if(maxTalentsButton){
+      const enabled=!locked&&trainerUnlimitedPoints();
+      maxTalentsButton.textContent=S("Maximizar talentos","Max all talents","一鍵加滿","Maximizar talentos","一括最大化");
+      maxTalentsButton.classList.toggle("hidden",!enabled);
+      maxTalentsButton.disabled=!enabled||!Object.entries(trainerMaxTalents(hero)).some(([id,rank])=>rank>(hero.talents[id]??0));
+    }
+    board.innerHTML=qG(hero,job)+(future?_G(hero,branch):FA(hero,branch,false,job,gm&&trainerFreeTalentPaths(hero)))+(onDevJob?IG(hero):"");
     reset.closest(".cp-reset-row").classList.toggle("hidden",future);
     specReset.classList.toggle("hidden",future||job!==hero.job||(gm&&trainerAllSpecializations(hero))||!chosenSpecializations(hero).length);
     for(const button of board.querySelectorAll(".spec-btn")){
@@ -3765,7 +3801,7 @@ const P=og(t.id);let X=0;for(const mt in _a)(I.has(+mt)||ii(+mt))&&X++;Se("cp-co
       `花費 ${X} 點卡普拉點數重置專精？兩條專精的點數會返還，可以重新選擇專精。目前有 ${Z} 點。`,
       `Reiniciar as especializações por ${X} Pontos Kafra? Você recupera os pontos e pode escolher duas árvores novamente. Você tem ${Z}.`,
       `${X}カプラポイントで専門化をリセットしますか？才能ポイントが返還され、二つのツリーを選び直せます。所持：${Z}。`,
-    ) : d("¿Reiniciar la especialización por {price} Puntos Kafra? Recuperas los puntos de tus árboles de {job} y vuelves a elegir una de sus tres ramas. Tienes {kafra}.",{price:X,job:La(_e(t.job),t.look.gender),kafra:Z});if(Z<X)return qe(P,`${ae}<br><span class="error">${d("No tienes Puntos Kafra suficientes.")}</span>`,[{label:d("Cerrar")}]);ga(P,ae,d("Reiniciar"),()=>{X&&qw(-X);for(const id of Object.keys(t.talents)){const talent=It[id];if(talent?.job===t.job&&I.includes(talent.branch))delete t.talents[id];}delete t.spec,delete t.secondarySpec,n(),Gh={reset:I},H.ui("ef_blessing",.3),Ja()})},Se("cp-stat-reset").onclick=()=>{da.some(stat=>t.stats[stat.id]!==el)&&ga(d("Reiniciar estadísticas"),d("¿Reiniciar las estadísticas? Recuperas todos los puntos de estado."),d("Reiniciar"),()=>{t.stats=zi(),n(),Ja()})},sk("equip"),Ja(),U3(),gt("charpanel")}const T1=a=>{var e;if(a.pvpWeapon)return a.pvpWeapon.wtype;return(e=zo(a).find(t=>t.slot==="weapon"))==null?void 0:e.def.wtype},NA=a=>a.pvpWeapon?!!a.pvpShield:Dc(a);function zf(a,e){const ownSpec = !e.advanced; const t=a.talents[e.id]??0; if(!ownSpec)return `<b>${ot(e.name)}</b> <span class="muted">${d("Rango {r}/{max}",{r:t,max:e.maxRank})}</span><p class="advanced-talent-kind">${glastText("Advanced second job", "進階二轉")} · ${yc[e.job][e.branch].name}</p>${advancedTalentDetails(e,t)}<p class="muted">${a.warTalentIds?(t>0?"已解鎖，可在「出戰技能」選擇。":"投入 1 點天賦後，這招才會出現在「出戰技能」。"):t>0?glastText("Choose this skill in expedition level-ups to auto-cast it.", "遠征升級時選取此技能後會自動施放。"):glastText("Invest 1 talent point to add this skill to expedition level-up cards.", "投入 1 點天賦後，此技能才會進入遠征卡池。")}</p>${!activeAdvancedTalents(a).has(e)?`<p class="req">${glastText("Complete the advanced promotion and choose this specialization to unlock.", "需完成進階二轉，並選定這條專精。")}</p>`:""}`; const s=s5(e,a.talents),n=t5(e).map(i=>It[i]).filter(i=>i&&(a.talents[i.id]??0)<i.maxRank);let o="";if(e.weapons){const i=T1(a),r=e.weapons.includes(i??""),l=r?d("Activo con tu arma actual."):i?d("Ahora no hace nada: llevas {weapon}.",{weapon:Hm(i)}):d("Ahora no hace nada: no llevas arma.");o=`<div class="tip-weapon ${r?"on":"off"}"><b>${d("Solo con {weapons}",{weapons:e.weapons.map(Hm).join(d(" o "))})}</b><br>${l}</div>`}if(e.needsShield){const i=NA(a);o+=`<div class="tip-weapon ${i?"on":"off"}"><b>${d("Solo con escudo")}</b><br>${i?d("Activo con tu equipo actual."):d("Ahora no hace nada: no llevas escudo.")}</div>`}return`<b>${ot(e.name)}</b>${Gi(e.name)?` <span class="ro-orig">(${ot(Gi(e.name))})</span>`:""} <span class="muted">${d("Rango {r}/{max}",{r:t,max:e.maxRank})}</span>${o}<br>${t>0?ot(e.desc(t)):ot(e.desc(1))}${t>0&&t<e.maxRank?`<br><span class="next">${d("Siguiente rango")}: ${ot(e.desc(t+1))}</span>`:""}${jG(a,e)}${ownSpec&&e.job===a.job&&chosenSpecializations(a).length>0&&!chosenSpecializations(a).includes(e.branch)&&!canChooseSpecialization(a,e.branch)?`<br><span class="req">${d("No es tu especialización: para cambiarla, reiníciala en este panel ({price} Puntos Kafra).",{price:Sb})}</span>`:""}${ownSpec&&e.job===a.job&&A1(a)?`<br><span class="req">${d("Antes elige una especialización con el botón de su rama.")}</span>`:""}${s?"":`<br><span class="req">${d("Requiere {n} puntos en {branch}.",{n:talentRowRequirement(e.job,e.branch,e.row),branch:yc[e.job][e.branch].name})}</span>`}${n.map(i=>`<br><span class="req">${d("Requiere {talent} al máximo ({n}/{max}).",{talent:ot(i.name),n:a.talents[i.id]??0,max:i.maxRank})}</span>`).join("")}`}function jG(a,e){var i;if(!e.path)return"";const t=yc[e.job][e.branch].paths??{},s=t[e.path],n=a5(e,a.talents),o=s?`<br><span class="path">${d("Camino")}: <b>${ot(s.name)}</b> — ${ot(s.desc)}</span>`:"";return n?`${o}<br><span class="req">${d("Camino cerrado: ya vas por {path}. Los dos caminos de una skill no se juntan.",{path:ot(((i=t[n])==null?void 0:i.name)??n)})}</span>`:o}function A1(a){return specializationLimit(a)>0&&chosenSpecializations(a).length===0}
+    ) : d("¿Reiniciar la especialización por {price} Puntos Kafra? Recuperas los puntos de tus árboles de {job} y vuelves a elegir una de sus tres ramas. Tienes {kafra}.",{price:X,job:La(_e(t.job),t.look.gender),kafra:Z});if(Z<X)return qe(P,`${ae}<br><span class="error">${d("No tienes Puntos Kafra suficientes.")}</span>`,[{label:d("Cerrar")}]);ga(P,ae,d("Reiniciar"),()=>{X&&qw(-X);for(const id of Object.keys(t.talents)){const talent=It[id];if(talent?.job===t.job&&I.includes(talent.branch))delete t.talents[id];}delete t.spec,delete t.secondarySpec,n(),Gh={reset:I},H.ui("ef_blessing",.3),Ja()})},Se("cp-stat-reset").onclick=()=>{da.some(stat=>t.stats[stat.id]!==el)&&ga(d("Reiniciar estadísticas"),d("¿Reiniciar las estadísticas? Recuperas todos los puntos de estado."),d("Reiniciar"),()=>{t.stats=zi(),n(),Ja()})},sk("equip"),Ja(),U3(),gt("charpanel")}const T1=a=>{var e;if(a.pvpWeapon)return a.pvpWeapon.wtype;return(e=zo(a).find(t=>t.slot==="weapon"))==null?void 0:e.def.wtype},NA=a=>a.pvpWeapon?!!a.pvpShield:Dc(a);function zf(a,e,freePaths=false){const ownSpec = !e.advanced; const t=a.talents[e.id]??0; if(!ownSpec)return `<b>${ot(e.name)}</b> <span class="muted">${d("Rango {r}/{max}",{r:t,max:e.maxRank})}</span><p class="advanced-talent-kind">${glastText("Advanced second job", "進階二轉")} · ${yc[e.job][e.branch].name}</p>${advancedTalentDetails(e,t)}<p class="muted">${a.warTalentIds?(t>0?"已解鎖，可在「出戰技能」選擇。":"投入 1 點天賦後，這招才會出現在「出戰技能」。"):t>0?glastText("Choose this skill in expedition level-ups to auto-cast it.", "遠征升級時選取此技能後會自動施放。"):glastText("Invest 1 talent point to add this skill to expedition level-up cards.", "投入 1 點天賦後，此技能才會進入遠征卡池。")}</p>${!activeAdvancedTalents(a).has(e)?`<p class="req">${glastText("Complete the advanced promotion and choose this specialization to unlock.", "需完成進階二轉，並選定這條專精。")}</p>`:""}`; const s=freePaths||s5(e,a.talents),n=t5(e).map(i=>It[i]).filter(i=>i&&(a.talents[i.id]??0)<i.maxRank);let o="";if(e.weapons){const i=T1(a),r=e.weapons.includes(i??""),l=r?d("Activo con tu arma actual."):i?d("Ahora no hace nada: llevas {weapon}.",{weapon:Hm(i)}):d("Ahora no hace nada: no llevas arma.");o=`<div class="tip-weapon ${r?"on":"off"}"><b>${d("Solo con {weapons}",{weapons:e.weapons.map(Hm).join(d(" o "))})}</b><br>${l}</div>`}if(e.needsShield){const i=NA(a);o+=`<div class="tip-weapon ${i?"on":"off"}"><b>${d("Solo con escudo")}</b><br>${i?d("Activo con tu equipo actual."):d("Ahora no hace nada: no llevas escudo.")}</div>`}return`<b>${ot(e.name)}</b>${Gi(e.name)?` <span class="ro-orig">(${ot(Gi(e.name))})</span>`:""} <span class="muted">${d("Rango {r}/{max}",{r:t,max:e.maxRank})}</span>${o}<br>${t>0?ot(e.desc(t)):ot(e.desc(1))}${t>0&&t<e.maxRank?`<br><span class="next">${d("Siguiente rango")}: ${ot(e.desc(t+1))}</span>`:""}${jG(a,e,freePaths)}${ownSpec&&e.job===a.job&&chosenSpecializations(a).length>0&&!chosenSpecializations(a).includes(e.branch)&&!canChooseSpecialization(a,e.branch)?`<br><span class="req">${d("No es tu especialización: para cambiarla, reiníciala en este panel ({price} Puntos Kafra).",{price:Sb})}</span>`:""}${ownSpec&&e.job===a.job&&A1(a)?`<br><span class="req">${d("Antes elige una especialización con el botón de su rama.")}</span>`:""}${s?"":`<br><span class="req">${d("Requiere {n} puntos en {branch}.",{n:talentRowRequirement(e.job,e.branch,e.row),branch:yc[e.job][e.branch].name})}</span>`}${n.map(i=>`<br><span class="req">${d("Requiere {talent} al máximo ({n}/{max}).",{talent:ot(i.name),n:a.talents[i.id]??0,max:i.maxRank})}</span>`).join("")}`}function jG(a,e,freePaths=false){var i;if(!e.path)return"";const t=yc[e.job][e.branch].paths??{},s=t[e.path],n=freePaths?null:a5(e,a.talents),o=s?`<br><span class="path">${d("Camino")}: <b>${ot(s.name)}</b> — ${ot(s.desc)}</span>`:"";return n?`${o}<br><span class="req">${d("Camino cerrado: ya vas por {path}. Los dos caminos de una skill no se juntan.",{path:ot(((i=t[n])==null?void 0:i.name)??n)})}</span>`:o}function A1(a){return specializationLimit(a)>0&&chosenSpecializations(a).length===0}
 const Mv = (a, chosen = chosenSpecializations(a)) => {
   const advanced = activeAdvancedTalents(a,chosen);
   if (advanced.size) return [...chosen,...[...advanced].map(talent=>talent.id)];
@@ -3781,12 +3817,12 @@ function advancedTalentDetails(talent, rank) {
 }
 function secondSpecializationLabel() {
   return S("Segunda especialización","Second specialization","第二專精","Segunda especialização","二つ目の専門化");
-}function OA(a=""){return`<div class="spec-lock ${a}"><i class="chain c1"></i><i class="chain c2"></i><svg class="padlock" viewBox="0 0 50 60"><defs><linearGradient id="plb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f4f9"/><stop offset=".5" stop-color="#c3cad7"/><stop offset="1" stop-color="#8e98aa"/></linearGradient><linearGradient id="pls" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d889c"/><stop offset=".5" stop-color="#e3e8f0"/><stop offset="1" stop-color="#7d889c"/></linearGradient></defs><g class="shackle"><path d="M14 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="#66718a" stroke-width="7.5" stroke-linecap="round"/><path d="M14 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="url(#pls)" stroke-width="5" stroke-linecap="round"/></g><rect x="5" y="26" width="40" height="30" rx="7" fill="url(#plb)" stroke="#66718a" stroke-width="1.6"/><rect x="9" y="29" width="32" height="5" rx="2.5" fill="#fff" opacity=".55"/><path d="M25 36.5a4.2 4.2 0 0 1 2 7.9V50h-4v-5.6a4.2 4.2 0 0 1 2-7.9z" fill="#56617a"/></svg></div>`}function FA(a,e,t=!1,s=a.job){if(!yc[s])return"";const catalog = new Set(a.warTalentIds??(isStandaloneGame()&&!a.pvpWeapon?advancedTalentIdsFor({...a,job:s,dev:false,
+}function OA(a=""){return`<div class="spec-lock ${a}"><i class="chain c1"></i><i class="chain c2"></i><svg class="padlock" viewBox="0 0 50 60"><defs><linearGradient id="plb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f4f9"/><stop offset=".5" stop-color="#c3cad7"/><stop offset="1" stop-color="#8e98aa"/></linearGradient><linearGradient id="pls" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d889c"/><stop offset=".5" stop-color="#e3e8f0"/><stop offset="1" stop-color="#7d889c"/></linearGradient></defs><g class="shackle"><path d="M14 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="#66718a" stroke-width="7.5" stroke-linecap="round"/><path d="M14 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="url(#pls)" stroke-width="5" stroke-linecap="round"/></g><rect x="5" y="26" width="40" height="30" rx="7" fill="url(#plb)" stroke="#66718a" stroke-width="1.6"/><rect x="9" y="29" width="32" height="5" rx="2.5" fill="#fff" opacity=".55"/><path d="M25 36.5a4.2 4.2 0 0 1 2 7.9V50h-4v-5.6a4.2 4.2 0 0 1 2-7.9z" fill="#56617a"/></svg></div>`}function FA(a,e,t=!1,s=a.job,freePaths=false){if(!yc[s])return"";const catalog = new Set(a.warTalentIds??(isStandaloneGame()&&!a.pvpWeapon?advancedTalentIdsFor({...a,job:s,dev:false,
     advancedJob:glastAdvancement({job:s,look:a.look})?.id}):[]));
   const n=e5(s).filter(talent=>!talent.advanced||catalog.has(talent.id)), specializationTree=s===a.job&&specializationLimit(a)>0;
   const chosen=specializationTree?chosenSpecializations(a):[];
   const selection=Mv(a);
-  const canChooseMore=!t&&specializationTree&&chosen.length<specializationLimit(a);return`<div class="tree-tabs">${yc[s].map((r,l)=>`<button class="tree-tab${l===e?" active":""}" data-b="${l}"><img src="${re.icons.get(r.icon)}"><span>${r.name}</span><b>${Ik(s,l,a.talents)}</b></button>`).join("")}</div>`+yc[s].map((r,l)=>{const c=Ik(s,l,a.talents),u=n.filter(M=>M.branch===l),h=Math.max(1,...n.map(M=>M.row+1)),m=Math.max(ep,...n.map(M=>Math.ceil(M.col)+1)),f=M=>(M+.5)/m*100,g=M=>(M+.5)/h*100,y=u.flatMap(M=>t5(M).filter(E=>It[E]).map(E=>({t:M,p:It[E]}))).map(({t:M,p:E})=>{const $=(a.talents[E.id]??0)>=E.maxRank?" on":"",C=[];E.col!==M.col&&C.push(`<div class="arw h${$}" style="top:${g(E.row)}%;left:${f(Math.min(E.col,M.col))}%;width:${Math.abs(f(M.col)-f(E.col))}%"></div>`),E.row!==M.row&&C.push(`<div class="arw v${$}" style="left:${f(M.col)}%;top:${g(E.row)}%;height:${g(M.row)-g(E.row)}%"></div>`);const L=E.row===M.row?M.col>E.col?" side":" side left":"";return C.push(`<div class="arw-head${L}${$}" style="left:${f(M.col)}%;top:${g(M.row)}%"></div>`),C.join("")}).join(""),p=Array.from({length:h},(M,E)=>{const required=talentRowRequirement(s,l,E),$=c-u.filter(C=>C.row>=E).reduce((C,L)=>C+(a.talents[L.id]??0),0)>=required;return E>0?`<div class="tier${$?" open":""}" style="top:${E/h*100}%;height:${100/h}%"><span>${required}</span></div>`:""}).join(""),b=u.map(M=>{const E=a.talents[M.id]??0,$=["talent"];if(M.advanced)$.push("advanced");return(M.weapons||M.needsShield)&&$.push("wpn"),M.learn&&$.push("learn"),E>0&&!AE(M,T1(a),NA(a))&&$.push("inactive"),E===0&&M.advanced&&!activeAdvancedTalents(a).has(M)?$.push("locked"):E===0&&a5(M,a.talents)?$.push("locked","path-closed"):(!s5(M,a.talents)||!GP(M,a.talents))&&E===0?$.push("locked"):E>=M.maxRank?$.push("maxed"):E>0?$.push("some"):!t&&ob(M,a.job,trainerTalentBudget(a),a.talents,selection)&&$.push("can"),`<div class="${$.join(" ")}" data-t="${M.id}" data-uid="${M.id}"${M.advanced?' data-advanced="1"':""} style="left:${f(M.col)}%;top:${g(M.row)}%"><img src="${re.icons.get(M.icon)}"><span class="rank">${E}/${M.maxRank}</span>${M.weapons?'<span class="wpn-tag">⚔</span>':M.needsShield?'<span class="wpn-tag">🛡</span>':""}</div>`}).join(""),o=canChooseMore&&!chosen.includes(l),
+  const canChooseMore=!t&&specializationTree&&chosen.length<specializationLimit(a);return`<div class="tree-tabs">${yc[s].map((r,l)=>`<button class="tree-tab${l===e?" active":""}" data-b="${l}"><img src="${re.icons.get(r.icon)}"><span>${r.name}</span><b>${Ik(s,l,a.talents)}</b></button>`).join("")}</div>`+yc[s].map((r,l)=>{const c=Ik(s,l,a.talents),u=n.filter(M=>M.branch===l),h=Math.max(1,...n.map(M=>M.row+1)),m=Math.max(ep,...n.map(M=>Math.ceil(M.col)+1)),f=M=>(M+.5)/m*100,g=M=>(M+.5)/h*100,y=u.flatMap(M=>t5(M).filter(E=>It[E]).map(E=>({t:M,p:It[E]}))).map(({t:M,p:E})=>{const $=(a.talents[E.id]??0)>=E.maxRank?" on":"",C=[];E.col!==M.col&&C.push(`<div class="arw h${$}" style="top:${g(E.row)}%;left:${f(Math.min(E.col,M.col))}%;width:${Math.abs(f(M.col)-f(E.col))}%"></div>`),E.row!==M.row&&C.push(`<div class="arw v${$}" style="left:${f(M.col)}%;top:${g(E.row)}%;height:${g(M.row)-g(E.row)}%"></div>`);const L=E.row===M.row?M.col>E.col?" side":" side left":"";return C.push(`<div class="arw-head${L}${$}" style="left:${f(M.col)}%;top:${g(M.row)}%"></div>`),C.join("")}).join(""),p=Array.from({length:h},(M,E)=>{const required=talentRowRequirement(s,l,E),$=c-u.filter(C=>C.row>=E).reduce((C,L)=>C+(a.talents[L.id]??0),0)>=required;return E>0?`<div class="tier${$?" open":""}" style="top:${E/h*100}%;height:${100/h}%"><span>${required}</span></div>`:""}).join(""),b=u.map(M=>{const E=a.talents[M.id]??0,$=["talent"];if(M.advanced)$.push("advanced");return(M.weapons||M.needsShield)&&$.push("wpn"),M.learn&&$.push("learn"),E>0&&!AE(M,T1(a),NA(a))&&$.push("inactive"),E===0&&M.advanced&&!activeAdvancedTalents(a).has(M)?$.push("locked"):E===0&&!freePaths&&a5(M,a.talents)?$.push("locked","path-closed"):((!freePaths&&!s5(M,a.talents))||!GP(M,a.talents))&&E===0?$.push("locked"):E>=M.maxRank?$.push("maxed"):E>0?$.push("some"):!t&&ob(M,a.job,trainerTalentBudget(a),a.talents,selection,freePaths)&&$.push("can"),`<div class="${$.join(" ")}" data-t="${M.id}" data-uid="${M.id}"${M.advanced?' data-advanced="1"':""} style="left:${f(M.col)}%;top:${g(M.row)}%"><img src="${re.icons.get(M.icon)}"><span class="rank">${E}/${M.maxRank}</span>${M.weapons?'<span class="wpn-tag">⚔</span>':M.needsShield?'<span class="wpn-tag">🛡</span>':""}</div>`}).join(""),o=canChooseMore&&!chosen.includes(l),
     v=specializationTree&&chosen.length>0&&!chosen.includes(l)&&!o,
     x=chosen.includes(l)?`<span class="spec-tag">${l===chosen[1]?secondSpecializationLabel():d("Especialización")}</span>`:v?'<span class="spec-tag off">🔒</span>':"",
     k=o?`<div class="spec-pick"><p class="spec-pick-desc">${r.desc}</p><button class="ro-btn primary spec-btn" data-spec="${l}">${chosen.length?secondSpecializationLabel():d("Especializarse en {branch}",{branch:r.name})}</button></div>`:v?OA():"";
@@ -4142,6 +4178,46 @@ if(isStandaloneGame()){
 function WU(a,e){
   let t=st(a),s=null,n="",o=false,i=true;
   const r=uid=>uid?t.inventory.find(item=>item.uid===uid):undefined;
+  const maxRefineButton=xo("smith-max")??document.createElement("button");
+  maxRefineButton.id="smith-max";
+  maxRefineButton.type="button";
+  maxRefineButton.className="ro-btn small hidden";
+  xo("smith-go").before(maxRefineButton);
+  function maxRefineCost(item){
+    const costs={};
+    const type=item&&au(Ae[item.itemId]);
+    if(type)for(let level=(item.refine??0)+1;level<=zs;level++){
+      const ore=pb(type,level);
+      costs[ore]=(costs[ore]??0)+1;
+    }
+    return costs;
+  }
+  function canMaxRefine(item,stash){
+    return !!item&&!!au(Ae[item.itemId])&&(item.refine??0)<zs&&!Bl&&
+      (trainerFreeRefine()||Object.entries(maxRefineCost(item)).every(([ore,count])=>(stash.materials[ore]??0)>=count));
+  }
+  function renderMaxRefine(item){
+    const enabled=trainerUnlimitedPoints();
+    maxRefineButton.classList.toggle("hidden",!enabled);
+    maxRefineButton.textContent=S("Refinar al maximo","Refine to max","一鍵衝滿","Refinar ao maximo","一括精錬")+(" +"+zs);
+    maxRefineButton.disabled=!enabled||!canMaxRefine(item,Pt());
+    maxRefineButton.title=trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo","鉱石消費なし"):S("Requiere todos los minerales","Requires all the necessary ores","需備齊所有精煉礦石","Requer todos os minerios","必要な鉱石がすべて必要");
+  }
+  maxRefineButton.onclick=()=>{
+    if(!i||!s||!trainerUnlimitedPoints())return;
+    const stash=Pt(),item=stash.inventory.find(piece=>piece.uid===s);
+    if(!canMaxRefine(item,stash))return;
+    if(!trainerFreeRefine())for(const [ore,count] of Object.entries(maxRefineCost(item))){
+      stash.materials[ore]-=count;
+      if(stash.materials[ore]===0)delete stash.materials[ore];
+    }
+    item.refine=zs;
+    Yo(stash);
+    H.ui("bs_refinesuccess",.6);
+    n=d("+{n}: ¡refine con éxito!",{n:zs});
+    t=st(a);
+    refreshLocalPiece();
+  };
   const l=item=>item.quality?ia(item.quality):"inherit";
   const c=item=>Xo(item,t.job,t);
   const u=item=>{
@@ -4267,7 +4343,7 @@ function WU(a,e){
     }
     renderDetail();
   }
-  const renderDetail=()=>{const M=xo("smith-detail"),E=xo("smith-go"),$=r(s),C=$&&Ae[$.itemId],L=C&&au(C);if(!$||!C||!L){M.innerHTML=o?`<div class="ref-result fail">${n}</div>`:`<div class="empty-note">${d("Elige la pieza que quieres refinar.")}</div>`,E.disabled=!0,E.textContent=d("Refinar");return}const T=$.refine??0,q=T>=zs,j=Pt().materials,N=pb(L,Math.min(zs,T+1)),D=j_(),R=j[N]??0,B=`<div class="ref-ore sel"><img src="${Ee(N)}"><span class="cand-info"><b>${Ns(kt(N))}</b><small>${trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo de minério","鉱石消費なし"):d("tienes {n}",{n:R})}</small></span>${q?"":`<span class="pct">${ic(T+1)}%</span>`}</div>`,U=Array.from({length:zs},(F,V)=>{const J=V+1,ne=ic(J);return`<span class="${[J<=T?"done":"",J===T+1?"next":"",ne<100?"risk":""].filter(Boolean).join(" ")}">+${J}<b>${ne}%</b></span>`}).join(""),z=kn($,T);let Y="";if(!q){const F=kn($,T+1),V=kn($,zs),J=[],ne=(ht,Me,fe,De)=>{Me!==De&&J.push({k:ht,x:Me,y:fe,same:Me===fe})};ne("ATK",`${z.atk}`,`${F.atk}`,`${V.atk}`),ne("MATK",`${z.matk}`,`${F.matk}`,`${V.matk}`),ne("DEF",Qe(z.def,1),Qe(F.def,1),Qe(V.def,1));const oe=refineLines($,T),Ie=refineLines($,T+1),rt=refineLines($,zs);oe.forEach((ht,Me)=>ne("",Ns(ht),Ns(Ie[Me]),Ns(rt[Me]))),Y=J.length?`<div class="box-title">${d("Al subir a +{n}",{n:T+1})}</div><div class="ref-gain">${J.map(({k:ht,x:Me,y:fe,same:De})=>`<span${De?' class="same"':""}>${ht?`<b>${ht}</b> `:""}${Me}</span><span${De?' class="same"':""}>▶</span><i${De?' class="same"':""}>${fe}</i>`).join("")}</div>`:""}const G=q?0:ic(T+1),O=q?`<div class="ref-safe">${d("Ya está al máximo (+{n}).",{n:zs})}</div>`:G>=100?`<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.",{n:D})}</div>`:`<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.",{p:G})}${A$($)?` ${d("También se pierden sus gemas.")}`:""}</div>`,A=[z.atk?`+${z.atk} ATK`:"",z.matk?`+${z.matk} MATK`:"",z.def?`DEF ${Qe(z.def,1)}`:""].filter(Boolean).join(" · "),_=`${L==="armor"?d("Armadura"):d("Arma")} · Tier ${En($)}`;M.innerHTML=`<div class="eq-item"><img class="big" src="${Ee($.itemId)}"><div class="eq-info">
+  const renderDetail=()=>{const M=xo("smith-detail"),E=xo("smith-go"),$=r(s),C=$&&Ae[$.itemId],L=C&&au(C);renderMaxRefine($);if(!$||!C||!L){M.innerHTML=o?`<div class="ref-result fail">${n}</div>`:`<div class="empty-note">${d("Elige la pieza que quieres refinar.")}</div>`,E.disabled=!0,E.textContent=d("Refinar");return}const T=$.refine??0,q=T>=zs,j=Pt().materials,N=pb(L,Math.min(zs,T+1)),D=j_(),R=j[N]??0,B=`<div class="ref-ore sel"><img src="${Ee(N)}"><span class="cand-info"><b>${Ns(kt(N))}</b><small>${trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo de minério","鉱石消費なし"):d("tienes {n}",{n:R})}</small></span>${q?"":`<span class="pct">${ic(T+1)}%</span>`}</div>`,U=Array.from({length:zs},(F,V)=>{const J=V+1,ne=ic(J);return`<span class="${[J<=T?"done":"",J===T+1?"next":"",ne<100?"risk":""].filter(Boolean).join(" ")}">+${J}<b>${ne}%</b></span>`}).join(""),z=kn($,T);let Y="";if(!q){const F=kn($,T+1),V=kn($,zs),J=[],ne=(ht,Me,fe,De)=>{Me!==De&&J.push({k:ht,x:Me,y:fe,same:Me===fe})};ne("ATK",`${z.atk}`,`${F.atk}`,`${V.atk}`),ne("MATK",`${z.matk}`,`${F.matk}`,`${V.matk}`),ne("DEF",Qe(z.def,1),Qe(F.def,1),Qe(V.def,1));const oe=refineLines($,T),Ie=refineLines($,T+1),rt=refineLines($,zs);oe.forEach((ht,Me)=>ne("",Ns(ht),Ns(Ie[Me]),Ns(rt[Me]))),Y=J.length?`<div class="box-title">${d("Al subir a +{n}",{n:T+1})}</div><div class="ref-gain">${J.map(({k:ht,x:Me,y:fe,same:De})=>`<span${De?' class="same"':""}>${ht?`<b>${ht}</b> `:""}${Me}</span><span${De?' class="same"':""}>▶</span><i${De?' class="same"':""}>${fe}</i>`).join("")}</div>`:""}const G=q?0:ic(T+1),O=q?`<div class="ref-safe">${d("Ya está al máximo (+{n}).",{n:zs})}</div>`:G>=100?`<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.",{n:D})}</div>`:`<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.",{p:G})}${A$($)?` ${d("También se pierden sus gemas.")}`:""}</div>`,A=[z.atk?`+${z.atk} ATK`:"",z.matk?`+${z.matk} MATK`:"",z.def?`DEF ${Qe(z.def,1)}`:""].filter(Boolean).join(" · "),_=`${L==="armor"?d("Armadura"):d("Arma")} · Tier ${En($)}`;M.innerHTML=`<div class="eq-item"><img class="big" src="${Ee($.itemId)}"><div class="eq-info">
         <div class="eq-name"><b style="color:${l($)}">${Ns(ea($))}</b>${u($)}<span class="gs">GS <b>${c($)}</b></span></div>
         <span class="muted">${$.quality?`${Ue[$.quality].name} · `:""}${_} · ${d("Seguro hasta +{n}",{n:D})}</span>
         ${A?`<div class="base-stats">${A}</div>`:""}</div></div>
@@ -4497,9 +4573,10 @@ function m9(a,e){if(isStandaloneGame())syncStandaloneTowerDyes();if(!st(a))retur
       const selection = Mv(incoming,chosen);
       const f = Object.entries(e.t ?? {}).filter(([id,rank]) => It[id] && Number.isInteger(rank) && rank > 0);
       const advanced = activeAdvancedTalents(incoming,chosen);
-      const g = PE(f.filter(([id])=>!It[id].advanced||advanced.has(It[id])),a.job,trainerTalentBudget(a),selection);
+      const g = PE(f.filter(([id])=>!It[id].advanced||advanced.has(It[id])),a.job,trainerTalentBudget(a),selection,trainerFreeTalentPaths(a));
       const y = f.reduce((sum,[id,rank]) => sum+rank-(g[id]??0),0);
       a.talents = g;
+      if (trainerFreeTalentPaths(a)) a.trainerFreeTalentPaths=true;
       if (trainerAllSpecializations(a) && Object.keys(g).some(id=>It[id].job===a.job)) a.trainerAllSpecializations=true;
       if (n && !trainerAllSpecializations(a) && chosen.length && Object.keys(g).some(id => It[id].job===a.job&&chosen.includes(It[id].branch))) {
         a.spec=chosen[0];
