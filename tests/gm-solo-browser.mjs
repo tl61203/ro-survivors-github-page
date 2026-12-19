@@ -177,6 +177,65 @@ try {
           const settled=Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
             time:1,kills:2,level:1,win:false,cards:W.runCards,eggs:[],mvps:[],loot:[],baseExp:7,jobExp:3});
           if(settled.exp!==140||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
+          const run=W,world=run.world3d;
+          Be.fpsCap=true;
+          Be.fpsLimit=30;
+          if(gmFrameLimit(run,null)!==0||gmFrameLimit(null,{})!==0||
+             gmFrameLimit({standaloneParty:{}},null)!==30||gmFrameLimit({replayMoves:[]},null)!==30)
+            throw Error("GM frame limit leaked into a party or replay");
+          run.keys.add("d");
+          run.state="playing";
+          run.openingDue=false;
+          run.spawnHold=true;
+          run.stepAcc=0;
+          const enemy=run.spawnEnemy("poring",1,false,{x:run.player.x+180,y:run.player.y});
+          enemy.hp=enemy.maxHp=1e9;
+          const start=run.ticks;
+          for(let frame=0;frame<8;frame++) run.advance(1/240);
+          if(run.ticks-start!==2||!run.gmMotion) throw Error("High refresh changed fixed tick speed");
+          const camera=[];
+          for(let frame=0;frame<4;frame++){
+            if(frame) run.advance(1/240);
+            const hash=run.stateHash(),x=run.player.view.x,y=run.player.view.y;
+            run.renderScene();
+            camera.push(world.perspective.position.x);
+            if(run.stateHash()!==hash||run.player.view.x!==x||run.player.view.y!==y)
+              throw Error("Rendering modified game coordinates");
+            const overlay=world.overlayProjection();
+            for(const [dx,dy,lift] of [[0,0,0],[170,-100,85],[-500,220,40]]) {
+              const px=x+dx,py=y+dy,scale=overlay.place(px,py,lift),before=run.screenPos(px,py,lift);
+              if(Math.abs(scale-world.scaleAt(px,py))>1e-7||Math.abs(before.x-overlay.x)>1e-7||
+                 Math.abs(before.y-overlay.y)>1e-7||Math.abs(overlay.squash(px,py)-world.groundSquashAt(px,py))>1e-7)
+                throw Error("New overlay transform changed placement");
+            }
+          }
+          if(new Set(camera).size!==4||run.ticks!==start+2) throw Error("Camera did not interpolate");
+          const sample=run.gmMotion.point(enemy.view);
+          if(!sample.pose?.count) throw Error("Missing enemy draw list");
+          const batchData=()=>JSON.stringify(world.allBatches.flatMap(group=>[...group.values()].map(batch=>
+            [batch.count,...["center","rect","uv","color","bias"].map((key,i)=>
+              batch[key].slice(0,batch.count*[3,4,4,4,1][i]))])));
+          const cached=batchData();
+          sample.pose.frame=0;
+          run.renderScene();
+          if(cached!==batchData()) throw Error("Repeated draw changed the sprite data");
+          run.keys.clear();
+          // The same rates apply in a normal 60 Hz window and at 3x speed.
+          const beforeSlow=run.ticks;
+          for(let i=0;i<10;i++) run.advance(1/60);
+          if(run.ticks-beforeSlow!==10||run.gmMotion) throw Error("Low refresh should use native positions");
+          for(let i=0;i<8;i++) run.advance(1/240,3);
+          if(run.ticks-beforeSlow!==16||!run.gmMotion) throw Error("3x simulation drifted");
+          Object.defineProperty(document,"hidden",{configurable:true,value:true});
+          try {
+            run.advance(1/60);
+            if(run.gmMotion||gmFrameLimit(run,null)!==30) throw Error("Background kept the foreground override");
+          } finally { delete document.hidden; }
+          for(let i=0;i<4;i++) run.advance(1/240);
+          if(!run.gmMotion) throw Error("Did not resume high refresh");
+          run.state="paused";
+          run.renderScene();
+          if(run.gmMotion) throw Error("Pause kept stale movement");
         }
       };
     `
@@ -225,5 +284,5 @@ try {
   await page.evaluate(()=>gmTest.town());
   await page.evaluate(()=>gmTest.combat());
   assert.deepEqual(errors,[]);
-  console.log("GM save isolation, pets, settings, gifts, boss shop, snow immunity, skills, pickup, EXP and settlement passed.");
+  console.log("GM save isolation, pets, settings, gifts, boss shop, snow immunity, skills, pickup, EXP, settlement and high-refresh rendering passed.");
 } finally { await browser?.close(); server.kill(); }
