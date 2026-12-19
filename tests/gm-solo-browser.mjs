@@ -1,0 +1,194 @@
+// Regression checks for the local GM save, run only in a disposable browser context.
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {readFile} from "node:fs/promises";
+import {chromium} from "playwright";
+import {XMAS_BALL_CARDS} from "../ro-survivors-frontend-2026-12-02/standalone-xmas-cards.js";
+
+const root = new URL("../", import.meta.url);
+const server = spawn(process.platform === "win32" ? "python" : "python3",
+  ["serve_local.py", "--no-browser", "--port", "0"], {cwd:root});
+let browser;
+try {
+  const url = await new Promise((resolve,reject) => {
+    const timeout = setTimeout(() => reject(Error("Server timeout")),15000);
+    server.stdout.on("data",chunk => {
+      const match = chunk.toString().match(/http:\/\/127\.0\.0\.1:\d+\//);
+      if (match) { clearTimeout(timeout); resolve(match[0]); }
+    });
+    server.once("error",reject);
+  });
+  const html = await readFile(new URL("ro-survivors-frontend-2026-12-02/index.html",root),"utf8");
+  const entry = html.match(/build\/main-[\w-]+\.js/)[0];
+  const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/"+entry, root),"utf8");
+  browser = await chromium.launch({executablePath:process.env.CHROME_PATH, args:["--enable-unsafe-swiftshader"]});
+  const page = await browser.newPage({serviceWorkers:"block"});
+  const errors = [];
+  page.on("pageerror", err => errors.push(err.message));
+  await page.route("**/"+entry,route => route.fulfill({
+    contentType:"text/javascript",
+    body:main+`
+      import {selectSaveSlot as changeSlotForTest} from "../save-slots.js";
+      window.gmTest = {
+        panel(){ Gt.hide(); xmasPanel("gm"); },
+        async storage(){
+          const id="gm";
+          io({...OI("swordsman"),id,name:"GM test",job:"swordsman",slot:0,
+            look:{gender:"m",hair:1,hairColor:0,cloth:0},record:II(),level:60,jobLevel:30,createdAt:Date.now()});
+          const previous = ds.getItem(xa(Cw));
+          const guest = trainerUnlimitedPoints() && trainerUnlimitedGacha() && Lp({earned:0,spent:0})===Infinity && kb({})===Infinity;
+          changeSlotForTest("test","alt");
+          try {
+            if(isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
+              throw Error("Account isolation failed");
+          } finally { changeSlotForTest("test",null); }
+          if(!guest||previous!==ds.getItem(xa(Cw))) throw Error("Local GM save mismatch");
+          const before=Pt().materials;
+          const counts=Fc.map((item,i)=>{
+            const controls=i<3?localFestivalControls:xmasFestivalControls;
+            const rewards=controls.roll(i,9).got;
+            if (rewards.some(r=>!r.id) || (Pt().materials[item]??0)!==(before[item]??0)) throw Error("Invalid gift "+i);
+            return rewards.length;
+          });
+          const raw=Lw(xa(Ir));
+          if(raw.kafra>=trainerKafraBalance) throw Error("Virtual currency written to save");
+          return {counts,catalog:trainerBossCardIds()};
+        },
+        async town(){
+          await os("gm");
+          await ce.world3d.whenReady();
+          const stage=document.getElementById("stage");
+          window.dispatchEvent(new KeyboardEvent("keydown",{key:"Insert",code:"Insert"}));
+          if(!ce.player.sitting) throw Error("Sit key failed");
+          const down=(button,shiftKey=false)=>stage.dispatchEvent(new PointerEvent("pointerdown",{
+            button,shiftKey,bubbles:true,clientX:innerWidth*.55,clientY:innerHeight*.52,pointerType:"mouse"
+          }));
+          const face=()=>[ce.player.facingX,ce.player.facingY].join();
+          const before=face();
+          down(2,true);
+          const after=face();
+          if(!ce.player.sitting||before===after)throw Error("Seated turn failed");
+          ut.targetYaw=1;
+          ut.targetZoom=.8;
+          down(1);down(1);
+          if(ut.targetYaw!==0||ut.targetZoom!==.3)throw Error("Camera reset failed");
+          await tc("gm");
+          if(!ce.player.sitting||face()!==after) throw Error("Avatar refresh stood up");
+          await os("gm");
+          await ce.world3d.whenReady();
+          if(!ce.player.sitting||face()!==after) throw Error("Town refresh stood up");
+          Ws();
+        },
+        async combat(){
+          const gm=globalThis.roBattleTrainer;
+          Gt.hide();
+          await Zi(st("gm"),undefined,{...An},"xmas");
+          const g=W;
+          await g.world3d.whenReady();
+          Es.ticker.stop();
+          if(g.stageId!=="xmas"||g.maxSkills!==8||!trainerBonusLoot(g)) throw Error("Snow Festival not in solo GM mode");
+          if(!["focus","reroll","banish"].every(k=>g.perksLeft[k]===Infinity)) throw Error("Card actions unavailable");
+          const low={id:"low",isNew:true},high={id:"advanced",isNew:true},log=[];
+          const ranks=c=>c===high?100:1;
+          const fake={focused:new Set(),freshChoices:()=>[high],upgradeChoices:()=>[],
+            focusCard(c){this.focused.add(c.id);log.push("focus")},
+            rerollDeck(cards){log.push("reroll");return cards},
+            banishCard(){log.push("banish");return high}};
+          const offers=trainerPrepareSkillOffers(fake,[low,{...low,id:"low2"}],ranks);
+          if(trainerAutoSkillChoices(offers,ranks)[0]!==high||!log.includes("banish")||!log.includes("reroll")||!fake.focused.has(high.id))
+            throw Error("Advanced skill priority failed");
+          const blind=xmasSnowBlind(),caster={setState(){}};
+          blind(g,caster);
+          if(g.xmasBlindUntil>g.time) throw Error("GM snow blindness");
+          gm.absoluteEvade=false;
+          blind(g,caster);
+          if(!(g.xmasBlindUntil>g.time)) throw Error("Missing normal blindness");
+          gm.absoluteEvade=true;
+          g.xmasSlide={x:1,y:0};
+          g.step(.02);
+          if(g.xmasSlide||g.xmasBlindUntil>g.time||g.atmosphere.blind) throw Error("Ice or snow immunity failed");
+          if(trainerAbsoluteEvade({...g,standaloneParty:true})) throw Error("Party evade");
+          for(const id of [mz,oA,"poring"]){
+            const unit={def:{id},x:99999,y:99999};
+            const pulled=trainerPullShaman(g,unit);
+            if(pulled!==(id!=="poring")||pulled&&Math.hypot(unit.x-g.player.x,unit.y-g.player.y)>49)
+              throw Error("Pull target mismatch "+id);
+          }
+          const z=g.zeny, xp=g.exp;
+          g.collect({kind:"zeny",value:7});
+          g.gainExp(.01);
+          if(g.zeny-z!==140||Math.abs(g.exp-xp-.02*g.stats.expMult)>1e-7)throw Error("Zeny or run EXP mismatch");
+          g.dropPickup("zeny",g.player.x+8000,g.player.y,1,0,1);
+          const coin=g.pickups.at(-1);
+          g.updatePickups(.02);
+          if(!coin.magnet||coin.view.alpha!==.5)throw Error("Full-map pickup");
+          const kill=id=>{
+            const start=g.pickups.length;
+            g.forceKill(g.spawnEnemy(id,1,false,{x:g.player.x+80,y:g.player.y}));
+            return g.pickups.slice(start);
+          };
+          const regular=kill("cookie_xmas");
+          const normal=regular.find(p=>p.kind==="card");
+          if(!normal||normal.ref!==4235||normal.value===20)throw Error("Normal card quantity");
+          g.collect(normal);
+          if(g.state==="reveal"||g.runCards.filter(id=>id===4235).length!==1) throw Error("Auto collect");
+          const boss=kill("garm");
+          if(!boss.some(p=>p.kind==="egg"&&p.ref===9150)||boss.some(p=>p.kind==="card")) throw Error("Festival boss eligibility");
+          const gear=regular.find(p=>p.kind==="loot");
+          if(!gear)throw Error("No T4 monster gear");
+          if(!boss.some(p=>p.jewel))throw Error("No eligible boss jewel");
+          const lootCount=g.runLoot.length;
+          g.collect(gear);
+          if(g.runLoot.length!==lootCount+1||g.state==="reveal")throw Error("Auto gear collection failed");
+          if(kill("garm").some(p=>p.kind==="egg"))throw Error("Duplicate egg");
+          cl();
+          await Zi(st("gm"),undefined,{...An},"prontera");
+          await W.world3d.whenReady();
+          Es.ticker.stop();
+          const first=W.pickups.length;
+          W.forceKill(W.spawnEnemy("osiris",1,false,{x:W.player.x+80,y:W.player.y}));
+          const card=W.pickups.slice(first).find(p=>p.kind==="card");
+          if(!card||card.value!==20) throw Error("Expected 20 matching boss cards");
+          W.collect(card);
+          if(W.runCards.filter(id=>id===card.ref).length!==20) throw Error("Boss stack missing");
+          const settled=Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
+            time:1,kills:2,level:1,win:false,cards:W.runCards,eggs:[],mvps:[],loot:[],baseExp:7,jobExp:3});
+          if(settled.exp!==140||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
+        }
+      };
+    `
+  }));
+  const ready=()=>page.waitForFunction(()=>window.gmTest && !document.querySelector("#sp-play").disabled);
+  await page.goto(url+"?trainer=1");
+  await ready();
+  await page.keyboard.press("F8");
+  const panel=page.locator("#trainer-settings");
+  const title=await panel.locator("header").boundingBox();
+  await page.mouse.move(title.x+40,title.y+14);
+  await page.mouse.down();
+  await page.mouse.move(250,80,{steps:6});
+  await page.mouse.up();
+  for(const name of ["autoLoot","unlimitedGacha","refine","freeRefine"]) await panel.locator("[name="+name+"]").check();
+  await panel.locator("[name=pickup]").selectOption("0");
+  await page.keyboard.press("F8");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"stage");
+  await page.reload();
+  await ready();
+  assert.ok((await page.locator("#trainer-launcher").boundingBox()).x<300);
+  assert.ok(await page.evaluate(()=>roBattleTrainer.autoLoot&&roBattleTrainer.refine&&roBattleTrainer.freeRefine&&roBattleTrainer.pickup===0));
+  const {counts,catalog}=await page.evaluate(()=>gmTest.storage());
+  assert.deepEqual(counts,[9,9,9,9,9,9]);
+  for(const id of Object.values(XMAS_BALL_CARDS).flat())assert.ok(catalog.includes(id),"Missing shop card "+id);
+  await page.evaluate(()=>gmTest.panel());
+  assert.deepEqual(await page.locator("#fe-bar .fe-cur b").allTextContents(),["∞","∞","∞"]);
+  assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),6);
+  await page.keyboard.press("F8");
+  await panel.locator("[name=unlimitedGacha]").uncheck();
+  assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),0);
+  await page.keyboard.press("F8");
+  await page.locator("#festival-close").click();
+  await page.evaluate(()=>gmTest.town());
+  await page.evaluate(()=>gmTest.combat());
+  assert.deepEqual(errors,[]);
+  console.log("GM save isolation, settings, gifts, boss shop, snow immunity, skills, pickup, EXP and settlement passed.");
+} finally { await browser?.close(); server.kill(); }
