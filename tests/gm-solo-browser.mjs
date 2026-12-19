@@ -31,6 +31,25 @@ try {
       import {selectSaveSlot as changeSlotForTest} from "../save-slots.js";
       window.gmTest = {
         panel(){ Gt.hide(); xmasPanel("gm"); },
+        pets(){
+          const key=xa(bw);
+          ds.removeItem(key);
+          const fresh=Ln().pets;
+          if(fresh.maya?.intimacy!==250||fresh.garm?.intimacy!==250)
+            throw Error("Missing GM starter pet");
+          ww({pets:{maya:{intimacy:801,at:10},poring:{intimacy:501,at:20,acc:true}}});
+          const updated=Ln().pets;
+          if(updated.garm?.intimacy!==250||updated.maya.intimacy!==801||!updated.poring.acc)
+            throw Error("Existing pet collection was not upgraded safely");
+          updated.garm={intimacy:875,at:123};
+          ww({pets:updated});
+          z_(null,0,[XMAS_GARM_EGG]);
+          if(Ln().pets.garm.intimacy!==875||Ln().pets.garm.at!==123)
+            throw Error("Duplicate Garm egg overwrote pet progress");
+          return JSON.parse(ds.getItem(key)).pets;
+        },
+        openPets(){Gt.hide();LG("gm",{onBack:()=>{}})},
+        equippedPet(){return Zn(st("gm"))},
         async storage(){
           const id="gm";
           io({...OI("swordsman"),id,name:"GM test",job:"swordsman",slot:0,
@@ -39,7 +58,7 @@ try {
           const guest = trainerUnlimitedPoints() && trainerUnlimitedGacha() && Lp({earned:0,spent:0})===Infinity && kb({})===Infinity;
           changeSlotForTest("test","alt");
           try {
-            if(isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
+            if(Ln().pets.garm||Ln().pets.maya||isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
               throw Error("Account isolation failed");
           } finally { changeSlotForTest("test",null); }
           if(!guest||previous!==ds.getItem(xa(Cw))) throw Error("Local GM save mismatch");
@@ -133,13 +152,17 @@ try {
           g.collect(normal);
           if(g.state==="reveal"||g.runCards.filter(id=>id===4235).length!==1) throw Error("Auto collect");
           const boss=kill("garm");
-          if(!boss.some(p=>p.kind==="egg"&&p.ref===9150)||boss.some(p=>p.kind==="card")) throw Error("Festival boss eligibility");
+          if(!g.noEgg.has("garm")||boss.some(p=>p.kind==="egg"||p.kind==="card"))
+            throw Error("Festival boss granted an already-owned egg or a direct card");
           const gear=regular.find(p=>p.kind==="loot");
           if(!gear)throw Error("No T4 monster gear");
           if(!boss.some(p=>p.jewel))throw Error("No eligible boss jewel");
           const lootCount=g.runLoot.length;
           g.collect(gear);
           if(g.runLoot.length!==lootCount+1||g.state==="reveal")throw Error("Auto gear collection failed");
+          // Simulate a run that still has an eligible egg drop, without editing the collection.
+          g.noEgg.delete("garm");
+          if(!kill("garm").some(p=>p.kind==="egg"&&p.ref===XMAS_GARM_EGG))throw Error("Eligible egg missing");
           if(kill("garm").some(p=>p.kind==="egg"))throw Error("Duplicate egg");
           cl();
           await Zi(st("gm"),undefined,{...An},"prontera");
@@ -176,7 +199,19 @@ try {
   await ready();
   assert.ok((await page.locator("#trainer-launcher").boundingBox()).x<300);
   assert.ok(await page.evaluate(()=>roBattleTrainer.autoLoot&&roBattleTrainer.refine&&roBattleTrainer.freeRefine&&roBattleTrainer.pickup===0));
+  assert.deepEqual(await page.evaluate(()=>gmTest.pets()),{
+    maya:{intimacy:801,at:10},poring:{intimacy:501,at:20,acc:true},garm:{intimacy:875,at:123}
+  });
   const {counts,catalog}=await page.evaluate(()=>gmTest.storage());
+  await page.evaluate(()=>gmTest.openPets());
+  await page.locator('#charpanel [data-tab="pets"]').click();
+  await page.locator('#cp-pets [data-pet="garm"]:not(.locked)').click();
+  await page.locator('#cp-pet-detail [data-pet-use]').click();
+  assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");
+  await page.locator("#cp-back").click();
+  await page.reload();
+  await ready();
+  assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");
   assert.deepEqual(counts,[9,9,9,9,9,9]);
   for(const id of Object.values(XMAS_BALL_CARDS).flat())assert.ok(catalog.includes(id),"Missing shop card "+id);
   await page.evaluate(()=>gmTest.panel());
@@ -190,5 +225,5 @@ try {
   await page.evaluate(()=>gmTest.town());
   await page.evaluate(()=>gmTest.combat());
   assert.deepEqual(errors,[]);
-  console.log("GM save isolation, settings, gifts, boss shop, snow immunity, skills, pickup, EXP and settlement passed.");
+  console.log("GM save isolation, pets, settings, gifts, boss shop, snow immunity, skills, pickup, EXP and settlement passed.");
 } finally { await browser?.close(); server.kill(); }
