@@ -8,6 +8,15 @@ const copy = {
   signIn: ["Inicia sesión para agregar amigos.", "Sign in to add friends.", "登入後即可加好友。", "Entre para adicionar amigos.", "ログインしてフレンドを追加できます。"],
   makeId: ["Elige un ID de jugador para agregar amigos.", "Choose a player ID to add friends.", "設定玩家 ID 後就能加好友。", "Escolha um ID de jogador para adicionar amigos.", "プレイヤーIDを設定するとフレンドを追加できます。"],
   myId: ["Tu ID", "Your ID", "我的玩家 ID", "Seu ID", "自分のID"],
+  playerName: ["Nombre de jugador", "Player name", "玩家名稱", "Nome de jogador", "プレイヤー名"],
+  unnamed: ["Sin definir", "Not set", "尚未設定", "Não definido", "未設定"],
+  setName: ["Elegir nombre", "Set name", "設定名稱", "Definir nome", "名前を設定"],
+  rename: ["Cambiar nombre", "Edit name", "更改名稱", "Alterar nome", "名前を変更"],
+  nameRule: ["Nombre de jugador (1–24 caracteres)", "Player name (1–24 characters)", "玩家名稱（1–24 個字元）", "Nome de jogador (1–24 caracteres)", "プレイヤー名（1〜24文字）"],
+  invalidName: ["Escribe un nombre visible de 1 a 24 caracteres.", "Enter a visible name of 1–24 characters.", "請輸入 1–24 個字元的名稱，不能只有空白。", "Digite um nome visível de 1 a 24 caracteres.", "空白のみを避け、1〜24文字で入力してください。"],
+  save: ["Guardar", "Save", "儲存", "Salvar", "保存"],
+  nameSaved: ["Nombre guardado.", "Player name saved.", "玩家名稱已儲存。", "Nome salvo.", "プレイヤー名を保存しました。"],
+  nameError: ["No se pudo guardar el nombre.", "Couldn't save the player name. Try again.", "無法儲存玩家名稱，請再試一次。", "Não foi possível salvar o nome.", "プレイヤー名を保存できませんでした。"],
   playerId: ["ID de jugador", "Player ID", "對方的玩家 ID", "ID do jogador", "相手のプレイヤーID"],
   search: ["Buscar", "Search", "搜尋", "Buscar", "検索"],
   invite: ["Enviar solicitud", "Send request", "送出好友邀請", "Enviar solicitação", "申請を送る"],
@@ -77,14 +86,22 @@ const lookupMessages = {
 // The town only receives operations scoped to an opaque, per-visit contact.
 export let townFriendService;
 
-export function installGameFriends({translate, getClient, getOwner, getPlayerId, canOpenAccount, openAccount, accountLabel, savePlayerId, game, getLease}) {
+export function installGameFriends({translate, getClient, getOwner, getPlayerId, canOpenAccount, openAccount, accountLabel, savePlayerId, savePlayerName, game, getLease}) {
   const dialog = document.getElementById("game-friends");
   const heading = dialog.querySelector("h2");
   const close = dialog.querySelector("#friends-close");
   const refresh = dialog.querySelector("#friends-refresh");
   const account = dialog.querySelector("#friends-account");
+  const profile = dialog.querySelector("#friends-profile");
   const ownerId = dialog.querySelector("#friends-owner-id");
-  const form = dialog.querySelector("form");
+  const nameLine = dialog.querySelector("#friends-name-line");
+  const ownerName = dialog.querySelector("#friends-owner-name");
+  const rename = dialog.querySelector("#friends-rename");
+  const nameForm = dialog.querySelector("#friends-name-form");
+  const nameInput = nameForm.querySelector("input");
+  const nameSave = nameForm.querySelector('[type="submit"]');
+  const nameCancel = nameForm.querySelector('[type="button"]');
+  const form = dialog.querySelector("#friends-search");
   const input = form.querySelector("input");
   const search = form.querySelector("button");
   const lookup = dialog.querySelector("#friends-lookup");
@@ -98,7 +115,7 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
   const messages = new Map(), unread = new Set(), invitations = new Map();
   let conversation, connection, starting, changingScene, polling, pollTimer, noticeTimer;
   let snapshot, found, removing, message, busy = false;
-  let editingId = false;
+  let editingId = false, editingName = false;
   let generation = 0;
 
   function label(key) {
@@ -119,11 +136,28 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     message = {key, error};
   }
 
+  function playerLabel({display_name, handle}) {
+    return display_name ? `${display_name} (${handle})` : handle;
+  }
+
+  function renderIdentity({display_name, handle}) {
+    const name = document.createElement("b");
+    if (!display_name) {
+      name.textContent = handle;
+      return name;
+    }
+    const text = document.createElement("bdi");
+    text.textContent = display_name;
+    const id = document.createElement("small");
+    id.className = "fr-handle";
+    id.textContent = "ID · " + handle;
+    name.append(text, id);
+    return name;
+  }
+
   function renderContact(contact, group) {
     const row = document.createElement("li");
-    const name = document.createElement("b");
-    name.textContent = contact.handle;
-    row.append(name);
+    row.append(renderIdentity(contact));
     if (group === "incoming") {
       row.append(button("accept", () => change(contact, "accept"), true),
         button("reject", () => change(contact, "reject")));
@@ -154,12 +188,20 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
       row.append(confirm);
       return;
     }
+    const tools = document.createElement("div");
+    tools.className = "fr-tools";
+    if (guildService?.canInvite()) {
+      const invite = button("invite", () => guildService.invitePlayer(contact.handle,{value:contact.handle}));
+      invite.textContent = "邀請入會";
+      tools.append(invite);
+    }
     const remove = button("remove", () => { removing = id; render(); });
     remove.title = remove.textContent;
     remove.setAttribute("aria-label",remove.title);
     remove.textContent = "×";
     remove.classList.add("fr-remove");
-    row.append(remove);
+    tools.append(remove);
+    row.append(tools);
     const actions = document.createElement("div");
     actions.className = "fr-acts";
     if (presence || messages.has(id)) {
@@ -177,11 +219,6 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
       }
     }
     if (presence?.name) actions.append(button("inspect", () => interact(contact,"inspect")));
-    if (guildService?.canInvite()) {
-      const invite = button("invite", () => guildService.invitePlayer(contact.handle,{value:contact.handle}));
-      invite.textContent = "邀請入會";
-      actions.append(invite);
-    }
     if (actions.childElementCount) row.append(actions);
   }
 
@@ -197,7 +234,7 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     const lines = messages.get(conversation) ?? [];
     for (const line of lines) {
       const entry = document.createElement("div");
-      entry.textContent = (line.mine ? label("me") : line.handle) + " · " + line.text;
+      entry.textContent = (line.mine ? label("me") : line.sender) + " · " + line.text;
       log.append(entry);
     }
     log.scrollTop = log.scrollHeight;
@@ -205,11 +242,12 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
 
   function addMessage(peer,text,mine=false) {
     const id = peer.request_id;
-    messages.set(id,[...(messages.get(id) ?? []).slice(-39),{text,handle:peer.handle,mine}]);
+    const sender = playerLabel(peer);
+    messages.set(id,[...(messages.get(id) ?? []).slice(-39),{text,sender,mine}]);
     if (conversation === id) showLog();
     else if (!mine) {
       unread.add(id);
-      alertFriend(peer.handle + " · " + label("whisper"));
+      alertFriend(sender + " · " + label("whisper"));
       if (dialog.open) render();
     }
     updateBadge();
@@ -243,7 +281,7 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
         data.expiresAt > Date.now()+65000 || !["select","plaza","town"].includes(game.scene().place)) return;
     const id = peer.request_id;
     invitations.set(id,data);
-    alertFriend(peer.handle + " · " + label("partyRequest"));
+    alertFriend(playerLabel(peer) + " · " + label("partyRequest"));
     updateBadge();
     if (dialog.open) { render(); void poll(); }
     setTimeout(() => {
@@ -268,6 +306,7 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     const task = import("./standalone-friend-network.js").then(async module => {
       const next = await module.createFriendNetwork({
         game, lease:getLease, request, onMessage:addMessage, onParty,
+        onGuildWhisper:(peer,text)=>guildService?.receiveWhisper(peer,text),
         show: display => {
           if (!dialog.open || owner !== getOwner()) return;
           dialog.close();
@@ -355,7 +394,7 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
           const {partyInvitation} = await import("./standalone-friend-network.js");
           const offer = await partyInvitation(party);
           if (!offer || !active() || !await channel.act(next,"party",offer)) throw new Error("Cannot invite");
-          town?.system(next.handle + " · " + label("partySent"));
+          town?.system(playerLabel(next) + " · " + label("partySent"));
         }
       } catch {
         if (active()) alertFriend(label("partyFailed"));
@@ -400,22 +439,32 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     account.disabled = busy;
     refresh.hidden = !signedIn || editingId;
     refresh.disabled = busy;
-    form.hidden = !playerId && !editingId;
+    form.hidden = editingName || (!playerId && !editingId);
     form.querySelector("label").textContent = editingId ? accountLabel("playerId") : label("playerId");
     input.enterKeyHint = editingId ? "done" : "search";
     input.disabled = busy;
     search.textContent = label(editingId ? "savePlayerId" : "search");
     search.disabled = busy;
-    ownerId.hidden = !playerId && !editingId;
+    profile.hidden = !playerId && !editingId;
     ownerId.textContent = editingId ? label("playerIdRule") : playerId ? `${label("myId")} · ${playerId}` : "";
+    // Pre-migration servers omit display_name. A null name can be set.
+    nameLine.hidden = rename.hidden = !playerId || snapshot.display_name === undefined || editingName;
+    nameLine.querySelector("span").textContent = label("playerName") + " ·";
+    ownerName.textContent = snapshot?.display_name || label("unnamed");
+    rename.textContent = label(snapshot?.display_name ? "rename" : "setName");
+    rename.disabled = busy;
+    nameForm.hidden = !editingName;
+    nameForm.querySelector("label").textContent = label("nameRule");
+    nameSave.textContent = label("save");
+    nameCancel.textContent = label("cancel");
+    nameInput.disabled = nameSave.disabled = nameCancel.disabled = busy;
+    nameInput.setAttribute("aria-invalid", String(message?.key === "invalidName"));
     const key = busy ? "loading" : message?.key ?? (!signedIn ? "signIn" : needsId ? "makeId" : undefined);
     status.textContent = key ? label(key) : "";
     status.toggleAttribute("data-error", !busy && Boolean(message?.error));
     lookup.replaceChildren();
-    if (found?.status === "available") {
-      const resultId = document.createElement("b");
-      resultId.textContent = found.handle;
-      lookup.append(resultId, button("invite", () => invite(found.handle), true));
+    if (!editingName && found?.status === "available") {
+      lookup.append(renderIdentity(found), button("invite", () => invite(found.handle), true));
     }
 
     lists.replaceChildren();
@@ -433,7 +482,7 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     if (conversation && !talking) closeChat();
     chat.hidden = !talking;
     if (talking) {
-      chat.querySelector("label").textContent = label("whisper") + " · " + talking.handle;
+      chat.querySelector("label").textContent = label("whisper") + " · " + playerLabel(talking);
       const send = chat.querySelector('[type="submit"]');
       send.textContent = label("send");
       draft.disabled = send.disabled = !talking.presence;
@@ -559,6 +608,55 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     });
   }
 
+  rename.onclick = () => {
+    editingName = true;
+    message = undefined;
+    nameInput.value = snapshot.display_name ?? "";
+    render();
+    nameInput.focus();
+    nameInput.select();
+  };
+  nameCancel.onclick = () => {
+    editingName = false;
+    message = undefined;
+    nameInput.value = "";
+    render();
+    rename.focus();
+  };
+  nameForm.onkeydown = event => {
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      nameCancel.click();
+    }
+  };
+  nameInput.oninput = () => {
+    if (message?.key === "invalidName" || message?.key === "nameError") {
+      message = undefined;
+      render();
+    }
+  };
+  nameForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!editingName || busy) return;
+    const value = nameInput.value.trim().normalize("NFC");
+    if (Array.from(value).length > 24 || !/[^\s\u200b-\u200d\u2060]/u.test(value) ||
+        /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(value)) {
+      setMessage("invalidName", true);
+      render();
+      nameInput.focus();
+      return;
+    }
+    await run(async current => {
+      const name = await savePlayerName(value);
+      if (!current() || name === undefined) return;
+      snapshot = {...snapshot, display_name: name};
+      editingName = false;
+      nameInput.value = "";
+      setMessage("nameSaved");
+    }, "nameError");
+    if (dialog.open) (editingName ? nameInput : rename).focus();
+  };
+
   form.onsubmit = event => {
     event.preventDefault();
     const player_handle = input.value.trim();
@@ -608,9 +706,10 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
     closeChat();
     generation++;
     snapshot = found = removing = message = undefined;
-    editingId = false;
+    editingId = editingName = false;
     busy = false;
     input.value = "";
+    nameInput.value = "";
   });
 
   function open() {
@@ -641,8 +740,12 @@ export function installGameFriends({translate, getClient, getOwner, getPlayerId,
   render();
   return {
     open, refreshTown() { void town?.register(); void connect(); },
+    async whisperGuild(self,member,text) {
+      await connect();
+      return connection?.whisperGuild(self,member,text);
+    },
     receiveTown(event) {
-      if (event?.kind === "packet") {
+      if (event?.kind === "packet" || event?.kind === "guild_whisper") {
         void connection?.receive(event);
         return;
       }

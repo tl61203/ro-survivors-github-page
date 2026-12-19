@@ -1047,6 +1047,39 @@
       <h2 class="ro-title" id="guild-title" tabindex="-1" autofocus>公會</h2>
       <nav id="guild-tabs" aria-label="公會功能"></nav>
       <div class="ro-body" id="guild-content"></div>
+      <form id="guild-whisper" autocomplete="off" hidden>
+        <header class="ro-title">
+          <button type="button" id="guild-whisper-back" aria-label="返回成員名單" title="返回成員名單">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>
+          </button>
+          <div class="whisper-contact">
+            <h2 id="guild-whisper-title"><bdi></bdi><small></small></h2>
+            <div class="whisper-presence"></div>
+          </div>
+          <button type="button" id="guild-whisper-close" aria-label="關閉" title="關閉公會">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+          </button>
+        </header>
+        <div class="whisper-history">
+          <div role="log" aria-label="密語紀錄" aria-live="polite" tabindex="0"></div>
+          <div class="whisper-empty">
+            <svg aria-hidden="true" viewBox="0 0 48 48">
+              <path d="M18 28v3a5 5 0 0 0 5 5h8l8 6v-6a5 5 0 0 0 5-5V19a5 5 0 0 0-5-5h-6"/>
+              <path fill="white" d="M4 11a5 5 0 0 1 5-5h19a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H17l-8 6v-6a5 5 0 0 1-5-5z"/>
+              <path d="M12 17h.5m6 0h.5m6 0h.5" stroke-width="3"/>
+            </svg>
+            <strong>還沒有密語</strong>
+            <span>本分頁只保留最近 40 則，重整後會清除。</span>
+          </div>
+          <button class="ro-btn small" id="guild-whisper-latest" type="button" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg><span>新訊息</span>
+          </button>
+        </div>
+        <div class="whisper-compose">
+          <input id="guild-message" type="text" aria-label="輸入密語" maxlength="160" enterkeyhint="send" required>
+          <button class="ro-btn small primary" type="submit">傳送</button>
+        </div>
+      </form>
       <p id="guild-status" role="status" aria-live="polite"></p>
       <div class="btn-row pad">
         <button class="ro-btn" type="button" id="guild-close">關閉</button>
@@ -1059,8 +1092,20 @@
     <dialog id="game-friends" class="ro-window friends-window" aria-labelledby="game-friends-title">
       <h2 class="ro-title" id="game-friends-title" tabindex="-1" autofocus>Friends</h2>
       <div class="ro-body">
-        <p id="friends-owner-id" hidden></p>
-        <form autocomplete="off" hidden>
+        <div id="friends-profile" hidden>
+          <div>
+            <div id="friends-name-line" hidden><span></span> <bdi id="friends-owner-name"></bdi></div>
+            <span id="friends-owner-id"></span>
+          </div>
+          <button id="friends-rename" class="ro-btn small" type="button" hidden></button>
+        </div>
+        <form id="friends-name-form" autocomplete="off" hidden>
+          <label for="friends-player-name"></label>
+          <input id="friends-player-name" type="text" dir="auto" enterkeyhint="done" spellcheck="false" aria-describedby="friends-status">
+          <button class="ro-btn primary" type="submit"></button>
+          <button class="ro-btn" type="button"></button>
+        </form>
+        <form id="friends-search" autocomplete="off" hidden>
           <label for="friends-player-id">Player ID</label>
           <input id="friends-player-id" type="text" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" enterkeyhint="search" required autocapitalize="none" spellcheck="false">
           <button class="ro-btn primary" type="submit">Search</button>

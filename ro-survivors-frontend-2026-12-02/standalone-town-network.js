@@ -126,7 +126,7 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
           onContact(peerId);
         }
         if (current.guild?.name !== peer.guild?.name || current.guild?.emblem !== peer.guild?.emblem ||
-            current.guild?.title !== peer.guild?.title || current.guildInvites !== peer.guildInvites) {
+            current.guild?.emblemId !== peer.guild?.emblemId || current.guild?.title !== peer.guild?.title || current.guildInvites !== peer.guildInvites) {
           current.guild = peer.guild;
           current.guildInvites = peer.guildInvites;
           onGuild(peerId, peer.guild);

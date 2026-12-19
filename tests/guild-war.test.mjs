@@ -9,7 +9,7 @@ import {createGuildWar as openGuildWar,standings,newRound,creditCapture,allowedP
 import {warLoadout} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-loadout.js";
 import {warNoticeText} from "../ro-survivors-frontend-2026-12-02/standalone-town-war-news.js";
 import {warStanding} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-ranking.js";
-import {freshBuild,warBuild,warStats,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,validWarTalents,HOUR,METAL_HP,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {freshBuild,warBuild,warStats,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 
 const fileArenas = new Map();
 function createGuildWar(options) {
@@ -17,8 +17,8 @@ function createGuildWar(options) {
   if (options.file) {
     fileArenas.set(arena, options.file);
     const close = arena.close.bind(arena);
-    arena.close = () => {
-      try { close(); } finally { fileArenas.delete(arena); }
+    arena.close = (...args) => {
+      try { close(...args); } finally { fileArenas.delete(arena); }
     };
   }
   return arena;
@@ -26,7 +26,7 @@ function createGuildWar(options) {
 function cleanupArenaFiles(dir) {
   for (const [arena, file] of fileArenas) {
     if (dirname(file) !== dir) continue;
-    arena.history.close();
+    arena.close({saveJournal:false});
     fileArenas.delete(arena);
   }
   rmSync(dir, {recursive:true, force:true});
@@ -505,8 +505,8 @@ test("the castle ships the RO Emperium mesh and its matching texture",()=>{
   for(const {file,sha256} of outputs)assert.equal(createHash("sha256").update(read(file)).digest("hex"),sha256,file);
 });
 
-test("public town notices distinguish a capture from the final owner and exclude private identities",()=>{
-  let at=0;
+test("the hour settles a last-second capture once and supersedes its countdown",()=>{
+  let at=HOUR-Math.ceil(METAL_HP/3000)*2000-500;
   const arena=createGuildWar({now:()=>at,owner:team("城主",0)});
   const posted=[];
   const stop=arena.subscribe(value=>posted.push(value));
@@ -516,8 +516,14 @@ test("public town notices distinguish a capture from the final owner and exclude
     arena.control(id,{t:"native",seq,life:1,hits:[[0,3000,0]]});
   }
   // A status read can cross the hour before the next frame or SSE heartbeat.
+  assert.equal(arena.status().restartAt,HOUR+4500);
   at=HOUR;
-  arena.status();arena.tick();arena.status();
+  const next=arena.status();
+  assert.equal(next.restartAt,0);
+  assert.equal(next.metalProtectedUntil,0);
+  assert.equal(next.metal,METAL_HP);
+  assert.equal(next.previous.winner.id,"挑戰者");
+  arena.tick();arena.status();
   assert.deepEqual(posted,[
     {kind:"capture",start:0,sequence:1,guild:"挑戰者",emblem:1,openingOwner:false,score:1,captures:1,kills:0},
     {kind:"result",start:0,sequence:1,guild:"挑戰者",emblem:1,openingOwner:false,score:6,holdBonus:5,captures:1,kills:0},
@@ -553,16 +559,18 @@ test("ranking never adds another capture and uses owner, kills, then earliest ca
   assert.equal(creditCapture(r,r.rows[0],HOUR+500),false);
   r.rows.push(team("b",0));
   assert.equal(creditCapture(r,r.rows[1],HOUR+500),true);
-  assert.equal(creditCapture(r,r.rows[1],HOUR+30500),false);
-  assert.equal(creditCapture(r,r.rows[0],HOUR+30500),true);
-  assert.equal(creditCapture(r,r.rows[1],HOUR+60500),true);
+  assert.equal(creditCapture(r,r.rows[0],HOUR+35499),false);
+  assert.equal(creditCapture(r,r.rows[1],HOUR+35500),false);
+  assert.equal(creditCapture(r,r.rows[0],HOUR+35500),true);
+  assert.equal(creditCapture(r,r.rows[1],HOUR+70500),true);
   assert.deepEqual(r.rows.map(x=>[x.captures,x.reached]),[[2,2],[2,3]]);
   assert.equal(standings(r.rows,"a")[0].id,"a");
 });
 
-test("opening credit, eleven alternating breaks and the hourly result all use one count",()=>{
+test("opening credit, eleven alternating breaks and the hourly result all use one count",async()=>{
   let at=0;
-  const arena=createGuildWar({now:()=>at,owner:team("home",0)});
+  const reports=[];
+  const arena=createGuildWar({now:()=>at,owner:team("home",0),reportProgress:report=>reports.push(report)});
   const notices=[];
   arena.subscribe(notice=>notices.push(notice));
   arena.join(user("home"),hero,build(),0);
@@ -572,10 +580,13 @@ test("opening credit, eleven alternating breaks and the hourly result all use on
   assert.equal(arena.status().epoch,0);
   assert.equal(arena.status().metal,METAL_HP);
   assert.deepEqual(notices,[]);
+  await arena.flushProgress();
+  assert.deepEqual(reports,[],"opening ownership does not award XP");
   let seq=0;
   for(let epoch=0;epoch<11;epoch++){
+    if(epoch)at+=WAR_RESTART_MS;
     const {id,spawn}=arena.join(user(epoch%2===0?"away":"home"),hero,build(),0);
-    if(epoch)at+=30000;
+    if(epoch)at+=METAL_PROTECTION_MS;
     for(let hit=0;hit<Math.ceil(METAL_HP/3000);hit++){
       at+=2000;
       arena.control(id,{t:"native",seq:++seq,life:spawn[6],hits:[[0,3000,epoch]]});
@@ -586,12 +597,23 @@ test("opening credit, eleven alternating breaks and the hourly result all use on
     assert.equal(notices[epoch].captures,captures);
     assert.equal(notices[epoch].openingOwner,epoch%2===1);
     assert.equal(warNoticeText(notices[epoch]).detail,"攻佔 "+captures+" 次 · 擊殺 0 人");
+    await arena.flushProgress();
+    assert.equal(reports.length,epoch+1);
+    assert.deepEqual(reports[epoch],{start:0,guild:epoch%2?"home":"away",captures:1+Math.floor(epoch/2),kills:0});
   }
   assert.equal(arena.status().holder,"away");
   assert.deepEqual(counts(arena.rank()),{home:6,away:6});
   at=HOUR;
   const next=arena.status();
   assert.equal(next.previous.winner.id,"away");
+  await arena.flushProgress();
+  assert.equal(reports.filter(r=>!r.settled).length,11,"no extra live XP at settlement");
+  assert.deepEqual(reports.slice(11),[
+    {guild:"away",start:0,captures:6,kills:0,settled:true,winner:true},
+    {guild:"home",start:0,captures:5,kills:0,settled:true,winner:false},
+  ]);
+  assert.deepEqual(next.previous.rows.map(r=>r.merit),[130,25],"only the winner gets the extra 100 merit");
+  assert.equal(next.rows[0].merit,0);
   assert.deepEqual(counts(next.previous.rows),{home:6,away:6});
   assert.deepEqual(next.previous.rows.map(r=>[r.score,r.holdBonus]),[[11,5],[6,0]]);
   assert.deepEqual(counts(next.rows),{away:1});
@@ -599,7 +621,7 @@ test("opening credit, eleven alternating breaks and the hourly result all use on
   assert.equal(notices.length,12);
   assert.equal(notices.at(-1).kind,"result");
   assert.equal(notices.at(-1).captures,6);
-  assert.equal(warNoticeText(notices.at(-1)).detail,"攻佔 6 次 · 擊殺 0 人 · 守城 +5 · 結算 11 分");
+  assert.equal(warNoticeText(notices.at(-1)).detail,"攻佔 6 次 · 擊殺 0 人 · 守城 +5 · 結算 11 分 · 城主戰功 +100");
 });
 
 test("a legacy journal credits the original guild once, including when the prior winner changed",t=>{
@@ -657,11 +679,94 @@ for(const v of [2,3])test("v"+v+" siege health converts once and the next captur
     arena.control(id,{t:"native",seq,life:1,hits:[[0,3000,0]]});
   }
   assert.equal(arena.status().holder,"away");
+  assert.equal(arena.status().metal,0);
+  at+=WAR_RESTART_MS;
   assert.equal(arena.status().metal,142000);
   assert.equal(createGuildWar(opts).status().metal,142000);
 });
 
-test("only a break starts the global 30s protection, including across restart and late entry",t=>{
+test("the Emperium waits 10s, heals 1% every 3s and caps at full even in an empty castle",()=>{
+  let at=0;
+  const arena=createGuildWar({now:()=>at,random:()=>0});
+  const {id}=arena.join(user("a"),hero,build(),0);
+  arena.control(id,{t:"native",life:1,seq:1,hits:[[0,3000,0]]});
+  at=2000;
+  arena.control(id,{t:"native",life:1,seq:2,hits:[[0,3000,0]]});
+  arena.leave(id);
+  for(const [elapsed,missing] of [[10000,6000],[12999,6000],[13000,4580],[15999,4580],
+    [16000,3160],[22999,320],[24999,320],[25000,0],[90000,0]]){
+    at=2000+elapsed;
+    assert.equal(arena.tick().hp,METAL_HP-missing,"elapsed "+elapsed);
+    assert.equal(arena.status().metal,METAL_HP-missing,"reading status cannot duplicate a heal");
+  }
+  assert.equal(arena.roster().length,0);
+});
+
+test("only accepted damage restarts the shared timer, including hits between frames",()=>{
+  let at=0;
+  const arena=createGuildWar({now:()=>at,random:()=>0,owner:team("home",0)});
+  const hitBy=name=>{
+    const {id}=arena.join(user(name),hero,build(),0);
+    let seq=0;
+    return (amount,epoch=0)=>arena.control(id,{t:"native",life:1,seq:++seq,hits:[[0,amount,epoch]]});
+  };
+  const a=hitBy("a"),b=hitBy("b"),defend=hitBy("home");
+  a(3000);
+  at=12999;
+  b(2000);
+  at=13000;
+  assert.equal(arena.status().metal,METAL_HP-5000);
+  at=25999;
+  assert.equal(arena.status().metal,METAL_HP-3580);
+  at=26000;
+  a(2000);
+  at=38000;
+  defend(1000);b(1000,1);b(0);
+  assert.equal(arena.tick().hp,METAL_HP-5580);
+  at=39000;
+  assert.equal(arena.status().metal,METAL_HP-4160);
+  // No frame at the next deadline. Settle that pulse before the new hit.
+  at=42001;
+  b(2000);
+  assert.equal(arena.tick().hp,METAL_HP-4740);
+  at+=12999;
+  assert.equal(arena.tick().hp,METAL_HP-4740);
+  at++;
+  assert.equal(arena.tick().hp,METAL_HP-3320);
+});
+
+test("metal recovery survives service restarts, then resets with the hour",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-regen-"));
+  let at=0;
+  const opts={now:()=>at,random:()=>0,file:join(dir,"war.json")};
+  let arena=createGuildWar(opts);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const hit=()=>{
+    const {id,spawn}=arena.join(user("a"),hero,build(),arena.start);
+    arena.control(id,{t:"native",seq:1,life:spawn[6],hits:[[0,3000,0]]});
+  };
+  hit();
+  at=2000;hit();
+  at=14000;arena.close();
+  arena=createGuildWar(opts);
+  assert.equal(arena.status().metal,METAL_HP-6000);
+  at=15000;
+  assert.equal(arena.tick().hp,METAL_HP-4580);
+  arena.close();
+  at=21999;
+  arena=createGuildWar(opts);
+  assert.equal(arena.status().metal,METAL_HP-1740);
+  at=24000;
+  assert.equal(arena.tick().hp,METAL_HP-320);
+  at=HOUR-1000;hit();
+  at=HOUR;
+  assert.equal(arena.tick().hp,METAL_HP);
+  hit();
+  at=HOUR+12000;
+  assert.equal(arena.tick().hp,METAL_HP-3000);
+});
+
+test("a break closes admission for 5s then starts 30s protection across restart and late entry",t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-protection-"));
   t.after(()=>cleanupArenaFiles(dir));
   let at=100;
@@ -679,17 +784,30 @@ test("only a break starts the global 30s protection, including across restart an
     at+=2000;hit(a,i,0);
   }
   const brokenAt=at;
-  const deadline=at+30000;
+  const deadline=brokenAt+35000;
+  assert.equal(arena.status().restartAt,brokenAt+5000);
   assert.equal(arena.status().metalProtectedUntil,deadline);
   assert.equal(arena.tick().metalProtectedUntil,deadline);
   assert.equal(arena.status().holder,"a");
+  assert.equal(arena.status().metal,0);
+  assert.equal(enter("a",true).error,"restarting");
+  assert.equal(enter("early").error,"restarting");
+  assert.ok(arena.roster().length);
+  arena.close();
+  at=brokenAt+4999;
+  arena=createGuildWar(options);
+  assert.equal(arena.tick().hp,0);
+  assert.equal(enter("early").error,"restarting");
+  at++;
+  assert.equal(arena.status().restartAt,0);
+  assert.equal(arena.status().metalProtectedUntil-at,30000);
   assert.equal(arena.status().metal,142000);
   assert.equal(enter("a",true).error,"restarted");
   const early=enter("b");
   hit(early,1,1);
   assert.equal(arena.status().metal,142000);
   arena.close();
-  at=brokenAt+20000;
+  at=brokenAt+25000;
   arena=createGuildWar(options);
   const b=enter("b",true),late=enter("late"),defender=enter("a");
   assert.equal(arena.status().metalProtectedUntil-at,10000);
@@ -748,10 +866,12 @@ test("one shared metal, respawning monsters, rejoin, disk recovery and exact hou
     send([[0,1500,0]]);
     frame=arena.tick();
     captures+=frame.events.filter(e=>e.kind==="capture").length;
-    if(captures)assert.equal(frame.hp,METAL_HP);
+    if(captures)assert.equal(frame.hp,0);
   }
   send([[0,1000,1]]);
-  assert.equal(arena.tick().hp,METAL_HP,"defender cannot damage objective");
+  assert.equal(arena.tick().hp,0);
+  at+=WAR_RESTART_MS;
+  assert.equal(arena.tick().hp,METAL_HP);
   assert.equal(captures,1);
   assert.equal(arena.rank()[0].kills,0);
   assert.equal(arena.rank()[0].openingOwner,false);
@@ -830,7 +950,7 @@ test("monster attacks and hits against monsters and the Emperium keep full damag
   assert.equal(frame.hp,METAL_HP-100);
 });
 
-for(const mode of ["online","rejoin during countdown","rejoin after countdown","Osiris card"]){
+for(const mode of ["online","rejoin during countdown","rejoin after countdown","leave just before revival","Osiris card"]){
   test("revive at the exact death position: "+mode,()=>{
     let at=0;
     const arena=createGuildWar({now:()=>at,random:()=>0});
@@ -860,11 +980,22 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
     if(instant){
       checkAlive(row());
       assert.equal(arena.rank().find(r=>r.id==="a").kills,0);
+      const revived=arena.join(user("b"),hero,kit,0,true);
+      lethalHits(arena,arena.join(user("a"),hero,build(),0),revived,ms=>at+=ms);
+      assert.equal(row()[5],at+7000,"an instant card revive did not add a death");
       return;
     }
     const due=at+7000;
     assert.equal(row()[5],due);
     move(2,spawn[1],spawn[2]);
+    if(mode==="leave just before revival"){
+      at=due-1;
+      arena.leave(id);
+      at=due;
+      arena.tick();
+      checkAlive(join().spawn);
+      return;
+    }
     if(mode!=="online"){
       arena.leave(id);
       at+=5001;
@@ -874,7 +1005,13 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
         checkAlive(join().spawn);
         return;
       }
-      assert.equal(join().spawn[5],due);
+      assert.deepEqual(join(),{error:"respawning",retryAfterMs:1999});
+      at=due-1;
+      assert.deepEqual(arena.join(user("b"),hero,kit,0,true),{error:"respawning",retryAfterMs:1});
+      assert.equal(row(),undefined);
+      at=due;
+      checkAlive(join().spawn);
+      return;
     }
     at=due-1;
     assert.deepEqual(row().slice(1,4),[...position,0]);
@@ -884,6 +1021,223 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
     checkAlive(row());
   });
 }
+
+// Leave the last receipt overdue so either admission or the next tick settles it.
+function lethalHits(arena,attacker,victim,advance,seq=0){
+  const {id,spawn}=victim;
+  arena.control(id,{t:"native",life:spawn[6],seq:1});
+  advance(2200);
+  for(let i=0;i<Math.ceil(spawn[3]/(3000*PVP_RATIO));i++){
+    arena.control(attacker.id,{t:"native",life:attacker.spawn[6],seq:++seq,hits:[[id,3000,spawn[6]]]});
+    advance(2000);
+  }
+  return seq;
+}
+
+test("war XP retries after restart without losing a kill while an older report is in flight",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-xp-"));
+  let at=0;
+  const options={file:join(dir,"war.json"),now:()=>at,random:()=>0};
+  let arena=createGuildWar({...options,reportProgress:async()=>{throw Error("service offline");}});
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const enter=id=>arena.join(user(id),hero,build(),0);
+  const defeat=()=>{
+    lethalHits(arena,enter("a"),enter("b"),ms=>at+=ms);
+    arena.tick();
+  };
+  defeat();
+  await arena.flushProgress();
+  assert.ok(!("progress" in arena.status()));
+  arena.close();
+  const reports=[];
+  let release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  arena=createGuildWar({...options,reportProgress:async report=>{reports.push(report);await pending;}});
+  const first=arena.flushProgress();
+  at+=7000;
+  defeat();
+  release();
+  await first;
+  at=HOUR;
+  arena.tick();
+  await arena.flushProgress();
+  await arena.flushProgress();
+  assert.deepEqual(reports,[
+    {guild:"a",start:0,captures:0,kills:1},
+    {guild:"a",start:0,captures:0,kills:2,settled:true,winner:true},
+  ]);
+  assert.equal(arena.status().previous.rows.find(r=>r.id==="a").merit,102);
+});
+
+test("a failed merit settlement survives restart and cannot be replaced by the next round's progress",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-merit-"));
+  let at=0;
+  const options={file:join(dir,"war.json"),now:()=>at,random:()=>0};
+  const reports=[];
+  let arena=createGuildWar({...options,reportProgress:report=>{reports.push(report);throw Error("offline");}});
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const defeat=()=>{
+    const enter=(id,guild)=>arena.join(user(id,guild),hero,build(),arena.start);
+    const attacker=enter("a","party"),target=enter("b","other");
+    lethalHits(arena,attacker,target,ms=>at+=ms);
+    arena.tick();
+    arena.leave(attacker.id);
+  };
+  defeat();
+  at=HOUR;
+  arena.tick();
+  await arena.flushProgress();
+  arena.close();
+  arena=createGuildWar({...options,reportProgress:report=>reports.push(report)});
+  defeat();
+  await arena.flushProgress();
+  await arena.flushProgress();
+  const settled={guild:"party",start:0,captures:0,kills:1,settled:true,winner:true};
+  assert.deepEqual(reports,[settled,settled,{guild:"party",start:HOUR,captures:0,kills:1}]);
+  assert.ok(!JSON.stringify(arena.status()).includes("settled"));
+});
+
+test("the sender reports actual captures for live XP and final merit via separate account RPCs",async t=>{
+  const {guildWarFromEnv}=await import("../server/guild-war-socket.mjs");
+  const dir=mkdtempSync(join(tmpdir(),"war-sender-"));
+  const secret="1".repeat(64);
+  const env={GUILD_WAR:"on",GUILD_WAR_FILE:join(dir,"war.json"),GUILD_WAR_XP_SECRET:secret,
+    GUILD_WAR_SUPABASE_URL:"https://accounts.example",GUILD_WAR_PUBLIC_KEY:"sb_publishable_test"};
+  const posts=[];
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    posts.push({url:url.href,body:JSON.parse(options.body),redirect:options.redirect});
+    return Response.json("ok");
+  });
+  let at=HOUR+5000;
+  t.mock.method(Date,"now",()=>at);
+  const {arena}=guildWarFromEnv(env);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const {id}=arena.join(user("a"),hero,build(),HOUR);
+  for(let seq=1;seq<=Math.ceil(METAL_HP/3000);seq++){
+    at+=2000;
+    arena.control(id,{t:"native",life:1,seq,hits:[[0,3000,0]]});
+  }
+  assert.ok(!JSON.stringify([arena.tick(),arena.status(),arena.roster()]).includes(secret));
+  assert.ok(!readFileSync(env.GUILD_WAR_FILE,"utf8").includes(secret));
+  await arena.flushProgress();
+  assert.deepEqual(posts,[{url:"https://accounts.example/rest/v1/rpc/ro_guild_war_progress",redirect:"error",
+    body:{p_secret:secret,p_start:HOUR,p_guild:"a",p_captures:1,p_kills:0}}]);
+  at=HOUR*2;
+  arena.tick();
+  await arena.flushProgress();
+  assert.equal(posts.length,2);
+  assert.deepEqual(posts[1],{...posts[0],body:{...posts[0].body,p_winner:true},
+    url:"https://accounts.example/rest/v1/rpc/ro_guild_war_settle"});
+});
+
+test("hourly deaths increase the wait up to 30s and do not reset on exit or server restart",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-deaths-"));
+  let at=0;
+  const options={now:()=>at,random:()=>0,file:join(dir,"war.json")};
+  let arena=createGuildWar(options);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const joinVictim=()=>arena.join(user("b"),hero,build(),arena.start);
+  const ally={user:user("ally","b"),profile:hero,build:build()};
+  const party=()=>arena.joinParty([ally,{...ally,user:user("b")}],arena.start);
+  function defeat(victim){
+    const attacker=arena.join(user("a"),hero,build(),arena.start);
+    const {id}=victim;
+    lethalHits(arena,attacker,victim,ms=>at+=ms);
+    // Try entering between a lethal receipt expiring and the next server tick.
+    const denied=joinVictim();
+    const row=arena.tick().entities.find(e=>e[0]===id);
+    assert.equal(row[3],0);
+    assert.deepEqual(denied,{error:"respawning",retryAfterMs:row[5]-at});
+    arena.leave(id);
+    return row;
+  }
+  for(const [i,seconds] of [7,10,13,16,19,22,25,28,30,30].entries()){
+    const row=defeat(joinVictim());
+    assert.equal(row[9],i+1);
+    assert.equal(row[5],at+seconds*1000);
+    at+=5001;
+    arena.tick();
+    if(i===3){
+      arena.close();
+      arena=createGuildWar(options);
+    }
+    assert.deepEqual(party(),{error:"respawning",retryAfterMs:row[5]-at});
+    assert.ok(!arena.roster().some(p=>p.id===row[0]));
+    at=row[5]-1;
+    assert.deepEqual(joinVictim(),{error:"respawning",retryAfterMs:1});
+    at++;
+  }
+  assert.equal(party().joined.length,2);
+  at=HOUR;
+  arena.tick();
+  const first=defeat(joinVictim());
+  assert.equal(first[9],1);
+  assert.equal(first[5],at+7000);
+});
+
+test("a capture releases downed accounts immediately but keeps their hourly death count",()=>{
+  let at=0;
+  const arena=createGuildWar({now:()=>at,random:()=>0});
+  const enter=id=>arena.join(user(id),hero,build(),0);
+  const a=enter("a"),b=enter("b");
+  let seq=0;
+  const hit=(attacker,target,life)=>arena.control(attacker.id,{
+    t:"native",life:attacker.spawn[6],seq:++seq,hits:[[target,3000,life]],
+  });
+  for(let i=0;i<47;i++){at+=2000;hit(a,0,0);}
+  function defeat(attacker,victim){
+    seq=lethalHits(arena,attacker,victim,ms=>at+=ms,seq);
+    arena.tick();
+    arena.leave(victim.id);
+  }
+  defeat(a,b);
+  assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:7000});
+  hit(a,0,0);
+  assert.equal(arena.epoch,1);
+  const revived=arena.tick().entities.find(row=>row[0]===b.id);
+  assert.equal(revived[5],0);
+  assert.equal(revived[3],b.spawn[3]);
+  assert.equal(enter("b").error,"restarting");
+  at+=5000;
+  const returned=enter("b");
+  assert.equal(returned.spawn[5],0);
+  assert.equal(returned.spawn[3],b.spawn[3]);
+  defeat(enter("a"),returned);
+  assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:10000});
+});
+
+test("combat during the five seconds can hit monsters and earn kills but cannot recapture or erase new deaths",()=>{
+  let at=0,seq=0;
+  const arena=createGuildWar({now:()=>at,random:()=>.2}); // First monster near both players.
+  const enter=id=>arena.join(user(id),hero,build(),0);
+  const a=enter("a"),b=enter("b");
+  const strike=(...hits)=>arena.control(a.id,{t:"native",life:1,seq:++seq,hits});
+  arena.control(b.id,{t:"native",life:1,seq:1});
+  for(let i=0;i<47;i++){at+=2000;strike([0,3000,0]);}
+  for(let i=1;i<Math.ceil(b.spawn[3]/(3000*PVP_RATIO));i++){
+    at+=2000;strike([b.id,3000,1]);
+  }
+  at+=2000;
+  strike([0,3000,0]);
+  const deadline=at+5000;
+  const mob=arena.tick().entities.find(row=>row[0]<0);
+  at+=100;
+  arena.control(b.id,{t:"native",life:1,seq:2,hits:[[0,3000,1]]});
+  strike([mob[0],100,0],[b.id,3000,1]);
+  at+=900;
+  const frame=arena.tick();
+  assert.equal(frame.hp,0);
+  assert.equal(frame.epoch,1);
+  assert.equal(frame.entities.find(row=>row[0]===mob[0])[3],mob[3]-100);
+  assert.equal(frame.entities.find(row=>row[0]===b.id)[5],at+7000);
+  assert.equal(arena.rank().find(row=>row.id==="a").kills,1);
+  at=deadline;
+  assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:3000});
+  at+=3000;
+  const returned=enter("b");
+  assert.ok(allowedPoint(returned.spawn[1],returned.spawn[2]));
+  assert.equal(returned.spawn[3],b.spawn[3]);
+});
 
 test("one player gets the confirmed monster kill even in a full event frame",()=>{
   let now=1;
@@ -929,6 +1283,8 @@ test("castle walk grid, host migration, stale captures and native monster report
     now+=2000;send(a,++seq,{hits:[[0,3000,0]]});send(b,seq);
   }
   assert.equal(arena.status().holder,"a");
+  now+=WAR_RESTART_MS;
+  arena.tick();
   assert.equal(arena.roster().length,0);
   assert.equal(arena.tick().host,null);
   now+=30000;
@@ -1026,11 +1382,52 @@ test("party sockets bind each live slot and reject mixed, incomplete or stale gr
   }
   assert.equal(new Set(welcomes.map(p=>p.me)).size,3);
   assert.deepEqual(arena.rank().map(row=>row.id),["same"]);
+  const attacker=arena.join(user("enemy"),hero,build(),0);
+  const victim=welcomes[1];
+  lethalHits(arena,attacker,{id:victim.me,spawn:victim.spawn},ms=>at+=ms);
+  arena.tick();
+  at+=1300;
+  for(const packet of await attempt(user("z","same"))){
+    assert.deepEqual(packet,{t:"error",error:"respawning",retryAfterMs:5700,epoch:0});
+  }
+  assert.equal(app.rooms.get(a.room.code).warWaiting,false);
   const waiting=await queue(b);
   assert.equal((await waiting.read()).t,"waiting");
   at=HOUR;
   assert.equal((await waiting.read()).error,"ended");
   assert.equal(arena.roster().length,0);
+});
+
+test("WebP rosters reuse unchanged images and replace or remove them on a verified refresh",{timeout:10000},async t=>{
+  const {createPartyServer}=await import("../server/party-server.mjs");
+  const {WebSocket}=await import("ws");
+  const {randomUUID}=await import("node:crypto");
+  const {on,once}=await import("node:events");
+  const pixels="webp:UklGRiQAAABXRUJQVlA4TBcAAAAvP8APAAdQlbK2pv8BICH8f69F9D/1AwA=";
+  const next="webp:UklGRiQAAABXRUJQVlA4TBcAAAAvP8APEAfQvW61roEBICH8f69F9D/1AwA=";
+  const arena=createGuildWar({now:()=>1});
+  const app=createPartyServer({guildWar:{arena,redeem:()=>({...user("home"),pixels})}});
+  t.after(()=>app.close());
+  const ws=new WebSocket((await app.listen()).replace("http:","ws:")+"/guild-war/socket",{origin:"http://localhost:8214"});
+  const stream=on(ws,"message",{signal:t.signal});
+  const roster=async()=>{
+    for(;;){
+      const packet=JSON.parse((await stream.next()).value[0].toString());
+      if(packet.t==="roster")return packet;
+    }
+  };
+  await once(ws,"open");
+  ws.send(JSON.stringify({t:"join",v:WAR_PROTOCOL,start:0,profile:hero,build:build(),token:randomUUID()}));
+  assert.equal((await roster()).rows[0].pixels,pixels);
+  arena.join({...user("another","home"),pixels},hero,build(),0);
+  const same=await roster();
+  assert.ok(same.reuseEmblems);
+  assert.ok(!JSON.stringify(same).includes(pixels));
+  arena.refreshEmblem({...user("home"),pixels:next});
+  assert.equal((await roster()).rows[0].pixels,next);
+  arena.refreshEmblem(user("home"));
+  const cleared=await roster();
+  assert.ok(!cleared.reuseEmblems && !cleared.rows[0].pixels);
 });
 
 test("both sides including the last hitter return to preparation, with stale reconnects fenced out",{timeout:10000},async t=>{
@@ -1039,7 +1436,7 @@ test("both sides including the last hitter return to preparation, with stale rec
   const {randomUUID}=await import("node:crypto");
   const {on,once}=await import("node:events");
   let at=1;
-  const arena=createGuildWar({now:()=>at,owner:team("home",0)});
+  const arena=createGuildWar({now:()=>at,owner:team("home",0),random:()=>0});
   const users=new Map();
   const app=createPartyServer({guildWar:{arena,redeem:token=>users.get(token)}});
   const url=(await app.listen()).replace("http:","ws:")+"/guild-war/socket";
@@ -1062,13 +1459,45 @@ test("both sides including the last hitter return to preparation, with stale rec
   const home=await open("home"),away=await open("away");
   assert.equal(home.info.t,"welcome");
   assert.equal(away.info.t,"welcome");
+  const enemy=arena.join(user("enemy"),hero,build(),0);
+  lethalHits(arena,enemy,{id:home.info.me,spawn:home.info.spawn},ms=>at+=ms);
+  arena.tick();
+  for(const reconnect of [false,true]){
+    const blocked=await open("home",{reconnect});
+    assert.deepEqual(blocked.info,{t:"error",error:"respawning",retryAfterMs:7000,epoch:0});
+  }
   for(let seq=1;seq<=47;seq++){
     at+=2000;
     arena.control(away.info.me,{t:"native",seq,life:1,hits:[[0,3000,0]]});
   }
   assert.equal(arena.status().metal,1000);
+  arena.tick();
   at+=2000;
   away.send({t:"native",seq:48,life:1,hits:[[0,1000,0],[0,3000,1]]});
+  for(const peer of [home,away]){
+    assert.deepEqual(await peer.read("captured"),{t:"captured",guild:"away",emblem:1,seconds:5});
+  }
+  const restartAt=at+5000;
+  assert.equal(arena.status().metal,0);
+  assert.equal((await open("late")).info.error,"restarting");
+  // Both directions of the existing battle socket stay live after the break.
+  at+=500;
+  const x=away.info.spawn[1]+10;
+  away.send({t:"native",seq:49,life:1,x,y:away.info.spawn[2],hits:[[0,3000,1],[home.info.me,1000,2]]});
+  let frame;
+  do{frame=await home.read("frame");}while(!frame.events.some(e=>e.kind==="hurt"&&e.to===home.info.me));
+  assert.equal(frame.entities.find(row=>row[0]===away.info.me)[1],x);
+  assert.equal(frame.restartAt,restartAt);
+  at+=900;
+  for(const peer of [home,away]){
+    do{frame=await peer.read("frame");}while(frame.at!==at);
+    assert.equal(frame.entities.find(row=>row[0]===home.info.me)[3],home.info.spawn[3]-100);
+  }
+  assert.equal(arena.rank().find(row=>row.id==="away").captures,1);
+  at=restartAt-1;
+  for(const peer of [home,away])assert.equal((await peer.read("captured")).seconds,1);
+  assert.equal(arena.status().metal,0);
+  at++;
   for(const peer of [home,away]){
     const reset=await peer.read("restart");
     assert.equal(reset.t,"restart");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {progressDigest, reconcileProgress} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
+import {progressDigest, reconcileProgress, recoverUpload, uploadReceipt} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 
 test("progress identity ignores JSON object order and keeps array order", async () => {
   const a = {chars: [{id: "one", level: 12}, {id: "two", level: 3}], account: {kafra: 5}};
@@ -26,4 +26,38 @@ test("only one changed copy can advance automatically", () => {
   assert.equal(decide({base: null, cloud: null, hasLocal: false}), "idle");
   assert.equal(decide({owner: "different", local: "local"}), "conflict");
   assert.equal(decide({owner: "different", cloud: null}), "conflict");
+});
+
+test("a lost response advances only the verified checkpoint, including on first upload", async () => {
+  const owner = "player", lease = "lease";
+  const cloud = {revision: "r2", digest: "checkpoint", uploadId: "attempt"};
+  for (const base of [null, {owner, revision: "r1", digest: "previous"}]) {
+    const receipt = await uploadReceipt({owner, lease, revision: base?.revision,
+      uploadId: cloud.uploadId, digest: cloud.digest});
+    const recovered = await recoverUpload({owner, lease, base, receipt, cloud});
+    assert.deepEqual(recovered, {owner, revision: "r2", digest: "checkpoint"});
+    const decide = local => reconcileProgress({owner, base: recovered, local, cloud, hasLocal: true});
+    assert.equal(decide("checkpoint"), "adopt");
+    assert.equal(decide("later"), "upload");
+  }
+});
+
+test("a different upload, progress, account, lease or base cannot clear a conflict", async () => {
+  const owner = "player", lease = "lease";
+  const base = {owner, revision: "r1", digest: "previous"};
+  const cloud = {revision: "r2", digest: "checkpoint", uploadId: "attempt"};
+  const receipt = await uploadReceipt({owner, lease, revision: base.revision,
+    uploadId: cloud.uploadId, digest: cloud.digest});
+  for (const override of [
+    {receipt: null}, {cloud: null}, {cloud: {...cloud, uploadId: undefined}},
+    {cloud: {...cloud, uploadId: "independent"}}, {cloud: {...cloud, digest: "other progress"}},
+    {owner: "other", base: {...base, owner: "other"}}, {base: {...base, owner: "other"}},
+    {lease: "new lease after takeover", cloud: {...cloud, revision: "restored"}},
+    {base: null}, {base: {...base, revision: "new base"}},
+  ]) {
+    const input = {owner, lease, base, receipt, cloud, ...override};
+    const recovered = await recoverUpload(input);
+    assert.equal(recovered, null);
+    assert.equal(reconcileProgress({...input, local: "local", hasLocal: true}), "conflict");
+  }
 });

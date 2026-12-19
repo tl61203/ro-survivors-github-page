@@ -837,7 +837,18 @@ html.phone-ui #hud #timer-box {
 .phone-ui #battle-controls:not(:has([data-battle-control=speed])) .battle-auto-list:not([hidden]) {
   max-height:max(48px, calc(var(--strip-room) - 48px));
 }
+/* The GM toolbar adds a remembered fold row; reserve its height before scrolling. */
+.phone-ui #hud #battle-controls.has-toolbar-toggle { width:54px; }
+.phone-ui #hud #battle-controls.has-toolbar-toggle.battle-controls-collapsed { width:34px; }
+.phone-ui #battle-controls.has-toolbar-toggle .battle-auto-list:not([hidden]) {
+  max-height: max(24px, calc(var(--strip-room) - 140px));
+}
+.phone-ui #battle-controls.has-toolbar-toggle:not(:has([data-battle-control=speed])) .battle-auto-list:not([hidden]) {
+  max-height:max(24px, calc(var(--strip-room) - 94px));
+}
 .phone-ui #battle-controls .battle-auto-list .battle-control { min-height:44px; touch-action:pan-y; }
+/* The phone strip grows upward from its 自動 header, so the end of the list is the top: 賣出 goes there. */
+.phone-ui #battle-controls .battle-auto-list [data-battle-control=autoSell] { order:-1; }
 @media (orientation:landscape) {
   html.phone-ui {
     --ph-map:clamp(92px,25dvh,110px);

@@ -12,6 +12,21 @@ export function sameProgress(left, right) {
   return left.size === right.size && [...left].every(([key, value]) => right.get(key) === value);
 }
 
+// A history restore can replay a complete save, including its upload ID.
+// Bind the receipt to the original play lease without storing the token.
+export function uploadReceipt({owner, lease, revision, uploadId, digest}) {
+  return progressDigest([owner, lease, revision ?? null, uploadId, digest]);
+}
+
+// Only a fresh read of the exact attempted write can establish a new base.
+export async function recoverUpload({owner, lease, base, receipt, cloud}) {
+  if (!receipt || !cloud?.uploadId || !cloud.revision || !cloud.digest ||
+      cloud.revision === base?.revision || (base && base.owner !== owner)) return null;
+  const {revision, uploadId, digest} = cloud;
+  const expected = await uploadReceipt({owner, lease, revision: base?.revision, uploadId, digest});
+  return receipt === expected ? {owner, revision, digest} : null;
+}
+
 export function reconcileProgress({owner, base, local, cloud, hasLocal}) {
   if (!cloud) {
     if (!hasLocal) return "idle";

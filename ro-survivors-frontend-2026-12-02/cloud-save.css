@@ -110,6 +110,40 @@
   margin: 0;
 }
 
+.cloud-domain-hint:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  color: var(--ro-text);
+  font-size: max(14px, var(--fs-md));
+}
+
+#cloud-save-content .cloud-domain-hint p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+#cloud-save-content .cloud-domain-hint button {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--ro-blue-3);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#cloud-save-content .cloud-domain-hint button:first-of-type {
+  font-weight: 700;
+}
+
+#cloud-save-content .cloud-domain-hint button:focus-visible {
+  outline: 2px solid var(--ro-blue-2);
+  outline-offset: 2px;
+}
+
 :is(#cloud-save, #cloud-device, #game-friends, .sp-account-pane) label {
   display: grid;
   gap: 4px;
@@ -292,6 +326,45 @@ body:not(.ro-game-friends-enabled) #town-friends {
   display: none;
 }
 
+#friends-profile:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+#friends-profile > div {
+  min-width: 0;
+}
+
+#friends-owner-name {
+  font-weight: 800;
+  color: var(--ro-blue-3);
+}
+
+#friends-name-line:not([hidden]) + #friends-owner-id,
+#game-friends .fr-handle {
+  font-size: var(--fs-md);
+  color: var(--ro-muted);
+  font-weight: 600;
+}
+
+#game-friends .fr-handle {
+  display: inline-block;
+  max-width: calc(100% - 0.6em);
+  margin-inline-start: 0.6em;
+}
+
+#friends-rename,
+#friends-name-form button {
+  margin: 0;
+}
+
+#friends-rename {
+  flex: none;
+}
+
 #game-friends form:not([hidden]) {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -299,6 +372,21 @@ body:not(.ro-game-friends-enabled) #town-friends {
 
 #game-friends form > label {
   grid-column: 1 / -1;
+}
+
+#game-friends #friends-name-form:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 420px) {
+  #game-friends #friends-name-form:not([hidden]) {
+    grid-template-columns: 1fr 1fr;
+  }
+  #friends-player-name {
+    grid-column: 1 / -1;
+  }
 }
 
 #game-friends #friends-lookup,
@@ -384,11 +472,20 @@ body:not(.ro-game-friends-enabled) #town-friends {
   margin-bottom: 10px;
 }
 
-#game-friends .fr-remove {
+#game-friends .fr-tools {
   grid-area: 1 / 3 / 3 / 4;
+  display: flex;
+  gap: 8px;
+  font-size: var(--fs-md);
+}
+
+#game-friends .fr-tools button {
+  margin: 0;
+}
+
+#game-friends .fr-remove {
   padding: 0;
   width: 44px;
-  margin: 0;
   font-size: 22px;
   color: var(--ro-muted);
 }

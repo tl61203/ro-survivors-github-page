@@ -13,8 +13,8 @@ function createGuildWar(options) {
   if (options.file) {
     fileArenas.set(arena, options.file);
     const close = arena.close.bind(arena);
-    arena.close = () => {
-      try { close(); } finally { fileArenas.delete(arena); }
+    arena.close = (...args) => {
+      try { close(...args); } finally { fileArenas.delete(arena); }
     };
   }
   return arena;
@@ -22,7 +22,7 @@ function createGuildWar(options) {
 function cleanupArenaFiles(dir) {
   for (const [arena, file] of fileArenas) {
     if (dirname(file) !== dir) continue;
-    arena.history.close();
+    arena.close({saveJournal:false});
     fileArenas.delete(arena);
   }
   rmSync(dir, {recursive:true, force:true});
@@ -94,6 +94,12 @@ test("capture resets shared growth, unclaimed drops and all chest choices but re
     arena.control(b.id,{t:"native",life:b.spawn[6],seq,hits:[[0,3000,0]]});
   }
   assert.equal(arena.status().epoch,1);
+  assert.equal(arena.status().level,5);
+  assert.equal(arena.collect(a.id,[spare]),true);
+  assert.equal(arena.pickChest(a.id,0,1),1);
+  assert.equal(sim.enter("late").error,"restarting");
+  sim.advance(5000);
+  assert.equal(arena.tick().level,1);
   assert.deepEqual(arena.roster(),[]);
   assert.equal(arena.collect(a.id,[spare]),false);
   assert.equal(arena.status().level,1);

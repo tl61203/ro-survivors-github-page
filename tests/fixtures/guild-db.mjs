@@ -6,9 +6,9 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 
-export function guildDatabase(accounts,channels) {
+export function guildDatabase(accounts,channels,reviewer,warAdmin) {
   const folder = mkdtempSync("/tmp/ro-guild-test-");
-  const run = (name,args,input) => execFileSync(name,args,{encoding:"utf8",input});
+  const run = (name,args,input) => execFileSync(name,args,{encoding:"utf8",input,stdio:"pipe"});
   const options = ["-XqAt","-v","ON_ERROR_STOP=1","-h",folder,"-U","postgres","-d","postgres"];
   const pg = (input,...args) => run("psql",[...options,...args],input).trim();
   const ctl = (...args)=>run("pg_ctl",["-D",folder+"/pg",...args]);
@@ -19,46 +19,69 @@ export function guildDatabase(accounts,channels) {
   };
   const sessions=new Map();
   function setHandle(account,handle) {
-    pg("insert into public.ro_player_profiles(owner_id,handle) values(:'id',:'handle');",
-      "-v","id="+account.id,"-v","handle="+handle);
+    pg("insert into public.ro_player_profiles(owner_id,handle,display_name) values(:'id',:'handle',nullif(:'name',''));",
+      "-v","id="+account.id,"-v","handle="+handle,"-v","name="+(account.display_name??""));
   }
   try {
     run("initdb",["-D",folder+"/pg","-U","postgres","-E","UTF8","--no-locale","--auth-local=trust","--auth-host=reject"]);
     ctl("-o","-k "+folder+" -h ''","-l",folder+"/pg.log","start");
     started=true;
     pg("", "-f","tests/fixtures/guild-auth.sql");
-    for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","guilds","guild-war"]) {
+    for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","friend-presence","guilds","guild-war","guild-emblems","guild-emblems-webp","guild-emblem-admin","guild-war-admin","guild-levels","guild-members","guild-war-merit"]) {
       pg("","-f","server/"+name+".sql");
     }
     pg("","-f","tests/guilds.sql");
+    pg("","-f","tests/guild-emblem-admin.sql");
+    pg("","-f","tests/guild-war-admin.sql");
+    pg("","-f","tests/guild-levels.sql");
+    pg("","-f","tests/guild-members.sql");
     for(const a of accounts) {
       sessions.set(a,{sub:a.id,session_id:randomUUID()});
       pg("insert into auth.users(id) values (:'id');","-v","id="+a.id);
       if (a.handle) setHandle(a,a.handle);
     }
+    if(warAdmin)pg("insert into ro_guard.guild_war_admins values(:'id');","-v","id="+warAdmin.id);
+    if(reviewer)pg("insert into ro_guard.guild_emblem_reviewers values(:'id');","-v","id="+reviewer.id);
   } catch(error) { close(); throw error; }
   const calls = {
     ro_cloud_claim:"ro_cloud_claim((j->>'p_device')::uuid)",
+    ro_friend_presence:"ro_friend_presence((j->>'p_lease')::uuid,(j->>'p_peer')::uuid,j->>'p_key',j->>'p_place',j->>'p_name',nullif(j->'p_look','null'::jsonb))",
+    ro_guild_whisper:"ro_guild_whisper((j->>'p_lease')::uuid,(j->>'p_sender')::uuid,(j->>'p_target')::uuid,j->'p_packet')",
     ro_town_friend:"ro_town_friend((j->>'p_peer')::uuid,(j->>'p_contact')::uuid,false)",
     ro_town_contact:"ro_town_contact((j->>'p_peer')::uuid, coalesce((j->>'p_leave')::boolean,false))",
     ro_guild_action:"ro_guild_action(j->>'p_action',j->'p_data')",
     ro_guild_war_pass:"ro_guild_war_pass()",
+    ro_war_admin_identity:"ro_war_admin_identity()",
+    ro_war_admin_pass:"ro_war_admin_pass()",
     ro_guild_snapshot:"ro_guild_snapshot()",
+    ro_emblem_admin_list:"ro_emblem_admin_list(j->>'p_view',j->>'p_search',(j->>'p_page')::int)",
+    ro_emblem_admin_action:"ro_emblem_admin_action(j->>'p_action',(j->>'p_id')::uuid,j->>'p_reason')",
+    ro_guild_emblems:"ro_guild_emblems(array(select jsonb_array_elements_text(j->'p_ids')::uuid))",
   };
   function rpc(name,account,args) {
     assert.ok(Object.hasOwn(calls,name));
     const json = pg("set role authenticated;set request.jwt.claims=:'claims';select coalesce(to_jsonb("+calls[name]+"),'null') from (select :'args'::jsonb j) x;",
       "-v","claims="+JSON.stringify(sessions.get(account)),"-v","args="+JSON.stringify(args??{}));
-    if(name==="ro_guild_action") {
-      const rows=pg("delete from realtime.messages where event='guild' returning to_jsonb(messages);");
-      for(const line of rows.split("\n").filter(Boolean)){
-        const notice = JSON.parse(line);
+    if(name==="ro_guild_whisper") {
+      const rows=pg("delete from realtime.messages where event='friend' and payload->>'kind'='guild_whisper' returning to_jsonb(messages);");
+      for(const line of rows.split("\n").filter(Boolean)) {
+        const notice=JSON.parse(line);
         assert.equal(notice.private,true);
-        assert.deepEqual(Object.keys(notice.payload),["kind"]);
-        channels.get(notice.topic.slice("ro-play:".length))?.("broadcast",{type:"broadcast",event:"guild",payload:notice.payload});
+        assert.ok(!line.includes("同會密語"));
+        channels.get(notice.topic.slice("ro-play:".length))?.("broadcast",{type:"broadcast",event:"friend",payload:notice.payload});
       }
     }
+    if(name==="ro_guild_action" || name==="ro_emblem_admin_action")notifyGuilds();
     return JSON.parse(json);
+  }
+  function notifyGuilds(){
+    const rows=pg("delete from realtime.messages where event='guild' returning to_jsonb(messages);");
+    for(const line of rows.split("\n").filter(Boolean)){
+      const notice = JSON.parse(line);
+      assert.equal(notice.private,true);
+      assert.deepEqual(Object.keys(notice.payload),["kind"]);
+      channels.get(notice.topic.slice("ro-play:".length))?.("broadcast",{type:"broadcast",event:"guild",payload:notice.payload});
+    }
   }
   async function raceLastSeat() {
     // Use two independent backends. Keep the transaction that wins open long
@@ -90,5 +113,27 @@ export function guildDatabase(accounts,channels) {
     console.log("SQL authorization, history retention and concurrent last-seat checks passed.");
   }
   const redeem=token=>JSON.parse(pg("set role anon;select coalesce(ro_redeem_guild_war_pass(:'token'),'null'::jsonb);","-v","token="+token));
-  return {rpc,close,raceLastSeat,setHandle,redeem};
+  const redeemAdmin=token=>pg("set role anon;select ro_redeem_war_admin_pass(:'token'::uuid);","-v","token="+token);
+  function reportProgress({guild,start,captures,kills,settled,winner=false}){
+    // Synthetic NPC guilds in the browser fixture have no account records.
+    if(!/^[0-9a-f-]{36}$/.test(guild))return;
+    const key=randomUUID().replaceAll("-","").repeat(2);
+    const fn=settled?"ro_guild_war_settle":"ro_guild_war_progress";
+    const out=pg("insert into ro_guard.guild_war_sender(digest) values(sha256(convert_to(:'key','UTF8'))) "+
+      "on conflict(singleton) do update set digest=excluded.digest;"+
+      "set role anon;select public."+fn+"(:'key',:'guild',:start,:caps,:kills"+(settled?",:winner":"")+");",
+      "-v","winner="+winner,
+      "-v","guild="+guild,"-v","key="+key,"-v","start="+start,"-v","caps="+captures,"-v","kills="+kills);
+    assert.equal(out,"ok");
+    notifyGuilds();
+  }
+  function setOffline(account,offline) {
+    pg("update public.ro_cloud_leases set expires_at=now()+:'duration'::interval where owner_id=:'id';",
+      "-v","id="+account.id,"-v","duration="+(offline?"-1 second":"60 seconds"));
+  }
+  function warProgress(account,captures,kills){
+    const {guild}=rpc("ro_guild_snapshot",account).guild.war_merit;
+    reportProgress({guild,start:0,captures,kills,settled:true});
+  }
+  return {rpc,close,raceLastSeat,setHandle,setOffline,redeem,redeemAdmin,reportProgress,warProgress};
 }

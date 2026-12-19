@@ -268,6 +268,7 @@ async function verifyRejectedFirstUpload(base) {
   assert.equal(await storedName(page),oldCharacter.name);
   assert.equal(attempts,1);
   assert.equal(row,null);
+  assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(key => key.endsWith(":progress:upload"))), false);
   await page.context().close();
 }
 
@@ -513,6 +514,93 @@ async function verifyManualImport(base) {
   await page.context().close();
 }
 
+async function verifyLostSaveResponse(base) {
+  row = null;
+  const lease = randomUUID();
+  const writes = [];
+  const protection = {
+    rpc(name, args) {
+      if (name === "ro_cloud_claim") {
+        return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+      }
+      assert.equal(name, "ro_cloud_commit");
+      assert.equal(args.p_lease, lease);
+      assert.equal(args.p_manual, false);
+      assert.equal(args.p_revision, row?.revision ?? null);
+      const head = {revision: randomUUID(), updated_at: new Date().toISOString()};
+      row = {...head, save: args.p_save};
+      writes.push(row.save.data[charactersKey][0].name);
+      return head;
+    },
+  };
+  const page = await startDevice(base, {width: 390, height: 740}, oldCharacter, true, protection);
+  const panel = await passwordLogin(page, resetPassword);
+  await panel.locator("#cloud-save-close").click();
+  const enterGame = async () => {
+    await page.locator("#slots").getByText(await storedName(page), {exact: true}).first().click();
+    await page.locator("#btn-play").click();
+    await page.locator("#charselect.hidden").waitFor({state: "attached"});
+  };
+  const checkpoint = async name => {
+    await setName(page, name);
+    await page.evaluate(() => window.dispatchEvent(new Event("ro-save-important")));
+  };
+  const dropResponse = async name => {
+    // The server commits normally. Only the response is lost.
+    await page.route("**/rpc/ro_cloud_commit", route => {
+      protection.rpc("ro_cloud_commit", route.request().postDataJSON());
+      return route.abort("connectionreset");
+    }, {times: 1});
+    const failed = page.waitForEvent("requestfailed", {
+      predicate: request => request.url().endsWith("/rpc/ro_cloud_commit"), timeout: 8000,
+    });
+    await checkpoint(name);
+    await failed;
+    await page.locator("#charselect .cloud-sync-status").filter({hasText: /無法連線至雲端存檔/})
+      .waitFor({state: "attached", timeout: 8000});
+    assert.equal(row.save.data[charactersKey][0].name, name);
+  };
+  const blocker = page.locator("#cloud-device[open]");
+  const expectSynced = async () => {
+    await page.waitForFunction(() => document.querySelector("#cloud-device").open ||
+      document.querySelector("#charselect .cloud-sync-status").textContent === "進度已同步。", null, {timeout: 8000});
+    assert.equal(await blocker.count(), 0, "a lost acknowledgement must not interrupt play");
+  };
+  await enterGame();
+  await dropResponse("CheckpointOne");
+  await checkpoint("CheckpointTwo");
+  await expectSynced();
+  assert.equal(await storedName(page), "CheckpointTwo");
+  assert.deepEqual(writes, [oldCharacter.name, "CheckpointOne", "CheckpointTwo"]);
+
+  await dropResponse("Unchanged");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expectSynced();
+  assert.deepEqual(writes.slice(3), ["Unchanged"], "identical progress needs no second upload");
+
+  // Lose two consecutive responses, then reload before retrying the second.
+  await dropResponse("CheckpointThree");
+  await dropResponse("BeforeReload");
+  await setName(page, "AfterReload");
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.locator("#charselect:not(.hidden)").waitFor();
+  assert.equal(await storedName(page), "AfterReload");
+  assert.equal(row.save.data[charactersKey][0].name, "AfterReload");
+  assert.equal(await blocker.count(), 0);
+
+  // The same gap with a new cloud revision from another device must still block.
+  await enterGame();
+  await dropResponse("CheckpointFour");
+  row = {...row, revision: randomUUID(), save: structuredClone(row.save)};
+  row.save.data[charactersKey][0].name = "OtherDevice";
+  await checkpoint("LocalOnly");
+  await blocker.getByText(/本機和雲端進度不同。請回到首頁比對存檔/).waitFor({timeout: 8000});
+  assert.equal(await storedName(page), "LocalOnly");
+  assert.equal(row.save.data[charactersKey][0].name, "OtherDevice");
+  assert.deepEqual(writes.slice(4), ["CheckpointThree", "BeforeReload", "AfterReload", "CheckpointFour"]);
+  await page.context().close();
+}
+
 async function verifyProtectedSaves(base) {
   let device, lease, transfer;
   const listeners = new Map();
@@ -688,6 +776,71 @@ async function assertCountdown(panel) {
   await waiting.waitFor({timeout: 4000});
   assert.ok(await waiting.isDisabled());
   return waiting;
+}
+
+async function verifyMailProtection(base) {
+  const page = await startDevice(base, {width:360,height:640}, null);
+  const registration = page.locator("#sp-register-panel");
+  const login = page.locator("#sp-login-panel");
+  const address = registration.locator("input[name=email]");
+  const submit = registration.getByRole("button", {name:"註冊帳號",exact:true});
+  const calls = [];
+  let reply = "mail_domain_invalid";
+  await page.route("**/auth/v1/signup*", async route => {
+    const body = route.request().postDataJSON();
+    calls.push([body.email,body.gotrue_meta_security]);
+    const code = reply;
+    if (reply === "mail_challenge_required") reply = "mail_hourly";
+    const status = code === "mail_domain_invalid" ? 422 : code === "mail_dns_busy" ? 503 : 429;
+    await route.fulfill({status,headers:{"x-sb-error-code":code,"retry-after":"3290"},
+      json:{code,error_code:code,msg:code,message:code}});
+  });
+  await page.locator("#sp-register-tab").click();
+  const fillPasswords = async () => {
+    await registration.locator("input[name=password]").fill(firstPassword);
+    await registration.locator("input[name=confirmPassword]").fill(firstPassword);
+  };
+  await address.fill("Tester+mail@GMAIL.CCOM");
+  await fillPasswords();
+  await submit.click();
+  const change = registration.getByRole("button",{name:"改用 @gmail.com"});
+  assert.ok(await change.isVisible());
+  assert.equal(calls.length,0);
+  assert.equal(await address.inputValue(),"Tester+mail@GMAIL.CCOM");
+  assert.ok(await change.evaluate(button => button.getBoundingClientRect().right <= innerWidth));
+  await change.click();
+  assert.equal(await address.inputValue(),"Tester+mail@gmail.com");
+  assert.equal(await registration.locator("input[name=password]").inputValue(),firstPassword);
+  await address.fill("Tester+mail@gmial.com");
+  await registration.getByRole("button",{name:"保留原信箱"}).click();
+  await submit.click();
+  await registration.getByText(/這個網域無法收信/).waitFor({timeout:5000});
+  assert.equal(calls[0][0],"Tester+mail@gmial.com");
+  assert.equal(await registration.locator("input[name=code]").count(),0);
+  await address.fill(email);
+  assert.equal(await registration.getByText(/這個網域無法收信/).count(),0);
+  reply = "mail_dns_busy";
+  await fillPasswords();
+  await submit.click();
+  await registration.getByText(/暫時無法查詢信箱網域/).waitFor({timeout:5000});
+  reply = "mail_challenge_required";
+  await fillPasswords();
+  await submit.click();
+  await registration.getByText(/每小時最多可收 3 封/).waitFor({timeout:5000});
+  assert.equal(calls.length,4);
+  assert.equal(calls.at(-2)[1].extra_captcha_token,undefined);
+  assert.deepEqual(calls.at(-1)[1],{captcha_token:"test-signup",extra_captcha_token:"test-confirm_signup"});
+  assert.equal(await registration.locator("input[name=code]").count(),0);
+  assert.ok(await registration.getByRole("button",{name:/後可再試/}).isDisabled());
+  assert.equal(await registration.getByRole("button",{name:"輸入驗證碼"}).count(),0);
+  await address.fill("other@example.test");
+  assert.ok(await submit.isEnabled());
+  await page.locator("#sp-login-tab").click();
+  await login.getByRole("button",{name:"忘記密碼"}).click();
+  await login.locator("input[name=email]").fill("demo@yaho.com.tw");
+  await login.getByRole("button",{name:"改用 @yahoo.com.tw"}).click();
+  assert.equal(await login.locator("input[name=email]").inputValue(),"demo@yahoo.com.tw");
+  await page.context().close();
 }
 
 async function verifyExistingAccount(base) {
@@ -1052,6 +1205,8 @@ try {
   await destination.context().close();
   console.log("Testing important checkpoints, exclusive play and cloud history");
   await verifyProtectedSaves(base);
+  console.log("Checking lost save responses and a subsequent cross-device conflict during play");
+  await verifyLostSaveResponse(base);
   console.log("Testing whole-save import, cancel, reload, preview changes and explicit cloud replacement");
   await verifyManualImport(base);
   console.log("Checking first login with a rejected upload and local play");
@@ -1062,6 +1217,8 @@ try {
   await verifyLoginOptions(base);
   console.log("Checking existing-account registration guidance and recovery");
   await verifyExistingAccount(base);
+  console.log("Checking address corrections, DNS errors, extra verification and mail limits");
+  await verifyMailProtection(base);
   console.log("Checking independent splash tabs, partial codes and verified recovery");
   await verifySplashProgress(base);
   assert.deepEqual(errors, []);
