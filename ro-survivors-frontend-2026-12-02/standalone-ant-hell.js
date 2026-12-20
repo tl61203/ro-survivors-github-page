@@ -103,13 +103,18 @@ export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
   waves: ANT_NEST_WORLD_WAVES, mobHp: .35, fullStart: true, keepWaves: true, eliteEvery: 15, worldRun: true,
 });
 
-// Use a fresh script for each local run. The queen has her own HP bar and
-// the normal MVP countdown, without the shared pool or event transport.
-export function soloAntNestScript(base) {
+// Follow the last boss and total duration of Prontera Fields. Keep the
+// chamber's ants and elites, without the shared world hunt or its clock.
+export function soloAntNestScript(base, southField, saved) {
   const {worldRun, ...chamber} = ANT_NEST_WORLD_LAYOUT;
+  const {runLength, bosses} = southField;
+  const arrival = bosses.at(-1).t;
+  // Keep the original countdown for a checkpoint already fighting Maya.
+  const mvpTime = saved?.mvpUntil >= 0 && saved.mvpTime > 0
+    ? saved.mvpTime : runLength - arrival;
   return {
-    ...base, ...chamber, gmSoloNest: true, mvpTime: chamber.runLength,
-    bosses: chamber.bosses.map(boss => ({...boss})),
+    ...base, ...chamber, gmSoloNest: true, runLength, mvpTime,
+    bosses: [{ t: arrival, id: "maya" }],
   };
 }
 

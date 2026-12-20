@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
 import {
-  ANT_NEST_STAGE, ANT_NEST_SCRIPT, ANT_HELL_MONSTERS, ANT_HELL_WAVES, ANT_HELL_TRAITS, ANT_HELL_TEXT,
+  ANT_NEST_STAGE, ANT_NEST_SCRIPT, soloAntNestScript, ANT_HELL_MONSTERS, ANT_HELL_WAVES, ANT_HELL_TRAITS, ANT_HELL_TEXT,
   MAYA_PHASES, MAYA_EGGS, mayaPhase, mayaEggSpots, ANT_NEST_WORLD_LAYOUT, antHellText, mayaWorldGear, MAYA_WORLD_LOOT, WORLD_BOSS_BURROW_LOOT_CHANCE, mayaBurrowItem,
 } from "../ro-survivors-frontend-2026-12-02/standalone-ant-hell.js";
 
@@ -41,6 +41,27 @@ test("Ant Hell is a special dungeon, not an expedition stage or Ms008 boss", () 
   assert.match(main, /function specialDungeonGo\(a,stage=Ou\)\{if\(stage===Ou\)return HV\(a\);/);
   assert.equal(antHellText("zh-TW","Nido de hormigas"), "螞蟻地獄");
   assert.doesNotMatch(main, /data-nest=|nestMode|Práctica del nido|巢穴練習/);
+});
+
+test("solo Maya follows the field's final boss time without changing other encounters", () => {
+  const field = { runLength: 900, bosses: [{ t: 150 }, { t: 720 }] };
+  const solo = soloAntNestScript(ANT_NEST_SCRIPT, field);
+  assert.deepEqual(solo.bosses, [{ t: 720, id: "maya" }]);
+  assert.equal(solo.mvpTime, 180);
+  assert.equal(solo.runLength, field.runLength);
+  assert.ok(!solo.worldRun && solo.gmSoloNest);
+  assert.equal(solo.waves[0].from, 0);
+  assert.ok(solo.waves[0].to >= solo.bosses[0].t);
+  assert.ok(!solo.waves.some(w => w.pool.includes("maya")));
+  const changed = soloAntNestScript(ANT_NEST_SCRIPT, { runLength: 780, bosses: [{ t: 630 }] });
+  assert.equal(changed.bosses[0].t, 630);
+  assert.equal(changed.mvpTime, 150);
+  const old = soloAntNestScript(ANT_NEST_SCRIPT, field, { nextBoss: 1, mvpUntil: 900, mvpTime: 900 });
+  assert.equal(old.mvpTime, 900);
+  solo.bosses[0].t = 1;
+  assert.equal(field.bosses.at(-1).t, 720);
+  assert.equal(ANT_NEST_WORLD_LAYOUT.bosses[0].t, 0);
+  assert.equal(ANT_NEST_SCRIPT.bosses[0].t, 120);
 });
 
 test("every shipped Ant Hell output is covered by the client import provenance", () => {

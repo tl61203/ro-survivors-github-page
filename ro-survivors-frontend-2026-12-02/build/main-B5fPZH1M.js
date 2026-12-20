@@ -9948,10 +9948,16 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     },delay);
   }
   const showAntNest=()=>{
-    const nest=ANT_NEST_WORLD_LAYOUT,nestArt=menuBanner("ant_hell"),bigNest=Tt("maya",2);
+    const nest=soloNest ? soloAntNestScript(pt[ANT_NEST_STAGE],pt.prontera) : ANT_NEST_WORLD_LAYOUT;
+    const nestArt=menuBanner("ant_hell"),bigNest=Tt("maya",2);
+    const arrival=kG(nest.bosses[0].t), countdown=soloNest?kG(nest.mvpTime).padStart(5,"0"):"";
     const mobs=[...new Set(nest.waves.flatMap(w=>w.pool))];
     const rules=soloNest?[
-      S("Maya aparece al entrar. Derrótala una vez para ganar.","Maya appears on entry. Defeat her once to win.","進場即在中央巢穴迎戰蟻后，擊敗一次即可通關。","Maya aparece ao entrar. Derrote-a uma vez para vencer.","入場と同時にマヤーが出現。1回倒せばクリア。"),
+      S(`Combate a las hormigas hasta el minuto ${arrival}. Maya aparecerá en la cámara central y tendrás ${countdown} para derrotarla.`,
+        `Fight the ants until ${arrival}. Maya then appears in the central chamber. Defeat her within ${countdown}.`,
+        `先迎戰蟻群。計時到 ${arrival} 時，蟻后會在中央巢穴現身，並開始倒數 ${countdown}。擊敗蟻后一次即可通關。`,
+        `Enfrente as formigas até ${arrival}. Maya aparecerá na câmara central e você terá ${countdown} para derrotá-la.`,
+        `まずはアリの群れと戦います。${arrival}に中央の巣にマヤーが出現し、${countdown}のカウントダウンが始まります。1回倒せばクリアです。`),
       S("Rompe los huevos antes de que eclosionen. Maya se enfurece cuando le queda poca vida.","Destroy the eggs before they hatch. Maya enrages at low HP.","蟻卵孵化前可先擊破。蟻后血量降至三分之一時會狂暴。","Quebre os ovos antes de eclodirem. Maya fica furiosa com pouca vida.","卵はふ化前に壊せます。マヤーはHPが減ると激怒します。"),
     ]:[
       S("Maya aparece en el centro al entrar.","Maya appears in the central chamber as soon as you enter.","進場即在地圖中央迎戰蟻后。","Maya aparece no centro assim que você entra.","入場と同時にマップ中央にマヤーが出現します。"),
@@ -10154,7 +10160,7 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   const solo = standalone && !n && !i && !c && !m.story && !showGlastStory && !m.arena && !m.season && s !== ANT_NEST_STAGE;
   const soloNest = standalone && !n && !i && s===ANT_NEST_STAGE && !worldBossRunArmed() &&
     (e ? e.difficulty?.gmSoloNest : t.gmSoloNest)===true && isGuestSlot() && !en();
-  const stageScript = soloNest ? soloAntNestScript(m) : solo ? extensions.soloStage(s, m) : m;
+  const stageScript = soloNest ? soloAntNestScript(m,pt.prontera,e) : solo ? extensions.soloStage(s, m) : m;
   const x = c ? gA([0]) : eW(stageScript);
   const localFestival=standalone&&!n&&!i&&m.season;
   if(m.rare&&!localFestival&&!(localParty&&m.season))x.delete(m.rare.id);

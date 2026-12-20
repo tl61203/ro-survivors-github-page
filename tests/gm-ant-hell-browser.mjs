@@ -47,11 +47,31 @@ try {
           check(run.script.gmSoloNest&&!run.script.worldRun&&!run.coop&&run.localStageLoot&&!run.wbRun,"Unexpected world hunt");
           check(run.map.name==="anthell02"&&run.maxSkills===8,"Incorrect map or skill slots");
           check(!worldBossRunArmed()&&!currentWorldBossRun(),"Online runtime attached");
-          run.openingDue=false;
-          run.state="playing";
-          for(let i=0;i<10;i++) run.tick(1/60);
-          const queen=run.bosses.find(e=>e.def.id==="maya");
-          check(queen&&!queen.hpFloor&&!queen.wbInit,"Solo queen unavailable");
+          const arrival=pt.prontera.bosses.at(-1).t;
+          check(run.script.bosses.length===1&&run.script.bosses[0].t===arrival&&arrival===720,"Wrong solo schedule");
+          check(run.script.runLength===pt.prontera.runLength&&run.script.mvpTime===180,"Wrong hunt duration");
+          const advance=(game,frames)=>{
+            for(let i=0;i<frames;i++){game.state="playing";game.tick(1/60);}
+          };
+          // Keep the GM from killing the test enemies before we can inspect them.
+          run.updateRunWeapons=()=>{};
+          advance(run,180);
+          check(!run.bosses.length&&!run.mvpTimed&&run.nextBoss===0,"Boss on entry");
+          check(run.enemies.some(e=>!e.dead&&run.script.waves[0].pool.includes(e.def.id)),"Empty opening wave");
+          run.debugStart(arrival-1,false);
+          check(Ts(),"No pre-boss checkpoint");
+          const early=Ah("gm-nest");
+          cl();
+          await Zi(st("gm-nest"),early,undefined,early.stage);
+          const resumed=W;
+          await resumed.world3d.whenReady();
+          resumed.updateRunWeapons=()=>{};
+          advance(resumed,59);
+          check(resumed.time<arrival&&!resumed.bosses.length&&!resumed.mvpTimed,"Maya spawned early after resume");
+          advance(resumed,2);
+          const queen=resumed.bosses.find(e=>e.def.id==="maya");
+          check(queen&&!queen.hpFloor&&!queen.wbInit&&resumed.nextBoss===1,"Solo queen unavailable");
+          check(resumed.mvpTimed&&Math.abs(resumed.secsToTimeUp()-180)<0.05,"Wrong MVP countdown");
           queen.hp=Math.floor(queen.maxHp*.6);
           check(Ts(),"No checkpoint");
           const save=Ah("gm-nest");
@@ -62,6 +82,7 @@ try {
           await g.world3d.whenReady();
           const restored=g.bosses.find(e=>e.def.id==="maya");
           check(g.script.gmSoloNest&&!g.wbRun&&restored&&restored.hp===queen.hp,"Wrong encounter after resuming");
+          check(g.mvpUntil===save.mvpUntil&&g.bosses.length===1,"Resume reset the MVP timer or duplicated Maya");
           g.state="playing";
           // Delay the GM attack only while testing both low-HP phases.
           // Maxed tower stats can otherwise kill Maya on the first swing.
@@ -92,7 +113,7 @@ try {
           const savedGear=st("gm-nest").inventory.filter(it=>it.src==="maya");
           check(savedGear.length===1&&savedGear[0].itemId===loot[0].id&&savedGear[0].cards.length===6,"Missing six-slot boss gear");
           check(!Ah("gm-nest"),"Checkpoint still open");
-          return {gear:loot[0].id,cards:Pt().cards[MAYA_CARD],wins:st("gm-nest").record.wins};
+          return {arrival,countdown:g.script.mvpTime,gear:loot[0].id,cards:Pt().cards[MAYA_CARD],wins:st("gm-nest").record.wins};
         },
         saved(){return {cards:Pt().cards[MAYA_CARD],wins:st("gm-nest").record.wins,gear:st("gm-nest").inventory.find(it=>it.src==="maya")?.itemId}}
       };
@@ -115,6 +136,8 @@ try {
   assert.ok(await go.isEnabled());
   assert.equal(await page.locator("#sd-detail [data-world]").count(),0);
   assert.equal(await page.locator("#sd-detail [data-prize]").count(),4);
+  assert.match(await page.locator("#sd-detail [data-nest-rules]").textContent(),/蟻群.*12:00.*03:00/);
+  assert.match(await page.locator('#sd-detail .stg-boss[data-mob="maya"] small').textContent(),/12:00$/);
   await page.locator('#sd-list [data-stage="mvp_arena"]').click();
   assert.notEqual(await go.textContent(),"單人挑戰");
   await card.click();
