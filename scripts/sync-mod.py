@@ -1,4 +1,5 @@
 """Three-way sync for the GM fork. Never run candidate code in the writer job."""
+from collections import Counter
 import hashlib
 import os
 from pathlib import Path
@@ -15,8 +16,8 @@ SITE = "https://tl61203.github.io/ro-survivors-github-page/"
 MARKER = ".github/mod-upstream.txt"
 GAME = "ro-survivors-frontend-2026-12-02"
 LOCAL = {".gitignore", ".gitattributes", ".gitmodules", "README.md", "scripts/sync-mod.py",
-         "tests/test_mod_sync.py", "scripts/stage-pages.mjs", "scripts/ci-policy.mjs",
-         "scripts/wait-pages-artifact.mjs"}
+         GAME + "/gm-motion.js", "tests/fixtures/guild-war-files.mjs", "tests/test_mod_sync.py",
+         "scripts/stage-pages.mjs", "scripts/ci-policy.mjs", "scripts/wait-pages-artifact.mjs"}
 BOT = "github-actions[bot]"
 MAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -84,21 +85,134 @@ def filtered_tree(base, target, index):
     return oid("write-tree", index=index)
 
 
+# Resolve only the conflict regions, leaving Git's clean edits on both sides intact.
+HUNK = re.compile(rb"(?ms)^<<<<<<< MOD\n(.*?)^\|{7} BASE\n(.*?)^=======\n(.*?)^>>>>>>> UPSTREAM\n")
+PRELOAD = re.compile(rb'[ \t]*<link data-startup-module rel="modulepreload" crossorigin href="\./[\w./-]+\.js" />\r?\n')
+IMPORT = re.compile(rb'(import\s*\{)([^{}\n]+)(\}\s*from\s*["\'][^"\']+["\'];?\s*)')
+SETTING = re.compile(rb'([ \t]*(?:(?:const|let|var)\s+)?(?:trainer|gm)[A-Z_]\w*\s*[:=]\s*)'
+                     rb'(-?(?:\d+(?:\.\d+)?|\.\d+)|true|false)([;,]?[ \t]*\r?\n?)')
+# Keep literals, names, numbers and compound operators intact. Unrecognized
+# syntax falls back to a manual review rather than splitting a string or regex.
+TOKEN = re.compile(rb'''(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[\w$\x80-\xff]+(?:\.\d+)?|\s+|[.,;:(){}\[\]]|[=><!?+\-*%&|^~]+)''')
+
+
+def separate_edits(ours, base, theirs):
+    """Combine two disjoint replacement spans in a sequence of lines or tokens."""
+    def edit(side):
+        left = 0
+        end = min(len(base), len(side))
+        while left < end and side[left] == base[left]:
+            left += 1
+        right = 0
+        while right < end - left and side[-1-right] == base[-1-right]:
+            right += 1
+        return left, len(base) - right, side[left:len(side)-right]
+
+    a, b = sorted((edit(ours), edit(theirs)), key=lambda e: e[0])
+    if a[1] > b[0] or a[0] == b[0]:
+        return None
+    return base[:a[0]] + a[2] + base[a[1]:b[0]] + b[2] + base[b[1]:]
+
+
+def merge_line(path, sides):
+    ours, base, theirs = sides
+    if ours == base or ours == theirs:
+        return theirs
+    if theirs == base:
+        return ours
+    if path.startswith(GAME + "/"):
+        # A genuine same-setting conflict is MOD-first only in our namespace.
+        settings = [SETTING.fullmatch(line) for line in sides]
+        if all(settings) and len({(m[1], m[3]) for m in settings}) == 1:
+            if len({m[2] in (b"true", b"false") for m in settings}) == 1:
+                return ours
+    imports = [IMPORT.fullmatch(line) for line in sides]
+    if all(imports) and len({(m[1], m[3]) for m in imports}) == 1:
+        names = [[s.strip() for s in m[2].split(b",")] for m in imports]
+        if (all(re.fullmatch(rb"[a-zA-Z_$][\w$]*", n) for group in names for n in group)
+                and set(names[1]) <= set(names[0]) & set(names[2])):
+            return imports[0][1] + b", ".join(dict.fromkeys(names[2] + names[0])) + imports[0][3]
+        return None
+    if not path.endswith((".mjs", ".js")) or max(map(len, sides)) > 65536:
+        return None
+    parts = [TOKEN.findall(line) for line in sides]
+    if any(b"".join(tokens) != line for tokens, line in zip(parts, sides)):
+        return None
+    merged = separate_edits(*parts)
+    if merged is not None and TOKEN.findall(b"".join(merged)) == merged:
+        return b"".join(merged)
+
+
+def combine_hunk(path, match):
+    sides = [side.splitlines(keepends=True) for side in match.groups()]
+    ours, base, theirs = sides
+    if not base:
+        if path == GAME + "/index.html" and all(PRELOAD.fullmatch(line) for line in ours + theirs):
+            return b"".join(dict.fromkeys(ours + theirs))
+        return match[0]
+    if len(ours) == len(base) == len(theirs):
+        joined = [merge_line(path, lines) for lines in zip(*sides)]
+        if None not in joined:
+            return b"".join(joined)
+    merged = separate_edits(*sides)
+    return b"".join(merged) if merged is not None else match[0]
+
+
+def migrate_ledger_wrapper(sources):
+    # Guild tests moved the factory into a fixture. Rebase the fork's file
+    # cleanup wrapper onto the new factory, including its aliased import.
+    ours, base, theirs = sources
+    old = b'import {createGuildWar} from "../server/guild-war.mjs";\n'
+    new = b'import {createLedger} from "./fixtures/guild-war-ledger.mjs";\n'
+    alias = old.replace(b"createGuildWar", b"createGuildWar as openGuildWar")
+    if (theirs.startswith(new) and b"createGuildWar" not in theirs and base.count(old) == 1
+            and ours.count(alias) == 1 and b"function createGuildWar(options)" in ours
+            and b"createLedger" not in ours + base and b"cleanupArenaFiles" in ours):
+        sources[0] = (new.replace(b"createLedger", b"createLedger as openGuildWar") +
+                      ours.replace(alias, b"").replace(b"createGuildWar(", b"createLedger("))
+        sources[1] = new + base.replace(old, b"").replace(b"createGuildWar(", b"createLedger(")
+
+
+def previous_bundle(path, head, base, target):
+    """Follow Git's detected upstream rename only for the same build entry."""
+    def family(name):
+        return re.fullmatch(re.escape(GAME) + r"/build/([^/]+)-[\w-]{6,}\.(js|css)", name)
+
+    entry = family(path)
+    if not entry or git("ls-tree", head, "--", path) or git("ls-tree", base, "--", path):
+        return path
+    records = iter(git("diff", "--name-status", "-z", "--find-renames", base, target,
+                       "--", GAME + "/build").decode().rstrip("\0").split("\0"))
+    for status in records:
+        if not status:
+            break
+        old = next(records)
+        if status.startswith("R") and next(records) == path:
+            prior = family(old)
+            if prior and prior.groups() == entry.groups():
+                return old
+    return path
+
+
 def refine_merge(path, versions, folder):
-    # Long one-line bundles can have independent edits on the same line.
-    # Make statement boundaries visible to Git without reformatting the bundle.
     bundle = path.startswith(GAME + "/build/") and path.endswith((".js", ".css"))
-    html = path == GAME + "/index.html"
-    if not (bundle or html):
+    if not ((path.startswith((GAME + "/", "server/", "tests/")) and path.endswith((".js", ".mjs", ".css")))
+            or path == GAME + "/index.html"):
         return None
     sentinel = b"\x01GM_LF\x02"
+    sources = []
+    old = previous_bundle(path, *versions) if bundle else path
+    for rev, name in zip(versions, (old, old, path)):
+        if not git("ls-tree", rev, "--", name).startswith(b"100644 blob "):
+            return None
+        src = git("show", f"{rev}:{name}")
+        if sentinel in src or b"\0" in src or re.search(rb"(?m)^(?:<<<<<<<|\|{7}|=======|>>>>>>>)", src):
+            return None
+        sources.append(src)
+    if path == "tests/guild-war-progress.test.mjs":
+        migrate_ledger_wrapper(sources)
     inputs = []
-    for i, rev in enumerate(versions):
-        if not git("ls-tree", rev, "--", path).startswith(b"100644 blob "):
-            return None
-        src = git("show", f"{rev}:{path}")
-        if sentinel in src or b"\0" in src:
-            return None
+    for i, src in enumerate(sources):
         if bundle:
             src = re.sub(rb"([;{}])", rb"\1\n", src.replace(b"\n", sentinel))
         source = folder / f"side{i}"
@@ -108,18 +222,34 @@ def refine_merge(path, versions, folder):
                              "-L", "UPSTREAM", *inputs], stdout=subprocess.PIPE)
     merged = result.stdout
     if result.returncode:
-        if not html:
+        if not 0 < result.returncode <= 127:
             return None
-        # Only combine independent preload insertions into the same empty gap.
-        def combine(match):
-            links = (match[1] + match[2]).splitlines(keepends=True)
-            if not all(re.fullmatch(rb'[ \t]*<link data-startup-module rel="modulepreload" crossorigin href="\./[\w./-]+\.js" />\r?\n', line) for line in links):
-                return match[0]
-            return b"".join(dict.fromkeys(links))
-        merged, count = re.subn(rb"(?ms)^<<<<<<< MOD\n(.*?)^\|{7} BASE\n=======\n(.*?)^>>>>>>> UPSTREAM\n", combine, merged)
+        merged, count = HUNK.subn(lambda m: combine_hunk(path, m), merged)
         if count != result.returncode or b"<<<<<<<" in merged:
             return None
     return merged.replace(b"\n", b"").replace(sentinel, b"\n") if bundle else merged
+
+
+MOD_HOOK = re.compile(rb"\b(?:trainer[A-Z_]\w*|roBattleTrainer|GmMotion|soloAntNestScript|trainer-[\w-]+)\b")
+
+
+def check_mod_hooks(head, tree):
+    # Also guard conflict-free Git merges. A removed or renamed bundle must
+    # still contain the MOD hooks or we must stop before advancing the marker.
+    changes = git("diff", "--name-status", "-z", "--find-renames=40%", head, tree, "--", GAME).split(b"\0")
+    items = iter(changes[:-1])
+    for status in items:
+        old = next(items).decode()
+        new = next(items).decode() if status.startswith(b"R") else old
+        if status == b"A" or not old.endswith((".js", ".css", ".html")):
+            continue
+        before = Counter(MOD_HOOK.findall(git("show", f"{head}:{old}")))
+        if not before:
+            continue
+        after = Counter() if status == b"D" else Counter(MOD_HOOK.findall(git("show", f"{tree}:{new}")))
+        missing = before - after
+        if missing:
+            raise ValueError(f"MOD hooks missing from {new!r}: {sorted(missing)[:10]!r}")
 
 
 def candidate(head, base, target):
@@ -137,13 +267,14 @@ def candidate(head, base, target):
         if merge.returncode and not paths:
             raise RuntimeError("Unidentified merge conflict")
         git("read-tree", sha(tree), index=index)
-        blocked = []
+        blocked, resolved = [], []
         for path in paths:
             merged = refine_merge(path, (head, base, other), folder)
             if merged is None:
                 blocked.append(path)
             else:
                 git("update-index", "--add", "--cacheinfo", "100644", blob(merged), path, index=index)
+                resolved.append(path)
         if blocked:
             raise ValueError("MOD 合併衝突，已保留現有版本。需處理 " + repr(blocked))
         git("update-index", "--add", "--cacheinfo", "100644", blob((target + "\n").encode()),
@@ -152,6 +283,10 @@ def candidate(head, base, target):
         paths = git("diff", "--name-only", "--no-renames", "-z", head, result).decode().split("\0")
         if any(protected(p) and p != MARKER for p in paths):
             raise ValueError("Protected fork files changed")
+        check_mod_hooks(head, result)
+        if resolved:
+            summary("已自動合併衝突檔案\n\n" +
+                    "\n".join("    " + repr(p) for p in resolved))
         return result
 
 
@@ -205,7 +340,8 @@ def verify():
     from precache import render
     root = Path(GAME)
     expected = {name: hashlib.sha256((root / name).read_bytes()).digest()
-                for name in ("index.html", "release.json", "gm-motion.js")}
+                for name in ("index.html", "release.json", "gm-motion.js", "standalone-guild-war-rules.js",
+                             "standalone-guild-war-rewards.js", "standalone-ant-hell.js", "standalone-tower.js")}
     expected["sw.js"] = hashlib.sha256(render(root).encode()).digest()
     for path in (root / "build").glob("*.js"):
         if path.name.startswith(("main-", "soul_linker-")):

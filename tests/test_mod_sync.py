@@ -67,8 +67,98 @@ class SyncTests(unittest.TestCase):
             sync.candidate(self.head, self.base, tip)
         self.assertEqual(self.head, sync.oid("rev-parse", "main"))
 
+    def fork_changes(self, original, local, upstream):
+        base = self.commit(original)
+        head = self.commit({**local, sync.MARKER: base + "\n"})
+        sync.git("checkout", "-q", "--detach", base)
+        target = self.commit(upstream)
+        return head, base, target
+
+    def test_guild_upgrade_and_local_close_are_both_retained(self):
+        path = "server/guild-war.mjs"
+        old = "  return {join,pickChest,status,\n    close(){save();},\n  };\n"
+        ours = old.replace("close(){save();}", "close(opts){if(opts.saveJournal)save();}")
+        theirs = old.replace("pickChest,", "pickChest,progression,upgrade,")
+        refs = self.fork_changes({path: old}, {path: ours}, {path: theirs})
+        tree = sync.candidate(*refs)
+        self.assertEqual(sync.git("show", tree + ":" + path),
+                         ours.replace("pickChest,", "pickChest,progression,upgrade,").encode())
+        self.assertEqual(sync.candidate(*refs), tree)
+
+    def test_ledger_factory_migration_retains_cleanup(self):
+        p = "tests/guild-war-progress.test.mjs"
+        old = ('import {join} from "node:path";\n'
+               'import {createGuildWar} from "../server/guild-war.mjs";\n'
+               'import test from "node:test";\n\n'
+               'const make=()=>createGuildWar({file});\n')
+        ours = old.replace("{join}", "{dirname,join}").replace("{createGuildWar}", "{createGuildWar as openGuildWar}")
+        ours = ours.replace("const make", "function createGuildWar(options) {return openGuildWar(options);}\n"
+                                          "function cleanupArenaFiles(dir) {}\nconst make")
+        new = ('import {createLedger} from "./fixtures/guild-war-ledger.mjs";\n'
+               + old.splitlines(True)[0] + "".join(old.splitlines(True)[2:]).replace("createGuildWar", "createLedger"))
+        tree = sync.candidate(*self.fork_changes({p: old}, {p: ours}, {p: new}))
+        merged = sync.git("show", tree + ":" + p)
+        for fragment in (b"createLedger as openGuildWar", b"function createLedger(options)",
+                         b"cleanupArenaFiles(dir)", b"const make=()=>createLedger({file})"):
+            self.assertIn(fragment, merged)
+        self.assertNotIn(b"createGuildWar", merged)
+
+    def test_imports_tokens_and_mod_defaults(self):
+        path = sync.GAME + "/standalone-example.js"
+        src = 'import {run} from "./combat.js";\nconst trainerRate = 10;\nsetRate(1,2);\n'
+        ours = src.replace("{run}", "{run,mod}").replace("10;", "20;").replace("(1,", "(3,")
+        theirs = src.replace("{run}", "{run,cast}").replace("10;", "30;").replace(",2)", ",4)")
+        tree = sync.candidate(*self.fork_changes({path: src}, {path: ours}, {path: theirs}))
+        self.assertEqual(sync.git("show", tree + ":" + path),
+                         b'import {run, cast, mod} from "./combat.js";\nconst trainerRate = 20;\nsetRate(3,4);\n')
+
+    def test_one_ambiguous_hunk_blocks_the_entire_update(self):
+        p = "server/guild-war.mjs"
+        src = "score(1,2);\nkeep();\nkeep2();\nconst cap = 5;\n"
+        ours = src.replace("1,", "4,").replace("5;", "20;")
+        theirs = src.replace(",2", ",8").replace("5;", "50;")
+        head, base, target = self.fork_changes({p: src}, {p: ours}, {p: theirs})
+        with self.assertRaisesRegex(ValueError, "guild-war.mjs"):
+            sync.candidate(head, base, target)
+        self.assertEqual(sync.git("show", head + ":" + sync.MARKER), (base + "\n").encode())
+        self.assertEqual(sync.oid("rev-parse", "main"), self.head)
+
+    def test_silent_hook_removal_is_rejected(self):
+        p = sync.GAME + "/battle.js"
+        refs = self.fork_changes({p: "trainerFreeRefine();\n"}, {}, {p: "refine();\n"})
+        with self.assertRaisesRegex(ValueError, "trainerFreeRefine"):
+            sync.candidate(*refs)
+
+    def test_renamed_bundle_retains_hooks_and_local_files(self):
+        p = sync.GAME + "/build/main-old.js"
+        q = sync.GAME + "/build/main-new.js"
+        motion = sync.GAME + "/gm-motion.js"
+        src = "start();\n" * 20
+        refs = self.fork_changes({p: src}, {p: "trainerBoot();\n" + src, motion: "local"},
+                                 {p: None, q: src, motion: "upstream"})
+        tree = sync.candidate(*refs)
+        self.assertEqual(sync.git("show", tree + ":" + q), ("trainerBoot();\n" + src).encode())
+        self.assertEqual(sync.git("show", tree + ":" + motion), b"local")
+
+    def test_content_conflict_on_renamed_bundle(self):
+        old = sync.GAME + "/build/main-abc12345.js"
+        new = sync.GAME + "/build/main-new67890.js"
+        base = "const a=1;const b=2;call(a,b);\n" + "".join(f"draw({i});\n" for i in range(20))
+        ours = base.replace("a=1", "a=trainerSpeed()")
+        theirs = base.replace("b=2", "b=4")
+        refs = self.fork_changes({old: base}, {old: ours}, {old: None, new: theirs})
+        tree = sync.candidate(*refs)
+        self.assertEqual(sync.git("show", tree + ":" + new), ours.replace("b=2", "b=4").encode())
+        self.assertFalse(sync.git("ls-tree", tree, "--", old))
+
+    def test_competing_gameplay_defaults_are_not_guessed(self):
+        path = self.bundle
+        args = self.fork_changes({path: "const cap=10;\n"}, {path: "const cap=20;\n"}, {path: "const cap=12;\n"})
+        with self.assertRaisesRegex(ValueError, "main-example.js"):
+            sync.candidate(*args)
+
     def test_entire_prepare_and_push_to_local_fork(self):
-        tip = self.commit({"new.txt": "added"})
+        tip = self.commit({"new.txt": "added", self.bundle: "a();b();c();d();up();\n"})
         root = Path.cwd().resolve()
         upstream = root / "upstream.git"
         fork = root / "fork.git"
@@ -87,6 +177,7 @@ class SyncTests(unittest.TestCase):
                 sync.build(tip, True)
             final = sync.remote(fork.as_uri())
             self.assertEqual(sync.oid("rev-parse", final + "^{tree}"), tested)
+            self.assertEqual(sync.git("show", final + ":" + self.bundle), b"gm();b();c();d();up();\n")
             self.assertEqual(sync.oid("rev-parse", final + "^"), self.head)
             self.assertIn(tip, sync.git("log", "-1", "--format=%B", final).decode())
 

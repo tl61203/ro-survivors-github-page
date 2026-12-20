@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, gm, login, town, world]
+        suite: [unit, gm, login, town, world, guild]
     permissions:
       contents: read
     outputs:
@@ -114,6 +114,18 @@ jobs:
         run: |
           node tests/world-boss-browser.mjs
           node tests/world-boss-party-browser.mjs
+
+      - name: Test guild battle, respawn, reconnect and settlement
+        if: matrix.suite == 'guild'
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          npm run test:guild-war
+      - name: Confirm the tested files still match the prepared tree
+        env:
+          TESTED_TREE: ${{ steps.prepare.outputs.tree }}
+        run: |
+          test "$(git write-tree)" = "$TESTED_TREE"
+          git diff --quiet
 
   publish:
     needs: [plan, validate]
