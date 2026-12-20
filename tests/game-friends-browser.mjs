@@ -6,7 +6,7 @@ import {chromium} from "playwright";
 import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 import {createPartyServer} from "../server/party-server.mjs";
 
-import {createGuildWar} from "../server/guild-war.mjs";
+import {createLedger} from "./fixtures/guild-war-ledger.mjs";
 import {encodeGuildPixels,loadGuildEncoder} from "../ro-survivors-frontend-2026-12-02/standalone-guild-emblem-editor.js";
 let warSeed=193,warOffset=0;
 const warEpoch=Date.now();
@@ -21,11 +21,11 @@ const pixels=process.argv.includes("--war") ? encodeGuildPixels(crest,await load
   readFileSync(new URL("../ro-survivors-frontend-2026-12-02/vendor/webp/webp_enc.wasm",import.meta.url)))) : null;
 const war = process.argv.includes("--war") ? {
   pixels,
-  arena:createGuildWar({
+  arena:createLedger({
     owner:{id:"prior",name:"守城旅團",emblem:5,pixels},
     reportProgress:report=>guildDB.reportProgress(report),
     now:()=>600000+Date.now()-warEpoch+warOffset,random:()=>war.potionFixture?0:((warSeed=warSeed*16807%2147483647)/2147483647),
-  }),
+  },true),
   redeem(token){
     const user=guildDB.redeem(token);
     // Keep distinct redeemed seats but group the two clients for the healing round.
@@ -164,7 +164,15 @@ function answerRpc(name, account, args) {
 }
 
 async function device(url, viewport, hasTouch=false) {
-  const context = await browser.newContext({viewport, hasTouch, locale: "zh-TW", reducedMotion: "reduce", serviceWorkers: "block"});
+  const lowRes=war && process.env.CI && !process.env.GUILD_SCREENSHOTS;
+  const context = await browser.newContext({viewport, hasTouch, locale: "zh-TW", reducedMotion: "reduce",
+    serviceWorkers: "block",deviceScaleFactor:lowRes ? 0.4 : 1});
+  // Two live 3D clients share the software renderer on CI. Keep the layout
+  // dimensions but reduce the internal render resolution on first launch.
+  if (lowRes) await context.addInitScript(()=>{
+    const key="ro-survivors:settings";
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({lang:"zh-TW",resolution:"mid",muted:true}));
+  });
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(error.message));
   await context.grantPermissions(["local-network-access"]);
@@ -258,6 +266,23 @@ async function device(url, viewport, hasTouch=false) {
     const main=(await response.text()).replace("scene:friendScene, appearance:friendAppearance",
       "scene:()=>window.__warFixture?{...friendScene(),read:()=>window.__warFixture}:friendScene(), appearance:friendAppearance");
     await route.fulfill({response,body:main+`
+      // On a CPU renderer, keep both real-time simulations and all DOM
+      // updates running at full rate. Thin only the final 3D draws.
+      if (${!!lowRes}) {
+        const hooked=new WeakSet();
+        const limitDraws=()=>{
+          const renderer=(W??ce)?.world3d?.renderer;
+          if(!renderer||hooked.has(renderer))return;
+          hooked.add(renderer);
+          const draw=renderer.render.bind(renderer);
+          let frame=0;
+          renderer.render=(...args)=>{
+            if(frame++ % 5 === 0 || (W??ce)?.world3d?.shot) return draw(...args);
+          };
+        };
+        const attach=()=>Es?.ticker ? Es.ticker.add(limitDraws) : requestAnimationFrame(attach);
+        requestAnimationFrame(attach);
+      }
       window.__warGame=()=>W;
       window.__warHero=()=>Ht;
       window.__warTown=()=>ce;
