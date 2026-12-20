@@ -1,0 +1,139 @@
+name: RO MOD 雲端同步
+
+on:
+  schedule:
+    # UTC 01/09/17 = Asia/Taipei 09/17/01.
+    - cron: '0 1,9,17 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ro-mod-upstream
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'tl61203/ro-survivors-github-page' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      target: ${{ steps.check.outputs.target }}
+      changed: ${{ steps.check.outputs.changed }}
+      retry: ${{ steps.recovery.outputs.retry }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - id: check
+        name: Compare upstream main to the last integrated version
+        run: python3 scripts/sync-mod.py plan
+      - id: recovery
+        name: Detect an unpublished automatic sync
+        if: steps.check.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git log -1 --format=%s | grep -qE '^Sync upstream [0-9a-f]+ with GM MOD$'; then
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] | .conclusion // .status // "missing"')
+            case "$state" in
+              missing|failure|cancelled|timed_out) echo "retry=true" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+  validate:
+    needs: plan
+    if: needs.plan.outputs.changed == 'true' || needs.plan.outputs.retry == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tree: ${{ steps.prepare.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test merge and conflict handling
+        run: python3 tests/test_mod_sync.py
+      - id: prepare
+        name: Merge upstream changes into the current GM version
+        env:
+          TARGET: ${{ needs.plan.outputs.target }}
+        run: python3 scripts/sync-mod.py prepare
+      - name: Validate assets, cache and unit tests
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 scripts/check-deployment.py
+          node --test --test-concurrency=3 tests/*.test.mjs
+      - name: Test GM saves, inventory, battles, login and South Gate in Chromium
+        run: |
+          mkdir -p test-results
+          export CHROME_PATH="$(command -v google-chrome)"
+          export PATH="$(pg_config --bindir):$PATH"
+          for test in gm-solo gm-ant-hell inventory-skills standalone-town-services skill-test official-login world-boss world-boss-party; do
+            echo "::group::$test"
+            node "tests/$test-browser.mjs"
+            echo "::endgroup::"
+          done
+
+  publish:
+    needs: [plan, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      commit: ${{ steps.sync.outputs.commit || github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: sync
+        name: Rebuild the tested tree and fast-forward main
+        if: needs.plan.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_TREE: ${{ needs.validate.outputs.tree }}
+          TARGET: ${{ needs.plan.outputs.target }}
+        run: python3 scripts/sync-mod.py publish
+      # A push using GITHUB_TOKEN does not trigger another push workflow.
+      - name: Dispatch the existing Pages workflow
+        if: needs.plan.outputs.changed == 'true' || needs.plan.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ steps.sync.outputs.commit || github.sha }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$EXPECTED"
+          gh workflow run pages.yml --ref main
+
+  verify:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ needs.publish.outputs.commit }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Confirm live game, MOD and offline cache
+        run: python3 scripts/sync-mod.py verify

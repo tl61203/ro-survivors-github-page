@@ -55,6 +55,18 @@ try {
         },
         openPets(){Gt.hide();LG("gm",{onBack:()=>{}})},
         equippedPet(){return Zn(st("gm"))},
+        openSmith(){
+          Gt.hide();
+          const stash=Pt();
+          stash.inventory.push({...Lh(1105,1),uid:"gm-smith",quality:4,tier:3,ilvl:40,refine:0,affixes:[]});
+          delete stash.materials[Ut.phracon];
+          Yo(stash);
+          WU("gm",()=>{});
+        },
+        smith(){
+          const stash=Pt(),piece=stash.inventory.find(item=>item.uid==="gm-smith");
+          return {level:piece.refine,cap:zs,ore:stash.materials[Ut.phracon]??0};
+        },
         async storage(){
           const id="gm";
           io({...OI("swordsman"),id,name:"GM test",job:"swordsman",slot:0,
@@ -284,6 +296,20 @@ try {
   assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");
   assert.deepEqual(counts,[9,9,9,9,9,9]);
   for(const id of Object.values(XMAS_BALL_CARDS).flat())assert.ok(catalog.includes(id),"Missing shop card "+id);
+  await page.evaluate(()=>gmTest.openSmith());
+  await page.locator('#smith-list [data-uid="gm-smith"]').click();
+  await page.locator("#smith-go").click({timeout:5000});
+  const piece=await page.evaluate(()=>gmTest.smith());
+  assert.equal(piece.level,1);
+  assert.equal(piece.ore,0);
+  await page.keyboard.press("F8");
+  await panel.locator("[name=freeRefine]").uncheck();
+  assert.ok(await page.locator("#smith-max").isDisabled());
+  await panel.locator("[name=freeRefine]").check();
+  await page.keyboard.press("F8");
+  await page.locator("#smith-max").click({timeout:5000});
+  assert.deepEqual(await page.evaluate(()=>gmTest.smith()),{...piece,level:piece.cap});
+  await page.locator("#smith-close").click();
   await page.evaluate(()=>gmTest.panel());
   assert.deepEqual(await page.locator("#fe-bar .fe-cur b").allTextContents(),["∞","∞","∞"]);
   assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),6);
