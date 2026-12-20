@@ -88,7 +88,7 @@ jobs:
           python3 scripts/check-deployment.py
           node --test --test-concurrency=3 tests/*.test.mjs
       - name: Install the matching Playwright browser
-        if: matrix.suite != 'unit'
+        if: matrix.suite != 'unit' && matrix.suite != 'login'
         run: |
           mkdir -p test-results
           npx playwright install --only-shell chromium
@@ -96,6 +96,8 @@ jobs:
         if: matrix.suite == 'login'
         run: |
           export PATH="$(pg_config --bindir):$PATH"
+          # The cross-origin sign-in popup requires full Chrome, not the headless shell.
+          export CHROME_PATH="$(command -v google-chrome)"
           node tests/official-login-browser.mjs
       - name: Test GM saves, skills, refinement and solo Maya
         if: matrix.suite == 'gm'

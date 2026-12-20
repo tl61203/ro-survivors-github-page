@@ -290,7 +290,11 @@ try {
   await inbox.getByText(privateGuild,{exact:true}).waitFor();
   await inbox.getByText(first,{exact:true}).waitFor();
   assert.equal(await inbox.locator("#guild-message").inputValue(),draft);
-  await inbox.locator("#guild-whisper-close").click();
+  // Exercise keyboard activation with a restored draft in this mobile frame.
+  // The next dialogs retain pointer coverage of the same close control.
+  const guildClose = inbox.locator("#guild-whisper-close");
+  await guildClose.waitFor({state:"visible"});
+  await guildClose.press("Enter");
   await modal.waitFor({state:"hidden"});
   await guild.waitFor({state:"hidden"});
   const beforePrivacy = requests.length;
