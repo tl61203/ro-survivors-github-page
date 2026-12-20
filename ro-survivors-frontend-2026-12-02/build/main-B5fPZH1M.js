@@ -269,23 +269,42 @@ function kn(a,e=a.refine??0){const t=B_(a),s=ed(e);return{atk:Math.round(t.atk*s
 if(isStandaloneGame())Ft("maya",9149,void 0,[ML(3),xL(.08),Gv(8)],void 0,MAYA_PET);
 // Garm Baby: only Garm drops its egg, in the local Snow Festival (the pet is keyed by Garm).
 if(isStandaloneGame())Ft("garm",XMAS_GARM_EGG,void 0,[wh(.04),Uv(.03),SE(.04)],void 0,XMAS_GARM_PET);
-const $n=Object.fromEntries(Fo.map(a=>[a.id,a])),B5=Object.fromEntries(Fo.filter(a=>!a.from&&(!a.secret||isStandaloneSnakePet(a))).map(a=>[a.egg,a.id]));function N_(a=Ln()){return Fo.filter(e=>!e.secret||!!a.pets[e.id])}const bi=Fo.filter(a=>!a.secret);function isStandaloneSnakePet(a){return isStandaloneGame()&&a?.id==="dark_snake_lord"}function un(a){return a?.01:.001}const fb=1e3,D5=250,O_=5,tl=[{name:"Neutral",min:0,mult:.5},{name:"Cordial",min:750,mult:.75},{name:"Leal",min:910,mult:1}],vw=tl[2].min,gn=1.5,Wn=200,gb=tl[1].min,Si=5;function N5(a){return[...tl].reverse().find(e=>a>=e.min)}function Ln(){
+const $n=Object.fromEntries(Fo.map(a=>[a.id,a])),B5=Object.fromEntries(Fo.filter(a=>!a.from&&(!a.secret||isStandaloneSnakePet(a))).map(a=>[a.egg,a.id]));function N_(a=Ln()){return Fo.filter(e=>!e.secret||!!a.pets[e.id])}const bi=Fo.filter(a=>!a.secret);function isStandaloneSnakePet(a){return isStandaloneGame()&&a?.id==="dark_snake_lord"}function un(a){return a?.01:.001}const fb=1e3,D5=250,O_=5,tl=[{name:"Neutral",min:0,mult:.5},{name:"Cordial",min:750,mult:.75},{name:"Leal",min:910,mult:1}],vw=tl[2].min,gn=1.5,Wn=200,gb=tl[1].min,Si=5;function N5(a){return[...tl].reverse().find(e=>a>=e.min)}
+// Apply on both load and save so old pets, hatches and evolutions all use
+// the same loyalty cap. Never rewrite another slot or unlock other pets.
+function prepareGmPets(collection){
+  if(!trainerUnlimitedPoints()||xa(bw)!==bw)return false;
+  let changed=false;
+  for(const id of ["maya","garm"]){
+    if(!$n[id]||collection.pets[id])continue;
+    collection.pets[id]={intimacy:fb,at:Date.now()};
+    changed=true;
+  }
+  for(const {id} of Fo){
+    const pet=collection.pets[id];
+    if(!pet||typeof pet!=="object"||pet.intimacy===fb)continue;
+    pet.intimacy=fb;
+    changed=true;
+  }
+  return changed;
+}
+function Ln(){
   let collection={pets:{}};
   try{
     const saved=JSON.parse(ds.getItem(xa(bw)));
     if(saved?.pets)collection={pets:saved.pets};
   }catch{}
-  if(trainerUnlimitedPoints()&&xa(bw)===bw){
-    let changed=false;
-    for(const id of ["maya","garm"]){
-      if(!$n[id]||collection.pets[id])continue;
-      collection.pets[id]={intimacy:D5,at:Date.now()};
-      changed=true;
-    }
-    if(changed)ww(collection);
-  }
+  if(prepareGmPets(collection))savePetCollection(collection);
   return collection;
-}function ww(a){try{ds.setItem(xa(bw),JSON.stringify(a));notifyCloudCheckpoint()}catch{}}function Bc(){return Ln()}function F_(){try{ds.removeItem(xa(bw))}catch{}}function mg(a,e=Ln()){return $n[a]?e.pets[a]:void 0}function O5(a){return N5(a.intimacy).mult*(a.acc?gn:1)}function F5(a,e=Ln()){const t=$n[a],s=mg(a,e);if(!t||!s)return[];const n=O5(s);return t.bonuses.map(o=>({apply:(i,r)=>o.apply(i,n*r),text:i=>o.text(n*i)}))}function vu(a,e){var t;return(((t=$n[a])==null?void 0:t.bonuses)??[]).map(s=>s.text(e))}function z_(a,e,t){const s=Ln();for(const o of t){const i=B5[o];i&&!s.pets[i]&&(s.pets[i]={intimacy:D5,at:Date.now()})}const n=a?s.pets[a]:void 0;n&&(n.intimacy=Math.min(fb,n.intimacy+Math.floor(e/O_))),ww(s)}function yb(a,e=Ln()){const t=$n[a],s=e.pets[a];return t!=null&&t.acc?s?s.acc?d("Ya lo tiene."):s.intimacy<gb?d("{pet} tiene que estar en Cordial ({n}/{min}).",{pet:Aa(a),n:s.intimacy,min:gb}):"":d("Necesitas a {pet}.",{pet:Aa(a)}):d("No lleva accesorio.")}function H_(a){const e=Ln();return yb(a,e)?!1:(e.pets[a].acc=!0,ww(e),!0)}function kw(a,e,t=Ln()){const s=$n[a];if(!(s!=null&&s.from))return d("No evoluciona.");if(t.pets[a])return d("Ya lo tienes.");const n=t.pets[s.from];return n?n.intimacy<vw?d("{pet} tiene que estar en Leal.",{pet:Aa(s.from)}):(e[a]??0)<Si?d("Vence a {m} {n} veces ({k}/{n}).",{m:Aa(a),n:Si,k:e[a]??0}):"":d("Necesitas a {pet}.",{pet:Aa(s.from)})}function G_(a,e){const t=Ln();return kw(a,e,t)?!1:(t.pets[a]={intimacy:D5,at:Date.now()},ww(t),!0)}function Aa(a){var e;return a==="maya"?d("Maya"):$n[a]?.petName?d($n[a].petName):((e=Xe[a])==null?void 0:e.name)??a}function Zn(a){return a.pet&&mg(a.pet,a.pvpPets??Ln())?a.pet:null}const z5=new Set(["poring","lunatic","drops","picky","savage_babe","baby_desert_wolf","rocker","whisper","spore","poison_spore","poporing","smokie","dokebi","munak","bon_gun","sohee","petite"]);function oo(a,e=Ln()){var t;return(t=e.pets[a])!=null&&t.acc&&z5.has(a)?`${a}_acc`:a}function Wo(a){return a.endsWith("_acc")?a:`${a}_pet`}function fg(a){const e=a.endsWith("_acc")?a.slice(0,-4):a;return $n[e]&&(e===a||z5.has(e))?e:null}function U_(a=Ln()){return Fo.filter(e=>a.pets[e.id]).map(e=>e.id)}const H5={damageMult:250,speedMult:120,areaMult:100,extraProjectiles:30,armor:4,damageReduction:250,maxHp:.25,maxHpPct:180,regen:12,regenStill:6,regenMoving:6,regen5:2,lifesteal:300,discovery:80,dotDmg:80,critChance:150,pierceChance:60,critMult:50,doubleChance:150,flee:220,expMult:60,zenyMult:30,potionMult:20,bossUndeadMult:70,bossEliteMult:70,lowHpDamage:40,lowHpBleed:50,endureReduction:60,endureReflect:40,berserk:20,bleedLifesteal:50,petrifyChance:80,stunChance:120,revives:60,castHaste:60,haste:250,basicAttackSpeed:100,atk:.3,matk:.3,str:1,agi:2.1,vit:1.5,int:1,dex:1.5,luk:1.5},K_={melee:{atk:1.2,str:3,dex:1.5,reachMult:80,critChance:180,castHaste:40},ranged:{atk:1.2,dex:3,str:1,projSpeedMult:40,extraProjectiles:50,critChance:180,pierceChance:150,castHaste:40},magic:{matk:1.2,int:3,dex:2.5,atk:.2,str:.3,castHaste:180,critChance:180,doubleChance:40}},V_={pickupRadius:40},ax=20,W_=H5.damageReduction*(Jr(ax+1)-Jr(ax)),sx=new Map;function G5(a){let e=sx.get(a);return e||sx.set(a,e={...H5,...K_[_e(a).scaling]}),e}
+}
+function ww(collection){
+  prepareGmPets(collection);
+  savePetCollection(collection);
+}
+function savePetCollection(collection){
+  try{ds.setItem(xa(bw),JSON.stringify(collection));notifyCloudCheckpoint()}catch{}
+}
+function Bc(){return Ln()}function F_(){try{ds.removeItem(xa(bw))}catch{}}function mg(a,e=Ln()){return $n[a]?e.pets[a]:void 0}function O5(a){return N5(a.intimacy).mult*(a.acc?gn:1)}function F5(a,e=Ln()){const t=$n[a],s=mg(a,e);if(!t||!s)return[];const n=O5(s);return t.bonuses.map(o=>({apply:(i,r)=>o.apply(i,n*r),text:i=>o.text(n*i)}))}function vu(a,e){var t;return(((t=$n[a])==null?void 0:t.bonuses)??[]).map(s=>s.text(e))}function z_(a,e,t){const s=Ln();for(const o of t){const i=B5[o];i&&!s.pets[i]&&(s.pets[i]={intimacy:D5,at:Date.now()})}const n=a?s.pets[a]:void 0;n&&(n.intimacy=Math.min(fb,n.intimacy+Math.floor(e/O_))),ww(s)}function yb(a,e=Ln()){const t=$n[a],s=e.pets[a];return t!=null&&t.acc?s?s.acc?d("Ya lo tiene."):s.intimacy<gb?d("{pet} tiene que estar en Cordial ({n}/{min}).",{pet:Aa(a),n:s.intimacy,min:gb}):"":d("Necesitas a {pet}.",{pet:Aa(a)}):d("No lleva accesorio.")}function H_(a){const e=Ln();return yb(a,e)?!1:(e.pets[a].acc=!0,ww(e),!0)}function kw(a,e,t=Ln()){const s=$n[a];if(!(s!=null&&s.from))return d("No evoluciona.");if(t.pets[a])return d("Ya lo tienes.");const n=t.pets[s.from];return n?n.intimacy<vw?d("{pet} tiene que estar en Leal.",{pet:Aa(s.from)}):(e[a]??0)<Si?d("Vence a {m} {n} veces ({k}/{n}).",{m:Aa(a),n:Si,k:e[a]??0}):"":d("Necesitas a {pet}.",{pet:Aa(s.from)})}function G_(a,e){const t=Ln();return kw(a,e,t)?!1:(t.pets[a]={intimacy:D5,at:Date.now()},ww(t),!0)}function Aa(a){var e;return a==="maya"?d("Maya"):$n[a]?.petName?d($n[a].petName):((e=Xe[a])==null?void 0:e.name)??a}function Zn(a){return a.pet&&mg(a.pet,a.pvpPets??Ln())?a.pet:null}const z5=new Set(["poring","lunatic","drops","picky","savage_babe","baby_desert_wolf","rocker","whisper","spore","poison_spore","poporing","smokie","dokebi","munak","bon_gun","sohee","petite"]);function oo(a,e=Ln()){var t;return(t=e.pets[a])!=null&&t.acc&&z5.has(a)?`${a}_acc`:a}function Wo(a){return a.endsWith("_acc")?a:`${a}_pet`}function fg(a){const e=a.endsWith("_acc")?a.slice(0,-4):a;return $n[e]&&(e===a||z5.has(e))?e:null}function U_(a=Ln()){return Fo.filter(e=>a.pets[e.id]).map(e=>e.id)}const H5={damageMult:250,speedMult:120,areaMult:100,extraProjectiles:30,armor:4,damageReduction:250,maxHp:.25,maxHpPct:180,regen:12,regenStill:6,regenMoving:6,regen5:2,lifesteal:300,discovery:80,dotDmg:80,critChance:150,pierceChance:60,critMult:50,doubleChance:150,flee:220,expMult:60,zenyMult:30,potionMult:20,bossUndeadMult:70,bossEliteMult:70,lowHpDamage:40,lowHpBleed:50,endureReduction:60,endureReflect:40,berserk:20,bleedLifesteal:50,petrifyChance:80,stunChance:120,revives:60,castHaste:60,haste:250,basicAttackSpeed:100,atk:.3,matk:.3,str:1,agi:2.1,vit:1.5,int:1,dex:1.5,luk:1.5},K_={melee:{atk:1.2,str:3,dex:1.5,reachMult:80,critChance:180,castHaste:40},ranged:{atk:1.2,dex:3,str:1,projSpeedMult:40,extraProjectiles:50,critChance:180,pierceChance:150,castHaste:40},magic:{matk:1.2,int:3,dex:2.5,atk:.2,str:.3,castHaste:180,critChance:180,doubleChance:40}},V_={pickupRadius:40},ax=20,W_=H5.damageReduction*(Jr(ax+1)-Jr(ax)),sx=new Map;function G5(a){let e=sx.get(a);return e||sx.set(a,e={...H5,...K_[_e(a).scaling]}),e}
 const bonusScores = new WeakMap();
 function gg(source, job, isCard = false) {
   // Card objects and individual gear, pet and jewel bonuses have distinct cache keys.
@@ -3899,7 +3918,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
         ${g(F5(ae.id,I))}
         ${Ye.mult<1?`<div class="muted">${d("En Leal")}: ${vu(ae.id,pe.acc?gn:1).join(" · ")}</div>`:""}
         ${wt}
-        <div class="muted">${d("Gana intimidad jugando partidas con él.")}</div>
+        ${pe.intimacy>=fb?"":`<div class="muted">${d("Gana intimidad jugando partidas con él.")}</div>`}
         <div class="btn-row"><button class="ro-btn small${t.pet===ae.id?"":" primary"}" data-pet-use>${t.pet===ae.id?d("Dejar en casa"):d("Llevar")}</button></div>`}else{const Ye=ae.from?kw(ae.id,le,I):"";Pe=`<div class="muted">${d("Al salir del huevo (Neutral)")}: ${vu(ae.id,tl[0].mult).join(" · ")}</div>
         <div class="muted">${d("En Leal")}: ${vu(ae.id,1).join(" · ")}</div>
         ${ae.from?`<div class="muted">${Ye?`${Ye} `:""}${d("Se evoluciona con la Cuidadora de pets de la plaza.")}</div>`:""}`}Z.innerHTML=`<div class="box-title">${d("Detalle")}</div><div class="eq-item"><div class="pet-portrait${pe?"":" locked"}">${de?`<img src="${de}" alt="">`:""}</div><div class="eq-info">
