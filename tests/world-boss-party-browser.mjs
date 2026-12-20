@@ -114,8 +114,14 @@ try{
   await openPartyUI(member);
   if(!await member.page.locator('.party-more').evaluate(node=>node.open))await member.page.locator('.party-more summary').click();
   await member.page.locator("#party-room-code").fill(code);await member.page.locator('[data-party-action="join"]').click();await member.page.locator(".party-members").waitFor();
-  await leader.page.waitForFunction(()=>document.querySelectorAll(".party-members li").length>=2,null,{timeout:15000});
-  for(const p of [leader,member])await p.page.keyboard.press("Escape");
+  // Wait for both rosters before dismissing the party panel. The leader
+  // can observe the join while the other browser is still connecting.
+  for(const p of [leader,member]){
+    await p.page.waitForFunction(()=>document.querySelectorAll(".party-members li").length>=2,null,{timeout:15000});
+    if(await p.page.locator("#npc-dialog").isVisible())await p.page.keyboard.press("Escape");
+    if(await p.page.locator(".standalone-party").isVisible())await p.page.keyboard.press("Escape");
+    await p.page.locator(".standalone-party").waitFor({state:"hidden"});
+  }
 
   // A member cannot set the trip; the leader's Enter makes the hunt the party's trip.
   await enterWorldBoss(member);
@@ -253,6 +259,14 @@ try{
       return w.lootUntil>=0&&window.__wbParty.run()?.ended==="defeated"&&w.wbSafe;
     },null,{timeout:10000});
   }
+  // Both clients saw the victory and loot countdown. As in the solo test,
+  // advance the authoritative clock, letting the game settle and relay the
+  // result normally even if software rendering runs below real time.
+  await run(finalHost,()=>{
+    const w=window.__wbParty.world();
+    if(w.closeAt<0||w.closeAt!==w.lootUntil)throw Error("Missing host loot countdown");
+    w.time=Math.max(w.time,w.closeAt-.2);
+  });
   for(const p of [leader,member]){
     assert.equal(boss.view().event.lastHit?.name,finalMate.name);
     const stats=contributions.filter(row=>row.name===p.name);
