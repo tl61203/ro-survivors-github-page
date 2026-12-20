@@ -33,7 +33,7 @@ const samples=[], submit=boss.report;
 boss.report=(request,at)=>{
   const reply=submit(request,at);
   if(request.points>0 && ["ok","capped"].includes(reply.reason))
-    samples.push({name:request.name,points:request.points,damage:request.rawDamage});
+    samples.push({name:request.name,points:request.points,damage:request.rawDamage,burrows:request.burrows,accepted:reply.accepted});
   return reply;
 };
 const battle=createPartyServer({worldBoss:boss}),battleURL=await battle.listen();
@@ -181,13 +181,20 @@ try{
   const before=await Promise.all([host,mate].map(p=>run(p,()=>window.__wbParty.run().earned)));
   // Emptying it is also the host's own damage: what was left of her bar.
   const rest=await run(host,()=>{const m=window.__wbParty.maya();return (m.hp-1)/m.maxHp*1000;});
+  // Give the fixture a full scoring interval after the previous batch. The
+  // server only announces burrows with at least 200 accepted points.
+  shift+=2000;
   await run(host,()=>{const m=window.__wbParty.maya();m.hp=0;});
   await mate.page.waitForFunction(()=>{const m=window.__wbParty.maya();return m&&m.hp>m.maxHp*.9;},null,{timeout:15000});
   await new Promise(r=>setTimeout(r,500));
   const after=await Promise.all([host,mate].map(p=>run(p,()=>window.__wbParty.run().earned)));
   report.burrowBonus=[Math.round(after[0]-before[0]-rest),Math.round(after[1]-before[1])];
   assert.ok(report.burrowBonus.every(bonus=>Math.abs(bonus-100)<=5),"the party shares the burrow bonus: "+JSON.stringify({bonus:report.burrowBonus,rest}));
+  // A chest animation can suspend frame-based polling on slow renderers.
+  // Wait out any in-flight report, then drain the actual pending batch.
+  await run(host,async()=>{const r=window.__wbParty.run();await r.flush();await r.flush();});
   for(let i=0;i<40&&!boss.view().event.feed.some(e=>e.type==="burrow");i++)await new Promise(r=>setTimeout(r,250));
+  report.hostReports=samples.filter(row=>row.name===host.name);
   report.feed=boss.view().event.feed.map(e=>`${e.type}:${e.name??""}`);
   assert.ok(report.feed.includes(`burrow:${host.name}`),"the host's burrow reaches the feed: "+JSON.stringify(report.feed));
 
