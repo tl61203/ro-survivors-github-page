@@ -57,6 +57,16 @@ window.__wbParty={
  talk(id){const npc=ce?.npcs?.find(n=>n.id===id);if(!npc)return false;npc.onTalk();return true;},
  // Fixture players take no hits, so nobody falls and ends the run early.
  guard(){W.autoPick=true;W.autoChest=true;W.hurtPlayer=()=>{};},
+ // Apply the test hit after enemy movement, just before the queen's own
+ // scoring effect on the same frame. A submerged queen cannot be hit.
+ emptyBar(){
+   const w=W,m=this.maya();
+   w.addFx({view:new be,update(){
+     if(m.hiddenUntil>w.time)return false;
+     m.hp=m.hpFloor;
+     return true;
+   }});
+ },
  maya:()=>W?.bosses?.find(b=>b.def.id==="maya"&&!b.removed)??null,
 };`;
 const report={errors:[]};let browser;
@@ -190,13 +200,12 @@ try{
   // Give the fixture a full scoring interval after the previous batch. The
   // server only announces burrows with at least 200 accepted points.
   shift+=2000;
-  await run(host,()=>{const m=window.__wbParty.maya();m.hp=0;});
-  await mate.page.waitForFunction(()=>{const m=window.__wbParty.maya();return m&&m.hp>m.maxHp*.9;},null,{timeout:15000});
+  await run(host,()=>window.__wbParty.emptyBar());
+  await mate.page.waitForFunction(()=>{const m=window.__wbParty.maya();return m&&m.hp>m.maxHp*.9;},null,{timeout:30000});
   await new Promise(r=>setTimeout(r,500));
   const after=await Promise.all([host,mate].map(p=>run(p,()=>window.__wbParty.run().earned)));
   report.burrowBonus=[Math.round(after[0]-before[0]-rest),Math.round(after[1]-before[1])];
   assert.ok(report.burrowBonus.every(bonus=>Math.abs(bonus-100)<=5),"the party shares the burrow bonus: "+JSON.stringify({bonus:report.burrowBonus,rest}));
-  // A chest animation can suspend frame-based polling on slow renderers.
   // Wait out any in-flight report, then drain the actual pending batch.
   await run(host,async()=>{const r=window.__wbParty.run();await r.flush();await r.flush();});
   for(let i=0;i<40&&!boss.view().event.feed.some(e=>e.type==="burrow");i++)await new Promise(r=>setTimeout(r,250));
