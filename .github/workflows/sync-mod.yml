@@ -51,7 +51,12 @@ jobs:
     needs: plan
     if: needs.plan.outputs.changed == 'true' || needs.plan.outputs.retry == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    name: Verify ${{ matrix.suite }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, gm, login, town, world]
     permissions:
       contents: read
     outputs:
@@ -68,27 +73,45 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Test merge and conflict handling
+        if: matrix.suite == 'unit'
         run: python3 tests/test_mod_sync.py
       - id: prepare
         name: Merge upstream changes into the current GM version
         env:
           TARGET: ${{ needs.plan.outputs.target }}
         run: python3 scripts/sync-mod.py prepare
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Validate assets, cache and unit tests
+        if: matrix.suite == 'unit'
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
           python3 scripts/check-deployment.py
           node --test --test-concurrency=3 tests/*.test.mjs
-      - name: Test GM saves, inventory, battles, login and South Gate in Chromium
+      - name: Install the matching Playwright browser
+        if: matrix.suite != 'unit'
         run: |
           mkdir -p test-results
-          export CHROME_PATH="$(command -v google-chrome)"
+          npx playwright install --only-shell chromium
+      - name: Test official login and save isolation
+        if: matrix.suite == 'login'
+        run: |
           export PATH="$(pg_config --bindir):$PATH"
-          for test in gm-solo gm-ant-hell inventory-skills standalone-town-services skill-test official-login world-boss world-boss-party; do
-            echo "::group::$test"
-            node "tests/$test-browser.mjs"
-            echo "::endgroup::"
-          done
+          node tests/official-login-browser.mjs
+      - name: Test GM saves, skills, refinement and solo Maya
+        if: matrix.suite == 'gm'
+        run: |
+          node tests/gm-solo-browser.mjs
+          node tests/gm-ant-hell-browser.mjs
+          node tests/inventory-skills-browser.mjs
+          node tests/skill-test-browser.mjs
+      - name: Test town services and controls
+        if: matrix.suite == 'town'
+        run: node tests/standalone-town-services-browser.mjs
+      - name: Test solo and party hunts at South Gate
+        if: matrix.suite == 'world'
+        run: |
+          node tests/world-boss-browser.mjs
+          node tests/world-boss-party-browser.mjs
 
   publish:
     needs: [plan, validate]
