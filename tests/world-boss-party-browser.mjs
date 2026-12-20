@@ -55,8 +55,9 @@ window.__wbParty={
  rewards(){return {pet:Bc().pets.maya,gear:st(Ht.id).inventory.filter(item=>item.src==="maya")};},
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'f',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:50,jobLevel:50};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));return c.id;},
  talk(id){const npc=ce?.npcs?.find(n=>n.id===id);if(!npc)return false;npc.onTalk();return true;},
- // Fixture players take no hits, so nobody falls and ends the run early.
- guard(){W.autoPick=true;W.autoChest=true;W.hurtPlayer=()=>{};},
+ // Keep background auto-attacks out of the scripted damage batches. An
+ // incidental hit can use the reporting interval reserved for the last hit.
+ guard(){W.autoPick=true;W.autoChest=true;W.hurtPlayer=()=>{};W.damageEnemy=()=>{};},
  // Apply the test hit after enemy movement, just before the queen's own
  // scoring effect on the same frame. A submerged queen cannot be hit.
  emptyBar(){
@@ -71,10 +72,10 @@ window.__wbParty={
 };`;
 const report={errors:[]};let browser;
 async function person(name){
-  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
+  const context=await browser.newContext({viewport:{width:960,height:720},serviceWorkers:"block"});
   await context.grantPermissions(["local-network-access"]);
   // These assertions check the Traditional Chinese announcements, independent of the browser locale.
-  await context.addInitScript(() => localStorage.setItem("ro-survivors:settings", JSON.stringify({ lang: "zh-TW", muted: true })));
+  await context.addInitScript(() => localStorage.setItem("ro-survivors:settings", JSON.stringify({ lang: "zh-TW", muted: true, resolution: "low" })));
   const page=await context.newPage();
   page.on("pageerror",error=>{report.errors.push(error.message);console.error(name,error.stack);});
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
@@ -245,12 +246,14 @@ try{
   await run(leader,()=>window.__wbParty.ownMaya());
   const [finalHost,finalMate]=await startHunt();
   // Bind returning players before the next full reporting interval.
-  for(const p of [leader,member])await run(p,()=>window.__wbParty.run().flush());
+  await Promise.all([leader,member].map(p=>run(p,async()=>{
+    const r=window.__wbParty.run();await r.flush();await r.flush();
+  })));
   shift+=2000;
   // The two hunters' totals across both runs now exceed each outside player's 600.
-  for(const p of [leader,member])await run(p,async()=>{
-    const r=window.__wbParty.run();r.add(600);await r.flush();
-  });
+  await Promise.all([leader,member].map(p=>run(p,async()=>{
+    const r=window.__wbParty.run();r.add(600);await r.flush();await r.flush();
+  })));
   for(let i=0;i<25&&boss.view().event.left>100;i++)
     boss.report({key:`anon:finish-${String(i).padStart(16,"0")}`,name:"外部",job:"wizard",run:`run-finish-${i}`,seq:1,points:Math.min(1000,boss.view().event.left-100)});
   assert.equal(boss.view().event.left,100);
@@ -260,14 +263,14 @@ try{
   await run(finalMate,async()=>{const r=window.__wbParty.run();await r.flush();r.add(500);});
   await run(finalHost,()=>{const w=window.__wbParty.world();w.time+=window.__wbParty.run().left();});
   const victory="全服已擊敗蟻后！ 最後一擊: "+finalMate.name+"，獲得[蟻后卡片]";
-  for(const p of [leader,member]){
-    await p.page.locator("#wb-hud .wb-feed").filter({hasText:victory}).waitFor({timeout:12000});
+  await Promise.all([leader,member].map(async p=>{
+    await p.page.locator("#wb-hud .wb-feed").filter({hasText:victory}).waitFor({timeout:30000});
     assert.equal(await run(p,()=>window.__wbParty.cards()),0);
     await p.page.waitForFunction(()=>{
       const w=window.__wbParty.world();
       return w.lootUntil>=0&&window.__wbParty.run()?.ended==="defeated"&&w.wbSafe;
-    },null,{timeout:10000});
-  }
+    },null,{timeout:30000});
+  }));
   // Both clients saw the victory and loot countdown. As in the solo test,
   // advance the authoritative clock, letting the game settle and relay the
   // result normally even if software rendering runs below real time.
@@ -321,6 +324,7 @@ try{
   console.log(JSON.stringify(report,null,1));
   console.log("World boss party: OK");
 }catch(error){
+  report.lastHit=boss.view().event?.lastHit;report.recentReports=samples.filter(row=>row.name.startsWith("蟻穴")).slice(-8);
   console.error(JSON.stringify(report,null,1));
   throw error;
 }finally{
