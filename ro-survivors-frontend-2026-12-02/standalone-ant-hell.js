@@ -1,5 +1,5 @@
-// Ant Hell (anthell02). New hunts use the shared world boss. The local stage
-// remains available to the save loader for runs started before this change.
+// Ant Hell (anthell02). The fountain GM hunt and the South Gate event share
+// the chamber. Unmarked saves still use the original expedition script.
 // Design: docs/world-boss-design.md.
 
 import { WORLD_BOSS_RUN_SECS, MAYA_WORLD_LOOT, mayaWorldGear } from "./standalone-world-boss-protocol.js";
@@ -102,6 +102,16 @@ export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
   start: Object.freeze([150, 136]), mvpAt: Object.freeze([162, 135]), bosses: Object.freeze([{ t: 0, id: "maya" }]),
   waves: ANT_NEST_WORLD_WAVES, mobHp: .35, fullStart: true, keepWaves: true, eliteEvery: 15, worldRun: true,
 });
+
+// Use a fresh script for each local run. The queen has her own HP bar and
+// the normal MVP countdown, without the shared pool or event transport.
+export function soloAntNestScript(base) {
+  const {worldRun, ...chamber} = ANT_NEST_WORLD_LAYOUT;
+  return {
+    ...base, ...chamber, gmSoloNest: true, mvpTime: chamber.runLength,
+    bosses: chamber.bosses.map(boss => ({...boss})),
+  };
+}
 
 // Every burrow drops a chest for the run, and one item from this
 // table, by weight, with WORLD_BOSS_BURROW_LOOT_CHANCE. There is no sure drop.
