@@ -3,7 +3,11 @@ import {createGuildWar} from "../server/guild-war.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {WAR_CARDS, cardType, SLOTS, PVP_RATIO, METAL_HP, CENTER, CELL, freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
-const save=page=>page.evaluate(()=>[localStorage.getItem("ro-survivors.characters.v1"),localStorage.getItem("ro-survivors.account.v1")]);
+const save = page => page.evaluate(async () => {
+  const {progressStorage} = await import("./save-storage.js");
+  const {saveKey} = await import("./save-slots.js");
+  return ["ro-survivors.characters.v1", "ro-survivors.account.v1"].map(key => progressStorage.getItem(saveKey(key)));
+});
 // Interleave equipment types and fill both independent accessory pools.
 const fullSet=[4004,4021,4123,4006,4002,4075,4010,4100,4009,4007,4090,4033,4077,4093,4625,4291,4019,4023];
 const secondWeapon=[4147,4025,4026,4030];
@@ -158,7 +162,10 @@ async function verifyProgression(a,b,war){
   try{
     await b.waitForFunction(()=>{
       const drops=window.__warGame().pickups;
-      return drops.some(p=>p.kind==="chest")&&drops.some(p=>p.kind==="meat")&&drops.some(p=>p.kind==="zeny"&&p.value>=30);
+      // A chest can drop after only a few kills. Collect a full wave of
+      // private XP gems before checking all five personal levels below.
+      return drops.filter(p=>p.kind.startsWith("gem_")).length>=10&&
+        drops.some(p=>p.kind==="chest")&&drops.some(p=>p.kind==="meat")&&drops.some(p=>p.kind==="zeny"&&p.value>=30);
     },null,{timeout:45000});
   }finally{clearInterval(harvest);}
   const drops=await b.evaluate(()=>{
@@ -209,10 +216,10 @@ async function verifyProgression(a,b,war){
     const g=window.__warGame();
     return g.level===level&&g.chestsOpened===Math.floor(level/5)&&g.zeny===0;
   },base);
-  assert.ok(await b.evaluate(level=>{
+  await b.waitForFunction(level=>{
     const g=window.__warGame();
-    return g.level===level+5&&g.openingCost===0&&g.openingChest.guaranteed;
-  },base));
+    return g.level===level+5&&g.openingCost===0&&g.openingChest?.guaranteed;
+  },base,{timeout:10000});
   // Accept all free draws, then collect a real personal chest with Zeny.
   const coins=await b.evaluate(()=>window.__warGame().zeny);
   for(let i=1;i<=Math.floor(base/5);i++){

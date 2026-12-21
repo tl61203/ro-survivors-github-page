@@ -219,8 +219,13 @@ def repair_inputs(checkout, target):
             or data["target"] != target or remote(FORK) != parent):
         raise ValueError("Stale or invalid repair request")
     fixes = data["fixes"]
-    if not isinstance(fixes, dict) or not fixes or len(fixes) > 64:
-        raise ValueError("Expected a non-empty set of hunk repairs")
+    # A delayed schedule can be retried once per revision pair through the
+    # same owner-only gate. A check may request a normal merge, never a fix.
+    allow_sync_check = os.getenv("GITHUB_REF_NAME") == f"mod-repair-{parent[:12]}-{target[:12]}-check"
+    if not isinstance(fixes, dict) or len(fixes) > 64:
+        raise ValueError("Invalid repair set")
+    if allow_sync_check != (not fixes):
+        raise ValueError("Only a matching sync check must have an empty repair set")
     for key, value in fixes.items():
         if (not re.fullmatch("[0-9a-f]{64}", key) or not isinstance(value, str)
                 or "\0" in value or SENTINEL in value.encode()
@@ -412,7 +417,7 @@ def verify():
     from precache import render
     root = Path(GAME)
     expected = {name: hashlib.sha256((root / name).read_bytes()).digest()
-                for name in ("index.html", "release.json", "gm-motion.js", "standalone-guild-war-rules.js",
+                for name in ("index.html", "release.json", "save-storage.js", "save-transfer.js", "gm-motion.js", "standalone-guild-war-rules.js",
                              "standalone-guild-war-rewards.js", "standalone-ant-hell.js", "standalone-tower.js")}
     expected["sw.js"] = hashlib.sha256(render(root).encode()).digest()
     for path in (root / "build").glob("*.js"):

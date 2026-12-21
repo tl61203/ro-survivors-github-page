@@ -183,6 +183,27 @@ class SyncTests(unittest.TestCase):
         tree = sync.candidate(head, base, target, fixes)
         self.assertEqual(sync.git("show", tree + ":" + self.bundle), b"const rate=trainerRate()?20:7;start();\n")
 
+    def test_sync_check_is_bound_to_both_revisions_and_cannot_resolve_conflicts(self):
+        head, base, target, fixes = self.requested_merge()
+        branch = f"mod-repair-{head[:12]}-{target[:12]}-check"
+        sync.git("checkout", "-q", "--detach", head)
+        request = self.commit({sync.REPAIR: json.dumps(dict(head=head, target=target, fixes={}))})
+        env = {**os.environ, "MOD_REPAIR_SHA": request, "GITHUB_REF_NAME": branch}
+        with patch.object(sync, "remote", return_value=head):
+            with patch.object(sync.os, "environ", env):
+                parent, empty = sync.repair_inputs(request, target)
+                self.assertEqual((parent, empty), (head, {}))
+                with patch("builtins.print") as logs, self.assertRaisesRegex(ValueError, "main-example"):
+                    sync.candidate(parent, base, target, empty)
+                self.assertTrue(any(str(c.args[0]).startswith("MOD_CONFLICT ") for c in logs.call_args_list))
+            for wrong in (branch[:-5] + "1", branch.replace(target[:12], base[:12]), ""):
+                with patch.object(sync.os, "environ", {**env, "GITHUB_REF_NAME": wrong}), self.assertRaises(ValueError):
+                    sync.repair_inputs(request, target)
+            sync.git("checkout", "-q", "--detach", head)
+            other = self.commit({sync.REPAIR: json.dumps(dict(head=head, target=target, fixes=fixes))})
+            with patch.object(sync.os, "environ", {**env, "MOD_REPAIR_SHA": other}), self.assertRaises(ValueError):
+                sync.repair_inputs(other, target)
+
     def test_repair_must_be_one_manifest_commit_based_on_current_main(self):
         head, base, target, fixes = self.requested_merge()
         sync.git("checkout", "-q", "--detach", head)

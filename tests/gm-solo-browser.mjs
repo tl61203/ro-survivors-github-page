@@ -291,6 +291,7 @@ try {
   await page.locator('#cp-pet-detail [data-pet-use]').click();
   assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");
   await page.locator("#cp-back").click();
+  await page.evaluate(async()=>{await (await import("./save-storage.js")).progressStorage.flush();});
   await page.reload();
   await ready();
   assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");

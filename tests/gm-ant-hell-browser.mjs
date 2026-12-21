@@ -152,6 +152,12 @@ try {
   await page.waitForFunction(()=>nestTest.ready(),undefined,{timeout:60000});
   const result=await page.evaluate(()=>nestTest.battle());
   console.log("Solo Maya",result);
+  // Settlement updates the in-memory view synchronously. Wait for the real
+  // IndexedDB transaction before destroying the page, then verify a cold read.
+  await page.evaluate(async()=>{
+    const {progressStorage}=await import("./save-storage.js");
+    await progressStorage.flush();
+  });
   await page.reload();
   await ready();
   assert.deepEqual(await page.evaluate(()=>nestTest.saved()),{cards:20,wins:1,gear:result.gear});
