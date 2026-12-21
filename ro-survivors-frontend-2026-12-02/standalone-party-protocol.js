@@ -58,7 +58,7 @@ export function validatePartyProfile(value) {
 // story stays in the solo picker, only its regular expedition is a party trip.
 // The Snow Festival (xmas) runs its boss skills, ice and weather through the same
 // replicated boss casts as the Lantern Festival.
-const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon"];
+const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01"];
 // Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
 // the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
 export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
@@ -159,6 +159,7 @@ export function validateBattleData(value) {
   const numbers = key => Array.isArray(value[key]) && value[key].every(finite);
   switch (value.k) {
     case "mobs": return rows("n",7) && value.n.every(row=>finite(row[0])&&typeof row[1]==="string"&&/^[a-z0-9_]{1,64}$/.test(row[1])&&row.slice(2).every(finite))
+      && (value.rareMobRolled===undefined || value.rareMobRolled===true)
       && rows("u",5) && value.u.every(row=>row.slice(0,5).every(finite)&&row.slice(5).every(n=>n===null||finite(n))) && numbers("d") && numbers("g")
       && (value.pn===undefined || rows("pn",7)) && (value.pg===undefined || numbers("pg")) && (value.e===undefined || numbers("e")&&value.e.length===7)
       && (value.ps===undefined || rows("ps",8,9)&&value.ps.every(row=>row.every(n=>finite(n)&&n>=0)&&Number.isSafeInteger(row[0])&&row[0]>0&&[0,1].includes(row[5])&&Number.isSafeInteger(row[6])&&Number.isSafeInteger(row[7])&&(row.length===8||row[8]>0)))

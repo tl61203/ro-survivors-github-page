@@ -110,6 +110,21 @@ test("server applies PvP setting, armor, shield, evasion and active Endure befor
   assert.ok(damage({roll:.12})>0);
   assert.equal(damage({roll:.12,shield:1}),0);
 });
+test("Martyr pays 5% HP once per siege cast and adds two base damage per HP before mastery",t=>{
+  const g=battle(t,{initial:{...defaults,pvp:10}});
+  const paladin=g.enter("a","crusader",{...freshBuild("crusader"),advancedJob:"paladin",spec:0,
+    talents:{"advanced_martyr.mastery":1},skills:["advanced_martyr"]});
+  const target=g.enter("b"),nearby=g.enter("c");
+  g.time(2500);
+  paladin.cast("advanced_martyr",target);
+  const spent=paladin.spawn[3]*.05;
+  assert.equal(paladin.spawn[3]-paladin.hp(),spent);
+  // The standard crusader has 132 ATK and 30 STR. Rank one adds 8% damage.
+  const melee=(1+.045*((132+3*30)/15.46)**2)*1.25;
+  const raw=Math.round((78+spent*2)*melee*1.08);
+  assert.equal(target.spawn[3]-target.hp(),Math.round((raw*.1-6)*.94*80/93));
+  assert.ok(nearby.hp()<nearby.spawn[3]);
+});
 test("same-guild healing, regeneration and cooldown use server time and never heal an enemy",t=>{
   const g=battle(t),a=g.enter("a"),b=g.enter("b");
   const priest=g.enter("c","acolyte",{...freshBuild("acolyte"),skills:["heal","blessing"]},"b");

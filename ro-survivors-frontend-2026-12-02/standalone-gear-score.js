@@ -1,4 +1,5 @@
 import { BLEED_ON_HIT, HIT_DRAIN_FRACTION, METEOR_ON_HIT, NIGHTMARE_CURSE, createTriggeredSkill } from "./standalone-card-triggers.js";
+import { GIANT_WHISPER } from "./standalone-glast-heim.js";
 import { PUNK, TIMEHOLDER } from "./standalone-clock-tower-cards.js";
 import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, STORM_GUST, GARM_HOWL } from "./standalone-xmas-cards.js";
 
@@ -41,6 +42,7 @@ export function scoreTriggeredSkill(chance, skill, weights) {
 function extendedScore(ext, weights, skills) {
   const {
     orcArcherChance = 0, orcDamage = 0, neutralResist = 0, demonResist = 0,
+    aliceGuard = 0, darkIllusion = 0, giantWhisper = 0,
     physicalBossDamage = 0, magicBossDamage = 0, physicalMobDamage = 0,
     punkSpeed = 0, clockGuard = 0, alarmHp = 0, timeholderMatk = 0,
     meleeReflect = 0, hunterFlyChance = 0,
@@ -53,6 +55,9 @@ function extendedScore(ext, weights, skills) {
   // All monsters grant this bonus. Keep its damage cost outside the limited-target discount.
   const killExpScore = killExpBonus * weights.expMult / (1 + extraDamageTaken);
   const limited = orcArcherChance * weights.expMult
+    + aliceGuard * weights.damageReduction / (1 + aliceGuard)
+    + giantWhisper * (GIANT_WHISPER.atk * (weights.atk ?? 0) + GIANT_WHISPER.hp * (weights.maxHpPct ?? 0)
+      + GIANT_WHISPER.crit * (weights.critChance ?? 0))
     + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
     + (orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
     + (neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
@@ -70,6 +75,7 @@ function extendedScore(ext, weights, skills) {
     + .5 * NIGHTMARE_CURSE.slow * weights.stunChance * CONTROL_SHARE
   );
   return limited * LIMITED_TARGET_SHARE + killExpScore + curse
+    + darkIllusion * (weights.castHaste ?? 0)
     + basicAttackSpeed * (weights.basicAttackSpeed ?? 0)
     + (physicalBossDamage + magicBossDamage) * weights.bossEliteMult
     + alarmHp * (weights.maxHpPct ?? 0)

@@ -35,8 +35,17 @@ try {
           const key=xa(bw);
           ds.removeItem(key);
           const fresh=Ln().pets;
-          if(fresh.maya?.intimacy!==1000||fresh.garm?.intimacy!==1000||Object.keys(fresh).length!==2)
-            throw Error("Incorrect GM starter pets");
+          const complete=pets=>Fo.every(({id})=>pets[id]?.intimacy===fb&&Number.isFinite(pets[id].at));
+          if(!complete(fresh)||Object.keys(fresh).length!==Fo.length||
+             !["maya","garm","dark_snake_lord","alice","aliza","angeling"].every(id=>fresh[id]))
+            throw Error("Incomplete GM pet registry");
+          // Simulate a later release without saving a synthetic pet.
+          const copy={pets:structuredClone(fresh)};
+          Fo.push({id:"future_pet",secret:true,from:"alice"});
+          try{
+            if(!prepareGmPets(copy)||!complete(copy.pets)||prepareGmPets(copy))
+              throw Error("New registry entry missing or rewritten");
+          }finally{Fo.pop();}
           // Seed an old save directly so the read-side migration has real work.
           ds.setItem(key,JSON.stringify({pets:{maya:{intimacy:801,at:10},poring:{intimacy:501,at:20,acc:true},
             garm:{intimacy:875,at:123}}}));
@@ -44,15 +53,17 @@ try {
           if(updated.maya.intimacy!==fb||O5(updated.maya)!==1||O5(updated.poring)!==1.5||
              N5(updated.garm.intimacy).name!=="Leal")throw Error("Loyalty or accessory multiplier mismatch");
           const saved=()=>JSON.parse(ds.getItem(key)).pets;
-          if(saved().poring.intimacy!==1000)throw Error("Pet upgrade was not saved");
+          if(!complete(saved())||prepareGmPets({pets:updated}))throw Error("Pet upgrade was not saved");
+          const before=saved();
           z_(null,0,[XMAS_GARM_EGG,$n.lunatic.egg]);
           if(saved().lunatic.intimacy!==1000||saved().garm.at!==123)
             throw Error("Hatching failed or reset an existing pet");
-          if(G_("mastering",{mastering:0})||!G_("mastering",{mastering:Si})||saved().mastering.intimacy!==1000)
-            throw Error("Evolution requirements or new pet intimacy mismatch");
+          if(G_("mastering",{mastering:Si})||JSON.stringify(saved())!==JSON.stringify(before))
+            throw Error("Duplicate evolution or hatch changed GM pets");
           const {maya,poring,garm}=saved();
           return {maya,poring,garm};
         },
+        petIds(){return Fo.map(p=>p.id).sort()},
         openPets(){Gt.hide();LG("gm",{onBack:()=>{}})},
         equippedPet(){return Zn(st("gm"))},
         openSmith(){
@@ -75,13 +86,17 @@ try {
           const guest = trainerUnlimitedPoints() && trainerUnlimitedGacha() && Lp({earned:0,spent:0})===Infinity && kb({})===Infinity;
           changeSlotForTest("test","alt");
           try {
-            if(Ln().pets.garm||Ln().pets.maya||isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
+            if(Object.keys(Ln().pets).length||isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
               throw Error("Account isolation failed");
             ww({pets:{poring:{intimacy:300,at:33}}});
             z_(null,0,[$n.lunatic.egg]);
             const ordinary=Ln().pets;
-            if(ordinary.poring.intimacy!==300||ordinary.lunatic.intimacy!==250||ordinary.maya||ordinary.garm)
+            if(ordinary.poring.intimacy!==300||ordinary.lunatic.intimacy!==250||Object.keys(ordinary).length!==2)
               throw Error("GM intimacy leaked to another save");
+            ordinary.poring.intimacy=fb;
+            ww({pets:ordinary});
+            if(G_("mastering",{mastering:0})||!G_("mastering",{mastering:Si})||Ln().pets.mastering.intimacy!==D5)
+              throw Error("Ordinary pet evolution requirements changed");
           } finally { changeSlotForTest("test",null); }
           if(!guest||previous!==ds.getItem(xa(Cw))) throw Error("Local GM save mismatch");
           const before=Pt().materials;
@@ -286,6 +301,11 @@ try {
   const {counts,catalog}=await page.evaluate(()=>gmTest.storage());
   await page.evaluate(()=>gmTest.openPets());
   await page.locator('#charpanel [data-tab="pets"]').click();
+  const petIds=await page.evaluate(()=>gmTest.petIds());
+  assert.deepEqual(await page.locator("#cp-pets [data-pet]:not(.locked)").evaluateAll(nodes=>nodes.map(n=>n.dataset.pet).sort()),petIds);
+  console.log("Unlocked GM pets",petIds.length);
+  await page.locator('#cp-pets [data-pet="aliza"]:not(.locked)').click();
+  assert.equal(await page.locator("#cp-pet-detail .chr-bar em").textContent(),"1000 / 1000");
   await page.locator('#cp-pets [data-pet="garm"]:not(.locked)').click();
   assert.equal(await page.locator("#cp-pet-detail .chr-bar em").textContent(),"1000 / 1000");
   await page.locator('#cp-pet-detail [data-pet-use]').click();

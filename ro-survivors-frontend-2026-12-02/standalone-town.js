@@ -24,6 +24,7 @@ import { mountTownBanners } from "./standalone-town-banners.js";
 import { mountTownCaptain } from "./standalone-town-captain.js";
 import { mountTownServices, requestSoloLaunch } from "./standalone-town-services.js";
 export { townArrivalPoint } from "./standalone-town-services.js";
+export { createPostman } from "./standalone-mail.js";
 import { createQuickParty, markQuickPartyClient, isQuickPartyClient } from "./standalone-town-quick-party.js";
 import { createTownInspect } from "./standalone-town-inspect.js";
 import { mountWorldBossTicker } from "./standalone-world-boss.js";

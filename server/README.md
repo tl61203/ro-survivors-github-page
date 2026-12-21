@@ -287,6 +287,10 @@ on conflict(singleton) do update set digest=excluded.digest;
 
 研發魔物尚未開放。帳號服務預設關閉 `ro_guard.guild_guardian_open()`，不接受研發請求，戰場通行證也不包含召喚能力。只有公會戰瀏覽器測試在臨時資料庫中啟用守城 MVP。
 
+### 公會改名
+
+完成 `guild-research.sql` 後，依[公會改名部署說明](../docs/cloud-save.md#公會改名)套用 [guild-rename.sql](guild-rename.sql)。更新戰鬥節點後，會員入場或續驗通行證時會同步目前的公會名稱和會徽。席位、城主與計分仍使用原本的公會 ID。
+
 ### 會徽與審核
 
 **自訂會徽**　先更新戰鬥節點，在 `guilds.sql` 和 `guild-war.sql` 已完成的帳號資料庫依序執行 [guild-emblems.sql](guild-emblems.sql)、[guild-emblems-webp.sql](guild-emblems-webp.sql) 和 [guild-emblem-admin.sql](guild-emblem-admin.sql)。已啟用 WebP 會徽的站點只執行第三個檔案。原有會徽、待審圖與審核員名單會保留。新圖採 64 × 64 無損 WebP，名牌維持 20 × 20。戰鬥服務在入場和續驗時從已驗證的通行證讀取會徽。南門城主旗幟在進場、切回分頁和整點刷新。SQLite 首次啟動時會自動為歷史排名加上可為空值的 `pixels` 欄位。結算保存當時的會徽，過去的紀錄仍顯示當時的內建圖案。

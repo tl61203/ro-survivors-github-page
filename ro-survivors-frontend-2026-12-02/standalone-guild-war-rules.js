@@ -1,3 +1,4 @@
+import {knightsHpFactor} from "./standalone-glast-heim.js";
 import {towerSkillSelection} from "./standalone-tower-skills.js";
 import {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_VISUALS,WAR_WEAPONS,WAR_DEFENSE,WAR_TALENTS} from "./standalone-guild-war-catalog.js";
 export {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_WEAPONS,WAR_TALENTS};
@@ -279,7 +280,7 @@ export function warStats(job,build) {
     const hp=WAR_TALENTS[id].hp?.[rank-1];
     if(hp)add({maxHp:hp[0],maxHpPct:hp[1]});
   }
-  const mhp=Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0)));
+  const mhp=Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0))*knightsHpFactor(s));
   return {...s,mhp,attack:100+(s.power??0)+2*(s.str??0)+2*(s.dex??0),
     speed:180*(1+(s.speedMult??0)+.01*(s.agi??0)),magic:1+(s.matk??0)/100+(s.timeholderMatk??0)+.02*(s.int??0),
     haste:1+(s.haste??0)+.01*(s.agi??0)};

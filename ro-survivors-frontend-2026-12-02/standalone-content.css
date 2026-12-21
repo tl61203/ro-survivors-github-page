@@ -283,6 +283,19 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
   #stg-detail .stg-banner-new { left: auto; right: 10px; translate: none; }
 }
 
+#stg-detail .stg-mob.rare-mob {
+  display: flex;
+  align-items: center;
+  width: auto;
+  padding: 0 8px 0 3px;
+  gap: 4px;
+  background: #fff3d6;
+  border-color: #dfa23b;
+  color: #844607;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* Timeholder's wide ground halo takes up most of the idle frame. */
 #stg-detail .stg-banner-mvp[data-mvp="timeholder"] {
   right: 4px;

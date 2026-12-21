@@ -9,6 +9,7 @@
     "test:geffen-dungeon": "node --test tests/standalone-geffen-dungeon.test.mjs tests/standalone-boss-fury.test.mjs && node tests/geffen-dungeon-browser.mjs",
     "test:clock-tower": "node --test tests/standalone-clock-tower.test.mjs && node tests/clock-tower-browser.mjs",
     "test:biolab": "node tests/biolab-story-browser.mjs",
+    "test:knights-hall": "node --test tests/standalone-knights-hall.test.mjs && node tests/knights-hall-browser.mjs",
     "test:taekwon": "node --test tests/standalone-weapon-drops.test.mjs tests/standalone-classes.test.mjs && node tests/taekwon-browser.mjs",
     "build:startup": "node scripts/build-startup-packs.mjs",
     "build:collision": "node scripts/build-collision.mjs",

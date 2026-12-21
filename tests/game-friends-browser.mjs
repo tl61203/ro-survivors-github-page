@@ -80,6 +80,8 @@ function answerRpc(name, account, args) {
   const peer = account === alice ? bob : alice;
   const handle = args.player_handle?.toLowerCase();
   const status = stateFor(account);
+  // 2.5.0 checks for new mail on login, before any friend interactions.
+  if (name === "ro_mail_list") return {total:0, waiting:0, items:[]};
   if (name === "ro_cloud_claim") {
     if (guildDB) {
       // The simulated save commit below owns the revision, even on renewals.

@@ -690,15 +690,15 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       if(castles[side]?.id===row.id)castles[side]=identity(row);
     }
   }
-  // Only the server-redeemed pass supplies artwork, never a client profile.
+  // Guild names and artwork come from the redeemed pass, never a client profile.
   function refreshEmblem(user) {
     const row=round.rows.find(r=>r.id===user.guild);
     if(!row || failed || now()>=round.end)return;
     reinforce(user.guild,user.research);
-    const badge=crest(user);
-    if(row.emblem===badge.emblem && row.pixels===badge.pixels)return;
+    const badge=crest(user), name=user.name??row.name;
+    if(row.name===name && row.emblem===badge.emblem && row.pixels===badge.pixels)return;
     delete row.pixels;
-    Object.assign(row,badge);
+    Object.assign(row,badge,{name});
     // The previous winner is an immutable snapshot, even for a repeat owner.
     if(round.owner?.id===row.id)round.owner=identity(row);
     updateCastleEmblem(row);
