@@ -1,0 +1,8 @@
+{
+  "head": "0820d9a22ecf50d2612d9b71cf33972a12dd4630",
+  "target": "2bd45a5cf8af1ead6e1a238dc7d9a4fb95e7fcf3",
+  "fixes": {
+    "8715ab86c346bcbbfa5f53bf6f5be2643c97c513c7886f427c373a9e4b53478a": "\n  h&&!h.from&&(!h.secret||festivalEgg)&&!l&&(!this.script.season||festivalEgg)&&(!h.canDrop||h.canDrop(this,e))&&(this.partyEggs?.canDrop(h.egg)??!this.noEgg.has(h.id))&&\n    (guaranteed || (h.fixedEggChance == null ? ge()<un(!!e.def.boss)*c : ge() < h.fixedEggChance)) &&\n    (this.noEgg.add(h.id),this.dropPickup(\"egg\",e.x+14,e.y+4,0,h.egg,Gn));",
+    "ea70587646e4e1bc40d116578f0690b4671866f62b15aff130a3f1266135659f": "  extract(\"function kw(\", \"function Aa(\"),\n  \"function rollEgg(e,l=false,c=1){const guaranteed=false;\" + extract(\n"
+  }
+}
