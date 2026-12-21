@@ -1,6 +1,7 @@
 """Exercise the sync against a tiny, offline fork, including a concurrent edit."""
 from pathlib import Path
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -156,6 +157,75 @@ class SyncTests(unittest.TestCase):
         args = self.fork_changes({path: "const cap=10;\n"}, {path: "const cap=20;\n"}, {path: "const cap=12;\n"})
         with self.assertRaisesRegex(ValueError, "main-example.js"):
             sync.candidate(*args)
+
+    def requested_merge(self):
+        head, base, target = self.fork_changes(
+            {self.bundle: "const rate=5;start();\n"},
+            {self.bundle: "const rate=trainerRate()?20:5;start();\n"},
+            {self.bundle: "const rate=7;start();\n"})
+        with patch("builtins.print") as messages, self.assertRaisesRegex(ValueError, "main-example"):
+            sync.candidate(head, base, target)
+        report, = [json.loads(call.args[0].split(" ", 1)[1]) for call in messages.call_args_list
+                   if call.args and str(call.args[0]).startswith("MOD_CONFLICT ")]
+        self.assertEqual(report["file"], self.bundle)
+        self.assertIn("trainerRate", report["mod"])
+        self.assertIn("rate=7", report["upstream"])
+        self.assertIn("rate=5", report["base"])
+        replacement = report["mod"].replace(":5", ":7")
+        return head, base, target, {report["key"]: replacement}
+
+    def test_only_matching_hunks_and_preserved_hooks_are_accepted(self):
+        head, base, target, fixes = self.requested_merge()
+        with self.assertRaisesRegex(ValueError, "stale or unrelated"):
+            sync.candidate(head, base, target, {**fixes, "a"*64: "other"})
+        with self.assertRaisesRegex(ValueError, "trainerRate"):
+            sync.candidate(head, base, target, {next(iter(fixes)): "const rate=7;"})
+        tree = sync.candidate(head, base, target, fixes)
+        self.assertEqual(sync.git("show", tree + ":" + self.bundle), b"const rate=trainerRate()?20:7;start();\n")
+
+    def test_repair_must_be_one_manifest_commit_based_on_current_main(self):
+        head, base, target, fixes = self.requested_merge()
+        sync.git("checkout", "-q", "--detach", head)
+        manifest = json.dumps(dict(head=head, target=target, fixes=fixes))
+        request = self.commit({sync.REPAIR: manifest})
+        with patch.object(sync.os, "environ", {**os.environ, "MOD_REPAIR_SHA": request}), patch.object(sync, "remote", return_value=head):
+            self.assertEqual(sync.repair_inputs(request, target), (head, fixes))
+            with self.assertRaisesRegex(ValueError, "Stale"):
+                sync.repair_inputs(request, base)
+            with patch.object(sync, "remote", return_value=base), self.assertRaisesRegex(ValueError, "Stale"):
+                sync.repair_inputs(request, target)
+        sync.git("checkout", "-q", "--detach", head)
+        extra = self.commit({sync.REPAIR: manifest, "other.txt": "must not be accepted"})
+        with patch.object(sync.os, "environ", {**os.environ, "MOD_REPAIR_SHA": extra}), self.assertRaisesRegex(ValueError, "Only a new"):
+            sync.repair_inputs(extra, target)
+
+    def test_repair_prepare_rebuild_and_publish_without_manifest(self):
+        head, base, target, fixes = self.requested_merge()
+        sync.git("checkout", "-q", "--detach", head)
+        request = self.commit({sync.REPAIR: json.dumps(dict(head=head, target=target, fixes=fixes))})
+        root = Path.cwd().resolve()
+        upstream, fork = root / "upstream.git", root / "fork.git"
+        for remote, revision in [(upstream, target), (fork, head)]:
+            sync.git("init", "--bare", "-q", str(remote))
+            sync.git("push", "-q", str(remote), revision + ":refs/heads/main")
+        with patch.object(sync, "UPSTREAM", upstream.as_uri()), patch.object(sync, "FORK", fork.as_uri()), \
+             patch.object(sync.os, "environ", {**os.environ, "MOD_REPAIR_SHA": request}), patch.object(sync, "emit") as output, patch.object(sync, "summary"):
+            sync.plan()
+            sync.build(target, False)
+            tested = output.call_args.args[1]
+            self.assertEqual(sync.oid("write-tree"), tested)
+            self.assertFalse(Path(sync.REPAIR).exists())
+            with patch.object(sync.os, "environ", {**os.environ, "TESTED_TREE": "f"*40}), self.assertRaisesRegex(ValueError, "tested"):
+                sync.build(target, True)
+            self.assertEqual(sync.remote(fork.as_uri()), head)
+            with patch.object(sync.os, "environ", {**os.environ, "TESTED_TREE": tested}):
+                sync.build(target, True)
+            final = sync.remote(fork.as_uri())
+            self.assertEqual(sync.oid("rev-parse", final + "^{tree}"), tested)
+            self.assertEqual(sync.oid("rev-parse", final + "^"), head)
+            self.assertFalse(sync.git("ls-tree", final, "--", sync.REPAIR))
+            self.assertIn(request, sync.git("log", "-1", "--format=%B", final).decode())
+            self.assertEqual(sync.git("show", final + ":" + self.bundle), b"const rate=trainerRate()?20:7;start();\n")
 
     def test_entire_prepare_and_push_to_local_fork(self):
         tip = self.commit({"new.txt": "added", self.bundle: "a();b();c();d();up();\n"})

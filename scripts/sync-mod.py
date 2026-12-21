@@ -1,6 +1,7 @@
 """Three-way sync for the GM fork. Never run candidate code in the writer job."""
 from collections import Counter
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -194,12 +195,70 @@ def previous_bundle(path, head, base, target):
     return path
 
 
-def refine_merge(path, versions, folder):
+# A repair branch contains one data-only commit on top of the current fork.
+# Its only input is replacement text keyed to an unresolved three-way hunk.
+REPAIR = ".github/mod-repair.json"
+SENTINEL = b"\x01GM_LF\x02"
+
+
+def repair_inputs(checkout, target):
+    request = os.getenv("MOD_REPAIR_SHA")
+    if not request:
+        return checkout, {}
+    if sha(request) != checkout:
+        raise ValueError("Unexpected repair checkout")
+    parent = sha(git("log", "-1", "--format=%P", checkout).decode().strip())
+    if (git("diff", "--name-only", "-z", parent, checkout) != REPAIR.encode() + b"\0"
+            or not git("ls-tree", checkout, "--", REPAIR).startswith(b"100644 blob ")
+            or git("ls-tree", parent, "--", REPAIR)):
+        raise ValueError("Only a new repair manifest is allowed")
+    if int(git("cat-file", "-s", f"{checkout}:{REPAIR}")) > 256 * 1024:
+        raise ValueError("Repair request too large")
+    data = json.loads(git("show", f"{checkout}:{REPAIR}").decode())
+    if (set(data) != {"head", "target", "fixes"} or data["head"] != parent
+            or data["target"] != target or remote(FORK) != parent):
+        raise ValueError("Stale or invalid repair request")
+    fixes = data["fixes"]
+    if not isinstance(fixes, dict) or not fixes or len(fixes) > 64:
+        raise ValueError("Expected a non-empty set of hunk repairs")
+    for key, value in fixes.items():
+        if (not re.fullmatch("[0-9a-f]{64}", key) or not isinstance(value, str)
+                or "\0" in value or SENTINEL in value.encode()
+                or re.search(r"(?m)^(?:<<<<<<<|\|{7}|=======|>>>>>>>)", value)):
+            raise ValueError("Invalid repair hunk")
+    return parent, fixes
+
+
+def resolve_hunk(path, match, bundle, fixes):
+    merged = combine_hunk(path, match)
+    if merged != match[0]:
+        return merged
+    key = hashlib.sha256(path.encode() + b"\0" + str(match.start()).encode() + b"\0" + merged).hexdigest()
+    if key in fixes:
+        text = fixes.pop(key).encode()
+        return text.replace(b"\n", SENTINEL) if bundle else text
+
+    def snippet(raw):
+        if bundle:
+            raw = raw.replace(b"\n", b"").replace(SENTINEL, b"\n")
+        return raw.decode("utf-8", errors="replace")
+
+    report = dict(file=path, key=key, mod=snippet(match[1]), base=snippet(match[2]), upstream=snippet(match[3]))
+    report["before"] = snippet(match.string[max(0, match.start()-220):match.start()])
+    report["after"] = snippet(match.string[match.end():match.end()+220])
+    if any(len(report[k]) > 6000 for k in ("mod", "base", "upstream")):
+        report = dict(file=path, key=key, oversized=True)
+    # A single escaped line, never a workflow command or an executable patch.
+    print("MOD_CONFLICT " + json.dumps(report, ensure_ascii=True), flush=True)
+    return merged
+
+
+def refine_merge(path, versions, folder, fixes):
     bundle = path.startswith(GAME + "/build/") and path.endswith((".js", ".css"))
     if not ((path.startswith((GAME + "/", "server/", "tests/")) and path.endswith((".js", ".mjs", ".css")))
             or path == GAME + "/index.html"):
         return None
-    sentinel = b"\x01GM_LF\x02"
+    sentinel = SENTINEL
     sources = []
     old = previous_bundle(path, *versions) if bundle else path
     for rev, name in zip(versions, (old, old, path)):
@@ -224,7 +283,7 @@ def refine_merge(path, versions, folder):
     if result.returncode:
         if not 0 < result.returncode <= 127:
             return None
-        merged, count = HUNK.subn(lambda m: combine_hunk(path, m), merged)
+        merged, count = HUNK.subn(lambda m: resolve_hunk(path, m, bundle, fixes), merged)
         if count != result.returncode or b"<<<<<<<" in merged:
             return None
     return merged.replace(b"\n", b"").replace(sentinel, b"\n") if bundle else merged
@@ -252,7 +311,8 @@ def check_mod_hooks(head, tree):
             raise ValueError(f"MOD hooks missing from {new!r}: {sorted(missing)[:10]!r}")
 
 
-def candidate(head, base, target):
+def candidate(head, base, target, fixes=None):
+    pending = dict(fixes or {})
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         index = folder / "index"
@@ -269,12 +329,14 @@ def candidate(head, base, target):
         git("read-tree", sha(tree), index=index)
         blocked, resolved = [], []
         for path in paths:
-            merged = refine_merge(path, (head, base, other), folder)
+            merged = refine_merge(path, (head, base, other), folder, pending)
             if merged is None:
                 blocked.append(path)
             else:
                 git("update-index", "--add", "--cacheinfo", "100644", blob(merged), path, index=index)
                 resolved.append(path)
+        if pending:
+            raise ValueError("Repair request contains stale or unrelated hunk keys")
         if blocked:
             raise ValueError("MOD 合併衝突，已保留現有版本。需處理 " + repr(blocked))
         git("update-index", "--add", "--cacheinfo", "100644", blob((target + "\n").encode()),
@@ -302,13 +364,18 @@ def fetch_history(base, target):
 def plan():
     base = sha(Path(MARKER).read_text().strip())
     target = remote(UPSTREAM)
+    if os.getenv("MOD_REPAIR_SHA"):
+        repair_inputs(oid("rev-parse", "HEAD"), target)
+        if base == target:
+            raise ValueError("This update has already been integrated")
     emit("target", target)
     emit("changed", str(base != target).lower())
     summary(f"上游基準 {base} → {target}" if base != target else f"上游已同步至 {target}。")
 
 
 def build(target, publish):
-    head = oid("rev-parse", "HEAD")
+    checkout = oid("rev-parse", "HEAD")
+    head, fixes = repair_inputs(checkout, target)
     base = sha(git("show", f"{head}:{MARKER}").decode().strip())
     if base == target:
         if publish:
@@ -316,9 +383,9 @@ def build(target, publish):
         emit("tree", oid("rev-parse", "HEAD^{tree}"))
         return
     fetch_history(base, target)
-    tree = candidate(head, base, target)
+    tree = candidate(head, base, target, fixes)
     if not publish:
-        git("read-tree", "-m", "-u", head, tree)
+        git("read-tree", "-m", "-u", checkout, tree)
         emit("tree", tree)
         summary(git("diff", "--shortstat", head, tree).decode().strip())
         return
@@ -328,8 +395,13 @@ def build(target, publish):
         raise ValueError("Rebuilt tree differs from the tested one")
     if head != remote(FORK):
         raise ValueError("main changed during testing. Retry with the latest MOD.")
+    if target != remote(UPSTREAM):
+        raise ValueError("Upstream changed during testing. Rebuild against the new release.")
+    trailers = f"Upstream-Commit: {target}"
+    if fixes:
+        trailers += f"\nMOD-Repair: {checkout}"
     commit = oid("commit-tree", tree, "-p", head, "-m", f"Sync upstream {target[:12]} with GM MOD",
-                 "-m", f"Upstream-Commit: {target}")
+                 "-m", trailers)
     git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
         "push", FORK, f"{commit}:refs/heads/main")
     emit("commit", commit)
