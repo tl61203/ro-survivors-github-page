@@ -674,6 +674,12 @@
         "dotDmg": 0.2
       }
     },
+    "4194": {
+      "slot": "armor",
+      "stats": {
+        "counterStunChance": 0.03
+      }
+    },
     "4195": {
       "slot": "armor",
       "stats": {
@@ -745,6 +751,12 @@
       "stats": {
         "speedMult": 0.06,
         "bossUndeadMult": 0.05
+      }
+    },
+    "4222": {
+      "slot": "armor",
+      "stats": {
+        "counterSleepChance": 0.03
       }
     },
     "4224": {
@@ -836,6 +848,26 @@
       "stats": {
         "maxHp": 50,
         "armor": 1
+      }
+    },
+    "4268": {
+      "slot": "weapon",
+      "stats": {
+        "sonicBlowChance": 0.08
+      }
+    },
+    "4275": {
+      "slot": "shoes",
+      "stats": {
+        "undeadExp": 0.1
+      }
+    },
+    "4277": {
+      "slot": "shield",
+      "mvp": true,
+      "stats": {
+        "luk": 2,
+        "performerDamage": 0.1
       }
     },
     "4283": {
@@ -965,6 +997,12 @@
       "stats": {
         "damageReduction": 0.06,
         "flee": 0.03
+      }
+    },
+    "4329": {
+      "slot": "weapon",
+      "stats": {
+        "humanDrain": 0.01
       }
     },
     "4330": {

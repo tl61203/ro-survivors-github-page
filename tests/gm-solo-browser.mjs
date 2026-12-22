@@ -31,13 +31,23 @@ try {
       import {selectSaveSlot as changeSlotForTest} from "../save-slots.js";
       window.gmTest = {
         panel(){ Gt.hide(); xmasPanel("gm"); },
+        prisonLoot(){
+          const stage=We.find(s=>s.id==="gl_prison1");
+          const mobs=[...stage.monsters,...stage.minis.map(m=>m.id),stage.mvp.id];
+          const gear=[...new Set(mobs.flatMap(mob=>qi[mob].map(drop=>drop.id)))];
+          const slots=gear.map(itemId=>guestGearCardSlots({itemId,tier:stage.tier,quality:0}));
+          const bosses=[...stage.minis.map(m=>m.id),stage.mvp.id];
+          const catalog=trainerBossCardIds();
+          const cards=bosses.map(id=>({id,card:dg[id],onSale:catalog.includes(dg[id])}));
+          return {gear:gear.length,slots,cards};
+        },
         pets(){
           const key=xa(bw);
           ds.removeItem(key);
           const fresh=Ln().pets;
           const complete=pets=>Fo.every(({id})=>pets[id]?.intimacy===fb&&Number.isFinite(pets[id].at));
           if(!complete(fresh)||Object.keys(fresh).length!==Fo.length||
-             !["maya","garm","dark_snake_lord","alice","aliza","angeling"].every(id=>fresh[id]))
+             !["maya","garm","dark_snake_lord","alice","aliza","zealotus","angeling"].every(id=>fresh[id]))
             throw Error("Incomplete GM pet registry");
           // Simulate a later release without saving a synthetic pet.
           const copy={pets:structuredClone(fresh)};
@@ -137,6 +147,9 @@ try {
         },
         async combat(){
           const gm=globalThis.roBattleTrainer;
+          if(trainerSolo({script:ANT_NEST_WORLD_LAYOUT}) || trainerSolo({wbRun:{mode:"world"}}) ||
+             !trainerSolo({script:soloAntNestScript(pt[ANT_NEST_STAGE],pt.prontera)}))
+            throw Error("GM solo mode and South Gate hunts must remain separate");
           Gt.hide();
           await Zi(st("gm"),undefined,{...An},"xmas");
           const g=W;
@@ -298,6 +311,10 @@ try {
   assert.deepEqual(await page.evaluate(()=>gmTest.pets()),{
     maya:{intimacy:1000,at:10},poring:{intimacy:1000,at:20,acc:true},garm:{intimacy:1000,at:123}
   });
+  const prison=await page.evaluate(()=>gmTest.prisonLoot());
+  assert.ok(prison.gear>=22 && prison.slots.every(n=>n===6), JSON.stringify(prison));
+  assert.ok(prison.cards.length>=3 && prison.cards.every(c=>c.card && c.onSale), JSON.stringify(prison.cards));
+  console.log("GM prison equipment with six slots:",prison.gear,"shop cards:",prison.cards.map(c=>c.card));
   const {counts,catalog}=await page.evaluate(()=>gmTest.storage());
   await page.evaluate(()=>gmTest.openPets());
   await page.locator('#charpanel [data-tab="pets"]').click();

@@ -1118,7 +1118,9 @@ async function checkWarCardSync(page,dialog,war){
     await enter.click();
     await review.getByRole("button",{name:"卸下卡片"}).click();
     await checkSockets(dialog,[4146,4147]);
-    assert.equal(await dialog.locator("[data-card]:disabled").count(),5);
+    // The last server without card discovery predates both Knights Hall and Underprison.
+    const unavailable=await dialog.locator("[data-card]:disabled").evaluateAll(cards=>cards.map(card=>Number(card.dataset.card)));
+    assert.deepEqual(unavailable.sort((a,b)=>a-b),[4133,4169,4187,4194,4222,4253,4268,4275,4277,4303,4329]);
     if(process.env.GUILD_SCREENSHOTS){
       const query=dialog.getByLabel("搜尋卡名或效果");
       await query.fill("幽靈");
@@ -1128,6 +1130,7 @@ async function checkWarCardSync(page,dialog,war){
     legacy=false;
     await refresh();
     await dialog.locator('[data-card="4253"]:enabled').waitFor();
+    assert.equal(await dialog.locator("[data-card]:disabled").count(),0);
   }finally{
     await page.unroute("**/guild-war",intercept);
     await refresh();

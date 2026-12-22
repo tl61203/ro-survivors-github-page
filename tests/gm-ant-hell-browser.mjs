@@ -131,6 +131,11 @@ try {
   await page.evaluate(()=>nestTest.open());
   const card=page.locator('#sd-list [data-stage="ant_nest"]'),go=page.locator("#sd-go");
   assert.equal(await card.locator(".stg-state").textContent(),"單人模式");
+  const shared=page.locator('#sd-list [data-stage="shared_boss"]');
+  await shared.click();
+  assert.ok(await go.isDisabled());
+  assert.equal(await page.locator("#sd-detail [data-world]").count(),0);
+  assert.equal(await shared.locator(".stg-state").textContent(),"南門限定");
   await card.click();
   assert.equal(await go.textContent(),"單人挑戰");
   assert.ok(await go.isEnabled());

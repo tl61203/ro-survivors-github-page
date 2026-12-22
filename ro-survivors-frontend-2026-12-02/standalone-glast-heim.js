@@ -1,3 +1,5 @@
+import { SONIC_BLOW_ON_HIT } from "./standalone-card-triggers.js";
+
 // Glast Heim Castle (Lv 52–56): the stage after Labyrinth Forest. It plays on the
 // client's own Glast Heim Churchyard (gl_chyard), Dark Lord's floor, with its BGM.
 // Skeletons and zombies from earlier stages open the waves; Ghoul, Wraith and
@@ -44,6 +46,12 @@ export const ALIZA_PET = Object.freeze({
   petName: "Aliza",
   scale: .7,
   loyaltyOnly: true,
+});
+// Only the MVP of Glast Heim Prison 2F drops it, at the shared 1% boss egg rate.
+export const ZEALOTUS_EGG = 9026;
+export const ZEALOTUS_PET = Object.freeze({
+  petName: "Zealotus",
+  scale: .7,
 });
 
 export const KNIGHTS_MONSTERS = [
@@ -98,6 +106,166 @@ export const KNIGHTS_GEAR = {
   dark_illusion: [{ id: 1477, rate: 250 }, { id: 1189, rate: 200 }, { id: 2114, rate: 150 }, { id: 2615, rate: 100 }],
 };
 
+// The walled cell block in the middle of Glast Heim Underprison F2 (gl_prison1),
+// one step above the Chivalry hall. Hunter Fly and Cramp reuse their Labyrinth
+// and field sheets under separate combat IDs, so those stages keep their stats.
+export const PRISON_ID = "gl_prison1";
+export const PRISON_NAME = "Prisión subterránea de Glast Heim 2F";
+export const PRISON_HINT = "Sal del cono antes del latigazo de Zealotus y colócate entre las cadenas que lanza a su alrededor.";
+
+export const PRISON_MONSTERS = [
+  { id: "skel_prisoner", name: "Skeleton Prisoner", level: 72, hp: 4300, speed: 100, damage: 42, exp: 21, radius: 18, undead: true },
+  { id: "zombie_prisoner", name: "Zombie Prisoner", level: 72, hp: 4900, speed: 80, damage: 45, exp: 22, radius: 18, undead: true },
+  { id: "prison_cramp", name: "Prison Cramp", sprite: "cramp", level: 72, hp: 2300, speed: 150, damage: 33, exp: 17, radius: 14 },
+  { id: "prison_hunter_fly", name: "Prison Hunter Fly", sprite: "hunter_fly", level: 73, hp: 2650, speed: 152, damage: 37, exp: 19, radius: 13 },
+  { id: "injustice", name: "Injustice", level: 73, hp: 4500, speed: 112, damage: 46, exp: 23, radius: 18, undead: true },
+  { id: "rybio", name: "Rybio", level: 74, hp: 4100, speed: 124, damage: 45, exp: 23, radius: 19 },
+  { id: "phendark", name: "Phendark", level: 75, hp: 5400, speed: 100, damage: 49, exp: 25, radius: 21 },
+  { id: "rybio_boss", name: "Rybio", sprite: "rybio", level: 74, hp: 2_900_000, speed: 118, damage: 128, exp: 1550, radius: 30, scale: 1.6, boss: "mini" },
+  { id: "injustice_boss", name: "Injustice", sprite: "injustice", level: 75, hp: 3_600_000, speed: 120, damage: 147, exp: 1900, radius: 32, scale: 1.6, boss: "mini", undead: true },
+  { id: "zealotus", name: "Zealotus", level: 76, hp: 7_200_000, speed: 132, damage: 172, exp: 4900, radius: 36, scale: 1.8, boss: "mvp", lootRolls: 2 },
+];
+
+export const PRISON_TRAITS = {
+  skel_prisoner: ["undead", "undead", "medium"], zombie_prisoner: ["undead", "undead", "medium"],
+  prison_cramp: ["brute", "poison", "small"], prison_hunter_fly: ["insect", "wind", "small"],
+  injustice: ["undead", "shadow", "medium"], rybio: ["demon", "neutral", "large"],
+  phendark: ["demihuman", "neutral", "large"], zealotus: ["demihuman", "neutral", "medium"],
+  rybio_boss: ["demon", "neutral", "large"], injustice_boss: ["undead", "shadow", "large"],
+};
+
+export const PRISON_STAGE = {
+  map: PRISON_ID, bgm: "glast", runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.4,
+  syncWaveStats: true,
+  // The south entrance of the yard and the open ground below the north cells,
+  // in local north-up GAT cells.
+  start: [52, 92], mvpAt: [52, 40],
+  waves: [
+    { from: 0, to: 90, pool: ["skel_prisoner", "zombie_prisoner", "prison_cramp"], perSecond: 1.5, maxAlive: 66 },
+    { from: 90, to: 180, pool: ["skel_prisoner", "zombie_prisoner", "injustice", "prison_cramp"], perSecond: 2.2, maxAlive: 104 },
+    { from: 180, to: 360, pool: ["injustice", "skel_prisoner", "rybio", "prison_hunter_fly"], perSecond: 3, maxAlive: 150 },
+    { from: 360, to: 480, pool: ["injustice", "rybio", "phendark", "prison_hunter_fly", "skel_prisoner"], perSecond: 3.9, maxAlive: 205 },
+    { from: 480, to: 720, pool: ["phendark", "injustice", "rybio", "zombie_prisoner", "phendark"], perSecond: 4.5, maxAlive: 230 },
+  ],
+  bosses: [{ t: 180, id: "rybio_boss" }, { t: 360, id: "injustice_boss" }, { t: 540, id: "zealotus" }],
+  mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 9, hpMult: 1.331 },
+  ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
+  climb: 2.059, hpClimb: 2.091, mobHp: .791, mobAtk: .857, mobDmg: .75, gemExp: 1.38,
+};
+
+// Gear the other tier 4 stages lack: one-handed swords, spears and axes, whips
+// and instruments, revolvers, books, and middle and lower headgear. A tier 4
+// piece can also roll second job skills, whatever stage first dropped it.
+export const PRISON_GEAR = {
+  skel_prisoner: [{ id: 1416, rate: 30 }, { id: 2288, rate: 15 }],
+  zombie_prisoner: [{ id: 1304, rate: 30 }, { id: 2212, rate: 15 }],
+  prison_cramp: [{ id: 13104, rate: 30 }, { id: 2292, rate: 15 }],
+  prison_hunter_fly: [{ id: 2286, rate: 15 }, { id: 5089, rate: 15 }],
+  injustice: [{ id: 1135, rate: 30 }, { id: 5113, rate: 15 }],
+  rybio: [{ id: 1555, rate: 30 }, { id: 2297, rate: 15 }],
+  phendark: [{ id: 1954, rate: 25 }, { id: 1905, rate: 25 }],
+  rybio_boss: [{ id: 1131, rate: 200 }, { id: 1913, rate: 150 }, { id: 5090, rate: 100 }],
+  injustice_boss: [{ id: 1133, rate: 200 }, { id: 1416, rate: 150 }, { id: 2268, rate: 100 }],
+  zealotus: [{ id: 1964, rate: 250 }, { id: 1138, rate: 200 }, { id: 1416, rate: 150 }, { id: 2263, rate: 100 }],
+};
+
+// The borrowed sheets keep their original cards.
+export function linkPrisonDrops(drops) {
+  drops.prison_cramp = drops.cramp;
+  drops.prison_hunter_fly = drops.hunter_fly;
+  drops.rybio_boss = drops.rybio;
+  drops.injustice_boss = drops.injustice;
+}
+
+export const PRISON_STUN = Object.freeze({ chance: .03, seconds: 2, dex: 77, dexFactor: 3 });
+export const PRISON_SLEEP = Object.freeze({ chance: .03, seconds: 3 });
+// Bards and Dancers have these two attacks in place of Musical Strike and Slinging Arrow.
+const performerAttacks = new Set(["arrow_vulcan", "dissonance"]);
+
+export function registerPrisonCards(define, { luk, extra, text }) {
+  const percent = amount => Math.round(amount * 100) + "%";
+  define(4277, "zealotus", "shield", [
+    luk(2), extra("performerDamage", amount => text(
+      `Daño de Arrow Vulcan y Dissonance +${percent(amount)}`, `Arrow Vulcan and Dissonance damage +${percent(amount)}`,
+      `奧義箭亂舞和不諧和音的傷害 +${percent(amount)}`, `Dano de Vulcão de Flechas e Dissonância +${percent(amount)}`,
+      `アローバルカンと不協和音のダメージ +${percent(amount)}`
+    ))(.10),
+  ]);
+  define(4268, "injustice", "weapon", [
+    extra("sonicBlowChance", chance => text(
+      `${percent(chance)} de probabilidad al golpear con ataques físicos de lanzar Sonic Blow Nv. 1 a ese enemigo.`,
+      `${percent(chance)} chance on a physical hit to cast Level 1 Sonic Blow on that enemy.`,
+      `物理攻擊命中時，有 ${percent(chance)} 機率對該敵人施展 1 級音速投擲。`,
+      `${percent(chance)} de chance ao atingir com ataques físicos de lançar Lâminas Destruidoras Nv. 1 nesse inimigo.`,
+      `物理攻撃命中時、${percent(chance)}の確率でその敵にソニックブローLv1を発動。`
+    ))(.08),
+  ]);
+  define(4194, "rybio", "armor", [
+    extra("counterStunChance", chance => text(
+      `${percent(chance)} de probabilidad al recibir un golpe físico de aturdir al atacante ${PRISON_STUN.seconds} s. Con DEX base ${PRISON_STUN.dex} o más, ${percent(chance * PRISON_STUN.dexFactor)}. No afecta a jefes.`,
+      `${percent(chance)} chance when physically hit to stun the attacker for ${PRISON_STUN.seconds} s. ${percent(chance * PRISON_STUN.dexFactor)} at base DEX ${PRISON_STUN.dex} or higher. Bosses are immune.`,
+      `受到物理傷害時，有 ${percent(chance)} 機率讓攻擊者昏眩 ${PRISON_STUN.seconds} 秒。基本 DEX 達 ${PRISON_STUN.dex} 時提高為 ${percent(chance * PRISON_STUN.dexFactor)}。對頭目無效。`,
+      `${percent(chance)} de chance ao receber um golpe físico de atordoar o atacante por ${PRISON_STUN.seconds} s. Com DEX base ${PRISON_STUN.dex} ou mais, ${percent(chance * PRISON_STUN.dexFactor)}. Não afeta chefes.`,
+      `物理ダメージを受けた時、${percent(chance)}の確率で攻撃者を${PRISON_STUN.seconds}秒間スタンさせる。素のDEXが${PRISON_STUN.dex}以上なら${percent(chance * PRISON_STUN.dexFactor)}。ボスには無効。`
+    ))(PRISON_STUN.chance),
+  ]);
+  define(4222, "skel_prisoner", "armor", [
+    extra("counterSleepChance", chance => text(
+      `${percent(chance)} de probabilidad al recibir un golpe físico de dormir al atacante ${PRISON_SLEEP.seconds} s. Cualquier daño lo despierta. No afecta a jefes.`,
+      `${percent(chance)} chance when physically hit to put the attacker to sleep for ${PRISON_SLEEP.seconds} s. Any damage wakes it. Bosses are immune.`,
+      `受到物理傷害時，有 ${percent(chance)} 機率讓攻擊者睡眠 ${PRISON_SLEEP.seconds} 秒，受到傷害就會醒來。對頭目無效。`,
+      `${percent(chance)} de chance ao receber um golpe físico de adormecer o atacante por ${PRISON_SLEEP.seconds} s. Qualquer dano o desperta. Não afeta chefes.`,
+      `物理ダメージを受けた時、${percent(chance)}の確率で攻撃者を${PRISON_SLEEP.seconds}秒間睡眠させる。ダメージを受けると目覚める。ボスには無効。`
+    ))(PRISON_SLEEP.chance),
+  ]);
+  define(4275, "zombie_prisoner", "shoes", [
+    extra("undeadExp", amount => text(
+      `EXP de monstruos no muertos +${percent(amount)}`, `EXP from Undead monsters +${percent(amount)}`,
+      `打倒不死系魔物獲得的經驗值 +${percent(amount)}`, `EXP de monstros Mortos-Vivos +${percent(amount)}`,
+      `不死形モンスターから得る経験値 +${percent(amount)}`
+    ))(.10),
+  ]);
+  define(4329, "phendark", "weapon", [
+    extra("humanDrain", amount => text(
+      `Los ataques físicos cuerpo a cuerpo absorben como HP el ${percent(amount)} del daño a monstruos semihumanos y jugadores. Comparte el límite de robo de vida.`,
+      `Melee physical attacks absorb ${percent(amount)} of damage dealt to Demi-Human monsters and players as HP. Shares the lifesteal cap.`,
+      `近戰物理攻擊人類系魔物或玩家時，吸血 ${percent(amount)}，與其他吸血共用上限。`,
+      `Ataques físicos corpo a corpo absorvem como HP ${percent(amount)} do dano a monstros Humanoides e jogadores. Compartilha o limite de roubo de vida.`,
+      `近接物理攻撃で人間形モンスターやプレイヤーに与えたダメージの${percent(amount)}をHPとして吸収。吸血の上限を共有。`
+    ))(.01),
+  ]);
+}
+
+export function prisonCardDamage(ext, hit) {
+  return ext.performerDamage && !hit.final && performerAttacks.has(hit.src) ? 1 + ext.performerDamage : 1;
+}
+
+export function prisonCardHit(game, enemy, damage, hit, { tags, race, random, sonicBlow }) {
+  if (damage <= 0 || game.guildWar || !tags?.includes("physical")) return;
+  const { sonicBlowChance, humanDrain } = game.stats.ext;
+  // Players are Demi-Human too. Guild wars resolve the same drain on the battle server.
+  if (humanDrain && (race === "demihuman" || game.pvp?.duel) && game.hp > 0 && tags.includes("melee")) game.stealLife(damage * humanDrain);
+  if (!sonicBlowChance || hit.part || hit.final || enemy.hp <= 0 || game.sonicBlowReadyAt > game.time ||
+      random() >= sonicBlowChance) return;
+  game.sonicBlowReadyAt = game.time + SONIC_BLOW_ON_HIT.cooldown;
+  game.schedule(.05, () => {
+    if (enemy.dead || enemy.removed || game.player.dead) return;
+    game.sonicBlowCard ??= sonicBlow();
+    game.sonicBlowCard.fire(game, { kind: "enemy", e: enemy, all: [enemy], only: true });
+  });
+}
+
+// Run after reflected damage, which would wake the attacker at once.
+export function prisonCardCounter(game, attacker, random) {
+  if (game.guildWar || game.pvp || game.hp <= 0 || !attacker?.def || attacker.def.boss ||
+      attacker.trap || attacker.dead || attacker.removed) return;
+  const { counterStunChance = 0, counterSleepChance = 0 } = game.stats.ext;
+  if (counterStunChance && random() < counterStunChance)
+    attacker.stunUntil = Math.max(attacker.stunUntil, game.time + PRISON_STUN.seconds);
+  if (counterSleepChance && random() < counterSleepChance)
+    attacker.sleepUntil = Math.max(attacker.sleepUntil, game.time + PRISON_SLEEP.seconds);
+}
+
 // Preserve clears and achievements for characters and saves made before
 // the hall MVP changed. Normalize on read without changing the original save.
 const oldMvp = "abyss_commander";
@@ -135,6 +303,25 @@ export function lanceFormation({ x, y }, cross) {
   return lanes;
 }
 
+// Zealotus's whip sweeps the 45 degrees ahead, clockwise or counterclockwise.
+export const WHIP = Object.freeze({ reach: 300, half: Math.PI / 8, warning: 1100, sweep: 350, damage: 15 });
+export function whipSwing(center, rnd) {
+  const turn = rnd() < .5 ? -1 : 1;
+  return { center, turn, at: step => center + turn * WHIP.half * (2 * step - 1) };
+}
+
+// Each chain takes its own eighth of the circle at random, so there is always
+// a gap to stand in. Stepping by three keeps consecutive chains apart.
+export const CHAINS = Object.freeze({ count: 8, reach: 620, width: 26, warning: 1250, interval: .08, damage: 10 });
+export function chainAngles(rnd) {
+  const slot = Math.PI * 2 / CHAINS.count, turn = rnd() * Math.PI * 2;
+  return Array.from({ length: CHAINS.count }, (_, i) => turn + (i * 3 % CHAINS.count + rnd() * .6) * slot);
+}
+
+export function darkWaveAngles(center) {
+  return [[0, -.6, .6], [-.3, .3]].map(fan => fan.map(offset => center + offset));
+}
+
 const names = {
   [KNIGHTS_NAME]: ["Glast Heim Chivalry 1F", "古城騎士團 1 樓", "Cavalaria de Glast Heim 1F", "グラストヘイム騎士団 1F"],
   "Salón sur": ["South Hall", "南側大廳", "Salão Sul", "南の大広間"],
@@ -160,6 +347,31 @@ const names = {
   "Carga ilusoria": ["Illusion Charge", "幻影突擊", "Investida Ilusória", "幻影突撃"],
   "Lanzas ilusorias": ["Illusion Lances", "幻影槍陣", "Lanças Ilusórias", "幻影の槍陣"],
   "Lanzas cruzadas": ["Crossed Lances", "十字槍陣", "Lanças Cruzadas", "十字槍陣"],
+  [PRISON_NAME]: ["Glast Heim Underprison 2F", "古城監獄 2 樓", "Prisão Subterrânea de Glast Heim 2F", "グラストヘイム地下監獄 2F"],
+  "Bloque de celdas": ["Cell Block", "牢房區", "Bloco de Celas", "監房区画"],
+  [PRISON_HINT]: [
+    "Leave the wedge before Zealotus's whip crosses it, and stand between the chains thrown around the boss.",
+    "艾斯恩魔女揮鞭前先離開扇形警示區；施放鎖鏈之舞時，站到鎖鏈之間的空隙。",
+    "Saia do cone antes da chicotada de Zealotus e fique entre as correntes lançadas ao redor.",
+    "ジェルツシュの鞭が届く前に扇形の警告から出て、鎖の舞では鎖と鎖の間に立とう。",
+  ],
+  "Skeleton Prisoner": ["Skeleton Prisoner", "邪骸戰俘", "Prisioneiro Esqueleto", "スケルプリズナー"],
+  "Zombie Prisoner": ["Zombie Prisoner", "腐屍戰俘", "Prisioneiro Zumbi", "ゾンビプリズナー"],
+  "Prison Cramp": ["Cramp", "藍鼠", "Cãibra", "クランプ"],
+  "Prison Hunter Fly": ["Hunter Fly", "赤蒼蠅", "Mosca Caçadora", "ハンターフライ"],
+  Injustice: ["Injustice", "邪惡使者", "Injustiça", "インジャスティス"],
+  Rybio: ["Rybio", "瑞比歐", "Rybio", "リビオ"],
+  Phendark: ["Phendark", "阿修羅狂戰士", "Phendark", "ペンダリ"],
+  Zealotus: ["Zealotus", "艾斯恩魔女", "Zealotus", "ジェルツシュ"],
+  "Latigazo": ["Whip Lash", "鞭擊", "Chicotada", "鞭打ち"],
+  "Danza de cadenas": ["Chain Dance", "鎖鏈之舞", "Dança das Correntes", "鎖の舞"],
+  "Salto instantáneo": ["Teleport", "瞬移", "Teleporte", "テレポート"],
+  "Golpe sónico": ["Sonic Blow", "音速投擲", "Lâminas Destruidoras", "ソニックブロー"],
+  "Rugido de Rybio": ["Rybio Roar", "瑞比歐怒吼", "Rugido de Rybio", "リビオの咆哮"],
+  "Pisotón infernal": ["Infernal Stomp", "地獄踐踏", "Pisão Infernal", "地獄の踏みつけ"],
+  "Marea de oscuridad": ["Dark Wave", "暗黑波動", "Onda Sombria", "闇の波動"],
+  "¡A sus celdas!": ["Back to Your Cells!", "回牢房去！", "Para as Celas!", "監房へ戻れ！"],
+  "Grilletes": ["Shackles", "鐐銬", "Grilhões", "足枷"],
 };
 const languages = { en: 0, "zh-TW": 1, "pt-BR": 2, ja: 3 };
 export function knightsText(lang, key) {
@@ -230,6 +442,7 @@ export function registerKnightsCards(define, { neutral, flee, dex, extra, text }
 // Read the character’s allocation before equipment, talents and buffs.
 export function applyKnightsCardStats(stats, base) {
   const ext = stats.ext, copies = ext.giantWhisper;
+  if (ext.counterStunChance && base.dex >= PRISON_STUN.dex) ext.counterStunChance *= PRISON_STUN.dexFactor;
   if (copies) {
     if (base.str >= GIANT_WHISPER.threshold) stats.atk += copies * GIANT_WHISPER.atk;
     if (base.vit >= GIANT_WHISPER.threshold) ext.giantWhisperHp = copies * GIANT_WHISPER.hp;
