@@ -232,6 +232,14 @@ try {
           const settled=Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
             time:1,kills:2,level:1,win:false,cards:W.runCards,eggs:[],mvps:[],loot:[],baseExp:7,jobExp:3});
           if(settled.exp!==140||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
+          const extra=n=>Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
+            time:1,kills:1,level:1,win:false,cards:Array(n).fill(card.ref),eggs:[],mvps:[],loot:[],baseExp:0,jobExp:0}).sale;
+          gm.autoSellCards=false;
+          if(extra(5).cards!==0||Pt().cards[card.ref]!==25)throw Error("Disabled card auto-sale");
+          gm.autoSellCards=true;
+          const balance=Lw(xa(Ir)).kafra,sale=extra(12);
+          if(sale.cards!==17||Pt().cards[card.ref]!==20||Lw(xa(Ir)).kafra-balance!==17*Vd(card.ref))
+            throw Error("Card auto-sale or credit mismatch");
           const run=W,world=run.world3d;
           Be.fpsCap=true;
           Be.fpsLimit=30;
@@ -300,11 +308,30 @@ try {
   await ready();
   await page.keyboard.press("F8");
   const panel=page.locator("#trainer-settings");
+  const defaults=await page.evaluate(()=>roBattleTrainer);
+  for (const [name,value] of Object.entries(defaults)) {
+    const control=panel.locator("[name="+name+"]");
+    if(name==="pickup") await control.selectOption(String(1-value));
+    else await control.setChecked(!value);
+  }
+  await page.reload();
+  await ready();
+  const saved=await page.evaluate(()=>roBattleTrainer);
+  for (const [name,value] of Object.entries(defaults))
+    assert.equal(saved[name],name==="pickup"?1-value:!value,name);
+  await page.keyboard.press("F8");
+  await panel.locator("[data-reset]").click();
+  assert.deepEqual(await page.evaluate(()=>roBattleTrainer),defaults);
+  // Sweep across a link under the panel in one pointer move at 4K.
+  const previousViewport=page.viewportSize();
+  await page.setViewportSize({width:3840,height:2160});
   const title=await panel.locator("header").boundingBox();
-  await page.mouse.move(title.x+40,title.y+14);
+  await page.mouse.move(title.x+title.width/2,title.y+title.height/2);
   await page.mouse.down();
   await page.mouse.move(250,80,{steps:6});
   await page.mouse.up();
+  assert.ok((await panel.boundingBox()).x<100);
+  await page.setViewportSize(previousViewport);
   for(const name of ["autoLoot","unlimitedGacha","refine","freeRefine"]) await panel.locator("[name="+name+"]").check();
   await panel.locator("[name=pickup]").selectOption("0");
   await page.keyboard.press("F8");

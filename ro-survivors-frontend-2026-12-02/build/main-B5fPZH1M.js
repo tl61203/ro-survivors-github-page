@@ -3234,7 +3234,11 @@ renderSkillEffects(skill,callback){
 updateRunWeapons(dt) {
   if (globalThis.roBattleTrainer && trainerSolo(this) && !this.replayMoves) {
     const basic = this.weapons.find(weapon => weapon.id === this.basicAttack);
-    let skillActed = false;
+    // Cover the whole attack cycle, including the gap after a cast. Only a
+    // real opening large enough for a basic attack should allow a fallback.
+    const basicDue = basic && (basic.timer <= dt || basic.casting || basic.echo);
+    const swing = basicDue ? basic.finalCooldown(this) : 0;
+    let holdBasic = !basic || !this.canUseRunWeapon(basic);
     for (const offensive of [true,false]) for (const weapon of this.weapons) {
       if (weapon === basic || weapon.isTrainerAttack() !== offensive) continue;
       if (!this.canUseRunWeapon(weapon) ||
@@ -3242,13 +3246,30 @@ updateRunWeapons(dt) {
         weapon.timer = Math.max(0,weapon.timer - dt);
         continue;
       }
-      const casts = weapon.casts;
+      // Waiting is the initial/target-search delay, never a skill cooldown.
+      // Let the skill try the new target before a ready basic or its repeat.
+      if (offensive && basicDue && !holdBasic && weapon.waiting && !weapon.casting && weapon.timer > dt)
+        weapon.timer = 0;
+      const casts = weapon.casts, echo = weapon.echo;
       this.renderSkillEffects(weapon,()=>weapon.update(dt,this));
-      if (weapon.casting || weapon.casts !== casts) skillActed = true;
+      if (!basicDue || holdBasic) continue;
+      if (weapon.casting || weapon.casts !== casts) holdBasic = true;
+      else if (offensive) {
+        const sustained = weapon.type === "orbit" || weapon.type === "zone";
+        // A successful attack owns short recasts. Summons keep fighting
+        // through their longer cooldown, unlike a one-shot charge.
+        const cycling = !weapon.waiting && weapon.timer > 0 &&
+          (sustained || weapon.timer <= swing || weapon.cdTotal - weapon.timer < swing);
+        if (cycling || echo || weapon.echo || weapon.activeLeft > 0 || weapon.zones?.length) holdBasic = true;
+      }
     }
     if (basic) {
-      if (skillActed) basic.timer = Math.max(0,basic.timer - dt);
-      else basic.update(dt,this);
+      if (holdBasic) {
+        if (basic.echo || basic.casting) basic.clearScene(this);
+        // Don't re-scan every idle skill on every frame of a blocked swing.
+        if (basic.timer <= dt) basic.idle();
+        else basic.timer -= dt;
+      } else basic.update(dt,this);
     }
     return;
   }

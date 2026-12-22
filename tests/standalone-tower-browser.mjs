@@ -101,9 +101,16 @@ try{
   assert.ok(skill);await tile.click();
   await page.waitForFunction(()=>window.__towerTest.Xn(window.__towerTest.st('tower-browser')).skills.length===1);
   report.skill=skill;
+  let attempts = 0;
+  const mapAsset = "**/assets/maps/endless/map.json";
+  await page.route(mapAsset, route => ++attempts === 1
+    ? route.fulfill({status:503,body:"temporary outage"})
+    : route.continue());
   await page.locator('#tk-nav [data-tab="tower"]').click();await page.locator('#tk-new').click();
   if(await page.locator('#npc-dialog').isVisible())await page.locator('#npc-options button').first().click();
   await worldReady();
+  await page.unroute(mapAsset);
+  assert.ok(attempts >= 2, "Transient map failure should recover automatically");
   assert.deepEqual(await page.evaluate(()=>window.towerEntry), { stage: "endless", resumed: false });
   report.scoreCheckpoint=await page.evaluate(()=>{
     const t=window.__towerTest,w=t.world();
@@ -133,13 +140,17 @@ try{
     await page.reload({waitUntil:"domcontentloaded"});
     await ready();
     let failed = false;
-    await page.route("**/assets/" + file, route => {
+    // A single failed request can recover automatically. Keep this asset
+    // offline across retries, then restore access for the manual resume.
+    const asset = "**/assets/" + file;
+    await page.route(asset, route => {
       failed = true;
       return route.fulfill({status,body:"offline"});
-    }, {times:1});
+    });
     await page.evaluate(()=>window.__towerTest.show());
     await page.locator('#tk-continue').click();
     await page.locator('#npc-dialog:not(.hidden) #npc-options button.primary').waitFor();
+    await page.unroute(asset);
     assert.ok(failed, file);
     assert.equal(await page.locator('#loading').isVisible(), false);
     assert.equal(await page.evaluate(()=>window.__towerTest.store.info('tower-browser').suspended?.run), report.scoreCheckpoint.run);
