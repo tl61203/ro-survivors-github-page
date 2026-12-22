@@ -709,6 +709,28 @@ function canHit(game, origin, enemy) {
     (!game.walk || game.walk.lineClear(origin.x, origin.y, enemy.x, enemy.y));
 }
 
+// For a targeted blast, choose a visible group within the actual cast
+// range. Cap the number of centers scored in very large waves.
+function crowdTarget(game, range, radius) {
+  const player = game.player;
+  const inRange = game.enemiesInRadius(player.x, player.y, range);
+  const stride = Math.max(1, Math.ceil(inRange.length / 24));
+  let best = null, hits = 0, distance = Infinity;
+  for (let i = 0; i < inRange.length; i++) {
+    const enemy = inRange[i];
+    if (best && i % stride) continue;
+    const squared = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2;
+    if (squared >= range ** 2 || !canHit(game, player, enemy)) continue;
+    const count = game.enemiesInRadius(enemy.x, enemy.y, radius).length;
+    if (count > hits || (count === hits && squared < distance)) {
+      best = enemy;
+      hits = count;
+      distance = squared;
+    }
+  }
+  return best;
+}
+
 function nearestVisible(game, range) {
   let nearest = null;
   let distance = range ** 2;
@@ -756,7 +778,9 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
         const radius = skill.radius * game.stats.areaMult * (1 + this.mod(game).area);
         if (game.hp >= game.stats.maxHp * 0.8 && !hasInjuredPartyMate(game, radius)) return null;
       }
-      const enemy = nearestVisible(game, skill.range);
+      const enemy = !skill.self && skill.radius && game.trainerAreaAim?.()
+        ? crowdTarget(game, skill.range, skill.radius * game.stats.areaMult * (1 + this.mod(game).area))
+        : nearestVisible(game, skill.range);
       if (!enemy && !(skill.self && skill.allowWithoutEnemy)) return null;
       if (skill.self) return { kind: "self", r: skill.radius ?? 0 };
       if (skill.ground) return { kind: "ground", x: enemy.x, y: enemy.y, r: skill.radius };

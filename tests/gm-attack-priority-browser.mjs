@@ -25,7 +25,7 @@ try {
   page.on("pageerror",error=>errors.push(error.message));
   await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:source+`
 
-    window.priorityTest=async()=>{
+    window.priorityTest=async(killCheck=false)=>{
       Gt.hide();
       const job="swordsman",id="gm-combat";
       io({...OI(job),id,name:"Hero",job,slot:0,look:{gender:"m",hair:1,hairColor:0,cloth:0},
@@ -60,6 +60,39 @@ try {
         run.updateRunWeapons(1/60);
       }};
       const check=(ok,message)=>{if(!ok)throw Error(message)};
+      if (killCheck) {
+        // Test damage attribution through real ticks. Magnum's first impact
+        // is queued even when its delay is zero.
+        run.loadout.missingWeapon=false;
+        run.spawnHold=true;
+        run.openingDue=false;
+        run.walk=null;
+        run.stats.areaMult=1;run.stats.areaRun=0;
+        run.stats.ext.towerTargets=0;run.stats.ext.towerProj=0;
+        const packs=[];
+        for(const moves of [["atk_infused_melee","bash","magnum"],["atk_infused_melee","bash"]]){
+          const weapons=equip(...moves);
+          enemy.x=run.player.x+900;
+          for(const w of weapons)w.timer=0;
+          const kills=[];
+          const damage=run.damageEnemy;
+          run.damageEnemy=function(e,d,options){
+            const alive=!e.dead;
+            const result=damage.call(this,e,d,options);
+            if(alive&&e.dead)kills.push(options.src);
+            return result;
+          };
+          for(let i=0;i<4;i++){
+            const e=run.spawnEnemy("poring",1,false,{x:run.player.x+53+i*4,y:run.player.y+3*i});
+            e.hp=e.maxHp=1;
+          }
+          run.rebuildGrid();
+          for(let j=0;j<3;j++){run.state="playing";run.tick(1/60)}
+          run.damageEnemy=damage;
+          packs.push(kills);
+        }
+        return packs;
+      }
       const baseline=equip("atk_sword")[0];
       tick(240);
       check(baseline.casts===4 && baseline.cdTotal===1,"Missing basic fallback or wrong interval");
@@ -68,22 +101,70 @@ try {
       check(blessing.casts===1 && support.casts>0,"Support locked the weapon or was recast");
 
       const casts={};
-      for(const id of ["bash","firebolt","meteor_storm","fire_wall","sight","advanced_spiral","summon_flora","call_homunculus"]){
+      for(const id of ["magnum","meteor_storm","fire_wall","sight","shield_bash","storm_gust"]){
         const [basic,skill]=equip("atk_sword",id);
         tick(240);
         check(basic.casts===0,id+" allowed "+basic.casts+" basic attacks between casts");
         check(skill.casts>0,id+" did not attack");
         casts[id]=skill.casts;
       }
-      // The basic can become ready first after an upgrade, or while a
-      // skill is idle between target scans. The skill gets the first try.
+      for(const id of ["bash","firebolt","advanced_spiral","call_homunculus"]){
+        const [basic,skill]=equip("atk_infused_melee",id);
+        tick(240);
+        check(basic.casts===4 && skill.casts>0,id+" prevented normal fallback");
+        casts[id]=skill.casts;
+      }
+      // Record successful attacks, not just the arrangement of HUD slots.
+      const order=(...ids)=>{
+        const weapons=equip(...ids),events=[];
+        for(const w of weapons){
+          const fire=w.fire;
+          w.fire=function(...args){
+            const hit=fire.apply(this,args);
+            if(hit)events.push(this.id);
+            return hit;
+          };
+        }
+        return ()=>{
+          events.length=0;
+          for(const w of weapons)w.timer=0;
+          tick(2);
+          check(weapons.map(w=>w.id).join()===ids.join(),"Slot order changed");
+          return events.join();
+        };
+      };
+      const ext=run.stats.ext;
+      const targets=ext.towerTargets,proj=ext.towerProj;
+      ext.towerTargets=ext.towerProj=0;
+      const sword=order("atk_sword","bash");
+      check(sword()==="bash,atk_sword","Ordinary basic beat the direct skill");
+      run.weapons[0].up.count++;
+      check(sword()==="atk_sword,bash","Added target did not give the basic priority");
+      run.weapons[0].up.count--;
+      check(sword()==="bash,atk_sword","Removed target kept stale priority");
+      const originalMod=run.skillMod;
+      run.skillMod=function(id){
+        const mod=originalMod.call(this,id);
+        return id==="atk_sword"?{...mod,splash:.4,splashR:70}:mod;
+      };
+      check(sword()==="atk_sword,bash","Splash upgrade lost priority");
+      run.skillMod=originalMod;
+      check(order("atk_infused_melee","bash")()==="atk_infused_melee,bash","Natural cone attack lost priority");
+      ext.towerTargets=targets;ext.towerProj=proj;
+      check(order("atk_bow","bash")()==="atk_bow,bash","Multi-target bow lost priority");
+      const rotation=order("atk_infused_melee","bash","magnum");
+      check(rotation()==="magnum,bash","Area skill did not get first use of its targets");
+      // A skill waiting for a target must get the first try before a
+      // ready basic, even on the first frame after changing weapons.
       for(const id of Object.keys(we).filter(key=>bn(key)&&we[key].create)){
-        const [basic,skill]=equip(id,"bash");
+        const [basic,skill]=equip(id,"magnum");
         basic.timer=0;
         tick(120);
         check(!basic.casts && skill.casts>=3,"Basic leaked on "+id);
       }
-      const [bow,melee]=equip("atk_bow","bash");
+      const {areaRun,areaMult}=run.stats;
+      run.stats.areaRun=0;run.stats.areaMult=1;
+      const [bow,melee]=equip("atk_bow","magnum");
       enemy.x=run.player.x+330;
       run.rebuildGrid();
       tick(28);
@@ -93,6 +174,7 @@ try {
       bow.timer=0;
       tick();
       check(bow.casts===1 && melee.casts===1,"Basic beat the target scan");
+      Object.assign(run.stats,{areaRun,areaMult});
 
       const [pending]=equip("atk_sword");
       pending.timer=0;
@@ -100,7 +182,7 @@ try {
       tick();
       check(pending.echo && pending.casts===1,"Basic repeat not prepared");
       run.stats.doubleChance=0;
-      run.addWeapon("bash");
+      run.addWeapon("magnum");
       let repeats=0;
       pending.fireEcho=()=>{repeats++};
       tick(120);
@@ -123,13 +205,13 @@ try {
       check(!frozen.casts,"Attacked during time stop");
       run.timeStopUntil=0;
 
-      const [tower,towerSkill]=equip("atk_infused_melee","bash");
+      const [tower,towerSkill]=equip("atk_infused_melee","magnum");
       run.endless={cdMult:1};
       tick(120);
       run.endless=null;
       check(!tower.casts && towerSkill.casts>0,"Basic leaked in tower");
       for(const mode of ["replayMoves","standaloneParty","wbRun","guildWar"]){
-        const [basic,skill]=equip("atk_sword","bash");
+        const [basic,skill]=equip("atk_sword","magnum");
         const old=run[mode];
         run[mode]={};
         tick(30);
@@ -166,18 +248,57 @@ try {
         }
         tick(120);
         check(w.casts>0||w.activeLeft>0,"Attack inactive: "+id);
-        // Charge has a long gap and a counter only fires in response to a hit.
-        if(id!=="charge_attack"&&id!=="auto_counter")check(!normal.casts,"Basic attack during "+id);
+        if(w.trainerAttackPhase()===0&&!long&&id!=="auto_counter")
+          check(!normal.casts,"Basic attack during "+id);
+        if(w.trainerAttackPhase()===1)
+          check(normal.casts>0,"Direct skill blocked fallback: "+id);
         attacks++;
       }
       check(!enemy.dead,"Target died too early");
-      return {baseline:baseline.casts,casts,attacks,basicTypes:Object.keys(we).filter(key=>bn(key)&&we[key].create).length};
+      // Four weak enemies together versus an isolated, closer boss. Verify
+      // real kills as well as the aim points of four different weapons.
+      const [basic,blast,storm,arrows,holy]=equip("atk_sword","advanced_magic_crasher","meteor_storm","arrow_shower","holy_light");
+      run.stats.areaMult=1;run.stats.areaRun=0;
+      run.walk=null;run.spawnHold=true;
+      const p=run.player,group=[];
+      enemy.x=p.x-80;
+      enemy.def={...enemy.def,boss:true};
+      for(let i=0;i<4;i++){
+        const e=run.spawnEnemy("poring",1,false,{x:p.x+210+i*7,y:p.y+(i%2)*9});
+        e.hp=e.maxHp=1;
+        group.push(e);
+      }
+      run.rebuildGrid();
+      run.aimer=storm;
+      check(storm.aim(run)?.x>p.x,"Ground spell chose lone boss");
+      run.aimer=holy;
+      check(group.includes(holy.aim(run)?.e),"Splash strike chose lone boss");
+      run.aimer=arrows;
+      check(arrows.aim(run)?.all.length===4,"Cone chose lone boss");
+      run.aimer=blast;
+      run.standaloneParty={};
+      check(blast.aim(run)?.e===enemy,"Changed party aiming");
+      run.standaloneParty=null;
+      check(group.includes(blast.aim(run)?.e),"Blast did not aim for group");
+      run.aimer=null;
+      storm.timer=arrows.timer=holy.timer=99;
+      storm.waiting=arrows.waiting=holy.waiting=false;
+      blast.timer=0;
+      const hp=enemy.hp;
+      tick(30);
+      const groupKills=group.filter(e=>e.dead).length;
+      check(groupKills===4&&enemy.hp===hp&&!basic.casts,"Blast did not clear the group first");
+      return {baseline:baseline.casts,casts,attacks,groupKills,basicTypes:Object.keys(we).filter(key=>bn(key)&&we[key].create).length};
     };
   `}));
   await page.goto(url+"?trainer=1");
   await page.waitForFunction(()=>window.priorityTest&&!document.querySelector("#sp-play").disabled);
+  const packs=await page.evaluate(()=>window.priorityTest(true));
+  assert.deepEqual(packs,[Array(4).fill("magnum"),Array(4).fill("atk_infused_melee")]);
+  await page.reload();
+  await page.waitForFunction(()=>window.priorityTest&&!document.querySelector("#sp-play").disabled);
   const report=await page.evaluate(()=>window.priorityTest());
   assert.ok(report.basicTypes>=18&&report.attacks>=151);
-  console.log("GM attack priority passed",JSON.stringify(report));
+  console.log("GM attack priority passed",JSON.stringify({...report,packs}));
   assert.deepEqual(errors,[]);
 } finally {await browser?.close();server.kill()}
