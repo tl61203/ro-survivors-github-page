@@ -260,17 +260,70 @@ function applyEquippedJewels(keys, multiplier, character, mods, stats, descripti
     (descriptions[id] ??= []).push({ name: Yn(jewel), text: yi(jewel, multiplier) });
   }
 }
-const Ut={phracon:1010,emveretarcon:1011,oridecon:984,elunium:985,enrichedOridecon:7620,enrichedElunium:7619},hb={[Ut.phracon]:15,[Ut.emveretarcon]:40,[Ut.oridecon]:350,[Ut.elunium]:250},k_=[1101,1601,1701,1501,1201,1301,13101,1801],Ml=60,x_=[1,2,4,8,16,24],S_=1.35,q5=a=>S_**Math.max(0,Math.floor(a??1)-1);function M_(a){return!a||a.starter?0:(20+10*a.bonuses.length)*(a.rare?3:1)}function $_(a,e,t="weapon"){var n;if(!a)return 0;const s=(a*x_[e.quality??0]+15*(((n=e.affixes)==null?void 0:n.length)??0)+10*e.cards.length)*q5(e.tier);return Math.round(s*(1+E_(e.refine??0)))+C_(t,e.refine??0)}function E_(a){let e=0;for(let t=5;t<=Math.min(a,zs);t++)e+=t<=7?.08:.2;return e}function C_(a,e){let t=0;for(let s=1;s<=Math.min(e,zs);s++)t+=Math.floor(hb[pb(a,s)]/2);return t}const T_={normal:150,mini:3400,mvp:9e3};function A_(a,e){return Math.round(T_[a??"normal"]*q5(e))}const _5=.9,L_=(a,e)=>Math.min(a,e)>=Math.max(a,e)*_5-1e-9,zs=10,I5=[100,100,100,100,90,80,60,40,30,20];function R5(a){return!a||a.starter||a.slot==="acc"||a.slot==="head_mid"||a.slot==="head_low"?null:a.slot==="weapon"?"weapon":"armor"}function pb(a,e){return e<=4?Ut.phracon:e<=7?Ut.emveretarcon:a==="weapon"?Ut.oridecon:Ut.elunium}function trainerGuaranteedRefine(){return globalThis.roBattleTrainer?.refine===true&&!en()&&xa(Ir)===Ir&&isGuestSlot()}
+const Ut={phracon:1010,emveretarcon:1011,oridecon:984,elunium:985,enrichedOridecon:7620,enrichedElunium:7619},hb={[Ut.phracon]:15,[Ut.emveretarcon]:40,[Ut.oridecon]:350,[Ut.elunium]:250},k_=[1101,1601,1701,1501,1201,1301,13101,1801],Ml=60,x_=[1,2,4,8,16,24],S_=1.35,q5=a=>S_**Math.max(0,Math.floor(a??1)-1);function M_(a){return!a||a.starter?0:(20+10*a.bonuses.length)*(a.rare?3:1)}function $_(a,e,t="weapon"){var n;if(!a)return 0;const s=(a*x_[e.quality??0]+15*(((n=e.affixes)==null?void 0:n.length)??0)+10*e.cards.length)*q5(e.tier);return Math.round(s*(1+E_(e.refine??0)))+C_(t,e.refine??0)}function E_(level){
+  const n=refineLevel(level);
+  return (Math.min(3,Math.max(0,n-4))*8+Math.max(0,n-7)*20)/100;
+}
+function C_(kind,level){
+  return oreCosts(kind,0,refineLevel(level)).reduce((value,[ore,count])=>value+count*Math.floor(hb[ore]/2),0);
+}
+const T_={normal:150,mini:3400,mvp:9e3};function A_(a,e){return Math.round(T_[a??"normal"]*q5(e))}const _5=.9,L_=(a,e)=>Math.min(a,e)>=Math.max(a,e)*_5-1e-9,zs=10,I5=[100,100,100,100,90,80,60,40,30,20];function R5(item){
+  if(!item||!ua.some(slot=>slot.gear===item.slot))return null;
+  if((item.starter||item.slot==="acc"||item.slot==="head_mid"||item.slot==="head_low")&&!trainerUnlimitedPoints())return null;
+  return item.slot==="weapon"?"weapon":"armor";
+}function pb(a,e){return e<=4?Ut.phracon:e<=7?Ut.emveretarcon:a==="weapon"?Ut.oridecon:Ut.elunium}function trainerGuaranteedRefine(){return globalThis.roBattleTrainer?.refine===true&&!en()&&xa(Ir)===Ir&&isGuestSlot()}
 function trainerFreeRefine(){return globalThis.roBattleTrainer?.freeRefine===true&&!en()&&xa(Ir)===Ir&&isGuestSlot()}
-function ic(a){const e=I5[a-1];return e===void 0?0:trainerGuaranteedRefine()?100:e}
-function j_(){return trainerGuaranteedRefine()?zs:I5.lastIndexOf(100)+1}const mb={[Ut.phracon]:"Refina cualquier pieza de +1 a +4",[Ut.emveretarcon]:"Refina cualquier pieza de +5 a +7",[Ut.oridecon]:"Refina armas de +8 a +10",[Ut.elunium]:"Refina armaduras, escudos, capas, calzado y cascos de +8 a +10",[Ut.enrichedOridecon]:"El herrero ya no lo usa",[Ut.enrichedElunium]:"El herrero ya no lo usa"},P_=[.04,.04,.04,.04,.06,.06,.06,.12,.12,.12];
+const GM_REFINE_LIMIT=99;
+function refineLimit(){return trainerUnlimitedPoints()?GM_REFINE_LIMIT:zs}
+function refineLevel(level){
+  if(!Number.isFinite(level)||level<=0)return 0;
+  return Math.trunc(level>zs?Math.min(level,refineLimit()):level);
+}
+// The last ore, chance and additive stat increment continue above the original cap.
+function oreCosts(kind,from,to){
+  const early=Math.min(4,to)-Math.min(4,from);
+  const middle=Math.min(7,to)-Math.min(7,from)-early;
+  const late=to-from-early-middle;
+  return [[pb(kind,1),early],[pb(kind,5),middle],[pb(kind,8),late]].filter(([,count])=>count>0);
+}
+function ic(level){
+  if(!Number.isInteger(level)||level<1||level>zs&&level>refineLimit())return 0;
+  return trainerGuaranteedRefine()?100:I5[Math.min(level,zs)-1];
+}
+function j_(){return trainerGuaranteedRefine()?refineLimit():I5.lastIndexOf(100)+1}
+function refineOreText(ore){
+  const text=d(mb[ore]??"");
+  return ore===Ut.oridecon||ore===Ut.elunium?text.replace("+10","+"+refineLimit()):text;
+}
+const mb={[Ut.phracon]:"Refina cualquier pieza de +1 a +4",[Ut.emveretarcon]:"Refina cualquier pieza de +5 a +7",[Ut.oridecon]:"Refina armas de +8 a +10",[Ut.elunium]:"Refina armaduras, escudos, capas, calzado y cascos de +8 a +10",[Ut.enrichedOridecon]:"El herrero ya no lo usa",[Ut.enrichedElunium]:"El herrero ya no lo usa"},P_=[.04,.04,.04,.04,.06,.06,.06,.12,.12,.12];
 function B_(a){
   const item=Ae[a.itemId];
   if(!item||item.starter)return {atk:0,matk:0,def:0};
   const tier=Math.min(dk[dk.length-1].tier,En(a)+(Du(a.itemId)?1:0));
   return equipmentBaseStats(item,tier,a.quality??0);
 }
-function kn(a,e=a.refine??0){const t=B_(a),s=ed(e);return{atk:Math.round(t.atk*s),matk:Math.round(t.matk*s),def:Math.round(t.def*s*10)/10}}function au(a){return R5(a)}function ed(a){return 1+P_.slice(0,Math.max(0,Math.min(zs,a??0))).reduce((e,t)=>e+t,0)}function Ri(a){var t;const e=ed(a.refine);return[...((t=Ae[a.itemId])==null?void 0:t.bonuses)??[],...ng(a.itemId,En(a)),...Vv(a.affixes)].map(s=>vL(s,e))}function ea(a){const e=to(a.itemId,vh(a.affixes));return a.refine?`+${a.refine} ${e}`:e}function D_(a){const e=a.refine??0;if(!au(Ae[a.itemId])||e>=zs)return!1;const t=Math.random()*100<ic(e+1);return t&&(a.refine=e+1),t}const bw="ro-survivors.pets.v1",Fo=[];function Ft(a,e,t,s,n,o){Fo.push({id:a,egg:e,acc:t,bonuses:s,from:n,...o})}Ft("poring",9001,10013,[eg(3),ar(.01)]);Ft("lunatic",9004,10007,[ar(.02),wh(.02)]);Ft("drops",9002,10013,[wh(.04)]);Ft("picky",9005,10012,[sg(2),wh(.02)]);Ft("savage_babe",9009,10015,[ag(2),Zf(40)]);Ft("baby_desert_wolf",9010,10003,[dl(2),Uv(.02)]);Ft("rocker",9011,10014,[Gv(.5),Zf(25)]);Ft("familiar",9138,10031,[dl(3)]);Ft("mastering",9069,void 0,[eg(4),ar(.02),Wv(.02)],"poring");Ft("whisper",9045,10027,[Wv(.05)]);Ft("spore",9012,10017,[tg(3)]);Ft("poison_spore",9013,10017,[sg(2),dl(2)]);Ft("poporing",9003,10013,[eg(2),Hv(.03)]);Ft("smokie",9015,10019,[Kv(2),Wv(.02)]);Ft("dokebi",9019,10005,[dl(2),kL(.03)]);Ft("nine_tail",9095,10040,[ar(.02),tg(2)]);Ft("willow",9103,10023,[dl(3)]);Ft("angeling",9088,void 0,[xL(.05),SL(.15)],"mastering");Ft("munak",9018,10008,[ML(2),dl(2)]);Ft("bon_gun",9025,10020,[ag(3),Zf(20)]);Ft("sohee",9020,10016,[sg(2),tg(2)]);Ft("hyegun",9093,void 0,[ag(4),Hv(.04)],"bon_gun");Ft("cat_o_nine_tail",9096,void 0,[ar(.04),Gv(.6)],"nine_tail");Ft("moonlight",9112,void 0,[ar(.04),$L(.6),SE(.03)]);Ft("petite",9022,10011,[Kv(2),Uv(.02)]);Ft("goblin_leader",9046,10028,[wh(.05)]);Ft("dark_snake_lord",9148,void 0,[wh(.04),ar(.03),SE(.03)],void 0,{secret:!0,scale:.55});
+function kn(a,e=a.refine??0){
+  const item=Ae[a.itemId];
+  let t=B_(a),s=ed(e);
+  // Starter gear has no base stats. Grant only the refine increment of its tier-one equivalent.
+  if(item?.starter&&s>1&&trainerUnlimitedPoints()){
+    t=equipmentBaseStats(item,1,0);
+    s-=1;
+  }else if(item?.slot==="acc"&&s>1&&!item.bonuses.length&&!a.affixes?.length&&
+           trainerUnlimitedPoints()&&!ng(a.itemId,En(a)).length){
+    // Empty accessories use only the DEF increment of the lightest tier-one armor.
+    t=equipmentBaseStats({slot:"head_top"},1,0);
+    s-=1;
+  }
+  return {atk:Math.round(t.atk*s),matk:Math.round(t.matk*s),def:Math.round(t.def*s*10)/10};
+}function au(a){return R5(a)}
+const refineMultipliers=[1];
+for(let level=1,bonus=0;level<=GM_REFINE_LIMIT;level++){
+  bonus+=P_[Math.min(level,zs)-1];
+  refineMultipliers.push(level<=zs?1+bonus:Math.round((1+bonus)*100)/100);
+}
+function ed(level){return refineMultipliers[refineLevel(level)]}
+function Ri(a){var t;const e=ed(a.refine);return[...((t=Ae[a.itemId])==null?void 0:t.bonuses)??[],...ng(a.itemId,En(a)),...Vv(a.affixes)].map(s=>vL(s,e))}function ea(a){const e=to(a.itemId,vh(a.affixes));return a.refine?`+${a.refine} ${e}`:e}function D_(a){const e=a.refine??0;if(!au(Ae[a.itemId])||!Number.isInteger(e)||e<0||e>=refineLimit())return!1;const t=Math.random()*100<ic(e+1);return t&&(a.refine=e+1),t}const bw="ro-survivors.pets.v1",Fo=[];function Ft(a,e,t,s,n,o){Fo.push({id:a,egg:e,acc:t,bonuses:s,from:n,...o})}Ft("poring",9001,10013,[eg(3),ar(.01)]);Ft("lunatic",9004,10007,[ar(.02),wh(.02)]);Ft("drops",9002,10013,[wh(.04)]);Ft("picky",9005,10012,[sg(2),wh(.02)]);Ft("savage_babe",9009,10015,[ag(2),Zf(40)]);Ft("baby_desert_wolf",9010,10003,[dl(2),Uv(.02)]);Ft("rocker",9011,10014,[Gv(.5),Zf(25)]);Ft("familiar",9138,10031,[dl(3)]);Ft("mastering",9069,void 0,[eg(4),ar(.02),Wv(.02)],"poring");Ft("whisper",9045,10027,[Wv(.05)]);Ft("spore",9012,10017,[tg(3)]);Ft("poison_spore",9013,10017,[sg(2),dl(2)]);Ft("poporing",9003,10013,[eg(2),Hv(.03)]);Ft("smokie",9015,10019,[Kv(2),Wv(.02)]);Ft("dokebi",9019,10005,[dl(2),kL(.03)]);Ft("nine_tail",9095,10040,[ar(.02),tg(2)]);Ft("willow",9103,10023,[dl(3)]);Ft("angeling",9088,void 0,[xL(.05),SL(.15)],"mastering");Ft("munak",9018,10008,[ML(2),dl(2)]);Ft("bon_gun",9025,10020,[ag(3),Zf(20)]);Ft("sohee",9020,10016,[sg(2),tg(2)]);Ft("hyegun",9093,void 0,[ag(4),Hv(.04)],"bon_gun");Ft("cat_o_nine_tail",9096,void 0,[ar(.04),Gv(.6)],"nine_tail");Ft("moonlight",9112,void 0,[ar(.04),$L(.6),SE(.03)]);Ft("petite",9022,10011,[Kv(2),Uv(.02)]);Ft("goblin_leader",9046,10028,[wh(.05)]);Ft("dark_snake_lord",9148,void 0,[wh(.04),ar(.03),SE(.03)],void 0,{secret:!0,scale:.55});
 if(isStandaloneGame())Ft("maya",9149,void 0,[ML(3),xL(.08),Gv(8)],void 0,MAYA_PET);
 if(isStandaloneGame()){
   const aliceBonuses = [ML(2), Hv(.02)];
@@ -4291,7 +4344,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
       </div></div>`;return}I.innerHTML=`<div class="box-title">${d("Detalle")}</div><div class="eq-item"><img class="big" src="${Ee(F)}"><div class="eq-info">
       <div class="eq-name"><b>${ot(kt(F))}</b></div>
       <span class="muted">${d("Mineral de refine")} · ${d("tienes {n}",{n:P.toLocaleString(d("es-ES"))})}</span>
-      <div>${d(mb[F]??"")}</div>
+      <div>${refineOreText(F)}</div>
       <div class="muted">${d("Para refinar, habla con el herrero Hollgrehenn en la plaza.")}</div>
     </div></div>`},
   inventorySkills = createInventorySkills({
@@ -4621,7 +4674,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
     if (key === Vh) { dd = parts; ud = -1; }
   };
   let Yg=0;const U3=()=>{for(const Z of["cp-avatar","cp-cos-avatar"]){const ae=Se(Z);ae.getContext("2d").imageSmoothingEnabled=!1,ae.onclick=()=>{Yg=(Yg+1)%8,ud=-1},ae.title=d("Clic para girar")}let I=!1;const P=performance.now(),X=Z=>{if(I)return;const ae=Math.floor((Z-P)/120);if(Xg&&ae!==ud){ud=ae;const pe=Xg,de=pe.getContext("2d");de.clearRect(0,0,pe.width,pe.height),dd&&Ui(de,dd,dd.weapon||dd.shield?"ready":"walk",Yg,ae,pe.width/2,pe.height*.76,1.5)}requestAnimationFrame(X)};requestAnimationFrame(X),s=()=>I=!0},Ja=()=>{r(),z(),J(),ht(),De(),yl(),zh(),Uh()};Hd&&window.removeEventListener("ro-save-replaced",Hd);const Xh=()=>{var P;if((P=document.getElementById("charpanel"))!=null&&P.classList.contains("hidden"))return;const I=st(a);I&&(t=I,Ja())};Hd=Xh,window.addEventListener("ro-save-replaced",Xh),tn(Se("cp-inventory"),"[data-uid], [data-ore]",I=>{if(I.dataset.ore){const Z=Number(I.dataset.ore);return`<div class="tip-item"><img class="tip-icon" src="${Ee(Z)}" alt=""><div><b>${ot(kt(Z))}</b>
-        <div class="muted">${d(mb[Z]??"")}</div></div></div>`}const P=h(I.dataset.uid);if(!P||!Ae[P.itemId])return"";const X=nu(t).get(P.uid);return gl(P,Jn(t,P.uid)?`<div class="worn-note">${d("Equipado")}</div>`:X?`<div class="worn-note">${d("lo lleva {who}",{who:ot(X)})}</div>`:Ao(t,Ae[P.itemId])?"":`<div class="error">${d("Tu job no puede usar este objeto.")}</div>`,t)}),tn(Se("cp-cards"),"[data-card]",I=>{const P=Number(I.dataset.card);return rd(P,`<div class="muted">${d("Tienes {n} en el álbum",{n:t.cards[P]??0})}</div>${AM(P,t.cards[P]??0)}`)});const K3=()=>{inventorySkills.close();window.removeEventListener("ro-save-replaced",Xh),Hd===Xh&&(Hd=null),s(),po(),ll(),ve("cp-sock"),ve("charpanel")};Se("cp-back").onclick=()=>{K3(),e.onBack()},Se("cp-reset").onclick=()=>{const I=i(),P=Object.keys(t.talents).filter(X=>{var Z;return((Z=It[X])==null?void 0:Z.job)===I});P.length&&ga(d("Reiniciar talentos"),d("¿Reiniciar todos los talentos? Recuperas todos los puntos."),d("Reiniciar"),()=>{for(const X of P)delete t.talents[X];n(),Ja()})},Se("cp-spec-reset").onclick=()=>{const I=chosenSpecializations(t);if(!I.length)return;const P=d("Reiniciar especialización"),X=Mt()?0:Sb,Z=Ho(),ae=specializationLimit(t)===2 ? S(
+        <div class="muted">${refineOreText(Z)}</div></div></div>`}const P=h(I.dataset.uid);if(!P||!Ae[P.itemId])return"";const X=nu(t).get(P.uid);return gl(P,Jn(t,P.uid)?`<div class="worn-note">${d("Equipado")}</div>`:X?`<div class="worn-note">${d("lo lleva {who}",{who:ot(X)})}</div>`:Ao(t,Ae[P.itemId])?"":`<div class="error">${d("Tu job no puede usar este objeto.")}</div>`,t)}),tn(Se("cp-cards"),"[data-card]",I=>{const P=Number(I.dataset.card);return rd(P,`<div class="muted">${d("Tienes {n} en el álbum",{n:t.cards[P]??0})}</div>${AM(P,t.cards[P]??0)}`)});const K3=()=>{inventorySkills.close();window.removeEventListener("ro-save-replaced",Xh),Hd===Xh&&(Hd=null),s(),po(),ll(),ve("cp-sock"),ve("charpanel")};Se("cp-back").onclick=()=>{K3(),e.onBack()},Se("cp-reset").onclick=()=>{const I=i(),P=Object.keys(t.talents).filter(X=>{var Z;return((Z=It[X])==null?void 0:Z.job)===I});P.length&&ga(d("Reiniciar talentos"),d("¿Reiniciar todos los talentos? Recuperas todos los puntos."),d("Reiniciar"),()=>{for(const X of P)delete t.talents[X];n(),Ja()})},Se("cp-spec-reset").onclick=()=>{const I=chosenSpecializations(t);if(!I.length)return;const P=d("Reiniciar especialización"),X=Mt()?0:Sb,Z=Ho(),ae=specializationLimit(t)===2 ? S(
       `¿Reiniciar las especializaciones por ${X} Puntos Kafra? Recuperas tus puntos de talento y puedes volver a elegir dos ramas. Tienes ${Z}.`,
       `Reset specializations for ${X} Kafra Points? Points spent in your specializations are refunded and you can choose two branches again. You have ${Z}.`,
       `花費 ${X} 點卡普拉點數重置專精？兩條專精的點數會返還，可以重新選擇專精。目前有 ${Z} 點。`,
@@ -4951,7 +5004,7 @@ const G=selectedTotal;Xt("shop-total").innerHTML=G?`${d(G===1?"{n} seleccionado"
       c();
       return;
     }
-    if(en()){CB([...o],[...i]).then(E=>h(v,E)).catch(E=>{n=Fn(E.message),c()});return}const x=Pt(),k=Zm();let M=0;x.inventory=x.inventory.filter(E=>{if(!o.has(E.uid)||k.has(E.uid)||E.safe)return!0;M+=Kd(E);for(const $ of E.cards)$&&(x.cards[$]=(x.cards[$]??0)+1);return!1});for(const[E,$]of i){if(iq[E]||rq[E])continue;const C=Math.min($,x.cards[E]??0);M+=Vd(E)*C,x.cards[E]-=C,x.cards[E]<=0&&delete x.cards[E]}x.kafra+=M,Yo(x),h(v,M)};let f="";const g=()=>{const v=Pt();Xt("shop-kafra").innerHTML=Xc(v.kafra,fs);const x=UU.map(k=>{const M=hb[k],E=v.materials[k]??0,$=C=>`<button class="ro-btn small" data-ore="${k}" data-n="${C}"${v.kafra>=M*C?"":" disabled"}>×${C} · ${fs(M*C)}</button>`;return`<div class="ore-row"><img src="${Ee(k)}"><div class="cand-info"><b>${Fn(kt(k))}</b><small>${d(mb[k])}</small></div><span class="qty-tag">${d("tienes {n}",{n:fs(E)})}</span><div class="ore-buy">${$(1)}${$(10)}</div></div>`}).join("");Xt("shop-buy").innerHTML=`<div class="ore-list">${x}</div><div class="info-panel">${f||`<span class="muted">${d("Minerales para refinar el equipo. Para refinar, habla con el herrero Hollgrehenn en la plaza.")}</span>`}</div>`,Xt("shop-buy").querySelectorAll("[data-ore]").forEach(k=>{k.onclick=()=>{const M=Number(k.dataset.ore),E=Number(k.dataset.n),$=Pt(),C=hb[M]*E;if($.kafra<C)return;const L=()=>{H.ui("ef_coin",.5),f=d("Has comprado {n} {what} por {price}.",{n:E,what:`<b>${Fn(kt(M))}</b>`,price:`<b>${fs(C)} ${d("Puntos Kafra")}</b>`}),g()};if(en()){k.disabled=!0,TB(M,E).then(L).catch(T=>{f=Fn(T.message),g()});return}$.kafra-=C,$.materials[M]=($.materials[M]??0)+E,Yo($),L()}})},y=v=>{shopSkills.close();v==="buy"?g():c(),document.querySelectorAll("#shop .tab-btn").forEach(x=>x.classList.toggle("active",x.dataset.shop===v)),Xt("shop-sell").classList.toggle("hidden",v!=="sell"),Xt("shop-buy").classList.toggle("hidden",v!=="buy"),Xt("shop-sell-btn").classList.toggle("hidden",v!=="sell"),Xt("shop-total").classList.toggle("hidden",v!=="sell")};document.querySelectorAll("#shop .tab-btn").forEach(v=>v.onclick=()=>y(v.dataset.shop));const p=()=>{shopSkills.close();window.removeEventListener("keydown",b),ll(),ve("shop"),onClose()},b=v=>{v.key==="Escape"&&document.getElementById("npc-dialog").classList.contains("hidden")&&p()};window.addEventListener("keydown",b),Xt("shop-close").onclick=p,Xt("shop-sell-btn").onclick=u,y("sell"),gt("shop")}const Rl=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),Wd=a=>a.toLocaleString(d("es-ES")),YA="Armero";const collectionAdapters = {
+    if(en()){CB([...o],[...i]).then(E=>h(v,E)).catch(E=>{n=Fn(E.message),c()});return}const x=Pt(),k=Zm();let M=0;x.inventory=x.inventory.filter(E=>{if(!o.has(E.uid)||k.has(E.uid)||E.safe)return!0;M+=Kd(E);for(const $ of E.cards)$&&(x.cards[$]=(x.cards[$]??0)+1);return!1});for(const[E,$]of i){if(iq[E]||rq[E])continue;const C=Math.min($,x.cards[E]??0);M+=Vd(E)*C,x.cards[E]-=C,x.cards[E]<=0&&delete x.cards[E]}x.kafra+=M,Yo(x),h(v,M)};let f="";const g=()=>{const v=Pt();Xt("shop-kafra").innerHTML=Xc(v.kafra,fs);const x=UU.map(k=>{const M=hb[k],E=v.materials[k]??0,$=C=>`<button class="ro-btn small" data-ore="${k}" data-n="${C}"${v.kafra>=M*C?"":" disabled"}>×${C} · ${fs(M*C)}</button>`;return`<div class="ore-row"><img src="${Ee(k)}"><div class="cand-info"><b>${Fn(kt(k))}</b><small>${refineOreText(k)}</small></div><span class="qty-tag">${d("tienes {n}",{n:fs(E)})}</span><div class="ore-buy">${$(1)}${$(10)}</div></div>`}).join("");Xt("shop-buy").innerHTML=`<div class="ore-list">${x}</div><div class="info-panel">${f||`<span class="muted">${d("Minerales para refinar el equipo. Para refinar, habla con el herrero Hollgrehenn en la plaza.")}</span>`}</div>`,Xt("shop-buy").querySelectorAll("[data-ore]").forEach(k=>{k.onclick=()=>{const M=Number(k.dataset.ore),E=Number(k.dataset.n),$=Pt(),C=hb[M]*E;if($.kafra<C)return;const L=()=>{H.ui("ef_coin",.5),f=d("Has comprado {n} {what} por {price}.",{n:E,what:`<b>${Fn(kt(M))}</b>`,price:`<b>${fs(C)} ${d("Puntos Kafra")}</b>`}),g()};if(en()){k.disabled=!0,TB(M,E).then(L).catch(T=>{f=Fn(T.message),g()});return}$.kafra-=C,$.materials[M]=($.materials[M]??0)+E,Yo($),L()}})},y=v=>{shopSkills.close();v==="buy"?g():c(),document.querySelectorAll("#shop .tab-btn").forEach(x=>x.classList.toggle("active",x.dataset.shop===v)),Xt("shop-sell").classList.toggle("hidden",v!=="sell"),Xt("shop-buy").classList.toggle("hidden",v!=="buy"),Xt("shop-sell-btn").classList.toggle("hidden",v!=="sell"),Xt("shop-total").classList.toggle("hidden",v!=="sell")};document.querySelectorAll("#shop .tab-btn").forEach(v=>v.onclick=()=>y(v.dataset.shop));const p=()=>{shopSkills.close();window.removeEventListener("keydown",b),ll(),ve("shop"),onClose()},b=v=>{v.key==="Escape"&&document.getElementById("npc-dialog").classList.contains("hidden")&&p()};window.addEventListener("keydown",b),Xt("shop-close").onclick=p,Xt("shop-sell-btn").onclick=u,y("sell"),gt("shop")}const Rl=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),Wd=a=>a.toLocaleString(d("es-ES")),YA="Armero";const collectionAdapters = {
   isStandalone: isStandaloneGame,
   getCharacter: st,
   getStash: Pt,
@@ -5013,40 +5066,45 @@ function WU(a,e){
   maxRefineButton.type="button";
   maxRefineButton.className="ro-btn small hidden";
   xo("smith-go").before(maxRefineButton);
-  function maxRefineCost(item){
-    const costs={};
-    const type=item&&au(Ae[item.itemId]);
-    if(type)for(let level=(item.refine??0)+1;level<=zs;level++){
-      const ore=pb(type,level);
-      costs[ore]=(costs[ore]??0)+1;
-    }
-    return costs;
+  function maxRefineCost(item,limit){
+    const type=item&&au(Ae[item.itemId]),level=item?.refine??0;
+    if(!type||batch||Bl||!Number.isInteger(level)||level<0||level>=limit)return null;
+    return oreCosts(type,level,limit);
   }
-  function canMaxRefine(item,stash){
-    return !batch&&!!item&&!!au(Ae[item.itemId])&&(item.refine??0)<zs&&!Bl&&
-      (trainerFreeRefine()||Object.entries(maxRefineCost(item)).every(([ore,count])=>(stash.materials[ore]??0)>=count));
+  function canPay(stash,costs){
+    return costs!==null&&(trainerFreeRefine()||costs.every(([ore,count])=>(stash.materials[ore]??0)>=count));
   }
-  function renderMaxRefine(item){
+  function renderMaxRefine(item,stash){
     const enabled=trainerUnlimitedPoints();
     maxRefineButton.classList.toggle("hidden",!enabled);
-    maxRefineButton.textContent=S("Refinar al maximo","Refine to max","一鍵衝滿","Refinar ao maximo","一括精錬")+(" +"+zs);
-    maxRefineButton.disabled=!enabled||!canMaxRefine(item,Pt());
-    maxRefineButton.title=trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo","鉱石消費なし"):S("Requiere todos los minerales","Requires all the necessary ores","需備齊所有精煉礦石","Requer todos os minerios","必要な鉱石がすべて必要");
+    if(!enabled){maxRefineButton.disabled=true;return}
+    const limit=refineLimit(),costs=maxRefineCost(item,limit);
+    maxRefineButton.textContent=S("Refinar al maximo","Refine to max","一鍵衝滿","Refinar ao maximo","一括精錬")+(" +"+limit);
+    maxRefineButton.disabled=!canPay(stash,costs);
+    maxRefineButton.title=trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo","鉱石消費なし"):
+      (costs??[]).map(([ore,count])=>kt(ore)+" × "+count).join(" · ");
   }
   maxRefineButton.onclick=()=>{
-    if(!i||!s||!trainerUnlimitedPoints()||selectionKey!==saveKey(a)||slotKey!==saveKey(Ir))return;
-    const stash=Pt(),item=stash.inventory.find(piece=>piece.uid===s);
-    if(!canMaxRefine(item,stash))return;
-    if(Jm.get(t)!==Qr()||JSON.stringify(r(s))!==JSON.stringify(item)||!Lo(t,item)||nu(t).has(item.uid))return reloadSmith();
-    if(!trainerFreeRefine())for(const [ore,count] of Object.entries(maxRefineCost(item))){
+    if(!i||!s||!trainerUnlimitedPoints()||selectionKey!==saveKey(a)||slotKey!==saveKey(Ir)||cloudPlayBlocked||xo("smith").classList.contains("hidden"))return;
+    const limit=refineLimit(),stash=Pt(),item=stash.inventory.find(piece=>piece.uid===s);
+    if(!item||Jm.get(t)!==Qr()||JSON.stringify(r(s))!==JSON.stringify(item)||!Lo(t,item)||nu(t).has(item.uid))return reloadSmith();
+    const costs=maxRefineCost(item,limit);
+    if(!canPay(stash,costs))return renderDetail();
+    // Max is one local transaction, independent of the timed auto-refine loop.
+    if(!trainerFreeRefine())for(const [ore,count] of costs){
       stash.materials[ore]-=count;
       if(stash.materials[ore]===0)delete stash.materials[ore];
     }
-    item.refine=zs;
+    item.refine=limit;
     Yo(stash);
-    H.ui("bs_refinesuccess",.6);
-    n=d("+{n}: ¡refine con éxito!",{n:zs});
     t=st(a);
+    if(!t)return closeSmith();
+    if(r(s)?.refine!==limit){
+      n=Ns(S("No se pudo guardar.","Could not save.","無法儲存精煉結果。","Não foi possível salvar.","保存できませんでした。"));
+      return refreshSmith();
+    }
+    H.ui("bs_refinesuccess",.6);
+    n=d("+{n}: ¡refine con éxito!",{n:limit});
     refreshLocalPiece();
   };
   const l=item=>item.quality?ia(item.quality):"inherit";
@@ -5240,10 +5298,11 @@ function WU(a,e){
     }
     renderDetail();
   }
-  const renderPiece=()=>{const M=xo("smith-detail"),E=xo("smith-go"),$=r(s),C=$&&Ae[$.itemId],L=C&&au(C);if(!$||!C||!L){M.innerHTML=o?`<div class="ref-result fail" role="alert">${n}</div>`:`<div class="empty-note">${d("Elige la pieza que quieres refinar.")}</div>`,E.disabled=!0,E.textContent=d("Refinar");return}const T=$.refine??0,q=T>=zs,j=Pt().materials,N=pb(L,Math.min(zs,T+1)),D=j_(),R=j[N]??0,B=`<div class="ref-ore sel"><img src="${Ee(N)}"><span class="cand-info"><b>${Ns(kt(N))}</b><small>${trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo de minério","鉱石消費なし"):d("tienes {n}",{n:R})}</small></span>${q?"":`<span class="pct">${ic(T+1)}%</span>`}</div>`,U=Array.from({length:zs},(F,V)=>{const J=V+1,ne=ic(J);return`<span class="${[J<=T?"done":"",J===T+1?"next":"",ne<100?"risk":""].filter(Boolean).join(" ")}">+${J}<b>${ne}%</b></span>`}).join(""),z=kn($,T);let Y="";if(!q){const F=kn($,T+1),V=kn($,zs),J=[],ne=(ht,Me,fe,De)=>{Me!==De&&J.push({k:ht,x:Me,y:fe,same:Me===fe})};ne("ATK",`${z.atk}`,`${F.atk}`,`${V.atk}`),ne("MATK",`${z.matk}`,`${F.matk}`,`${V.matk}`),ne("DEF",Qe(z.def,1),Qe(F.def,1),Qe(V.def,1));const oe=refineLines($,T),Ie=refineLines($,T+1),rt=refineLines($,zs);oe.forEach((ht,Me)=>ne("",Ns(ht),Ns(Ie[Me]),Ns(rt[Me]))),Y=J.length?`<div class="box-title">${d("Al subir a +{n}",{n:T+1})}</div><div class="ref-gain">${J.map(({k:ht,x:Me,y:fe,same:De})=>`<span${De?' class="same"':""}>${ht?`<b>${ht}</b> `:""}${Me}</span><span${De?' class="same"':""}>▶</span><i${De?' class="same"':""}>${fe}</i>`).join("")}</div>`:""}const G=q?0:ic(T+1),O=q?`<div class="ref-safe">${d("Ya está al máximo (+{n}).",{n:zs})}</div>`:G>=100?`<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.",{n:D})}</div>`:`<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.",{p:G})}${A$($)?` ${d("También se pierden sus gemas.")}`:""}</div>`,A=[z.atk?`+${z.atk} ATK`:"",z.matk?`+${z.matk} MATK`:"",z.def?`DEF ${Qe(z.def,1)}`:""].filter(Boolean).join(" · "),_=`${L==="armor"?d("Armadura"):d("Arma")} · Tier ${En($)}`;M.innerHTML=`<div class="eq-item"><img class="big" src="${Ee($.itemId)}"><div class="eq-info">
+  const renderPiece=stash=>{const limit=refineLimit(),M=xo("smith-detail"),E=xo("smith-go"),$=r(s),C=$&&Ae[$.itemId],L=C&&au(C);if(!$||!C||!L){M.innerHTML=o?`<div class="ref-result fail" role="alert">${n}</div>`:`<div class="empty-note">${d("Elige la pieza que quieres refinar.")}</div>`,E.disabled=!0,E.textContent=d("Refinar");return}const T=$.refine??0,q=T>=limit,j=stash.materials,N=pb(L,Math.min(limit,T+1)),D=j_(),R=j[N]??0,B=`<div class="ref-ore sel"><img src="${Ee(N)}"><span class="cand-info"><b>${Ns(kt(N))}</b><small>${trainerFreeRefine()?S("Sin consumo","No ore cost","不消耗礦石","Sem custo de minério","鉱石消費なし"):d("tienes {n}",{n:R})}</small></span>${q?"":`<span class="pct">${ic(T+1)}%</span>`}</div>`,start=Math.max(1,Math.min(T-4,limit-9)),U=Array.from({length:10},(F,V)=>{const J=start+V,ne=ic(J);return`<span class="${[J<=T?"done":"",J===T+1?"next":"",ne<100?"risk":""].filter(Boolean).join(" ")}">+${J}<b>${ne}%</b></span>`}).join(""),z=kn($,T);let Y="";if(!q){const F=kn($,T+1),V=kn($,limit),J=[],ne=(ht,Me,fe,De)=>{Me!==De&&J.push({k:ht,x:Me,y:fe,same:Me===fe})};ne("ATK",`${z.atk}`,`${F.atk}`,`${V.atk}`),ne("MATK",`${z.matk}`,`${F.matk}`,`${V.matk}`),ne("DEF",Qe(z.def,1),Qe(F.def,1),Qe(V.def,1));const oe=refineLines($,T),Ie=refineLines($,T+1),rt=refineLines($,limit);oe.forEach((ht,Me)=>ne("",Ns(ht),Ns(Ie[Me]),Ns(rt[Me]))),Y=J.length?`<div class="box-title">${d("Al subir a +{n}",{n:T+1})}</div><div class="ref-gain">${J.map(({k:ht,x:Me,y:fe,same:De})=>`<span${De?' class="same"':""}>${ht?`<b>${ht}</b> `:""}${Me}</span><span${De?' class="same"':""}>▶</span><i${De?' class="same"':""}>${fe}</i>`).join("")}</div>`:""}const G=q?0:ic(T+1),O=q?`<div class="ref-safe">${d("Ya está al máximo (+{n}).",{n:limit})}</div>`:G>=100?`<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.",{n:D})}</div>`:`<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.",{p:G})}${A$($)?` ${d("También se pierden sus gemas.")}`:""}</div>`,A=[z.atk?`+${z.atk} ATK`:"",z.matk?`+${z.matk} MATK`:"",z.def?`DEF ${Qe(z.def,1)}`:""].filter(Boolean).join(" · "),_=`${L==="armor"?d("Armadura"):d("Arma")} · Tier ${En($)}`;M.innerHTML=`<div class="eq-item"><img class="big" src="${Ee($.itemId)}"><div class="eq-info">
         <div class="eq-name"><b style="color:${l($)}">${Ns(ea($))}</b>${u($)}<span class="gs">GS <b>${c($)}</b></span></div>
         <span class="muted">${$.quality?`${Ue[$.quality].name} · `:""}${_} · ${d("Seguro hasta +{n}",{n:D})}</span>
-        ${A?`<div class="base-stats">${A}</div>`:""}</div></div>
+        ${A?`<div class="base-stats">${A}</div>`:""}
+        ${limit>zs?`<div class="muted">${d("Refinado +{n}: ×{m}",{n:T,m:Qe(ed(T),2)})}${q?"":` → +${T+1} ×${Qe(ed(T+1),2)}`}</div>`:""}</div></div>
       ${q || A$($) ? `<div class="skill-bonus">${skillBonus($)}</div>` : ""}
       <div class="ref-ores">${B}</div>
       <div class="ref-ladder">${U}</div>
@@ -5266,24 +5325,28 @@ function WU(a,e){
     if (batch) single.disabled = true;
     auto.classList.toggle("running", !!batch);
     auto.textContent = batch ? S("Parar", "Stop", "停止", "Parar", "停止") + " · +" + level : batchName;
-    const validLevel = Number.isInteger(level) && level >= 0 && level <= zs;
-    target.disabled = !item || !validLevel || level >= zs || !!batch;
-    if (!validLevel) single.disabled = true;
-    if (!batch) {
-      // A safe default never escalates to a risky target when switching gear.
-      target.replaceChildren();
-      if (!validLevel) return updateTarget();
-      if (level >= j_()) target.add(new Option(level >= zs ? "+" + zs :
-        S("Elegir", "Select", "請選擇", "Escolher", "選択"), ""));
-      for (let k = level + 1; k <= zs; k++) target.add(new Option("+" + k, String(k)));
-      target.value = level < j_() ? String(j_()) : "";
+    const limit=refineLimit(),safe=j_();
+    const validLevel=Number.isInteger(level)&&level>=0&&level<=limit;
+    target.disabled=!item||!validLevel||level>=limit||!!batch;
+    if(!validLevel)single.disabled=true;
+    if(!batch){
+      // Populate the select off-DOM. At maximum only the final level is needed.
+      const choices=document.createDocumentFragment();
+      if(item&&validLevel){
+        if(level>=safe)choices.append(new Option(level>=limit?"+"+limit:
+          S("Elegir","Select","請選擇","Escolher","選択"),""));
+        for(let k=level+1;k<=limit;k++)choices.append(new Option("+"+k,String(k)));
+      }
+      target.replaceChildren(choices);
+      target.value=level<safe?String(safe):"";
     }
     updateTarget();
   }
   target.onchange = updateTarget;
   function renderDetail() {
-    renderPiece();
-    renderMaxRefine(r(s));
+    const item=r(s),stash=item?Pt():null;
+    renderPiece(stash);
+    renderMaxRefine(item,stash);
     renderControls();
   }
   function clearBatch() {
@@ -5329,7 +5392,7 @@ function WU(a,e){
     if (batch && (!canContinueCloudPlay() || document.hidden || en())) return stopBatch(interrupted);
     const level = expected.refine ?? 0;
     const kind = au(Ae[expected.itemId]);
-    if (!kind || !Number.isInteger(level) || level < 0 || level >= zs) return stopBatch();
+    if (!kind || !Number.isInteger(level) || level < 0 || level >= refineLimit()) return stopBatch();
     if (en()) return refineOnline(expected);
 
     const stash = Pt();
@@ -5378,7 +5441,7 @@ function WU(a,e){
     if (!i || !item || Bl || batch || single.disabled || !au(Ae[item.itemId])) return;
     const level = item.refine ?? 0;
     const goal = continuous ? Number(target.value) : level + 1;
-    if (!Number.isInteger(goal) || goal <= level || goal > zs) return;
+    if (!Number.isInteger(goal) || goal <= level || goal > refineLimit()) return;
     if (continuous && (auto.disabled || !isStandaloneGame() || en())) return;
     if (!continuous && ic(goal) >= 100) return refineStep(item);
     const label = `<b style="color:${l(item)}">${Ns(ea(item))}</b>${item.quality ? ` (${Ns(Ue[item.quality].name)})` : ""}`;
@@ -5386,17 +5449,14 @@ function WU(a,e){
     const title = continuous ? batchName : d("Refinar");
     let prompt = piece;
     if (continuous) {
-      const costs = new Map();
-      let chance = 100;
-      for (let k = level + 1; k <= goal; k++) {
-        const material = pb(au(Ae[item.itemId]), k);
-        costs.set(material, (costs.get(material) ?? 0) + 1);
-        chance *= ic(k) / 100;
-      }
+      const costs=oreCosts(au(Ae[item.itemId]),level,goal);
+      let chance=100;
+      for(let k=level+1;k<=Math.min(zs,goal);k++)chance*=ic(k)/100;
+      if(goal>zs)chance*=(ic(goal)/100)**(goal-Math.max(level,zs));
       prompt += trainerFreeRefine() ? `<b>+${level} → +${goal}</b> · ${S("Sin consumo","No ore cost","不消耗礦石","Sem custo de minério","鉱石消費なし")}` : `<b>+${level} → +${goal}</b> · ${S("Máximo", "Up to", "最多消耗", "Até", "最大消費")} ` +
         [...costs].map(([id, count]) => Ns(kt(id)) + " × " + count).join(" · ");
       prompt += goal <= j_() ? `<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.", {n:j_()})}</div>` :
-        `<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.", {p:Qe(chance, 2)})}</div>`;
+        `<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.", {p:chance>0&&chance<.01?"&lt;0.01":Qe(chance, 2)})}</div>`;
     } else {
       prompt += d("{p}% de éxito. Si falla, {what} se rompe y se pierde con sus cartas. ¿Seguro?", {p:ic(goal), what:label});
     }
@@ -5822,7 +5882,7 @@ function O$(a){return a.scaling==="melee"?S("Cuerpo a cuerpo · STR","Melee · S
       </div>`)}
       ${Le(S("EXP de Base Lv","Base Lv EXP","基本等級經驗","EXP do Nv de Base","ベースLvのEXP"),`<div class="wk-two">${qr({series:[{fn:t=>Math.log10(Zr(Math.min(98,Math.max(1,Math.round(t))))),color:Ls.blue,label:S("EXP para el siguiente nivel (escala log)","EXP to next level (log scale)","升到下一級所需經驗（對數刻度）","EXP para o próximo nível (escala log)","次のレベルまでのEXP（対数目盛）")}],xMax:100,yMax:9,yTicks:3,yFmt:t=>t>=6?Re(10**t/1e6,0)+"M":t>=3?Re(10**t/1e3,0)+"k":Re(10**t,0),xLabel:"Base Lv"})}${Wa(["Lv","EXP"],a,"wk-compact")}</div>`+Sa(S("Los monstruos que estén por debajo de tu Base Lv dan cada vez menos EXP (la mitad por cada nivel de diferencia): para subir hay que ir a stages más altos.","Monsters below your Base Lv give less and less EXP (half per level of difference): to keep leveling you have to move to higher stages.","等級低於你基本等級的怪物給的經驗越來越少（每差一級減半）：想繼續升級就得前往更高的關卡。","Os monstros abaixo do seu Nv de Base dão cada vez menos EXP (metade a cada nível de diferença): para subir é preciso ir a fases mais altas.","ベースLvより低いモンスターほどEXPが減ります（レベル差1ごとに半分）。レベルを上げ続けるには上のステージへ進みましょう。")))}
       ${Le(S("Hasta dónde sube el Job Lv en cada stage","How far Job Lv rises in each stage","各關卡能把職業等級練到多高","Até onde sobe o Nv de Classe em cada fase","各ステージでジョブLvが上がる目安"),Wa(["Stage",S("Sube bien hasta","Rises well until","順利成長至","Sobe bem até","よく上がる上限")],e,"wk-compact")+Oe(S("Pasado ese Job Lv, el stage apenas da EXP de job: hay que pasar al siguiente. El último tramo hasta 50 pide repetir la Cueva de Payon. Tras el cambio de clase, los stages de 1ª clase ya no dan EXP de job: el Job Lv de 2ª clase sube desde los Campos de Geffen.","Past that Job Lv, the stage barely gives job EXP: move on to the next one. The last stretch to 50 means repeating Payon Cave. After promotion, 1st-job stages stop giving job EXP: 2nd-job levels come from Geffen Fields onward.","超過該職業等級後，關卡幾乎不再給職業經驗：請前往下一個關卡。最後衝到 50 需要反覆刷斐揚洞穴。轉職後，一轉關卡不再給職業經驗：二轉職業等級要從吉芬原野開始練。","Passado esse Nv de Classe, a fase quase não dá EXP de classe: é preciso passar para a seguinte. O último trecho até 50 pede repetir a Caverna de Payon. Após a mudança de classe, as fases de 1ª classe deixam de dar EXP de classe: o Nv de 2ª classe sobe a partir dos Campos de Geffen.","そのジョブLvを超えると、そのステージではジョブEXPがほとんど入りません。次のステージへ進みましょう。50までの最後はフェイヨン洞窟の周回になります。転職後は一次職ステージでジョブEXPが入らなくなり、二次職のジョブLvはゲフェン平原から上げます。")))}
-      ${Le(S("Árboles de talentos","Talent trees","天賦樹","Árvores de talentos","タレントツリー"),Oe(S(`Cada job tiene tres árboles de talentos permanentes. El requisito de puntos gastados en ese árbol se indica junto a cada fila, y algunos talentos piden otro al máximo (la flecha del árbol). Los talentos mejoran skills concretas (más daño, más objetivos, conos, efectos nuevos) o tus estadísticas, y los de las últimas filas transforman cómo juega una skill.`,`Each job has three permanent talent trees. The points required in that tree are shown beside each row, and some talents need another one maxed first (the tree’s arrow). Talents improve specific skills (more damage, more targets, cones, new effects) or your stats, and the ones in the last rows transform how a skill plays.`,`每個職業有三棵永久的天賦樹。各排所需在該樹投入的點數標示於該排旁，有些天賦需要先把另一個點滿（樹上的箭頭）。天賦會強化特定技能（更多傷害、更多目標、錐形、新效果）或你的數值，最後幾列的天賦會改變技能的玩法。`,`Cada classe tem três árvores de talentos permanentes. Os pontos exigidos nessa árvore aparecem ao lado de cada fileira, e alguns talentos pedem outro no máximo (a seta da árvore). Os talentos melhoram habilidades específicas (mais dano, mais alvos, cones, efeitos novos) ou seus atributos, e os das últimas fileiras transformam como uma habilidade joga.`,`各職業には永続のタレントツリーが3つあります。各行の横に、そのツリーで必要なポイント数が表示され、別のタレントを最大にしないと取れないものもあります（ツリーの矢印）。タレントは特定のスキル（ダメージ、ターゲット数、扇状範囲、新しい効果）やステータスを強化し、最後の行のタレントはスキルの使い方そのものを変えます。`))+Oe(glastText("Choose one specialization at second job and up to two after advancing. Unlock each purple skill separately by investing at least one point.","二轉可選一條專精，進階二轉最多兩條。每個紫色技能節點需單獨投入至少 1 點，才會加入遠征升級卡池。"))+`${wikiLink("talents",glastText("Talent library","天賦圖鑑"))}<a class="ro-btn wk-link" href="talents.html" target="_blank" rel="noopener">🌳 ${S("Ver todos los árboles de talentos","Browse every talent tree","瀏覽所有天賦樹","Ver todas as árvores de talentos","すべてのタレントツリーを見る")}</a>`+Sa(S("Puedes reiniciar los talentos desde el panel del personaje.","You can reset talents from the character panel.","你可以在角色面板重置天賦。","Você pode redefinir os talentos pelo painel do personagem.","タレントはキャラクターパネルからリセットできます。")))}`}},H9={id:"gear",name:()=>S("Equipo y refine","Gear & refine","裝備與精煉","Equipamento e refino","装備と精錬"),sub:()=>S("Tiers, affixes, cartas, herrero","Tiers, affixes, cards, smith","階級、詞綴、卡片、鐵匠","Categorias, afixos, cartas, ferreiro","Tier、付与効果、カード、鍛冶屋"),face:()=>vt(Ee(1201)),render:()=>{const a=[["🪖",S("Cabeza (arriba, medio, abajo)","Head (upper, middle, lower)","頭部（上、中、下）","Cabeça (topo, meio, baixo)","頭（上段・中段・下段）")],["👕",S("Armadura","Armor","護甲","Armadura","鎧")],["🗡️",S("Arma","Weapon","武器","Arma","武器")],["🛡️",S("Escudo","Shield","盾牌","Escudo","盾")],["🧣",S("Capa","Garment","披肩","Capa","肩")],["👢",S("Calzado","Shoes","鞋子","Calçado","靴")],["💍",S("Accesorios","Accessories","飾品","Acessórios","アクセサリー")]],e=r=>r<=4?"Phracon":r<=7?"Emveretarcon":S("Oridecon (armas) · Elunium (resto)","Oridecon (weapons) · Elunium (others)","神之金屬（武器）· 鋁（其他）","Oridecon (armas) · Elunium (resto)","オリデオコン（武器）· エルニウム（その他）"),t=[.04,.04,.04,.04,.06,.06,.06,.12,.12,.12];let s=1;const n=Array.from({length:zs},(r,l)=>{s+=t[l];const c=ic(l+1);return[`+${l+1}`,e(l+1),`<span class="wk-chance"><i style="width:${c}%;background:${c>=100?Ls.green:c>=60?Ls.orange:Ls.red}"></i><b>${c}%</b></span>`,`×${Re(s,2)}`]}),i=[[`<span class="wk-q r0">${Ue[0].name}</span>`,S("Nada","Nothing","無","Nada","なし")],[`<span class="wk-q r1">${Ue[1].name}</span>`,S("Una stat principal","One primary stat","一項主要素質","Um atributo principal","基本ステータス1つ")],[`<span class="wk-q r2">${Ue[2].name}</span>`,S("Una stat principal + crítico, Celeridad o área (o perforación en armaduras y armas a distancia)","One primary stat + crit, Haste or area (or pierce on armor and ranged weapons)","一項主要素質 + 爆擊、冷卻縮減或範圍（防具與遠程武器則可能是貫穿）","Um atributo principal + crítico, Aceleração ou área (ou perfuração em armaduras e armas à distância)","基本ステータス1つ + クリティカル、ヘイスト、範囲のいずれか（鎧と遠距離武器は貫通も）")],[`<span class="wk-q r3">${Ue[3].name}</span>`,S("Dos stats principales + crítico/Celeridad/área + vida/armadura/velocidad/Flee","Two primary stats + crit/Haste/area + HP/armor/speed/Flee","兩項主要素質 + 爆擊／冷卻縮減／範圍 + HP／護甲／速度／迴避","Dois atributos principais + crítico/Aceleração/área + HP/armadura/velocidade/Esquiva","基本ステータス2つ + クリティカル/ヘイスト/範囲 + HP/アーマー/速度/Flee")],[`<span class="wk-q r4">${Ue[4].name}</span>`,S(
+      ${Le(S("Árboles de talentos","Talent trees","天賦樹","Árvores de talentos","タレントツリー"),Oe(S(`Cada job tiene tres árboles de talentos permanentes. El requisito de puntos gastados en ese árbol se indica junto a cada fila, y algunos talentos piden otro al máximo (la flecha del árbol). Los talentos mejoran skills concretas (más daño, más objetivos, conos, efectos nuevos) o tus estadísticas, y los de las últimas filas transforman cómo juega una skill.`,`Each job has three permanent talent trees. The points required in that tree are shown beside each row, and some talents need another one maxed first (the tree’s arrow). Talents improve specific skills (more damage, more targets, cones, new effects) or your stats, and the ones in the last rows transform how a skill plays.`,`每個職業有三棵永久的天賦樹。各排所需在該樹投入的點數標示於該排旁，有些天賦需要先把另一個點滿（樹上的箭頭）。天賦會強化特定技能（更多傷害、更多目標、錐形、新效果）或你的數值，最後幾列的天賦會改變技能的玩法。`,`Cada classe tem três árvores de talentos permanentes. Os pontos exigidos nessa árvore aparecem ao lado de cada fileira, e alguns talentos pedem outro no máximo (a seta da árvore). Os talentos melhoram habilidades específicas (mais dano, mais alvos, cones, efeitos novos) ou seus atributos, e os das últimas fileiras transformam como uma habilidade joga.`,`各職業には永続のタレントツリーが3つあります。各行の横に、そのツリーで必要なポイント数が表示され、別のタレントを最大にしないと取れないものもあります（ツリーの矢印）。タレントは特定のスキル（ダメージ、ターゲット数、扇状範囲、新しい効果）やステータスを強化し、最後の行のタレントはスキルの使い方そのものを変えます。`))+Oe(glastText("Choose one specialization at second job and up to two after advancing. Unlock each purple skill separately by investing at least one point.","二轉可選一條專精，進階二轉最多兩條。每個紫色技能節點需單獨投入至少 1 點，才會加入遠征升級卡池。"))+`${wikiLink("talents",glastText("Talent library","天賦圖鑑"))}<a class="ro-btn wk-link" href="talents.html" target="_blank" rel="noopener">🌳 ${S("Ver todos los árboles de talentos","Browse every talent tree","瀏覽所有天賦樹","Ver todas as árvores de talentos","すべてのタレントツリーを見る")}</a>`+Sa(S("Puedes reiniciar los talentos desde el panel del personaje.","You can reset talents from the character panel.","你可以在角色面板重置天賦。","Você pode redefinir os talentos pelo painel do personagem.","タレントはキャラクターパネルからリセットできます。")))}`}},H9={id:"gear",name:()=>S("Equipo y refine","Gear & refine","裝備與精煉","Equipamento e refino","装備と精錬"),sub:()=>S("Tiers, affixes, cartas, herrero","Tiers, affixes, cards, smith","階級、詞綴、卡片、鐵匠","Categorias, afixos, cartas, ferreiro","Tier、付与効果、カード、鍛冶屋"),face:()=>vt(Ee(1201)),render:()=>{const a=[["🪖",S("Cabeza (arriba, medio, abajo)","Head (upper, middle, lower)","頭部（上、中、下）","Cabeça (topo, meio, baixo)","頭（上段・中段・下段）")],["👕",S("Armadura","Armor","護甲","Armadura","鎧")],["🗡️",S("Arma","Weapon","武器","Arma","武器")],["🛡️",S("Escudo","Shield","盾牌","Escudo","盾")],["🧣",S("Capa","Garment","披肩","Capa","肩")],["👢",S("Calzado","Shoes","鞋子","Calçado","靴")],["💍",S("Accesorios","Accessories","飾品","Acessórios","アクセサリー")]],e=r=>r<=4?"Phracon":r<=7?"Emveretarcon":S("Oridecon (armas) · Elunium (resto)","Oridecon (weapons) · Elunium (others)","神之金屬（武器）· 鋁（其他）","Oridecon (armas) · Elunium (resto)","オリデオコン（武器）· エルニウム（その他）");const n=Array.from({length:refineLimit()},(r,l)=>{const s=ed(l+1),c=ic(l+1);return[`+${l+1}`,e(l+1),`<span class="wk-chance"><i style="width:${c}%;background:${c>=100?Ls.green:c>=60?Ls.orange:Ls.red}"></i><b>${c}%</b></span>`,`×${Re(s,2)}`]}),i=[[`<span class="wk-q r0">${Ue[0].name}</span>`,S("Nada","Nothing","無","Nada","なし")],[`<span class="wk-q r1">${Ue[1].name}</span>`,S("Una stat principal","One primary stat","一項主要素質","Um atributo principal","基本ステータス1つ")],[`<span class="wk-q r2">${Ue[2].name}</span>`,S("Una stat principal + crítico, Celeridad o área (o perforación en armaduras y armas a distancia)","One primary stat + crit, Haste or area (or pierce on armor and ranged weapons)","一項主要素質 + 爆擊、冷卻縮減或範圍（防具與遠程武器則可能是貫穿）","Um atributo principal + crítico, Aceleração ou área (ou perfuração em armaduras e armas à distância)","基本ステータス1つ + クリティカル、ヘイスト、範囲のいずれか（鎧と遠距離武器は貫通も）")],[`<span class="wk-q r3">${Ue[3].name}</span>`,S("Dos stats principales + crítico/Celeridad/área + vida/armadura/velocidad/Flee","Two primary stats + crit/Haste/area + HP/armor/speed/Flee","兩項主要素質 + 爆擊／冷卻縮減／範圍 + HP／護甲／速度／迴避","Dois atributos principais + crítico/Aceleração/área + HP/armadura/velocidade/Esquiva","基本ステータス2つ + クリティカル/ヘイスト/範囲 + HP/アーマー/速度/Flee")],[`<span class="wk-q r4">${Ue[4].name}</span>`,S(
   "Todo lo de la épica y +10–20% de daño a una habilidad compatible con la pieza. Los tiers 1–3 incluyen habilidades del primer oficio. A partir del tier 4 también entran las del segundo oficio. El ataque básico (+5% de daño por tier) tiene la misma probabilidad que cada habilidad.",
   "All Epic bonuses plus 10–20% damage to one eligible skill. Tiers 1–3 roll first-job skills. Tier 4 and up also include second-job skills. Basic attacks (+5% damage per tier) are as likely as each eligible skill.",
   "保留史詩的全部效果，另抽一項傷害加成。第 1～3 階可抽一轉技能，第 4 階起可抽一轉或二轉技能。每招符合裝備限制的技能（傷害 +10～20%）和普通攻擊（每階傷害 +5%）機率相同。",
@@ -5838,7 +5898,13 @@ function O$(a){return a.scaling==="melee"?S("Cuerpo a cuerpo · STR","Melee · S
       ${Le(S("Huecos de equipo","Equipment slots","裝備欄位","Espaços de equipamento","装備スロット"),`<div class="wk-grid4">${a.map(([r,l])=>`<div class="wk-mini small"><span>${r}</span><b>${l}</b></div>`).join("")}</div>`+Oe(glastText("Characters share storage. Party members each receive their own loot. Use the skill filters in Inventory, the Ore Merchant and the Blacksmith to find gear with skill affixes or socketed jewels.","同一存檔的角色共用倉庫。組隊時每人各得一份掉落物。背包、礦石商人與鐵匠都可依職業或技能篩選裝備，包含技能詞綴與已鑲嵌的技能寶石。")))}
       ${Le(S("Tiers y poder base","Tiers and base power","階級與基礎強度","Categorias e poder base","Tierと基本性能"),Oe(S(`El poder de una pieza no depende de su nombre de RO, sino del <b>tier</b> del stage donde cayó. Un arma de tier 1 tiene entre ${dn[0]} y ${dn[1]} de ATK (o MATK, si es vara o libro), y cada tier sube un 10%. Dentro de eso, el tipo de arma la coloca como en RO: dagas, nudillos y látigos abajo; espadas y mazas en medio; hachas y lanzas algo más; las de dos manos arriba. La DEF de las armaduras y el valor de los affixes se multiplican por el tier (tier 2 = ×2).`,`A piece’s power doesn’t depend on its RO name but on the <b>tier</b> of the stage where it dropped. A tier 1 weapon has ${dn[0]}–${dn[1]} ATK (or MATK for rods and books), and each tier adds 10%. Within that, the weapon type places it like RO: daggers, knuckles and whips at the bottom; swords and maces in the middle; axes and spears a bit higher; two-handers at the top. Armor DEF and affix values are multiplied by the tier (tier 2 = ×2).`,`一件裝備的威力不取決於它在 RO 中的名稱，而是取決於掉落關卡的<b>階級</b>。第 1 階級的武器有 ${dn[0]}–${dn[1]} ATK（法杖與書為 MATK），每一階級多 10%。在這個範圍內，武器類型的定位和 RO 一樣：短劍、拳套與鞭子在最下面；劍與鈍器在中間；斧與矛稍高；雙手武器在最上面。防具 DEF 與詞綴數值會乘以階級（第 2 階級 = ×2）。`,`O poder de uma peça não depende do nome dela no RO, mas da <b>categoria</b> da fase onde caiu. Uma arma de categoria 1 tem entre ${dn[0]} e ${dn[1]} de ATQ (ou ATQM, se for cajado ou livro), e cada categoria soma 10%. Dentro disso, o tipo de arma a coloca como no RO: adagas, soqueiras e chicotes embaixo; espadas e maças no meio; machados e lanças um pouco acima; as de duas mãos no topo. A DEF das armaduras e o valor dos afixos são multiplicados pela categoria (categoria 2 = ×2).`,`装備の強さはROの名前ではなく、ドロップしたステージの<b>Tier</b>で決まります。Tier 1の武器はATK ${dn[0]}〜${dn[1]}（ロッドと本はMATK）で、Tierごとに10%上がります。その中で武器の種類によってROと同じように位置が決まります。短剣、ナックル、鞭が下、剣と鈍器が中間、斧と槍がやや上、両手武器が最上位です。鎧のDEFと付与効果の値はTier倍になります（Tier 2 = ×2）。`)))}
       ${Le(S("Affixes según la calidad","Affixes by quality","依品質的詞綴","Afixos conforme a qualidade","品質ごとの付与効果"),Wa([S("Calidad","Quality","品質","Qualidade","品質"),S("Affixes","Affixes","詞綴","Afixos","付与効果")],i)+Oe(S("La pieza toma el nombre de su stat principal más alta: «Knife of Strength».","The piece is named after its highest primary stat: “Knife of Strength”.","裝備以其最高的主要素質命名：「力量之短劍」。","A peça leva o nome do atributo principal mais alto dela: «Faca da Força».","装備名は一番高い基本ステータスから付きます：「力のナイフ」。")))}
-      ${Le(S("Refine (Herrero Hollgrehenn)","Refine (Hollgrehenn the Blacksmith)","精煉（鐵匠忽克連）","Refino (Ferreiro Hollgrehenn)","精錬（鍛冶屋ホルグレン）"),Wa([S("Nivel","Level","等級","Nível","レベル"),S("Mineral","Ore","礦石","Minério","鉱石"),S("Éxito","Success","成功率","Sucesso","成功率"),S("Poder total","Total power","總強度","Poder total","合計性能")],n)+Sa(S("Si un refine falla, la pieza se rompe y se pierde con sus cartas. Hasta +4 es seguro. Los minerales se compran al Vendedor de minerales con Puntos Kafra. Accesorios, cabeza media o baja y el equipo inicial no se refinan. Al venderla, cada nivel de refine suma la mitad de lo que costó su mineral.","If a refine fails, the piece breaks and is lost with its cards. Up to +4 is safe. Ores are bought from the Ore Merchant with Kafra Points. Accessories, middle/lower headgear and starter gear can’t be refined. When you sell it, each refine level adds half of what its ore cost.","精煉失敗時，裝備會連同卡片一起損毀消失。+4 以內安全。礦石可用卡普拉點數向礦石商人購買。飾品、中／下頭飾與初始裝備無法精煉。賣出時，每個精煉等級會加上該等級礦石價格的一半。","Se um refino falhar, a peça quebra e se perde com as cartas. Até +4 é seguro. Os minérios são comprados com o Mercador de Minérios usando Pontos Kafra. Acessórios, cabeça do meio ou de baixo e o equipamento inicial não são refinados. Ao vender, cada nível de refino soma metade do que custou o seu minério.","精錬に失敗すると装備は壊れ、刺さっていたカードごと失われます。+4までは安全です。鉱石は鉱石商人からカプラポイントで買えます。アクセサリー、中段・下段の頭装備、初期装備は精錬できません。売却時は精錬レベルごとに鉱石の値段の半分が加算されます。"),"warn"))}
+      ${Le(S("Refine (Herrero Hollgrehenn)","Refine (Hollgrehenn the Blacksmith)","精煉（鐵匠忽克連）","Refino (Ferreiro Hollgrehenn)","精錬（鍛冶屋ホルグレン）"),Wa([S("Nivel","Level","等級","Nível","レベル"),S("Mineral","Ore","礦石","Minério","鉱石"),S("Éxito","Success","成功率","Sucesso","成功率"),S("Poder total","Total power","總強度","Poder total","合計性能")],n)+Sa(trainerUnlimitedPoints()?S(
+        "Todas las piezas se pueden refinar a +99. Después de +10, cada nivel suma un 12% del valor base. El botón de máximo garantiza el resultado.",
+        "All gear can reach +99. After +10 each level adds 12% of the base value. Refine to max always succeeds.",
+        "所有部位都能精煉至 +99。超過 +10 後，每級增加原始數值的 12%。一鍵衝滿必定成功。單次與連續精煉依成功率判定，失敗會損毀裝備、卡片與寶石。",
+        "Todo equipamento pode chegar a +99. Após +10, cada nível soma 12% do valor base. Refinar ao máximo sempre funciona.",
+        "全部位を+99まで精錬可能。+10以降は1段階につき基礎値の12%を加算。一括精錬は必ず成功します。"
+      ):S("Si un refine falla, la pieza se rompe y se pierde con sus cartas. Hasta +4 es seguro. Los minerales se compran al Vendedor de minerales con Puntos Kafra. Accesorios, cabeza media o baja y el equipo inicial no se refinan. Al venderla, cada nivel de refine suma la mitad de lo que costó su mineral.","If a refine fails, the piece breaks and is lost with its cards. Up to +4 is safe. Ores are bought from the Ore Merchant with Kafra Points. Accessories, middle/lower headgear and starter gear can’t be refined. When you sell it, each refine level adds half of what its ore cost.","精煉失敗時，裝備會連同卡片一起損毀消失。+4 以內安全。礦石可用卡普拉點數向礦石商人購買。飾品、中／下頭飾與初始裝備無法精煉。賣出時，每個精煉等級會加上該等級礦石價格的一半。","Se um refino falhar, a peça quebra e se perde com as cartas. Até +4 é seguro. Os minérios são comprados com o Mercador de Minérios usando Pontos Kafra. Acessórios, cabeça do meio ou de baixo e o equipamento inicial não são refinados. Ao vender, cada nível de refino soma metade do que custou o seu minério.","精錬に失敗すると装備は壊れ、刺さっていたカードごと失われます。+4までは安全です。鉱石は鉱石商人からカプラポイントで買えます。アクセサリー、中段・下段の頭装備、初期装備は精錬できません。売却時は精錬レベルごとに鉱石の値段の半分が加算されます。"),"warn"))}
       ${Le(S("Cartas","Cards","卡片","Cartas","カード"),Oe(S("Cada monstruo puede soltar su carta de RO (muy rara; más probable en los jefes). Se encajan en los huecos de las piezas desde el panel del personaje y dan sus bonus mientras lleves la pieza puesta.","Every monster can drop its RO card (very rare; more likely from bosses). Socket them into gear slots from the character panel; they grant their bonuses while you wear the piece.","每種怪物都可能掉落其 RO 卡片（非常稀有；頭目機率較高）。在角色面板將卡片插入裝備的插槽；穿著該裝備時即可獲得卡片加成。","Cada monstro pode deixar sua carta de RO (muito raro; mais provável nos chefes). Insira as cartas nos espaços dos equipamentos pelo painel do personagem; elas concedem seus bônus enquanto você usa a peça.","すべてのモンスターがROのカードをドロップすることがあります（ごくまれ。ボスは出やすい）。キャラクターパネルから装備のスロットに挿すと、その装備を着けている間ボーナスを得ます。")))}
       ${Le("Gearscore",Oe(S("Un número para comparar de un vistazo lo que vale una pieza o una carta <b>para tu job</b>: +STR vale mucho para un Swordsman y poco para un Mage. Cada pieza suma además por su tier y su calidad. Un arma a dos manos cuenta ×1,6 (con sus cartas), porque no deja llevar escudo. Los stages piden un gearscore mínimo con lo que llevas puesto (tu pet también cuenta).","A number to compare at a glance what a piece or card is worth <b>for your job</b>: +STR is great for a Swordsman and poor for a Mage. Each piece also adds by tier and quality. A two-handed weapon counts ×1.6 (with its cards), since it leaves no room for a shield. Stages require a minimum gearscore from what you wear (your pet counts too).","一個數字，讓你一眼比較裝備或卡片<b>對你的職業</b>的價值：+STR 對劍士很棒，對魔法師則很差。每件裝備也會依階級與品質加分。雙手武器（連同卡片）算 ×1.6，因為無法裝備盾牌。關卡要求你身上裝備的最低裝備分數（寵物也算）。","Um número para comparar de relance o que uma peça ou carta vale <b>para a sua classe</b>: +FOR vale muito para um Swordsman e pouco para um Mage. Cada peça também soma pela categoria e pela qualidade. Uma arma de duas mãos conta ×1,6 (com suas cartas), porque não deixa usar escudo. As fases pedem um gearscore mínimo com o que você está usando (seu mascote também conta).","装備やカードが<b>自分の職業にとって</b>どれだけ価値があるかをひと目で比べる数値です。STR+はソードマンには有用ですがマジシャンにはあまり役立ちません。装備ごとにTierと品質の分も加算されます。両手武器は盾を装備できないため、カード込みで×1.6として数えます。ステージには、装備中のもの（ペットも含む）による最低ギアスコアが必要です。")))}
       ${Le(S("Puntos Kafra","Kafra Points","卡普拉點數","Pontos Kafra","カプラポイント"),Oe(glastText("Sell equipment and cards to the Ore Merchant for Kafra Points. Spend them on ores, pet accessories and collection gear. Auto sell converts gear of the selected quality or lower at settlement and keeps cards.","把裝備或卡片賣給礦石商人可獲得卡普拉點數，用來購買礦石、寵物配件和收藏裝備。戰鬥工具列的「自動賣出」會在結算時賣掉所選品質及以下的裝備，保留卡片。")))}`}};

@@ -86,7 +86,7 @@ try {
         },
         smith(){
           const stash=Pt(),piece=stash.inventory.find(item=>item.uid==="gm-smith");
-          return {level:piece.refine,cap:zs,ore:stash.materials[Ut.phracon]??0};
+          return {level:piece.refine,cap:refineLimit(),ore:stash.materials[Ut.phracon]??0};
         },
         async storage(){
           const id="gm";
@@ -96,6 +96,7 @@ try {
           const guest = trainerUnlimitedPoints() && trainerUnlimitedGacha() && Lp({earned:0,spent:0})===Infinity && kb({})===Infinity;
           changeSlotForTest("test","alt");
           try {
+            if(refineLimit()!==10||ic(11)!==0||ed(99)!==ed(10))throw Error("Refine cap leaked to a non-GM slot");
             if(Object.keys(Ln().pets).length||isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
               throw Error("Account isolation failed");
             ww({pets:{poring:{intimacy:300,at:33}}});
@@ -339,6 +340,7 @@ try {
   await page.locator("#smith-go").click({timeout:5000});
   const piece=await page.evaluate(()=>gmTest.smith());
   assert.equal(piece.level,1);
+  assert.equal(piece.cap,99);
   assert.equal(piece.ore,0);
   await page.keyboard.press("F8");
   await panel.locator("[name=freeRefine]").uncheck();
