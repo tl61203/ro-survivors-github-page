@@ -175,3 +175,56 @@ test("invalid random values and persistence failures do not mutate the source st
   assert.throws(() => f.jeweler.craft("g.str"), /storage failed/);
   assert.deepEqual(f.read(), before);
 });
+
+test("a fixed-quality batch updates one stack with one write and charges exact costs", () => {
+  const f = fixture({jewels:{"g.str.4":2}}, {random:()=>assert.fail("no rolls needed")});
+  const before = structuredClone(f.read());
+  assert.equal(f.jeweler.craft("g.str","hero",{quality:4,count:6}),"g.str.4");
+  assert.deepEqual(f.read(),{...before,dust:400,kafra:4000,jewels:{"g.str.4":8}});
+  assert.equal(f.writes(),1);
+  assert.equal(f.jeweler.craft("r.bash","hero",{quality:4,count:4,freeDust:true}),"r.bash.4");
+  assert.equal(f.read().kafra,0);
+  assert.equal(f.read().dust,400);
+  assert.equal(f.writes(),2);
+});
+
+test("invalid batches and insufficient materials cannot grant even a partial stack", () => {
+  const f=fixture(), before=structuredClone(f.read());
+  for (const count of [0,-1,1.2,NaN,Infinity,"20",null,Number.MAX_SAFE_INTEGER+1])
+    assert.throws(()=>f.jeweler.craft("g.str","hero",{quality:4,count}),{code:"invalid"});
+  assert.throws(()=>f.jeweler.craft("g.str","hero",{count:2}),{code:"invalid"});
+  assert.throws(()=>f.jeweler.craft("g.str","hero",{quality:4,count:11}),{code:"missing"});
+  assert.throws(()=>f.jeweler.craft("g.str","hero",{quality:4,count:Number.MAX_SAFE_INTEGER}),{code:"overflow"});
+  assert.throws(()=>f.jeweler.craft("y.shield_bash.pierce","hero",{quality:4,count:6}),{code:"invalid"});
+  assert.deepEqual(f.read(),before);
+  assert.equal(f.writes(),0);
+  const full=fixture({jewels:{"g.str.4":Number.MAX_SAFE_INTEGER-1}});
+  assert.throws(()=>full.jeweler.craft("g.str","hero",{quality:4,count:2}),{code:"overflow"});
+  assert.equal(full.writes(),0);
+  const low=fixture({dust:599});
+  assert.throws(()=>low.jeweler.craft("g.str","hero",{quality:4,count:6}),{code:"missing"});
+  assert.equal(low.writes(),0);
+});
+
+test("expedition jewel sale only plans loose, recognized stacks at their quality value", () => {
+  const f = fixture({ jewels: {
+    "g.str.4":10000, "o.crit.0":2, "r.bash.1":3, "y.shield_bash.haste.2":4, "b.hp.3":5,
+    "future.3":3, "g.str.04":9, "g.str.0":-1, "g.str.2":1.5,
+  } });
+  const before = structuredClone(f.read());
+  assert.deepEqual(f.jeweler.planLooseSale(f.read().jewels), {
+    remaining:{"future.3":3, "g.str.04":9, "g.str.0":-1, "g.str.2":1.5},
+    count:10014, kafra:10000*160+2*20+3*40+4*70+5*100,
+  });
+  for (const value of [null, [], {}, {"g.str.4":Number.MAX_SAFE_INTEGER}])
+    assert.equal(f.jeweler.planLooseSale(value), null);
+  assert.deepEqual(f.read(),before);
+  assert.equal(f.writes(),0);
+});
+
+test("a rejected save never reports a successful batch", () => {
+  const f=fixture({}, {writeStash:()=>false});
+  const before=structuredClone(f.read());
+  assert.throws(()=>f.jeweler.craft("g.str","hero",{quality:4,count:6}),{code:"save"});
+  assert.deepEqual(f.read(),before);
+});

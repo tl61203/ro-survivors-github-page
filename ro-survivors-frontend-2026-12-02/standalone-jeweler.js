@@ -57,6 +57,7 @@ export function createStandaloneJeweler({
       missing: "You no longer have the materials needed for this transaction.",
       overflow: "This transaction exceeds the supported inventory amount.",
       busy: "Another jewel transaction is already in progress.",
+      save: "The jewel change could not be saved.",
     };
     throw new StandaloneJewelerError(
       code,
@@ -101,7 +102,7 @@ export function createStandaloneJeweler({
       const { next, result } = prepare(stash, loose);
       // All validation finishes before the sole persistence call. Never mutate
       // the source stash or any inventory[].jewels arrays while preparing it.
-      writeStash(next);
+      if (writeStash(next) === false) fail("save");
       return result;
     } finally {
       busy = false;
@@ -109,17 +110,21 @@ export function createStandaloneJeweler({
   };
 
   return {
-    craft(spec, characterId, { quality: fixedQuality, freeDust = false } = {}) {
+    craft(spec, characterId, { quality: fixedQuality, freeDust = false, count = 1 } = {}) {
       return transact((stash, loose) => {
-        if (typeof spec !== "string") fail("invalid");
+        if (typeof spec !== "string" || !safeAmount(count) || count < 1) fail("invalid");
+        // Only deterministic recipes can grant a stack from a single result.
+        if (fixedQuality === undefined && count !== 1) fail("invalid");
         const recipe = checkedJewel(`${spec}.0`);
         // The save parser also accepts retired gems. Only current recipes may
         // be crafted; legacy jewels can still be broken into dust.
         if (!canCraftJewel(recipe, characterId)) fail("invalid");
         const dust = checkedAmount(stash.dust ?? 0);
         const kafra = checkedAmount(stash.kafra ?? 0);
-        const dustCost = freeDust === true ? 0 : craftDust;
-        if (dust < dustCost || kafra < craftKafra) fail("missing");
+        const dustCost = freeDust === true ? 0 : craftDust * count;
+        const kafraCost = craftKafra * count;
+        if (!safeAmount(dustCost) || !safeAmount(kafraCost)) fail("overflow");
+        if (dust < dustCost || kafra < kafraCost) fail("missing");
 
         let quality = fixedQuality;
         if (quality === undefined) {
@@ -134,17 +139,37 @@ export function createStandaloneJeweler({
         }
         const key = jewelKey({ ...recipe, quality });
         checkedJewel(key);
-        const quantity = checkedSum(checkedAmount(loose[key] ?? 0), 1);
+        const quantity = checkedSum(checkedAmount(loose[key] ?? 0), count);
         return {
           next: {
             ...stash,
             dust: dust - dustCost,
-            kafra: kafra - craftKafra,
+            kafra: kafra - kafraCost,
             jewels: { ...loose, [key]: quantity },
           },
           result: key,
         };
       });
+    },
+
+    // GM settlement credits the same numeric value as dust, in Kafra points.
+    // The caller persists this plan together with all other expedition rewards.
+    // Only loose stacks participate. A socket can hold the very same jewel key.
+    planLooseSale(loose) {
+      if (!loose || typeof loose !== "object" || Array.isArray(loose)) return null;
+      const remaining = { ...loose };
+      let count = 0, kafra = 0;
+      for (const [key, stock] of Object.entries(loose)) {
+        const jewel = parseJewel(key);
+        if (!jewel || jewelKey(jewel) !== key || !safeAmount(stock) || !stock) continue;
+        const price = breakDust[jewel.quality];
+        if (!safeAmount(price) || !price) continue;
+        if (!safeAmount(kafra + stock * price)) return null;
+        count += stock;
+        kafra += stock * price;
+        delete remaining[key];
+      }
+      return count ? { remaining, count, kafra } : null;
     },
 
     breakJewels(selections) {

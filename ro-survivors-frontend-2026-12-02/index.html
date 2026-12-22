@@ -1275,7 +1275,7 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {absoluteEvade:true, fullHpRegen:true, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, autoSellGear:true, autoSellCards:true, background:false, refine:false, freeRefine:false, unlimitedGacha:false};
+  const defaults = {absoluteEvade:true, fullHpRegen:true, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, autoSellGear:true, autoSellCards:true, autoSellJewels:false, background:false, refine:false, freeRefine:false, unlimitedGacha:false};
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
   const state = {...defaults};
   let saved;
@@ -1326,6 +1326,7 @@
     <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
     <label>遠征結算出售 Tier、GS 皆未提升的裝備 <input type="checkbox" name="autoSellGear"></label>
     <label>遠征結算出售超過 20 張的卡片 <input type="checkbox" name="autoSellCards"></label>
+    <label><span>遠征結算出售所有未鑲嵌寶石<br><small>含共用袋內的舊寶石與製作品，保留已鑲嵌寶石。依品質每顆換 20～160 卡普拉點數。</small></span><input type="checkbox" name="autoSellJewels"></label>
     <label>無盡塔自動選卡 <input type="checkbox" name="autoTower"></label>
     <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
     <small>一般單人關卡。自動處理升級與寶箱選項。</small>
