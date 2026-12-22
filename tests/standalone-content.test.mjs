@@ -240,14 +240,15 @@ function dialogFixture(f, presentation = {}) {
         .map((match) => ({ dataset: { scCategory: match[1] } }));
       purchases = [...html.matchAll(/data-sc-buy="([^"]+)"/g)]
         .map((match) => ({ dataset: { scBuy: match[1] } }));
-      quantity = html.includes("data-sc-quantity") ? { value: "1", valueAsNumber: 1 } : null;
+      const initial = html.match(/data-sc-quantity value="(\d+)"/)?.[1];
+      quantity = initial ? { value: initial, valueAsNumber: Number(initial) } : null;
       input = html.includes("data-sc-search") ? { value: "", selectionStart: 0, focus() {}, setSelectionRange() {} } : null;
     },
     ...presentation,
   });
   return { view, latest: () => latest, category: (id) => categories.find((entry) => entry.dataset.scCategory === id),
     purchase: (id) => purchases.find((entry) => entry.dataset.scBuy === String(id)), input: () => input,
-    backs: () => backs, removed: () => removed };
+    quantity: () => quantity, backs: () => backs, removed: () => removed };
 }
 
 test("collection contents own their scrolling wrapper and image/text row layouts, and Back cleans up", () => {
@@ -293,14 +294,31 @@ test("existing-dialog UI escapes names, attributes and searches; its purchase an
   assert.equal(f.commits(), count);
 });
 
-test("boss card icons show owned copies, including zero, and refresh after purchase", () => {
+test("boss card badges sort by stock, re-sort after a purchase and retain search results", () => {
   const f = fixture({ bossCardIds: () => [4003, 4007] });
   const dialog = dialogFixture(f);
-  const counts = () => [...dialog.latest().html.matchAll(/<img src="card.png" alt=""><small class="sc-owned">([^<]+)<\/small>/g)]
+  const counts = () => [...dialog.latest().html.matchAll(/<small class="sc-owned">([^<]+)<\/small>/g)]
     .map((match) => match[1]);
-  assert.deepEqual(counts(), ["持有 2 張", "持有 0 張"]);
+  const ids = () => [...dialog.latest().html.matchAll(/data-sc-buy="(\d+)"/g)].map(m => Number(m[1]));
+  assert.deepEqual(counts(), ["持有 0 張", "持有 2 張"]);
+  assert.deepEqual(ids(), [4007, 4003]);
+  assert.equal(dialog.quantity().value, "20");
   dialog.purchase(4007).onclick();
-  assert.deepEqual(counts(), ["持有 2 張", "持有 1 張"]);
+  assert.deepEqual(counts(), ["持有 2 張", "持有 20 張"]);
+  f.replace({...f.read(), cards:{4003:2,4007:0}});
+  Object.assign(dialog.quantity(), {value:"1", valueAsNumber:1});
+  dialog.quantity().oninput();
+  for (let i=0; i<3; i++) dialog.purchase(4007).onclick();
+  assert.deepEqual(counts(), ["持有 2 張", "持有 3 張"]);
+  assert.deepEqual(ids(), [4003, 4007]);
+  f.replace({...f.read(), cards:{4003:10,4007:2}});
+  dialog.purchase(4007).onclick();
+  assert.deepEqual(counts(), ["持有 3 張", "持有 10 張"]);
+  dialog.input().value = "4003";
+  dialog.input().oninput();
+  dialog.purchase(4003).onclick();
+  assert.deepEqual(counts(), ["持有 11 張"]);
+  assert.deepEqual(ids(), [4003]);
 });
 
 test("the dialog reports a stale unaffordable offer without modifying the account", () => {

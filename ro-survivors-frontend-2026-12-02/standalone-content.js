@@ -183,7 +183,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     failed: () => tr("No se pudo completar la operación.", "The transaction could not be completed.", "無法完成這筆交易。", "Não foi possível concluir a operação.", "処理を完了できませんでした。"),
   };
   const errorText = (error) => (errors[error?.code] ?? errors.failed)();
-  let category = bossOnly ? "card" : "gear", query = "", quantity = "1", active = true;
+  let category = bossOnly ? "card" : "gear", query = "", quantity = bossOnly ? "20" : "1", active = true;
   const label = (kind, id) => kind === "gear" ? (adapters.itemName?.(id) ?? String(id))
     : kind === "card" ? (adapters.cardName?.(id) ?? String(id))
       : id;
@@ -197,6 +197,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
       if (kind === "gear") store.buyGear(characterId, id);
       else if (kind === "card") store.buyCard(characterId, id, bossOnly ? Number(quantity) : 1);
       else return;
+      if (bossOnly) return render("", false, id);
       render(tr("Añadido a tu colección.", "Added to your collection.", "已加入收藏。", "Adicionado à sua coleção.", "コレクションに追加しました。"));
     } catch (error) { render(errorText(error), true); }
     finally {
@@ -205,7 +206,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
       });
     }
   };
-  const render = (message = "", error = false) => {
+  const render = (message = "", error = false, purchasedId = null) => {
     if (!active) return;
     let catalog;
     try { catalog = store.catalog(characterId); } catch (failure) {
@@ -214,28 +215,51 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     }
     const entries = (category === "gear" ? catalog.gear : catalog.cards).filter((entry) =>
       `${label(category, entry.id)} ${entry.id}`.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()));
+    // Preserve the catalogue's name order for ties. Sort the numbers before formatting.
+    if (bossOnly) entries.sort((a, b) => a.owned - b.owned);
     const tabs = bossOnly ? "" : Object.entries(names).map(([id, name]) =>
       `<button class="inv-chip${category === id ? " active" : ""}" data-sc-category="${id}">${escapeHTML(name())}</button>`).join("");
     const searchLabel = bossOnly ? tr("Buscar cartas de jefes", "Search boss cards", "搜尋王卡", "Buscar cartas de chefes", "ボスカードを検索") : tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索");
     const search = category === "gear" || bossOnly ? `<p><input type="search" data-sc-search value="${escapeHTML(query)}" placeholder="${escapeHTML(searchLabel)}" aria-label="${escapeHTML(searchLabel)}"></p>` : "";
     const note = category === "gear" ? tr("Equipo común de tier 1 para este personaje.", "Common tier 1 gear this character can use.", "此角色可使用的普通品質、第 1 階裝備。", "Equipamento comum do tier 1 para este personagem.", "このキャラクターが使えるTier 1のコモン装備です。") : "";
     const quantityLabel = tr("Cantidad por compra", "Quantity per purchase", "每次購買張數", "Quantidade por compra", "購入枚数");
-    const quantityInput = bossOnly ? `<p><label>${escapeHTML(quantityLabel)} <input type="number" inputmode="numeric" min="1" step="1" data-sc-quantity value="${escapeHTML(quantity)}" style="width:7em;max-width:100%"></label></p>` : "";
+    const quantityInput = bossOnly ? `<p><label>${escapeHTML(quantityLabel)} <input type="number" inputmode="numeric" min="1" step="1" data-sc-quantity value="${escapeHTML(quantity)}"></label></p>` : "";
+    const ownedText = (count) => tr(
+      `Tienes ${amount(count)}`, `Owned: ${amount(count)}`,
+      `持有 ${amount(count)} 張`, `Você tem ${amount(count)}`, `所持 ${amount(count)} 枚`,
+    );
+    const bought = purchasedId == null ? null : entries.find(entry => entry.id === purchasedId);
+    const sortLabel = tr("Menor cantidad primero", "Fewest owned first", "持有數由少到多", "Menor quantidade primeiro", "所持数が少ない順");
+    const stockStatus = bought ? `${label("card", bought.id)} · ${ownedText(bought.owned)}` : message;
+    const controls = bossOnly ? `<div class="sc-boss-tools">
+      ${search}${quantityInput}
+      <div class="sc-sort"><span>↑ ${escapeHTML(sortLabel)}</span><span role="status"${error?' class="error"':""}>${escapeHTML(stockStatus)}</span></div>
+    </div>` : `<div class="inv-filters">${tabs}</div>${search}`;
     const rows = entries.map((entry) => {
       const picture = icon(category, entry.id);
-      const image = picture ? `<img src="${escapeHTML(picture)}" alt="">` : "";
-      const owned = bossOnly ? escapeHTML(tr(
-        `Tienes ${amount(entry.owned)}`, `Owned: ${amount(entry.owned)}`,
-        `持有 ${amount(entry.owned)} 張`, `Você tem ${amount(entry.owned)}`, `所持 ${amount(entry.owned)} 枚`,
-      )) : "";
-      const preview = bossOnly ? `<div class="sc-card-preview">${image}<small class="sc-owned">${owned}</small></div>` : image;
+      const image = picture ? `<img src="${escapeHTML(picture)}" alt=""${bossOnly ? ' loading="lazy"' : ""}>` : "";
+      const preview = bossOnly ? `<div class="sc-card-preview" data-owned="${entry.owned}">${image}<small class="sc-owned">${escapeHTML(ownedText(entry.owned))}</small></div>` : image;
       const disabled = catalog.balance < entry.price;
       const text = `${tr("Comprar", "Buy", "購買", "Comprar", "購入")} · ${amount(entry.price)}`;
-      return `<div class="ore-row sc-item-row${bossOnly ? " sc-item-row--boss" : picture ? "" : " sc-item-row--text"}">${preview}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
+      return `<div class="ore-row sc-item-row${bossOnly ? " sc-item-row--boss" : picture ? "" : " sc-item-row--text"}">${preview}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}${bossOnly ? ` #${escapeHTML(entry.id)}` : ""}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
     }).join("");
     const empty = tr("Nada para este filtro.", "No matching items.", "沒有符合條件的物品。", "Nenhum item correspondente.", "該当するアイテムがありません。");
-    adapters.showDialog(title(), `<div class="standalone-collection"><div class="inv-filters">${tabs}</div>${search}${quantityInput}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());
+    adapters.showDialog(title(), `<div class="standalone-collection"${bossOnly ? ' id="sc-boss-stock"' : ""}>${controls}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${!bossOnly && message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());
     const dialog = root();
+    if (bossOnly) {
+      const wrapper = dialog?.querySelector("#sc-boss-stock");
+      wrapper?.addEventListener?.("boss-stock-change", ({detail}) => {
+        if (!active || !catalog.cards.some(card => (detail[card.id] ?? 0) !== card.owned)) return;
+        const position = wrapper.scrollTop;
+        const activeField = wrapper.ownerDocument.activeElement;
+        const selector = activeField?.matches("[data-sc-search]") ? "[data-sc-search]"
+          : activeField?.matches("[data-sc-quantity]") ? "[data-sc-quantity]" : null;
+        render();
+        const refreshed = root()?.querySelector("#sc-boss-stock");
+        if (refreshed) refreshed.scrollTop = position;
+        if (selector) refreshed?.querySelector(selector)?.focus({preventScroll:true});
+      });
+    }
     dialog?.querySelectorAll("[data-sc-category]").forEach((button) => {
       button.onclick = () => {
         if (!Object.hasOwn(names, button.dataset.scCategory)) return;

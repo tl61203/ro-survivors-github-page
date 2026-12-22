@@ -111,7 +111,7 @@ try {
           check(loot.length===1&&loot[0].tier===4&&loot[0].ilvl===60,"Incorrect world gear tier");
           check(Pt().cards[MAYA_CARD]===20&&st("gm-nest").record.wins===1,"Settlement did not persist");
           const savedGear=st("gm-nest").inventory.filter(it=>it.src==="maya");
-          check(savedGear.length===1&&savedGear[0].itemId===loot[0].id&&savedGear[0].cards.length===6,"Missing six-slot boss gear");
+          check(savedGear.length===1&&savedGear[0].itemId===loot[0].id&&savedGear[0].quality===loot[0].quality&&savedGear[0].cards.length===(loot[0].quality===5?6:ig(loot[0].id,loot[0].quality??0)),"Incorrect boss gear sockets");
           check(!Ah("gm-nest"),"Checkpoint still open");
           return {arrival,countdown:g.script.mvpTime,gear:loot[0].id,cards:Pt().cards[MAYA_CARD],wins:st("gm-nest").record.wins};
         },

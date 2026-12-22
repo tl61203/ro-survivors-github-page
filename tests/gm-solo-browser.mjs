@@ -35,7 +35,10 @@ try {
           const stage=We.find(s=>s.id==="gl_prison1");
           const mobs=[...stage.monsters,...stage.minis.map(m=>m.id),stage.mvp.id];
           const gear=[...new Set(mobs.flatMap(mob=>qi[mob].map(drop=>drop.id)))];
-          const slots=gear.map(itemId=>guestGearCardSlots({itemId,tier:stage.tier,quality:0}));
+          const slots=gear.map(itemId=>guestGearCardSlots({itemId,tier:stage.tier,quality:5}));
+          for(const itemId of gear)for(let quality=0;quality<5;quality++){
+            if(guestGearCardSlots({itemId,tier:stage.tier,quality})!==ig(itemId,quality))throw Error("Non-Relic socket expansion");
+          }
           const bosses=[...stage.minis.map(m=>m.id),stage.mvp.id];
           const catalog=trainerBossCardIds();
           const cards=bosses.map(id=>({id,card:dg[id],onSale:catalog.includes(dg[id])}));
@@ -96,6 +99,7 @@ try {
           const guest = trainerUnlimitedPoints() && trainerUnlimitedGacha() && Lp({earned:0,spent:0})===Infinity && kb({})===Infinity;
           changeSlotForTest("test","alt");
           try {
+            if(ub(4,5)!==2||guestGearCardSlots({itemId:1105,tier:4,quality:5})!==ig(1105,5))throw Error("Relic slots leaked to a non-GM slot");
             if(refineLimit()!==10||ic(11)!==0||ed(99)!==ed(10))throw Error("Refine cap leaked to a non-GM slot");
             if(Object.keys(Ln().pets).length||isGuestSlot()||ds.getItem(xa(Cw))||trainerUnlimitedPoints()||trainerUnlimitedGacha()||trainerBossCardShop())
               throw Error("Account isolation failed");
@@ -315,7 +319,7 @@ try {
   const prison=await page.evaluate(()=>gmTest.prisonLoot());
   assert.ok(prison.gear>=22 && prison.slots.every(n=>n===6), JSON.stringify(prison));
   assert.ok(prison.cards.length>=3 && prison.cards.every(c=>c.card && c.onSale), JSON.stringify(prison.cards));
-  console.log("GM prison equipment with six slots:",prison.gear,"shop cards:",prison.cards.map(c=>c.card));
+  console.log("GM prison Relics with six slots:",prison.gear,"shop cards:",prison.cards.map(c=>c.card));
   const {counts,catalog}=await page.evaluate(()=>gmTest.storage());
   await page.evaluate(()=>gmTest.openPets());
   await page.locator('#charpanel [data-tab="pets"]').click();

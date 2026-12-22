@@ -42,22 +42,106 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.standalone-collection .sc-item-row--boss {
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+#npc-dialog .npc-window:has(#sc-boss-stock) {
+  width: min(560px, calc(100vw - 24px));
 }
-
+#sc-boss-stock {
+  --stock-blue: #334e92;
+  --stock-line: #c6d5f2;
+  overflow-anchor: none;
+}
+#sc-boss-stock .sc-boss-tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+  padding: 7px 3px;
+  background: var(--ro-panel, #f7f9ff);
+  border-bottom: 1px solid var(--stock-line);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--stock-blue);
+}
+#sc-boss-stock .sc-boss-tools p { margin: 0; }
+#sc-boss-stock .sc-boss-tools input {
+  box-sizing: border-box;
+  border: 1px solid #9eb6e5;
+  background: white;
+  color: var(--ro-text);
+  font-variant-numeric: tabular-nums;
+  border-radius: 9px;
+  min-height: 36px;
+  padding-inline: 8px;
+}
+#sc-boss-stock [data-sc-quantity] { font: inherit; width: 6em; text-align: center; }
+#sc-boss-stock .sc-sort {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px 10px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: var(--fs-xs);
+}
+#sc-boss-stock .sc-sort > :first-child { flex: none; }
+#sc-boss-stock [role="status"] { text-align: right; overflow-wrap: anywhere; }
+#sc-boss-stock [role="status"]:not(.error) { color: #176c58; }
+.standalone-collection .sc-item-row--boss {
+  grid-template-columns: 6.5em minmax(0, 1fr) auto;
+  padding: 7px 12px 7px 4px;
+  gap: 10px;
+  border-color: var(--stock-line);
+  background: linear-gradient(115deg, #f1f6ff, white 42%);
+}
+#sc-boss-stock .sc-item-row--boss:hover { border-color: #7397d9; }
 .standalone-collection .sc-card-preview {
   display: grid;
   justify-items: center;
   gap: 4px;
   min-width: 0;
   text-align: center;
-  overflow-wrap: anywhere;
 }
-
+#sc-boss-stock .sc-card-preview img {
+  width: 36px;
+  height: 46px;
+  object-fit: contain;
+  image-rendering: auto;
+  filter: drop-shadow(0 2px 2px #223b7130);
+}
 .standalone-collection .sc-owned {
-  color: var(--ro-blue-2);
+  box-sizing: border-box;
+  display: block;
+  min-width: 6.8em;
+  max-width: 9.5em;
+  overflow-wrap: anywhere;
+  color: #224d94;
+  background: #e3eeff;
+  border: 1px solid #b6cff6;
+  border-radius: 12px;
+  font-size: max(12px, var(--fs-xs));
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  padding: 1px 7px;
+}
+.standalone-collection [data-owned="0"] .sc-owned {
+  color: #85491c;
+  background: #fff3dc;
+  border-color: #edcf92;
+}
+#sc-boss-stock .sc-item-row--boss .cand-info b { color: #223966; font-weight: 800; }
+#sc-boss-stock .sc-item-row--boss .cand-info small { color: #546992; }
+#sc-boss-stock .ore-buy .ro-btn { white-space: normal; max-width: 13em; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  #sc-boss-stock .sc-boss-tools { gap: 5px; }
+  #sc-boss-stock .sc-boss-tools label { display: grid; grid-template-columns: auto; font-size: var(--fs-xs); }
+  #sc-boss-stock .sc-item-row--boss { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding: 6px; }
+  #sc-boss-stock .sc-card-preview { grid-row: span 2; }
+  #sc-boss-stock .ore-buy .ro-btn { width: 100%; max-width: 100%; }
+  #sc-boss-stock .sc-sort { flex-wrap: wrap; }
 }
 
 .standalone-collection .sc-item-row .cand-info {
@@ -906,6 +990,33 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 #jw-content .jw-odd,
 #jw-content .jw-preview > div {
   min-width: 0;
+}
+
+/* Six sockets stay compact on the jeweler's equipment list. */
+#jw-content .jw-set .cand-side:has(.jw-dot) {
+  display: grid;
+  grid-template-columns: repeat(3, 10px);
+  justify-content: end;
+  gap: 3px;
+}
+#jw-content .jw-set .jw-dot { margin: 0; box-sizing: border-box; }
+#jw-content .jw-relic {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+#jw-content .jw-relic .jw-hole {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 5px 8px;
+  min-width: 0;
+}
+#jw-content .jw-relic .ro-btn {
+  grid-column: 1 / -1;
+  padding: 3px 8px;
+  font-size: var(--fs-sm);
+}
+#jw-content .jw-relic .cand-info :is(b, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Santa's panel (Snow Festival): the festival gacha window over a Lutie Field backdrop. */
