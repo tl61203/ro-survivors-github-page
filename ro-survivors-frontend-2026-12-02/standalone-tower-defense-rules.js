@@ -205,6 +205,7 @@ function randomFrom(seed) {
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = unit => unit.hp > 0;
+export const blockLimit = (op, gm) => gm && !op.high ? Infinity : op.block;
 
 export class DefenseBattle {
   constructor(squad, { seed = 1, waves = DEFENSE_WAVES, gm = false } = {}) {
@@ -496,13 +497,16 @@ export class DefenseBattle {
     if (!def.air) {
       const weight = def.weight ?? 1;
       for (const unit of this.units) {
-        const held = unit.blocking.reduce((n, other) => n + (other.def.weight ?? 1), 0);
-        if (held + weight <= Math.max(unit.op.block, unit.blocking.length ? 0 : weight) && distance(unit, enemy) < .5) {
-          enemy.blocker = unit;
-          unit.blocking.push(enemy);
-          enemy.wait = Math.max(enemy.wait, .3);
-          break;
+        if (distance(unit, enemy) >= .5) continue;
+        const limit = blockLimit(unit.op, this.gm);
+        if (limit !== Infinity && unit.blocking.length) {
+          const held = unit.blocking.reduce((n, other) => n + (other.def.weight ?? 1), 0);
+          if (held + weight > limit) continue;
         }
+        enemy.blocker = unit;
+        unit.blocking.push(enemy);
+        enemy.wait = Math.max(enemy.wait, .3);
+        break;
       }
     }
     if (enemy.leg >= enemy.path.length - 1) {

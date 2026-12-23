@@ -3,7 +3,7 @@
 // so this file never reads or writes a character, a run or a reward.
 import {
   COLS, DEFENSE_MAP, DEPLOY_LIMIT, DefenseBattle, ENEMIES, FACINGS, LIVES, MERCENARIES, ROLES, ROUTES, ROWS,
-  SKILLS, SQUAD_LIMIT, operatorFrom, rangeTiles, suggestSquad, tileAt,
+  SKILLS, SQUAD_LIMIT, blockLimit, operatorFrom, rangeTiles, suggestSquad, tileAt,
 } from "./standalone-tower-defense-rules.js";
 
 const TILE = 96, HIGH = 34, FLY = 46;
@@ -23,6 +23,9 @@ const ROLE_NOTES = {
   caster: ["Area magic that ignores armor.", "範圍魔法，無視防禦。"],
   medic: ["Heals allies in range.", "治療範圍內的隊友。"],
 };
+const roleNote = (op, gm) => blockLimit(op, gm) === Infinity
+  ? ["Blocks any number of ground enemies.", "可同時阻擋任意數量的地面敵人。"]
+  : ROLE_NOTES[op.role];
 const SKILL_NOTES = {
   bash: ["A heavy blow. Restores 6 deployment points.", "重擊一名敵人，並回復 6 點部署費用。"],
   crazy_uproar: ["Restores 12 deployment points.", "立即回復 12 點部署費用。"],
@@ -131,11 +134,12 @@ export function openDefenseSquad(kit, roster, onStart) {
       const info = element("span", "td-pick-info");
       const role = element("span", `td-role ${rules.role}`, T(...ROLE_NAMES[rules.role]));
       const cost = kit.gmDefense ? 0 : rules.cost;
+      const limit = blockLimit(rules, kit.gmDefense), block = limit === Infinity ? "∞" : limit;
       info.append(element("b", "", op.name), element("small", "", op.jobName), role,
         stats(T(`HP ${rules.maxHp}`, `生命 ${rules.maxHp}`), T(`ATK ${rules.atk}`, `攻擊 ${rules.atk}`)),
-        stats(T(`Cost ${cost}`, `費用 ${cost}`), T(`Block ${rules.block}`, `阻擋 ${rules.block}`)));
+        stats(T(`Cost ${cost}`, `費用 ${cost}`), T(`Block ${block}`, `阻擋 ${block}`)));
       card.append(canvas, info);
-      card.title = T(...ROLE_NOTES[rules.role]);
+      card.title = T(...roleNote(rules, kit.gmDefense));
       grid.append(card);
       cards.set(op.id, card);
       void drawPortrait(kit, canvas, op);
@@ -146,8 +150,8 @@ export function openDefenseSquad(kit, roster, onStart) {
     "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
     "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
   if (kit.gmDefense) body.append(element("p", "td-squad-note", T(
-    "MOD · Unlimited points, free deployment and instant redeployment. Allies are invincible, with 20× damage and 2× attack speed.",
-    "MOD · 部署點數無限，角色與傭兵免費部署，撤退後可立即再部署。我方無敵、傷害 ×20、攻速 ×2。")));
+    "MOD · Unlimited points, free and instant redeployment, unlimited ground blocking. Allies are invincible, with 20× damage and 2× attack speed.",
+    "MOD · 部署點數無限，角色與傭兵免費部署，撤退後可立即再部署。道路阻擋無上限，我方無敵、傷害 ×20、攻速 ×2。")));
   section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
   section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
   const start = button("ro-btn primary", T("Depart", "出發"), () => {
@@ -471,7 +475,7 @@ class DefenseScene {
       const cost = element("b", "td-cost"), cover = element("span", "td-cover"), hp = element("i", "td-hp"), sp = element("i", "td-sp");
       card.append(canvas, cost, element("span", "td-card-role", T(...ROLE_NAMES[op.rules.role])), element("span", "td-card-name", op.rules.own ? op.name : op.jobName), cover, hp, sp);
       card.dataset.id = op.id;
-      card.title = `${i + 1} · ${op.name} · ${T(...ROLE_NOTES[op.rules.role])}`;
+      card.title = `${i + 1} · ${op.name} · ${T(...roleNote(op.rules, this.kit.gmDefense))}`;
       card.addEventListener("pointerdown", event => this.cardDown(event, op.id));
       // Keyboard and assistive technology send a click without a pointer.
       card.addEventListener("click", event => { if (event.detail === 0) this.cardTap(op.id); });

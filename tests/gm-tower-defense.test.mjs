@@ -110,6 +110,30 @@ test("GM shields heroes and mercenaries from melee, arrows and slam without disa
   }
 });
 
+test("GM road units can hold a crowd including bosses and release every enemy on retreat", () => {
+  for (const id of ["hero","merc_swordsman","merc_assassin","merc_crusader"]) {
+    const b=battle(true), unit=b.deploy(id,7,3,2);
+    unit.wait=10; // let the full pack reach the tile without killing it
+    const pack=Array.from({length:100},(_,i)=>foe(b,i%10 ? "goblin" : "leader"));
+    const bird=b.spawn({kind:"condor",route:"northAir"});
+    Object.assign(bird,{x:7,y:3});
+    b.advance(2);
+    assert.equal(unit.blocking.length,pack.length);
+    assert.ok(pack.every(e=>e.blocker===unit));
+    assert.equal(bird.blocker,null);
+    assert.ok(b.retreat(id));
+    assert.equal(unit.blocking.length,0);
+    assert.ok(pack.every(e=>e.blocker===null));
+    const positions=pack.map(e=>e.x);
+    b.advance(.2);
+    assert.ok(pack.every((e,i)=>e.x>positions[i]));
+    const replacement=b.deploy(id,7,3,2);
+    replacement.wait=10;
+    b.advance(.2);
+    assert.ok(pack.every(e=>e.blocker===replacement));
+  }
+});
+
 test("GM camp still loses lives and can lose the battle", () => {
   const b=battle(true);
   b.advance(45);

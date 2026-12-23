@@ -78,6 +78,12 @@ try {
     const costs = page.locator("#td-squad .td-pick-stats:last-child span:first-child");
     await costs.first().waitFor();
     assert.ok((await costs.allTextContents()).every(s => gm ? s === "費用 0" : /^費用 [1-9]/.test(s)));
+    for (const id of ["hero:strong", "merc_crusader", "merc_wizard"]) {
+      const card = page.locator(`#td-squad [data-id="${id}"]`);
+      const unlimited = gm && id !== "merc_wizard";
+      assert.equal((await card.textContent()).includes("阻擋 ∞"),unlimited);
+      assert.equal((await card.getAttribute("title")).includes("任意數量"),unlimited);
+    }
     await page.locator("#td-squad .ro-btn.primary").click();
     await page.waitForFunction(()=>window.defenseTest.scene()&&document.querySelector("#loading").classList.contains("hidden"),null,{timeout:90000});
     await page.waitForFunction(()=>window.defenseTest.scene().battle.time>0 && document.querySelector(".td-points b")?.textContent);
