@@ -10866,6 +10866,7 @@ async function loadTowerDefenseModule() {
   }
 }
 const towerDefenseKit = () => ({
+  gmDefense: trainerUnlimitedPoints(),
   text: glastText, app: Es, assets: re, audio: H, camera: ut, World: UE, Container: be, Graphics: no, Avatar: fc, Sheet: cs, Number: jP,
   three: { Geometry: _i, Attribute: fn, Material: ls, Mesh: Va, DoubleSide: vn, Texture: ew },
   cell: me, parts: Ta, drawCharacter: Ui, direction: nr, monsters: Xe, classDef: _e,

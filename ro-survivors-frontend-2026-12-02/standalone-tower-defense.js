@@ -130,9 +130,10 @@ export function openDefenseSquad(kit, roster, onStart) {
       canvas.width = 84; canvas.height = 108;
       const info = element("span", "td-pick-info");
       const role = element("span", `td-role ${rules.role}`, T(...ROLE_NAMES[rules.role]));
+      const cost = kit.gmDefense ? 0 : rules.cost;
       info.append(element("b", "", op.name), element("small", "", op.jobName), role,
         stats(T(`HP ${rules.maxHp}`, `生命 ${rules.maxHp}`), T(`ATK ${rules.atk}`, `攻擊 ${rules.atk}`)),
-        stats(T(`Cost ${rules.cost}`, `費用 ${rules.cost}`), T(`Block ${rules.block}`, `阻擋 ${rules.block}`)));
+        stats(T(`Cost ${cost}`, `費用 ${cost}`), T(`Block ${rules.block}`, `阻擋 ${rules.block}`)));
       card.append(canvas, info);
       card.title = T(...ROLE_NOTES[rules.role]);
       grid.append(card);
@@ -144,6 +145,9 @@ export function openDefenseSquad(kit, roster, onStart) {
   body.append(element("p", "td-squad-note", T(
     "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
     "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
+  if (kit.gmDefense) body.append(element("p", "td-squad-note", T(
+    "MOD · Unlimited points, free deployment and instant redeployment. Allies are invincible, with 20× damage and 2× attack speed.",
+    "MOD · 部署點數無限，角色與傭兵免費部署，撤退後可立即再部署。我方無敵、傷害 ×20、攻速 ×2。")));
   section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
   section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
   const start = button("ro-btn primary", T("Depart", "出發"), () => {
@@ -372,7 +376,7 @@ class DefenseScene {
 
   begin() {
     this.clearActors();
-    this.battle = new DefenseBattle(this.operators.map(op => op.rules), { seed: Math.floor(Math.random() * 2 ** 31) });
+    this.battle = new DefenseBattle(this.operators.map(op => op.rules), { seed: Math.floor(Math.random() * 2 ** 31), gm: this.kit.gmDefense });
     this.units = new Map();
     this.foes = new Map();
     this.leaving = [];
@@ -829,7 +833,7 @@ class DefenseScene {
     set(this.killsText, `${battle.kills + battle.leaked}/${battle.total}`);
     set(this.timeText, clock(battle.time));
     set(this.speedButton, `${this.speed}×`);
-    set(this.pointsText, String(Math.floor(battle.points)));
+    set(this.pointsText, battle.points === Infinity ? "∞" : String(Math.floor(battle.points)));
     this.pointsBar.style.transform = `scaleX(${battle.points >= 99 ? 1 : battle.points % 1})`;
     set(this.limitText, this.T(`Slots ${DEPLOY_LIMIT - battle.deployed}`, `可部署 ${DEPLOY_LIMIT - battle.deployed}`));
     for (const card of battle.cards) {

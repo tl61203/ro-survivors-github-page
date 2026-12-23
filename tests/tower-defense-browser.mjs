@@ -75,8 +75,15 @@ try {
     await page.locator("#td-squad").waitFor();
   };
   const begin = async page => {
+    const costs = page.locator("#td-squad .td-pick-stats:last-child span:first-child");
+    await costs.first().waitFor();
+    assert.ok((await costs.allTextContents()).every(s => gm ? s === "費用 0" : /^費用 [1-9]/.test(s)));
     await page.locator("#td-squad .ro-btn.primary").click();
     await page.waitForFunction(()=>window.defenseTest.scene()&&document.querySelector("#loading").classList.contains("hidden"),null,{timeout:90000});
+    await page.waitForFunction(()=>window.defenseTest.scene().battle.time>0 && document.querySelector(".td-points b")?.textContent);
+    assert.equal(await page.locator(".td-points b").textContent()==="∞", gm);
+    const deck = await page.locator(".td-card .td-cost").allTextContents();
+    assert.ok(deck.length && deck.every(s=>gm ? s==="0" : Number(s)>0));
     if (gm) {
       const controls = await page.locator(".td-controls").boundingBox();
       const mod = await page.locator("#trainer-launcher").boundingBox();
@@ -118,7 +125,7 @@ try {
       if (id==="hero:strong") { await page.locator(".td-arrow").nth(direction).hover(); await shot("facing"); }
       await page.locator(".td-arrow").nth(direction).click();
     };
-    await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
+    if (!gm) await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
     await drag("hero:strong",7,3,2);
     assert.deepEqual(await page.evaluate(()=>window.defenseTest.scene().battle.units.map(u=>[u.op.id,u.x,u.y,u.facing])),[["hero:strong",7,3,2]]);
     await drag("merc_hunter",8,4,2);
@@ -132,7 +139,9 @@ try {
     await page.waitForTimeout(400);
     await shot("fight");
     // Tap an ally on the field, then release its skill.
-    await page.evaluate(()=>{ const s=window.defenseTest.scene(); for(const u of s.battle.units) u.sp=u.spMax; while(!s.battle.targets(s.battle.card("hero:strong").unit).length) s.tick(.05); });
+    // Bowling Bash is a timed buff. Boosted archers can clear the road before a target reaches the knight.
+    await page.evaluate(()=>{ const s=window.defenseTest.scene(); for(const u of s.battle.units) u.sp=u.spMax;
+      if (!s.battle.gm) for(let i=0;i<1200 && !s.battle.targets(s.battle.card("hero:strong").unit).length;i++) s.tick(.05); });
     const knight = await spot(page,7,3);
     await page.mouse.click(knight.x,knight.y-20);
     await page.locator(".td-unit").waitFor();
@@ -142,6 +151,12 @@ try {
     await page.locator('.td-card[data-id="merc_priest"]').click();
     await page.locator(".td-unit-actions .ro-btn").nth(1).click();
     assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.card("merc_priest").unit),null);
+    assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.blocked("merc_priest")),gm ? null : "cooldown");
+    if (gm) {
+      assert.equal(await page.locator(".td-points b").textContent(),"∞");
+      await drag("merc_priest",9,2,2);
+      assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.card("merc_priest").unit.spent),0);
+    }
     // Pause stops the clock.
     await page.keyboard.press("Escape");
     assert.ok(await page.locator(".td-dialog").isVisible());
@@ -152,7 +167,9 @@ try {
     await page.keyboard.press("Escape");
     // The boss, its warning circle, and the settlement of a clean win.
     await page.evaluate(()=>{ const s=window.defenseTest.scene(); s.battle.lives=10; s.battle.leaked=0; s.battle.enemies=[]; for(const [id,f] of s.foes){f.view.destroy({children:true});s.foes.delete(id);}
-      s.battle.queue=[]; const e=s.battle.spawn({kind:"leader",route:"north"}); e.leg=9; e.x=6; e.y=3; e.slam=.1; s.tick(.05); });
+      s.battle.queue=[]; const e=s.battle.spawn({kind:"leader",route:"north"}); e.leg=9; e.x=6; e.y=3; e.slam=.1;
+      if (s.battle.gm) e.hp=e.maxHp=1e8; // survive boosted hits long enough to show the warning
+      s.tick(.05); });
     await page.waitForFunction(()=>window.defenseTest.scene().zones.size===1);
     await page.waitForTimeout(500);
     await shot("boss");
@@ -181,7 +198,7 @@ try {
     await page.waitForTimeout(800);
     await shot("phone-squad");
     await begin(page);
-    await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
+    if (!gm) await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
     await page.locator('.td-card[data-id="hero:strong"]:not(.blocked)').tap();
     // Wait for the selected card and a projected road tile that can receive touch.
     await page.locator('.td-card[data-id="hero:strong"].chosen').waitFor();

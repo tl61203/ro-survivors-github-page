@@ -147,7 +147,9 @@ try {
   const before = (await a.state()).earned;
   await Promise.all([a, b].map(p => p.page.evaluate(() => { const g = window.__arena.world(); g.__said = []; const f = g.events.onAnnounce; g.events.onAnnounce = m => { g.__said.push(m); f(m); }; })));
   let dealt = 0;
-  for (let i = 0; i < 14; i++) { dealt += await strike(.25); await sleep(600); }
+  // On a slow renderer the burrow can span most of the initial attempts.
+  // Allow time to surface, still require four full hits and the original payout.
+  for (let i = 0; i < 14 || (i < 36 && dealt < 1000); i++) { dealt += await strike(.25); await sleep(600); }
   await a.page.waitForFunction(() => window.__arena.world().__said.some(m => /蟻后鑽回地底/.test(m)), undefined, {timeout: 10000});
   const said = await a.page.evaluate(() => window.__arena.world().__said);
   assert.ok(said.some(m => /蟻后鑽回地底/.test(m)), "she burrowed: " + said);

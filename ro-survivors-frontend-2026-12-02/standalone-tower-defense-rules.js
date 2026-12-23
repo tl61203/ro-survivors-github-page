@@ -207,11 +207,12 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = unit => unit.hp > 0;
 
 export class DefenseBattle {
-  constructor(squad, { seed = 1, waves = DEFENSE_WAVES } = {}) {
+  constructor(squad, { seed = 1, waves = DEFENSE_WAVES, gm = false } = {}) {
+    this.gm = gm;
     this.random = randomFrom(seed);
     this.time = 0;
     this.carry = 0;
-    this.points = 12;
+    this.points = gm ? Infinity : 12;
     this.lives = LIVES;
     this.state = "playing";
     this.kills = 0;
@@ -232,7 +233,10 @@ export class DefenseBattle {
   drain() { return this.events.splice(0); }
   card(id) { return this.cards.find(card => card.op.id === id); }
   // Coming back costs more, up to double, as in the genre.
-  cost(card) { return Math.round(card.op.cost * (1 + .5 * Math.min(2, card.deploys))); }
+  cost(card) { return this.gm ? 0 : Math.round(card.op.cost * (1 + .5 * Math.min(2, card.deploys))); }
+  earnPoints(amount) {
+    if (!this.gm) this.points = Math.min(99, this.points + amount);
+  }
 
   canPlace(id, x, y) {
     const card = this.card(id);
@@ -269,7 +273,7 @@ export class DefenseBattle {
     const { card } = unit;
     if (card.unit !== unit) return;
     card.unit = null;
-    card.ready = this.time + card.op.redeploy;
+    card.ready = this.time + (this.gm ? 0 : card.op.redeploy);
     for (const enemy of unit.blocking) enemy.blocker = null;
     unit.blocking = [];
     this.emit(reason, { unit });
@@ -278,7 +282,7 @@ export class DefenseBattle {
   retreat(id) {
     const unit = this.card(id)?.unit;
     if (!unit || this.state !== "playing") return false;
-    this.points = Math.min(99, this.points + Math.floor(unit.spent / 2));
+    this.earnPoints(Math.floor(unit.spent / 2));
     this.leave(unit, "retreat");
     return true;
   }
@@ -291,7 +295,7 @@ export class DefenseBattle {
     const target = skill.strike ? this.targets(unit).sort((a, b) => b.hp - a.hp)[0] : null;
     if (skill.strike && !target && !skill.points) return false;
     unit.sp = 0;
-    if (skill.points) this.points = Math.min(99, this.points + skill.points);
+    if (skill.points) this.earnPoints(skill.points);
     if (target) this.strike(unit, target, skill.strike);
     if (skill.duration) {
       unit.active = skill.duration;
@@ -324,7 +328,8 @@ export class DefenseBattle {
     const { op } = unit;
     const crit = this.random() < op.crit;
     const armor = ROLES[op.role].magic || this.random() < op.pierce ? 0 : enemy.def.armor;
-    const damage = Math.max(1, Math.round(op.atk * power * (crit ? op.critMult : 1) * (1 - armor) * (.95 + this.random() * .1)));
+    const base = Math.max(1, Math.round(op.atk * power * (crit ? op.critMult : 1) * (1 - armor) * (.95 + this.random() * .1)));
+    const damage = this.gm ? base * 20 : base;
     enemy.hp -= damage;
     if (op.lifesteal > 0 && unit.hp > 0) unit.hp = Math.min(unit.maxHp, unit.hp + damage * op.lifesteal);
     this.emit("hit", { unit, enemy, damage, crit, quiet });
@@ -336,7 +341,7 @@ export class DefenseBattle {
     this.kills++;
     this.release(enemy);
     // Vanguards earn deployment points by fighting, not just by standing there.
-    if (unit?.op.role === "vanguard") this.points = Math.min(99, this.points + 1);
+    if (unit?.op.role === "vanguard") this.earnPoints(1);
     this.emit("kill", { enemy, unit });
   }
 
@@ -353,7 +358,7 @@ export class DefenseBattle {
   }
 
   hurt(unit, enemy, amount) {
-    if (!alive(unit) || unit.card.unit !== unit) return;
+    if (this.gm || !alive(unit) || unit.card.unit !== unit) return;
     if (this.random() < unit.op.flee) return this.emit("miss", { unit, enemy });
     const skill = SKILLS[unit.op.skill];
     const shield = unit.active > 0 && skill.shield ? 1 - skill.shield : 1;
@@ -383,7 +388,10 @@ export class DefenseBattle {
       if (unit.active === 0) this.emit("skillEnd", { unit });
     } else unit.sp = Math.min(unit.spMax, unit.sp + dt * op.spRate);
 
-    unit.wait -= dt;
+    // Only the attack timer speeds up. Keep skills, healing and waves on game time.
+    const fast = this.gm && !role.heals;
+    const elapsed = fast ? dt * 2 : dt;
+    unit.wait -= elapsed;
     if (unit.wait > 0) return;
     if (role.heals) {
       const target = this.units.filter(ally => ally.hp < ally.maxHp && this.inRange(unit, ally))
@@ -399,7 +407,8 @@ export class DefenseBattle {
     const active = unit.active > 0;
     const chosen = this.pick(unit, active && skill.sweep ? 99 : role.targets ?? 1);
     if (!chosen.length) return;
-    unit.wait = op.interval;
+    // Carry fractional ticks between consecutive attacks, never bank idle time.
+    unit.wait = op.interval + (fast && unit.wait > -elapsed ? unit.wait : 0);
     const power = active ? skill.power ?? 1 : 1;
     const shots = (active ? skill.shots ?? 1 : 1) + (this.random() < op.double ? 1 : 0);
     this.emit("attack", { unit, targets: chosen, shots });
@@ -507,7 +516,7 @@ export class DefenseBattle {
 
   step(dt) {
     this.time += dt;
-    this.points = Math.min(99, this.points + dt);
+    this.earnPoints(dt);
     while (this.queue.length && this.queue[0].t <= this.time) this.spawn(this.queue.shift());
     for (const unit of this.units) if (unit.card.unit === unit) this.updateUnit(unit, dt);
     for (const enemy of this.enemies) if (alive(enemy)) this.updateEnemy(enemy, dt);
