@@ -149,6 +149,7 @@
       <link rel="stylesheet" href="./standalone-wiki.css">
       <link rel="stylesheet" href="./standalone-inventory-skills.css">
       <link rel="stylesheet" href="./standalone-skill-test.css">
+      <link rel="stylesheet" href="./standalone-tower-defense.css">
       <link rel="stylesheet" href="./save-transfer.css">
     </template>
     <link rel="stylesheet" href="./standalone-splash.css">
@@ -1299,7 +1300,11 @@
   const root = document.createElement('div');
   root.id = 'trainer-ui';
   root.innerHTML = `<style>
-  #trainer-ui {position:fixed;top:12px;right:12px;z-index:2147483647;max-width:calc(100vw - 16px)}
+  #trainer-ui {position:fixed;top:var(--trainer-y,12px);right:12px;z-index:2147483647;max-width:calc(100vw - 16px)}
+  /* Keep the tower defense controls reachable without moving the saved panel. */
+  .in-tower-defense #trainer-ui:has(#trainer-settings.hidden) {
+    top:max(var(--trainer-y,12px),calc(max(10px,env(safe-area-inset-top)) + 56px))
+  }
   .cloud-player #trainer-ui {display:none}
   #trainer-launcher {font-weight:800}
   #trainer-settings {display:flex;flex-direction:column;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
@@ -1360,7 +1365,7 @@
     position = {x:clamp(x, innerWidth - rect.width - 8), y:clamp(y, innerHeight - rect.height - 8)};
     root.style.right = 'auto';
     root.style.left = position.x + 'px';
-    root.style.top = position.y + 'px';
+    root.style.setProperty('--trainer-y', position.y + 'px');
   }
   function fit() {
     if (Number.isFinite(position?.x) && Number.isFinite(position?.y)) place(position.x, position.y);
