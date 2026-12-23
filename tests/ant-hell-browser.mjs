@@ -128,8 +128,13 @@ try {
   await detailTip.waitFor({state:"hidden"});
   await page.locator("#skill-tip").waitFor({state:"visible"});
   await prize(4146).focus();
+  // Wait for the browser to retarget the stationary mouse after focus scrolling.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await page.locator("#skill-tip").waitFor({state:"hidden"});
   await detailTip.waitFor({state:"visible"});
+  assert.equal(await detailTip.locator("b").first().textContent(), "蟻后卡片");
+  await prize(9149).locator("img").hover();
+  assert.equal(await detailTip.locator("b").first().textContent(), "蟻后寵物蛋");
   await page.locator("#sd-close").click();
   await detailTip.waitFor({state:"hidden"});
 

@@ -4095,18 +4095,23 @@ function specialPrizeTip(slot) {
 function bindStageTips(detail, lootTip, script) {
   const mobTip = document.getElementById("skill-tip");
   let tipTimer;
+  let focusPreview = false;
   function hideTips() {
+    focusPreview = false;
     clearTimeout(tipTimer);
     mobTip.classList.add("hidden");
     ll();
   }
   function showTip(event) {
+    // Focusing a prize can scroll a different element under a stationary mouse.
+    if (focusPreview && event.type === "mouseover") return;
     hideTips();
     const target = event.target.closest("[data-mob], [data-gear], [data-card], [data-prize]");
     if (!target) return;
     const mob = target.dataset.mob;
     const html = mob ? SG(mob, script?.()) : lootTip(target);
     if (!html) return;
+    focusPreview = !tt && event.type === "focus";
     const tip = mob ? mobTip : itemTipElement();
     if (mob) tip.classList.add("st-short");
     tip.innerHTML = html;
@@ -4121,6 +4126,7 @@ function bindStageTips(detail, lootTip, script) {
     tip.style.top = `${Math.max(8, top >= 8 ? top : Math.min(rect.bottom + 10, innerHeight - height - 8)) / scale}px`;
   }
   detail.onmouseover = showTip;
+  detail.onmousemove = event => { if (focusPreview) showTip(event); };
   detail.onmouseleave = hideTips;
   // A scroll caused by focusing or hovering a prize can fire after mouseover.
   // On touch, scrolling away should dismiss the pinned preview.
