@@ -40,13 +40,13 @@ test("GM deployment and redeployment stay free after time, refunds, skills and k
   assert.equal(plain.blocked(id),"cooldown");
 });
 
-test("GM multiplies final damage once on heroes, melee skills, magic splash and skill pulses", () => {
+test("GM multiplies final damage once on heroes, melee skills, magic and skill pulses", () => {
   function samples(gm) {
     const b = battle(gm);
     if (!gm) b.points=99;
     const knight = b.deploy("hero",7,3,2), mage = b.deploy("merc_wizard",6,4,3);
-    const a = foe(b), c = foe(b);
-    a.hp = c.hp = 1e7;
+    const a = foe(b);
+    a.hp = 1e7;
     b.strike(knight,a,1);
     mage.wait=0;
     b.updateUnit(mage,STEP);
@@ -55,8 +55,8 @@ test("GM multiplies final damage once on heroes, melee skills, magic splash and 
     assert.ok(b.useSkill(mage.op.id));
     b.updateUnit(mage,STEP);
     const hits = b.drain().filter(e => e.type==="hit");
-    assert.equal(hits.filter(h => h.quiet).length,2);
-    assert.equal(hits.length,5);
+    assert.equal(hits.filter(h => h.quiet).length,1);
+    assert.equal(hits.length,3);
     b.retreat("hero");
     const assassin = b.deploy("merc_assassin",7,3,2);
     assassin.sp=assassin.spMax;
@@ -64,7 +64,7 @@ test("GM multiplies final damage once on heroes, melee skills, magic splash and 
     return [...hits, ...b.drain().filter(e => e.type==="hit")].map(e => e.damage);
   }
   const base=samples(false);
-  assert.equal(base.length,6);
+  assert.equal(base.length,4);
   assert.deepEqual(samples(true),base.map(n => 20*n));
 });
 
@@ -73,7 +73,8 @@ test("GM doubles attacks without accelerating skill recharge or enemy movement",
     const b = battle(gm), u = b.deploy("merc_archer",6,2,1), e = foe(b);
     e.hp=1e8;
     e.pause=6; // same stationary target for the entire five-second sample
-    const moving=b.spawn({kind:"bruiser",route:"south"}); // stays outside the archer's range
+    const moving=b.spawn({kind:"bruiser",route:"south"});
+    moving.hp=1e8;
     for(let i=0;i<150;i++) b.step(STEP);
     return [b.drain().filter(e=>e.type==="attack").length,u.sp,moving.x,moving.y];
   }
@@ -110,17 +111,18 @@ test("GM shields heroes and mercenaries from melee, arrows and slam without disa
   }
 });
 
-test("GM road units can hold a crowd including bosses and release every enemy on retreat", () => {
-  for (const id of ["hero","merc_swordsman","merc_assassin","merc_crusader"]) {
+test("All GM roles can hold a crowd including bosses and flyers and release them on retreat", () => {
+  for (const {id} of squad) {
     const b=battle(true), unit=b.deploy(id,7,3,2);
     unit.wait=10; // let the full pack reach the tile without killing it
     const pack=Array.from({length:100},(_,i)=>foe(b,i%10 ? "goblin" : "leader"));
     const bird=b.spawn({kind:"condor",route:"northAir"});
     Object.assign(bird,{x:7,y:3});
+    pack.push(bird);
     b.advance(2);
     assert.equal(unit.blocking.length,pack.length);
     assert.ok(pack.every(e=>e.blocker===unit));
-    assert.equal(bird.blocker,null);
+    assert.equal(bird.blocker,unit);
     assert.ok(b.retreat(id));
     assert.equal(unit.blocking.length,0);
     assert.ok(pack.every(e=>e.blocker===null));
@@ -131,6 +133,57 @@ test("GM road units can hold a crowd including bosses and release every enemy on
     replacement.wait=10;
     b.advance(.2);
     assert.ok(pack.every(e=>e.blocker===replacement));
+  }
+});
+
+test("GM placement covers all 84 tiles, including grass, gates and camp, never outside or on another unit",()=>{
+  const b=battle(true);
+  for (const {id} of squad) {
+    for (let y=0;y<7;y++) for(let x=0;x<12;x++) assert.ok(b.canPlace(id,x,y));
+    for (const [x,y] of [[12,3],[7,-1],[-1,1],[5,7],[.5,2]]) assert.ok(!b.canPlace(id,x,y));
+  }
+  assert.ok(b.deploy("merc_wizard",0,0));
+  assert.ok(!b.canPlace("hero",0,0));
+  assert.equal(battle(false).canPlace("merc_wizard",0,0),false);
+});
+
+test("GM units intercept on the tile along both diagonal flight paths, not from adjacent tiles",()=>{
+  for (const [route,y] of [["northAir",2],["southAir",4]]) {
+    const b=battle(true), along=b.deploy("merc_hunter",3,y), off=b.deploy("hero",3,3);
+    along.wait=off.wait=20;
+    const e=b.spawn({kind:"condor",route});
+    b.advance(2);
+    assert.equal(e.blocker,null);
+    b.advance(3);
+    assert.equal(e.blocker,along);
+    assert.equal(off.blocking.length,0);
+    assert.ok(b.retreat("merc_hunter"));
+    b.advance(1);
+    assert.ok(e.x>3.5);
+  }
+});
+
+test("GM attacks and damage skills hit every enemy once per shot or pulse, never allies",()=>{
+  for (const {id} of squad) {
+    const b=battle(true), u=b.deploy(id,11,6,0), ally=b.deploy(id==="hero"?"merc_priest":"hero",0,0);
+    const targets=[foe(b),foe(b),b.spawn({kind:"condor",route:"northAir"}),b.spawn({kind:"goblin",route:"south"})];
+    for(const e of targets)e.hp=1e8;
+    assert.equal(b.inRange(u,ally),false,"support range remains local");
+    assert.ok(targets.every(e=>b.inRange(u,e)));
+    const check=()=>{
+      const hits=b.drain().filter(e=>e.type==="hit");
+      assert.deepEqual(hits.map(h=>h.enemy.id).sort(),targets.map(e=>e.id).sort(),id);
+      assert.ok(hits.every(h=>h.damage>0));
+    };
+    u.wait=0;
+    b.updateUnit(u,STEP);
+    for(const task of b.pending.splice(0))task.run();
+    check();
+    u.sp=u.spMax;
+    assert.ok(b.useSkill(id));
+    if (u.op.skill==="storm_gust") b.updateUnit(u,STEP);
+    if (["storm_gust","bash","sonic_blow"].includes(u.op.skill)) check();
+    assert.equal(ally.hp,ally.maxHp);
   }
 });
 

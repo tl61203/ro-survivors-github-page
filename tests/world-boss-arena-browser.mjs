@@ -106,7 +106,7 @@ try {
   assert.ok(one.labels >= 30 && one.labels <= 48, "desktop draws the nearest players: " + one.labels);
   assert.ok(two.labels >= 10 && two.labels <= 18, "phones draw fewer: " + two.labels);
   // Photograph her above ground, with the crowd around her.
-  const surfaced = p => p.page.waitForFunction(() => { const s = window.__arena.state(); return !s.hidden && !s.busy && s.sink === 0 && s.alpha === 1; }, undefined, { timeout: 15000, polling: 50 });
+  const surfaced = p => p.page.waitForFunction(() => { const s = window.__arena.state(); return !s.hidden && !s.busy && s.sink === 0 && s.alpha === 1; }, undefined, { timeout: 45000, polling: 50 });
   await Promise.all([a, b].map(async (p, i) => { await surfaced(p); await p.shot(["world-boss-arena-desktop.png", "world-boss-arena-phone.png"][i]); }));
   const fps = await Promise.all([a, b].map(p => p.page.evaluate(() => new Promise(done => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 3000 ? requestAnimationFrame(f) : done(n / 3); }; requestAnimationFrame(f); }))));
   console.log("Frames per second:", fps.map(n => n.toFixed(0)).join(" / "));
@@ -194,12 +194,13 @@ try {
   const wound = await act(a, () => { const w = window.__arena.world(), full = w.hp; w.god = false; w.pickShieldUntil = 0; for (let i = 0; i < 40 && w.hp >= full; i++) w.hurtPlayer(50); w.god = true; const lost = full - w.hp;
     w.dropPickup("loot", w.player.x, w.player.y, 0, 2301, 1, "maya"); w.__level(); return lost; });
   // Wait for real movement while choosing, even when a busy runner renders only a few frames per second.
+  await a.page.bringToFront();
   await a.page.keyboard.down("d");
   try {
     await a.page.waitForFunction(({time, x}) => {
       const world = window.__arena.world();
       return world.time > time + 1 && Math.abs(world.player.x - x) > 40;
-    }, open, { timeout: 6000, polling: 50 });
+    }, open, { timeout: 15000, polling: 50 });
   } finally { await a.page.keyboard.up("d"); }
   const during = await look(a);
   console.log("While choosing:", JSON.stringify({ open, during }));

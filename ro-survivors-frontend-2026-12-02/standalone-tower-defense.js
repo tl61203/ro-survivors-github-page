@@ -24,7 +24,7 @@ const ROLE_NOTES = {
   medic: ["Heals allies in range.", "治療範圍內的隊友。"],
 };
 const roleNote = (op, gm) => blockLimit(op, gm) === Infinity
-  ? ["Blocks any number of ground enemies.", "可同時阻擋任意數量的地面敵人。"]
+  ? ["Deploy anywhere. Unlimited blocking along routes. Attacks hit all ground and flying enemies.", "可自由部署，沿途阻擋任意數量的敵人，攻擊全圖地面與飛行敵人。"]
   : ROLE_NOTES[op.role];
 const SKILL_NOTES = {
   bash: ["A heavy blow. Restores 6 deployment points.", "重擊一名敵人，並回復 6 點部署費用。"],
@@ -146,12 +146,12 @@ export function openDefenseSquad(kit, roster, onStart) {
     }
     body.append(head, grid);
   };
-  body.append(element("p", "td-squad-note", T(
+  if (!kit.gmDefense) body.append(element("p", "td-squad-note", T(
     "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
     "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
   if (kit.gmDefense) body.append(element("p", "td-squad-note", T(
-    "MOD · Unlimited points, free and instant redeployment, unlimited ground blocking. Allies are invincible, with 20× damage and 2× attack speed.",
-    "MOD · 部署點數無限，角色與傭兵免費部署，撤退後可立即再部署。道路阻擋無上限，我方無敵、傷害 ×20、攻速 ×2。")));
+    "MOD · Free placement and instant redeployment. Unlimited blocking on routes. Attacks hit all ground and flying enemies. Invincible allies, 20× damage and 2× attack speed.",
+    "MOD · 任意空格免費部署，撤退後可立即再部署。沿途阻擋無上限，攻擊全圖地面與飛行敵人。我方無敵、傷害 ×20、攻速 ×2。")));
   section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
   section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
   const start = button("ro-btn primary", T("Depart", "出發"), () => {
@@ -609,7 +609,8 @@ class DefenseScene {
     if (reason) { this.announce(reason); return false; }
     this.placing = { id, tile: null, facing: null };
     const { rules } = this.operators.find(op => op.id === id);
-    this.announce(rules.high ? this.T("Choose a high ground tile.", "選擇一格高台。") : this.T("Choose a road tile.", "選擇一格道路。"));
+    this.announce(this.battle.gm ? this.T("Choose any empty tile.", "選擇任一空格。")
+      : rules.high ? this.T("Choose a high ground tile.", "選擇一格高台。") : this.T("Choose a road tile.", "選擇一格道路。"));
     this.mark();
     return true;
   }
@@ -673,7 +674,8 @@ class DefenseScene {
     this.showGhost(tile);
     this.facing.hidden = false;
     this.placePanels();
-    this.announce(this.T("Choose which way to face.", "選擇朝向，範圍會跟著改變。"));
+    this.announce(this.battle.gm ? this.T("Choose a facing. Attacks cover the whole map.", "選擇朝向，攻擊涵蓋全圖。")
+      : this.T("Choose which way to face.", "選擇朝向，範圍會跟著改變。"));
     this.turn(null);
   }
 
@@ -747,7 +749,7 @@ class DefenseScene {
       }
       return true;
     };
-    for (const kind of ["#", "=SC"]) for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    for (const kind of ["#", this.battle.gm ? "=SC." : "=SC"]) for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
       if (kind.includes(tileAt(x, y)) && inside(x, y, kind === "#" ? HIGH : 0)) return [x, y];
     }
     return null;
@@ -769,7 +771,9 @@ class DefenseScene {
     this.selected = unit;
     this.unitPanel.hidden = false;
     this.unitName.textContent = `${unit.op.name} · ${this.T(...ROLE_NAMES[unit.op.role])}`;
-    this.unitNote.textContent = this.T(...SKILL_NOTES[unit.op.skill]);
+    this.unitNote.textContent = this.battle.gm && SKILLS[unit.op.skill].strike
+      ? this.T("Hits all enemies on the map.", "重擊全圖地面與飛行敵人。")
+      : this.T(...SKILL_NOTES[unit.op.skill]);
     this.updatePanel();
     this.placePanels();
     this.mark();
@@ -790,7 +794,11 @@ class DefenseScene {
 
   mark(hovered) {
     const cells = [], { placing, selected, battle } = this;
-    if (placing) {
+    if (battle.gm && (selected || placing?.tile)) {
+      const [cx, cy] = placing?.tile ?? [selected.x, selected.y];
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+        cells.push([x, y, x === cx && y === cy ? "#ffffff" : "#ffa53a"]);
+    } else if (placing) {
       const { rules } = this.operators.find(op => op.id === placing.id);
       if (placing.tile) {
         if (placing.facing !== null) for (const [x, y] of rangeTiles(rules.role, ...placing.tile, placing.facing)) cells.push([x, y, rules.role === "medic" ? "#5ce08a" : "#ffa53a"]);
@@ -903,9 +911,10 @@ class DefenseScene {
         if (!actor || !target) break;
         this.face(actor, target.x, target.y);
         actor.attack();
-        if (ROLES[unit.op.role].air) for (let i = 0; i < event.shots; i++) this.projectiles.push({
-          from: actor, to: target, time: -.22 - i * .12, duration: Math.max(.05, Math.hypot(target.x - actor.x, target.y - actor.y) / TILE / 11), magic: !!ROLES[unit.op.role].magic });
-        audio.play(ROLES[unit.op.role].magic ? "ef_soulstrike" : ROLES[unit.op.role].air ? "ef_firearrow" : "attack_dagger", .16, 2);
+        const role = ROLES[unit.op.role], magic = !!(role.magic || role.heals);
+        if (role.air || magic) for (let i = 0; i < event.shots; i++) this.projectiles.push({
+          from: actor, to: target, time: -.22 - i * .12, duration: Math.max(.05, Math.hypot(target.x - actor.x, target.y - actor.y) / TILE / 11), magic });
+        audio.play(magic ? "ef_soulstrike" : role.air ? "ef_firearrow" : "attack_dagger", .16, 2);
         break;
       }
       case "cast": {
@@ -1011,7 +1020,9 @@ class DefenseScene {
       const big = skill === "bash" ? 1.6 : 2.4;
       for (let i = 0; i < 3; i++) this.addEffect(fx.spark(target.x + (i - 1) * 14, target.y, 34, big));
     }
-    if (skill === "storm_gust") for (const cell of unit.cells) {
+    if (skill === "storm_gust") for (const cell of this.battle.gm
+      ? new Set(this.battle.targets(unit).map(e => Math.round(e.x) + "," + Math.round(e.y)))
+      : unit.cells) {
       const p = this.at(...cell.split(",").map(Number));
       this.addEffect(fx.ice(p.x, p.y, SKILLS.storm_gust.duration * 1000));
     }
@@ -1169,7 +1180,7 @@ class DefenseScene {
       const op = this.operators.find(other => other.id === id), item = element("li"), track = element("i");
       track.style.width = `${Math.max(2, value / scores[0][1] * 100)}%`;
       item.append(track, element("span", "", op.name),
-        element("b", "", `${op.rules.role === "medic" ? T("Healed", "治療") : T("Damage", "傷害")} ${Math.round(value).toLocaleString()}`));
+        element("b", "", `${op.rules.role === "medic" && !battle.gm ? T("Healed", "治療") : T("Damage", "傷害")} ${Math.round(value).toLocaleString()}`));
       list.append(item);
     }
     const note = element("p", "td-hint", !won

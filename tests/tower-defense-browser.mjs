@@ -80,7 +80,7 @@ try {
     assert.ok((await costs.allTextContents()).every(s => gm ? s === "費用 0" : /^費用 [1-9]/.test(s)));
     for (const id of ["hero:strong", "merc_crusader", "merc_wizard"]) {
       const card = page.locator(`#td-squad [data-id="${id}"]`);
-      const unlimited = gm && id !== "merc_wizard";
+      const unlimited = gm;
       assert.equal((await card.textContent()).includes("阻擋 ∞"),unlimited);
       assert.equal((await card.getAttribute("title")).includes("任意數量"),unlimited);
     }
@@ -91,6 +91,15 @@ try {
     const deck = await page.locator(".td-card .td-cost").allTextContents();
     assert.ok(deck.length && deck.every(s=>gm ? s==="0" : Number(s)>0));
     if (gm) {
+      const missed = await page.evaluate(()=>{
+        const s=window.defenseTest.scene(), bad=[];
+        for (let y=0;y<7;y++) for (let x=0;x<12;x++) {
+          const p=s.tilePoint([x,y]);
+          if (s.pickTile(p.x,p.y)?.join()!==[x,y].join()) bad.push([x,y]);
+        }
+        return bad;
+      });
+      assert.deepEqual(missed,[],"all tile centers can be picked");
       const controls = await page.locator(".td-controls").boundingBox();
       const mod = await page.locator("#trainer-launcher").boundingBox();
       assert.ok(mod.y >= controls.y + controls.height, "MOD must leave speed and pause accessible");
@@ -135,9 +144,21 @@ try {
     await drag("hero:strong",7,3,2);
     assert.deepEqual(await page.evaluate(()=>window.defenseTest.scene().battle.units.map(u=>[u.op.id,u.x,u.y,u.facing])),[["hero:strong",7,3,2]]);
     await drag("merc_hunter",8,4,2);
-    // An archer cannot stand on the road.
+    // The regular game rejects a caster on the road. GM also allows grass and high ground for melee.
     const road = await spot(page,6,3), card = await page.locator('.td-card[data-id="merc_wizard"]').boundingBox();
     await page.mouse.move(card.x+20,card.y+40); await page.mouse.down(); await page.mouse.move(road.x,road.y,{steps:4}); await page.mouse.up();
+    if (gm) {
+      await page.locator(".td-arrow").nth(2).click();
+      assert.deepEqual(await page.evaluate(()=>{const u=window.defenseTest.scene().battle.card("merc_wizard").unit;return [u.x,u.y];}),[6,3]);
+      await page.locator('.td-card[data-id="merc_wizard"]').click();
+      await page.locator(".td-unit-actions .ro-btn").nth(1).click();
+      for (const [x,y] of [[4,2],[6,2]]) {
+        await drag("hero:weak",x,y,2);
+        assert.deepEqual(await page.evaluate(()=>{const u=window.defenseTest.scene().battle.card("hero:weak").unit;return [u.x,u.y];}),[x,y]);
+        await page.locator('.td-card[data-id="hero:weak"]').click();
+        await page.locator(".td-unit-actions .ro-btn").nth(1).click();
+      }
+    }
     assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.deployed),2);
     await drag("merc_priest",9,2,2);
     await drag("merc_wizard",6,4,1);

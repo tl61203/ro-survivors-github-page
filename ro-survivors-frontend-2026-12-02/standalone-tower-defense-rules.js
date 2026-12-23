@@ -32,7 +32,7 @@ const line = (...points) => {
   }
   return Object.freeze(steps.map(Object.freeze));
 };
-// Flyers cross the map in a straight line and nobody can block them.
+// Flyers take the direct path. Only GM defenders can intercept them.
 export const ROUTES = Object.freeze({
   north: line([0, 1], [5, 1], [5, 3], [11, 3]),
   south: line([0, 5], [7, 5], [7, 3], [11, 3]),
@@ -205,7 +205,7 @@ function randomFrom(seed) {
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = unit => unit.hp > 0;
-export const blockLimit = (op, gm) => gm && !op.high ? Infinity : op.block;
+export const blockLimit = (op, gm) => gm ? Infinity : op.block;
 
 export class DefenseBattle {
   constructor(squad, { seed = 1, waves = DEFENSE_WAVES, gm = false } = {}) {
@@ -241,7 +241,8 @@ export class DefenseBattle {
 
   canPlace(id, x, y) {
     const card = this.card(id);
-    return !!card && tileAt(x, y) === (card.op.high ? "#" : "=") && !this.units.some(unit => unit.x === x && unit.y === y);
+    if (!card || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= COLS || y >= ROWS) return false;
+    return (this.gm || tileAt(x, y) === (card.op.high ? "#" : "=")) && !this.units.some(unit => unit.x === x && unit.y === y);
   }
 
   // The reason a card can't be used yet, or null.
@@ -293,11 +294,12 @@ export class DefenseBattle {
     if (!unit || this.state !== "playing" || unit.active > 0 || unit.sp < unit.spMax) return false;
     const skill = SKILLS[unit.op.skill];
     // Don't throw a finisher away on an empty tile.
-    const target = skill.strike ? this.targets(unit).sort((a, b) => b.hp - a.hp)[0] : null;
+    const targets = skill.strike ? this.targets(unit).sort((a, b) => b.hp - a.hp) : [];
+    const target = targets[0] ?? null;
     if (skill.strike && !target && !skill.points) return false;
     unit.sp = 0;
     if (skill.points) this.earnPoints(skill.points);
-    if (target) this.strike(unit, target, skill.strike);
+    if (target) for (const enemy of this.gm ? targets : [target]) this.strike(unit, enemy, skill.strike);
     if (skill.duration) {
       unit.active = skill.duration;
       unit.pulsesLeft = skill.pulses ?? Math.floor(skill.duration);
@@ -308,12 +310,14 @@ export class DefenseBattle {
   }
 
   inRange(unit, target) {
+    if (this.gm && target.def) return true;
     // Enemies count on the tile under their feet, blocked ones always do.
     return unit.cells.has(Math.round(target.x) + "," + Math.round(target.y)) || unit.blocking.includes(target);
   }
 
   targets(unit) {
     const role = ROLES[unit.op.role];
+    if (this.gm) return this.enemies.filter(alive);
     return this.enemies.filter(enemy => alive(enemy) && (!enemy.def.air || role.air) && this.inRange(unit, enemy));
   }
 
@@ -389,12 +393,12 @@ export class DefenseBattle {
       if (unit.active === 0) this.emit("skillEnd", { unit });
     } else unit.sp = Math.min(unit.spMax, unit.sp + dt * op.spRate);
 
-    // Only the attack timer speeds up. Keep skills, healing and waves on game time.
-    const fast = this.gm && !role.heals;
-    const elapsed = fast ? dt * 2 : dt;
+    // GM allies cannot be wounded. Let medics attack too, so a lone medic
+    // cannot stall a wave forever. Sanctuary keeps its own skill timer.
+    const elapsed = this.gm ? dt * 2 : dt;
     unit.wait -= elapsed;
     if (unit.wait > 0) return;
-    if (role.heals) {
+    if (role.heals && !this.gm) {
       const target = this.units.filter(ally => ally.hp < ally.maxHp && this.inRange(unit, ally))
         .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
       if (!target) return;
@@ -406,20 +410,21 @@ export class DefenseBattle {
       return;
     }
     const active = unit.active > 0;
-    const chosen = this.pick(unit, active && skill.sweep ? 99 : role.targets ?? 1);
+    const chosen = this.gm ? this.targets(unit) : this.pick(unit, active && skill.sweep ? 99 : role.targets ?? 1);
     if (!chosen.length) return;
     // Carry fractional ticks between consecutive attacks, never bank idle time.
-    unit.wait = op.interval + (fast && unit.wait > -elapsed ? unit.wait : 0);
+    unit.wait = op.interval + (this.gm && unit.wait > -elapsed ? unit.wait : 0);
     const power = active ? skill.power ?? 1 : 1;
     const shots = (active ? skill.shots ?? 1 : 1) + (this.random() < op.double ? 1 : 0);
     this.emit("attack", { unit, targets: chosen, shots });
     for (const target of chosen) for (let shot = 0; shot < shots; shot++) {
-      const flight = role.air ? distance(unit, target) / 11 : 0;
+      const flight = role.air || role.heals ? distance(unit, target) / 11 : 0;
       this.later(.22 + flight + shot * .12, () => {
         if (!alive(target)) return;
         const x = target.x, y = target.y;
         this.strike(unit, target, power);
-        if (role.splash) for (const other of this.enemies) {
+        // A global volley already hits every enemy once per shot.
+        if (!this.gm && role.splash) for (const other of this.enemies) {
           if (other !== target && alive(other) && Math.hypot(other.x - x, other.y - y) <= role.splash) this.strike(unit, other, power * .7);
         }
       });
@@ -468,7 +473,7 @@ export class DefenseBattle {
       }
     }
     if (enemy.blocker) {
-      if (enemy.wait <= 0) {
+      if (def.atk > 0 && enemy.wait <= 0) {
         const unit = enemy.blocker;
         enemy.wait = def.interval;
         this.emit("bite", { enemy, unit });
@@ -494,10 +499,14 @@ export class DefenseBattle {
       else { enemy.x = tx; enemy.y = ty; enemy.leg++; step -= gap; }
     }
     enemy.left = this.remaining(enemy);
-    if (!def.air) {
+    if (this.gm || !def.air) {
       const weight = def.weight ?? 1;
       for (const unit of this.units) {
-        if (distance(unit, enemy) >= .5) continue;
+        // Use the occupied tile for diagonal flight paths, including corners.
+        const overlaps = this.gm
+          ? unit.x === Math.round(enemy.x) && unit.y === Math.round(enemy.y)
+          : distance(unit, enemy) < .5;
+        if (!overlaps) continue;
         const limit = blockLimit(unit.op, this.gm);
         if (limit !== Infinity && unit.blocking.length) {
           const held = unit.blocking.reduce((n, other) => n + (other.def.weight ?? 1), 0);
@@ -509,7 +518,7 @@ export class DefenseBattle {
         break;
       }
     }
-    if (enemy.leg >= enemy.path.length - 1) {
+    if (!enemy.blocker && enemy.leg >= enemy.path.length - 1) {
       enemy.hp = 0;
       this.leaked++;
       this.lives = Math.max(0, this.lives - def.leak);
