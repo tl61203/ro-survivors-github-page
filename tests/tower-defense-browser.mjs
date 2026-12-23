@@ -165,15 +165,27 @@ try {
     await page.evaluate(()=>{ const s=window.defenseTest.scene(); s.tick(0); for(let i=0;i<300;i++) s.tick(.1); });
     await page.waitForTimeout(400);
     await shot("fight");
-    // Tap an ally on the field, then release its skill.
-    // Bowling Bash is a timed buff. Boosted archers can clear the road before a target reaches the knight.
-    await page.evaluate(()=>{ const s=window.defenseTest.scene(); for(const u of s.battle.units) u.sp=u.spMax;
-      if (!s.battle.gm) for(let i=0;i<1200 && !s.battle.targets(s.battle.card("hero:strong").unit).length;i++) s.tick(.05); });
+    // Observe the actual rendered skill event without clicking in GM mode.
+    if (gm) {
+      const cast=await page.evaluate(()=>{
+        const s=window.defenseTest.scene(), u=s.battle.card("hero:strong").unit;
+        const show=s.showSkill;
+        let seen=false;
+        s.showSkill=function(unit,...args){if(unit===u)seen=true;return show.call(this,unit,...args);};
+        try {
+          for(let i=0;i<600 && !seen;i++) s.tick(.1);
+          return seen && u.sp===0 && u.active>0;
+        } finally {s.showSkill=show;}
+      });
+      assert.equal(cast,true);
+    } else await page.evaluate(()=>{ const s=window.defenseTest.scene(); for(const u of s.battle.units) u.sp=u.spMax;
+      for(let i=0;i<1200 && !s.battle.targets(s.battle.card("hero:strong").unit).length;i++) s.tick(.05); });
     const knight = await spot(page,7,3);
     await page.mouse.click(knight.x,knight.y-20);
     await page.locator(".td-unit").waitFor();
     await shot("ally");
-    await page.locator(".td-skill").click();
+    if (gm) assert.match(await page.locator(".td-skill").textContent(),/自動/);
+    else await page.locator(".td-skill").click();
     assert.ok(await page.evaluate(()=>window.defenseTest.scene().battle.card("hero:strong").unit.active>0));
     await page.locator('.td-card[data-id="merc_priest"]').click();
     await page.locator(".td-unit-actions .ro-btn").nth(1).click();

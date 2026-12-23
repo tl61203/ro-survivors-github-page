@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {DefenseBattle, MERCENARIES, operatorFrom, STEP, LIVES} from "../ro-survivors-frontend-2026-12-02/standalone-tower-defense-rules.js";
+import {DefenseBattle, MERCENARIES, operatorFrom, SKILLS, STEP, LIVES} from "../ro-survivors-frontend-2026-12-02/standalone-tower-defense-rules.js";
 
 const hero = operatorFrom({id:"hero", name:"Knight", job:"knight", stats:{maxHp:1500, powerMelee:15}});
 const squad = [hero, ...MERCENARIES.map(({id,job}) => operatorFrom({id,name:id,job}))];
@@ -185,6 +185,49 @@ test("GM attacks and damage skills hit every enemy once per shot or pulse, never
     if (["storm_gust","bash","sonic_blow"].includes(u.op.skill)) check();
     assert.equal(ally.hp,ally.maxHp);
   }
+});
+
+test("All GM skills auto-cast, wait for the appropriate target and recharge between uses",()=>{
+  const exercised=new Set();
+  for (const job of ["swordsman","merchant","knight","monk","crusader","assassin","hunter","wizard","priest"]) {
+    const op=operatorFrom({id:job,name:job,job});
+    exercised.add(op.skill);
+    const b=new DefenseBattle([op],{gm:true,waves:[]});
+    const u=b.deploy(job,11,6,0);
+    u.sp=u.spMax-.01;
+    b.updateUnit(u,STEP);
+    const offensive=!["merchant","crusader","priest"].includes(job);
+    if (offensive) {
+      assert.equal(u.sp,u.spMax);
+      assert.ok(!b.drain().some(e=>e.type==="skill"));
+    }
+    const target=b.spawn({kind:"condor",route:"northAir"});
+    target.hp=1e9;
+    target.pause=120;
+    if (offensive) b.step(STEP);
+    assert.equal(b.drain().filter(e=>e.type==="skill").length,1,job);
+    assert.equal(u.sp,0);
+    const duration=SKILLS[op.skill].duration??0;
+    assert.equal(u.active,duration);
+    b.advance(duration+u.spMax/u.op.spRate-.25);
+    assert.ok(!b.drain().some(e=>e.type==="skill"),job);
+    b.advance(.5);
+    assert.equal(b.drain().filter(e=>e.type==="skill").length,1,job);
+    assert.ok(b.retreat(job));
+    b.advance(2);
+    assert.ok(!b.drain().some(e=>e.type==="skill"));
+  }
+  assert.deepEqual(exercised,new Set(Object.keys(SKILLS)));
+});
+
+test("Normal defense waits for player input with full SP and a valid target",()=>{
+  const b=battle(false), u=b.deploy("merc_swordsman",7,3,2);
+  u.sp=u.spMax;
+  foe(b);
+  b.step(STEP);
+  assert.equal(u.sp,u.spMax);
+  assert.ok(!b.drain().some(e=>e.type==="skill"));
+  assert.ok(b.useSkill(u.op.id));
 });
 
 test("GM camp still loses lives and can lose the battle", () => {

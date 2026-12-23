@@ -11424,7 +11424,9 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
       trainerUnlimitedPoints()
         ? glastText("Deploy on any empty tile. All allies block along routes and attack all ground and flying enemies.","可部署在任意空格，沿途攔截敵人，攻擊涵蓋全圖地面與飛行敵人。")
         : glastText("Drag a card onto the field, then choose its direction. Fighters block the road; archers, mages and healers stand on high ground.","把卡片拖到場上，再選擇朝向。近戰在道路上擋人，弓箭手、法師與補師站高台。"),
-      glastText("Skills are released by hand. Allies can retreat and come back.","技能由你手動施放，隊友可以撤退後再部署。"),
+      trainerUnlimitedPoints()
+        ? glastText("Skills cast automatically. Offensive skills wait for enemies. Redeploy instantly after retreating.","技能自動施放，攻擊技能會等敵人出現。撤退後可立即再部署。")
+        : glastText("Skills are released by hand. Allies can retreat and come back.","技能由你手動施放，隊友可以撤退後再部署。"),
       glastText("Up to three stars. No loot or character EXP. The best result is kept on this device.","最高三星。沒有掉落物與角色經驗，最佳紀錄保存在此裝置。"),
     ];
     g("sd-detail").innerHTML=`

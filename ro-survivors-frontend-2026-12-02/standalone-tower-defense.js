@@ -150,8 +150,8 @@ export function openDefenseSquad(kit, roster, onStart) {
     "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
     "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
   if (kit.gmDefense) body.append(element("p", "td-squad-note", T(
-    "MOD · Free placement and instant redeployment. Unlimited blocking on routes. Attacks hit all ground and flying enemies. Invincible allies, 20× damage and 2× attack speed.",
-    "MOD · 任意空格免費部署，撤退後可立即再部署。沿途阻擋無上限，攻擊全圖地面與飛行敵人。我方無敵、傷害 ×20、攻速 ×2。")));
+    "MOD · Free placement, instant redeployment, unlimited blocking and automatic skills. Attacks hit all ground and flying enemies. Invincible allies, 20× damage and 2× attack speed.",
+    "MOD · 任意空格免費部署，撤退後可立即再部署。沿途無限阻擋，自動施放技能，攻擊全圖地面與飛行敵人。我方無敵、傷害 ×20、攻速 ×2。")));
   section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
   section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
   const start = button("ro-btn primary", T("Depart", "出發"), () => {
@@ -504,7 +504,9 @@ class DefenseScene {
     this.menu = this.dialog(T("Paused", "暫停"), [
       [T("Leave", "離開"), () => this.exit()], [T("Restart", "重新開始"), () => this.begin()],
       [T("Continue", "繼續"), () => this.pause(false)],
-    ], element("p", "", T("Drag a card to the field, then choose a direction. Tap a deployed ally for its skill or to retreat.",
+    ], element("p", "", this.kit.gmDefense
+      ? T("Skills cast automatically. Attacks wait for enemies. Tap an ally to retreat.", "技能會自動施放，攻擊技能會等敵人出現。點選隊友可撤退。")
+      : T("Drag a card to the field, then choose a direction. Tap a deployed ally for its skill or to retreat.",
       "把卡片拖到場上再選擇朝向。點選場上的隊友可以施放技能或撤退。")));
     this.menu.hidden = true;
     root.append(this.field, this.message, this.facing, this.unitPanel, this.top, this.bottom, this.menu);
@@ -834,7 +836,8 @@ class DefenseScene {
   updatePanel() {
     const unit = this.selected;
     if (!unit) return;
-    const name = this.kit.skillName(unit.op.skill), ready = unit.sp >= unit.spMax && unit.active <= 0;
+    const name = (this.battle.gm ? this.T("Auto · ", "自動 · ") : "") + this.kit.skillName(unit.op.skill);
+    const ready = unit.sp >= unit.spMax && unit.active <= 0;
     this.skillButton.textContent = unit.active > 0 ? `${name} ${Math.ceil(unit.active)}s` : ready ? name : `${name} ${Math.floor(unit.sp / unit.spMax * 100)}%`;
     this.skillButton.disabled = !ready;
   }

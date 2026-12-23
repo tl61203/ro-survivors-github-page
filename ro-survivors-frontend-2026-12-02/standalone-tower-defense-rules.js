@@ -393,6 +393,13 @@ export class DefenseBattle {
       if (unit.active === 0) this.emit("skillEnd", { unit });
     } else unit.sp = Math.min(unit.spMax, unit.sp + dt * op.spRate);
 
+    // Use the same SP, duration and effect handling as a manual cast. Preserve
+    // offensive skills between waves, including Bash which also grants points.
+    if (this.gm && unit.active <= 0 && unit.sp >= unit.spMax) {
+      const offensive = skill.strike || skill.pulse || skill.power || skill.shots || skill.sweep;
+      if (!offensive || this.enemies.some(alive)) this.useSkill(op.id);
+    }
+
     // GM allies cannot be wounded. Let medics attack too, so a lone medic
     // cannot stall a wave forever. Sanctuary keeps its own skill timer.
     const elapsed = this.gm ? dt * 2 : dt;
