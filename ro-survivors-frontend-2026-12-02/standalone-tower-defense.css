@@ -56,6 +56,15 @@
 .td-points-line i { display: block; height: 100%; background: white; transform-origin: 0 0; }
 .td-deck { display: flex; gap: 5px; min-width: 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; padding-top: 6px; }
 .td-deck::-webkit-scrollbar { display: none; }
+.td-bottom.td-unlimited { justify-content: center; }
+.td-tray { display: flex; align-items: stretch; justify-content: center; min-width: 0; gap: 5px; }
+.td-tray .td-deck { scroll-snap-type: x mandatory; }
+.td-tray .td-card { scroll-snap-align: start; }
+.td-deck-range { color: #fff; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.td-page { pointer-events: auto; flex: none; margin-top: 6px; width: 38px; padding: 0; cursor: pointer;
+  background: linear-gradient(#50638d, #1d2947); border: 1px solid #a2b9e2; border-radius: 9px; color: white; font: bold 26px/1 sans-serif; }
+.td-page:enabled:hover { background: #446ab0; }
+.td-page:disabled { opacity: .55; cursor: default; }
 .td-card { position: relative; flex: none; width: 78px; height: 106px; padding: 0; overflow: hidden; border: 2px solid #5b6786; border-radius: 8px; color: white; font: inherit; cursor: grab;
   background: linear-gradient(#52608a, #232c47); touch-action: pan-x !important; }
 .td-card.vanguard { border-top-color: #e08a4d; } .td-card.guard { border-top-color: #e26161; } .td-card.defender { border-top-color: #8dabe4; }
@@ -98,11 +107,19 @@
 .td-hint { text-align: center; color: var(--ro-blue-3); }
 body.in-tower-defense #wiki-btn { display: none; }
 
+@media (min-width: 2400px) and (min-height: 1200px) {
+  .td-tray .td-card { width: 120px; height: 162px; }
+  .td-tray .td-card canvas { width: 100px; height: 129px; }
+  .td-tray .td-card-name, .td-tray .td-card-role, .td-unlimited .td-points small, .td-deck-range { font-size: 16px; }
+  .td-unlimited .td-points { width: 120px; gap: 6px; }
+  .td-page { width: 54px; font-size: 36px; }
+}
 @media (max-width: 700px), (max-height: 520px) {
   .td-card { width: 62px; height: 84px; }
   .td-card canvas { width: 50px; height: 64px; }
   .td-points { width: 66px; padding: 5px; }
   .td-points b { font-size: 21px; }
+  .td-unlimited .td-points { min-width: 80px; }
   .td-stat { min-width: 48px; padding: 3px 7px; }
   .td-stat b { font-size: 14px; }
 }
@@ -111,6 +128,7 @@ body.in-tower-defense #wiki-btn { display: none; }
   .td-points { width: auto; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; padding: 4px 10px; }
   .td-deck { justify-content: flex-start; }
   .td-squad-grid { grid-template-columns: 1fr 1fr; }
+  .td-unlimited .td-squad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-pick canvas { width: 42px; height: 54px; }
   .td-pick { padding: 5px; gap: 5px; }
 }

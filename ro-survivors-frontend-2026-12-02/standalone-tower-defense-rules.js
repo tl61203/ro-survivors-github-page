@@ -139,18 +139,19 @@ export const MERCENARIES = Object.freeze([
 ].map(Object.freeze));
 
 // Own characters come first; mercenaries then cover the missing roles.
-export function suggestSquad(operators) {
-  const own = operators.filter(op => op.own).sort((a, b) => b.attack + b.health - a.attack - a.health).slice(0, SQUAD_LIMIT);
+export function suggestSquad(operators, gm = false) {
+  const limit = gm ? operators.length : SQUAD_LIMIT;
+  const own = operators.filter(op => op.own).sort((a, b) => b.attack + b.health - a.attack - a.health).slice(0, limit);
   const squad = [...own];
   const hired = operators.filter(op => !op.own);
   const wanted = ["vanguard", "sniper", "medic", "defender", "caster", "guard"];
   for (const role of wanted) {
-    if (squad.length >= SQUAD_LIMIT) break;
+    if (squad.length >= limit) break;
     if (squad.some(op => op.role === role)) continue;
     const hire = hired.find(op => op.role === role);
     if (hire) squad.push(hire);
   }
-  for (const op of hired) if (squad.length < SQUAD_LIMIT && !squad.includes(op)) squad.push(op);
+  for (const op of hired) if (squad.length < limit && !squad.includes(op)) squad.push(op);
   return squad.map(op => op.id);
 }
 
@@ -251,7 +252,7 @@ export class DefenseBattle {
     if (!card || this.state !== "playing") return "over";
     if (card.unit) return "deployed";
     if (card.ready > this.time) return "cooldown";
-    if (this.deployed >= DEPLOY_LIMIT) return "limit";
+    if (!this.gm && this.deployed >= DEPLOY_LIMIT) return "limit";
     if (this.points < this.cost(card)) return "points";
     return null;
   }

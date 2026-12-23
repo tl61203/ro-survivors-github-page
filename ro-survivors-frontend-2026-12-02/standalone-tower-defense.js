@@ -56,11 +56,12 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(second
 // must never stop the game.
 export function readRecord(storage, key) {
   try {
-    const { stars = 0, lives = 0, squad = [] } = JSON.parse(storage.getItem(key)) ?? {};
+    const { stars = 0, lives = 0, squad = [], gmSquad } = JSON.parse(storage.getItem(key)) ?? {};
     return {
       stars: Number.isInteger(stars) && stars >= 0 && stars <= 3 ? stars : 0,
       lives: Number.isInteger(lives) && lives >= 0 && lives <= LIVES ? lives : 0,
       squad: Array.isArray(squad) ? squad.filter(id => typeof id === "string").slice(0, SQUAD_LIMIT) : [],
+      ...(Array.isArray(gmSquad) ? { gmSquad: gmSquad.filter(id => typeof id === "string") } : {}),
     };
   } catch { return { stars: 0, lives: 0, squad: [] }; }
 }
@@ -96,10 +97,13 @@ export function openDefenseSquad(kit, roster, onStart) {
   const T = kit.text, operators = buildOperators(kit, roster);
   const record = readRecord(kit.storage, kit.recordKey);
   const known = new Set(operators.map(op => op.id));
-  const remembered = record.squad.filter(id => known.has(id));
-  let squad = remembered.length ? remembered : suggestSquad(operators.map(op => op.rules));
+  // Keep the original roster as a fallback for saves made before GM squads.
+  const saved = kit.gmDefense ? record.gmSquad ?? record.squad : record.squad;
+  const remembered = [...new Set(saved.filter(id => known.has(id)))];
+  const suggest = () => suggestSquad(operators.map(op => op.rules), kit.gmDefense);
+  let squad = remembered.length ? remembered : suggest();
   document.getElementById("td-squad")?.remove();
-  const overlay = element("div", "overlay td-squad");
+  const overlay = element("div", kit.gmDefense ? "overlay td-squad td-unlimited" : "overlay td-squad");
   overlay.id = "td-squad";
   const panel = element("div", "ro-window td-squad-window");
   panel.setAttribute("role", "dialog");
@@ -124,7 +128,7 @@ export function openDefenseSquad(kit, roster, onStart) {
     for (const op of list) {
       const { rules } = op, card = button("td-pick", undefined, () => {
         if (squad.includes(op.id)) squad = squad.filter(id => id !== op.id);
-        else if (squad.length < SQUAD_LIMIT) squad = [...squad, op.id];
+        else if (kit.gmDefense || squad.length < SQUAD_LIMIT) squad = [...squad, op.id];
         else return;
         update();
       });
@@ -150,12 +154,12 @@ export function openDefenseSquad(kit, roster, onStart) {
     "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
     "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
   if (kit.gmDefense) body.append(element("p", "td-squad-note", T(
-    "MOD · Free placement, instant redeployment, unlimited blocking and automatic skills. Attacks hit all ground and flying enemies. Invincible allies, 20× damage and 2× attack speed.",
-    "MOD · 任意空格免費部署，撤退後可立即再部署。沿途無限阻擋，自動施放技能，攻擊全圖地面與飛行敵人。我方無敵、傷害 ×20、攻速 ×2。")));
+    "MOD · No squad or deployment limit. Free placement and instant redeployment. Unlimited blocking and automatic skills. Attacks hit all ground and flying enemies. Invincible allies, 20× damage and 2× attack speed.",
+    "MOD · 編隊與部署人數不限。任意空格免費部署，撤退後可立即再部署。沿途無限阻擋，自動施放技能，攻擊全圖地面與飛行敵人。我方無敵、傷害 ×20、攻速 ×2。")));
   section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
   section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
   const start = button("ro-btn primary", T("Depart", "出發"), () => {
-    writeRecord(kit.storage, kit.recordKey, { squad });
+    writeRecord(kit.storage, kit.recordKey, kit.gmDefense ? { gmSquad: squad } : { squad });
     close();
     onStart(squad.map(id => operators.find(op => op.id === id)));
   });
@@ -163,9 +167,10 @@ export function openDefenseSquad(kit, roster, onStart) {
     for (const [id, card] of cards) {
       const chosen = squad.includes(id);
       card.setAttribute("aria-pressed", chosen);
-      card.classList.toggle("full", !chosen && squad.length >= SQUAD_LIMIT);
+      card.classList.toggle("full", !kit.gmDefense && !chosen && squad.length >= SQUAD_LIMIT);
     }
-    count.textContent = T(`Squad ${squad.length}/${SQUAD_LIMIT}`, `已選 ${squad.length}/${SQUAD_LIMIT}`);
+    count.textContent = kit.gmDefense ? T(`Selected ${squad.length}`, `已選 ${squad.length} 人`)
+      : T(`Squad ${squad.length}/${SQUAD_LIMIT}`, `已選 ${squad.length}/${SQUAD_LIMIT}`);
     start.disabled = !squad.length;
   }
   const close = () => { window.removeEventListener("keydown", keys, true); overlay.remove(); };
@@ -174,7 +179,7 @@ export function openDefenseSquad(kit, roster, onStart) {
     event.preventDefault(); event.stopImmediatePropagation(); close();
   };
   actions.append(button("ro-btn", T("Cancel", "取消"), close),
-    button("ro-btn", T("Suggest", "自動編隊"), () => { squad = suggestSquad(operators.map(op => op.rules)); update(); }),
+    button("ro-btn", kit.gmDefense ? T("Select all", "全員編隊") : T("Suggest", "自動編隊"), () => { squad = suggest(); update(); }),
     count, start);
   panel.append(title, body, actions);
   overlay.append(panel);
@@ -412,6 +417,7 @@ class DefenseScene {
 
   // Frame the whole board between the two HUD bars, whatever the screen shape.
   fit() {
+    if (this.kit.gmDefense) this.fitDeck();
     const { innerWidth: w, innerHeight: h } = window, portrait = h > w;
     // On an upright phone the enemies come from the top and the camp is at the bottom.
     this.camera.yaw = this.camera.targetYaw = portrait ? Math.PI / 2 : 0;
@@ -467,7 +473,24 @@ class DefenseScene {
     pointLine.append(this.pointsBar);
     points.append(element("small", "", T("Cost", "部署費用")), this.pointsText, pointLine, this.limitText);
     this.deck = element("div", "td-deck");
-    this.bottom.append(points, this.deck);
+    if (this.kit.gmDefense) {
+      this.bottom.classList.add("td-unlimited");
+      this.deckRange = element("span", "td-deck-range");
+      pointLine.replaceWith(this.deckRange);
+      const tray = element("div", "td-tray");
+      const arrow = (step, label) => {
+        const btn = button("td-page", step < 0 ? "‹" : "›", () => {
+          this.deck.scrollLeft += step * this.deckStep * this.deckCount;
+          this.updateDeckNav();
+        });
+        btn.setAttribute("aria-label", label);
+        return btn;
+      };
+      this.prevPage = arrow(-1, T("Previous fighters", "上一組隊員"));
+      this.nextPage = arrow(1, T("Next fighters", "下一組隊員"));
+      tray.append(this.prevPage, this.deck, this.nextPage);
+      this.bottom.append(points, tray);
+    } else this.bottom.append(points, this.deck);
     this.cards = new Map(this.operators.map((op, i) => {
       const card = button(`td-card ${op.rules.role}`), canvas = element("canvas");
       canvas.width = 84; canvas.height = 108;
@@ -534,8 +557,40 @@ class DefenseScene {
     this.message.classList.add("show");
   }
 
+  // Fit whole cards between the arrows. Never grow into the battlefield.
+  fitDeck() {
+    const deck = this.deck, first = Math.round(deck.scrollLeft / (this.deckStep || 1));
+    deck.style.width = "";
+    this.prevPage.hidden = this.nextPage.hidden = true;
+    const gap = parseFloat(getComputedStyle(deck).columnGap);
+    this.deckStep = deck.firstElementChild.offsetWidth + gap;
+    const fits = deck.scrollWidth <= deck.clientWidth + 1;
+    this.prevPage.hidden = this.nextPage.hidden = fits;
+    this.deckCount = Math.max(1, Math.floor((deck.clientWidth + gap) / this.deckStep));
+    if (!fits) deck.style.width = `${this.deckCount * this.deckStep - gap}px`;
+    deck.scrollLeft = first * this.deckStep;
+    this.updateDeckNav();
+  }
+
+  updateDeckNav() {
+    const total = this.operators.length;
+    const first = Math.max(0, Math.min(total - this.deckCount, Math.round(this.deck.scrollLeft / this.deckStep)));
+    const last = Math.min(first + this.deckCount, total);
+    this.prevPage.disabled = first === 0;
+    this.nextPage.disabled = last === total;
+    this.deckRange.textContent = `${first + 1}–${last} / ${total}`;
+  }
+
   listen() {
     const options = { signal: this.abort.signal };
+    if (this.kit.gmDefense) {
+      this.deck.addEventListener("scroll", () => this.updateDeckNav(), options);
+      this.deck.addEventListener("wheel", event => {
+        if (event.ctrlKey || event.deltaX || !event.deltaY || this.nextPage.hidden) return;
+        event.preventDefault();
+        this.deck.scrollLeft += Math.sign(event.deltaY) * this.deckStep;
+      }, { ...options, passive: false });
+    }
     this.field.addEventListener("pointerdown", event => this.fieldDown(event), options);
     this.field.addEventListener("click", event => this.fieldClick(event), options);
     window.addEventListener("pointermove", event => this.pointerMove(event), options);
@@ -554,7 +609,11 @@ class DefenseScene {
     if (event.key === "Escape") { event.preventDefault(); return this.escape(); }
     if (event.repeat || this.paused || this.battle.state !== "playing") return;
     const number = Number(event.key);
-    if (number >= 1 && number <= this.operators.length) return this.cardTap(this.operators[number - 1].id);
+    if (number >= 1 && number <= this.operators.length) {
+      const id = this.operators[number - 1].id;
+      if (this.kit.gmDefense) this.cards.get(id).card.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return this.cardTap(id);
+    }
     if (this.placing?.tile && event.key.startsWith("Arrow")) {
       event.preventDefault();
       // Arrow keys follow the screen, which an upright phone turns.
@@ -850,7 +909,9 @@ class DefenseScene {
     set(this.speedButton, `${this.speed}×`);
     set(this.pointsText, battle.points === Infinity ? "∞" : String(Math.floor(battle.points)));
     this.pointsBar.style.transform = `scaleX(${battle.points >= 99 ? 1 : battle.points % 1})`;
-    set(this.limitText, this.T(`Slots ${DEPLOY_LIMIT - battle.deployed}`, `可部署 ${DEPLOY_LIMIT - battle.deployed}`));
+    const deployed = battle.deployed;
+    set(this.limitText, battle.gm ? this.T(`Fielded ${deployed}`, `已部署 ${deployed}`)
+      : this.T(`Slots ${DEPLOY_LIMIT - deployed}`, `可部署 ${DEPLOY_LIMIT - deployed}`));
     for (const card of battle.cards) {
       const ui = this.cards.get(card.op.id), blocked = battle.blocked(card.op.id), wait = card.ready - battle.time, { unit } = card;
       set(ui.cost, String(battle.cost(card)));

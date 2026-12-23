@@ -121,6 +121,20 @@ try {
     assert.equal(roster.length,2);
     assert.ok(roster.find(op=>op.id==="hero:strong").atk > roster.find(op=>op.id==="hero:weak").atk);
     assert.equal(await page.locator("#td-squad .td-pick").count(),10,"two own characters and eight mercenaries");
+    const picked = page.locator('#td-squad .td-pick[aria-pressed="true"]');
+    assert.equal(await picked.count(),gm ? 10 : 8);
+    if (gm) {
+      const last = page.locator('#td-squad [data-id="merc_archer"]');
+      await last.click();
+      await page.locator('#td-squad [data-id="merc_assassin"]').click();
+      assert.equal(await picked.count(),8);
+      assert.equal(await page.locator("#td-squad .full").count(),0);
+      await last.click();
+      assert.equal(await picked.count(),9);
+      await page.getByRole("button",{name:"全員編隊"}).click();
+      assert.equal(await picked.count(),10);
+      assert.equal(await page.locator(".td-squad-count").textContent(),"已選 10 人");
+    }
     await page.waitForTimeout(1200);
     await shot("squad");
     // The strong knight and the novice get their own numbers on their cards.
@@ -131,6 +145,7 @@ try {
     assert.equal(await page.evaluate(()=>window.defenseTest.maxFPS()),gm?0:60,"defense uses the active scene frame policy");
     await shot("start");
     const drag = async (id,x,y,direction) => {
+      await page.locator(`.td-card[data-id="${id}"]`).scrollIntoViewIfNeeded();
       const card = await page.locator(`.td-card[data-id="${id}"]`).boundingBox(), to = await spot(page,x,y);
       await page.mouse.move(card.x+card.width/2,card.y+card.height/2);
       await page.mouse.down();
@@ -195,6 +210,19 @@ try {
       assert.equal(await page.locator(".td-points b").textContent(),"∞");
       await drag("merc_priest",9,2,2);
       assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.card("merc_priest").unit.spent),0);
+      assert.equal(await page.locator(".td-page:visible").count(),0);
+      const reserves = await page.evaluate(()=>window.defenseTest.scene().battle.cards.filter(c=>!c.unit).map(c=>c.op.id));
+      assert.equal(reserves.length,6);
+      for (const [i,id] of reserves.entries()) await drag(id,i+2,1,2);
+      assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.deployed),10);
+      const count = page.locator(".td-points small:last-child");
+      await count.filter({hasText:"已部署 10"}).waitFor();
+      await shot("full-squad");
+      await page.locator(`.td-card[data-id="${reserves.at(-1)}"]`).click();
+      await page.locator(".td-unit-actions .ro-btn").nth(1).click();
+      await count.filter({hasText:"已部署 9"}).waitFor();
+      await drag(reserves.at(-1),7,1,2);
+      assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.deployed),10);
     }
     // Pause stops the clock.
     await page.keyboard.press("Escape");
@@ -237,6 +265,23 @@ try {
     await page.waitForTimeout(800);
     await shot("phone-squad");
     await begin(page);
+    if (gm) {
+      const next = page.getByRole("button",{name:"下一組隊員"});
+      const prev = page.getByRole("button",{name:"上一組隊員"});
+      const last = page.locator(".td-card").last();
+      assert.ok(await prev.isDisabled());
+      for(let i=0;i<10 && await next.isEnabled();i++) await next.tap();
+      assert.ok(await next.isDisabled());
+      const box = await last.boundingBox(), edge = await next.boundingBox();
+      assert.ok(box.x+box.width<=edge.x && edge.x+edge.width<=390);
+      assert.match(await page.locator(".td-deck-range").textContent(),/–10 \/ 10$/);
+      await last.tap();
+      await page.locator(".td-card.chosen").waitFor();
+      await shot("phone-last");
+      await last.tap();
+      for(let i=0;i<10 && await prev.isEnabled();i++) await prev.tap();
+      assert.ok(await prev.isDisabled());
+    }
     if (!gm) await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
     await page.locator('.td-card[data-id="hero:strong"]:not(.blocked)').tap();
     // Wait for the selected card and a projected road tile that can receive touch.
@@ -293,10 +338,68 @@ try {
     await context.close();
   }
 
+  // Stress the tray with 32 characters and all 8 mercenaries while resizing.
+  async function crowded() {
+    const {page,errors,context} = await open({viewport:{width:1280,height:800}});
+    await page.evaluate(()=>{
+      for (let i=2;i<32;i++) window.defenseTest.make("reserve"+i,"swordsman",null,1,null,i);
+    });
+    await depart(page);
+    assert.equal(await page.locator("#td-squad .td-pick").count(),40);
+    await begin(page);
+    assert.equal(await page.locator(".td-card").count(),40);
+    const next = page.locator(".td-page").last();
+    const deck = page.locator(".td-deck");
+    await deck.hover();
+    await page.mouse.wheel(0,100);
+    await page.waitForFunction(()=>document.querySelector(".td-deck").scrollLeft>0);
+    await page.keyboard.press("1");
+    await page.waitForFunction(()=>document.querySelector(".td-deck").scrollLeft===0);
+    await page.keyboard.press("Escape");
+    for(const [width,height] of [[1280,800],[3840,2160],[844,390],[320,640],[390,844],[960,600]]) {
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(w => innerWidth===w,width);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await next.click();
+      const state = await page.evaluate(()=>{
+        const deck = document.querySelector(".td-deck"), bounds = deck.getBoundingClientRect();
+        const cards = Array.from(deck.children,x=>x.getBoundingClientRect()).filter(r=>r.right>bounds.left+1&&r.left<bounds.right-1);
+        const [left,right] = [...document.querySelectorAll(".td-page")].map(x=>x.getBoundingClientRect());
+        const scene=window.defenseTest.scene();
+        let low=0;
+        for(let y=0;y<7;y++)for(let x=0;x<12;x++)low=Math.max(low,scene.tilePoint([x,y]).y);
+        return {
+          whole:cards.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.bottom<=innerHeight),
+          arrows:left.x>=0&&right.right<=innerWidth&&left.right<bounds.left&&right.left>bounds.right,
+          clearance:Math.floor(document.querySelector(".td-bottom").getBoundingClientRect().top-low),
+          count:cards.length, range:document.querySelector(".td-deck-range").innerText
+        };
+      });
+      assert.ok(state.whole && state.arrows && state.count>1 && state.clearance>0, width+"px "+JSON.stringify(state));
+      await page.locator(".td-bottom").screenshot({path:results+"tray"+width+".png"});
+      await page.locator(".td-page").first().click();
+    }
+    for(let i=0;i<10 && await next.isEnabled();i++)await next.click();
+    assert.ok(await next.isDisabled());
+    const last = page.locator(".td-card").last();
+    const id=await last.getAttribute("data-id");
+    await last.click();
+    const tile=await spot(page,7,3);
+    await page.mouse.click(tile.x,tile.y);
+    await page.locator(".td-arrow").first().click();
+    assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.units[0]?.op.id),id);
+    await last.click();
+    await page.locator(".td-unit-actions .ro-btn").nth(1).click();
+    assert.equal(await page.evaluate(()=>window.defenseTest.scene().battle.deployed),0);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  }
+
   // Keep the active touch surface in the foreground on software-rendered runners.
   await desktop();
   await phone();
   await gate();
+  if (gm) await crowded();
   console.log("Tower defense browser test passed.");
 } finally {
   await browser?.close();

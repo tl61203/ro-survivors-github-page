@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {DefenseBattle, MERCENARIES, operatorFrom, SKILLS, STEP, LIVES} from "../ro-survivors-frontend-2026-12-02/standalone-tower-defense-rules.js";
+import {COLS, ROWS, DefenseBattle, MERCENARIES, operatorFrom, SKILLS, STEP, LIVES, suggestSquad} from "../ro-survivors-frontend-2026-12-02/standalone-tower-defense-rules.js";
+import {readRecord,writeRecord} from "../ro-survivors-frontend-2026-12-02/standalone-tower-defense.js";
 
 const hero = operatorFrom({id:"hero", name:"Knight", job:"knight", stats:{maxHp:1500, powerMelee:15}});
 const squad = [hero, ...MERCENARIES.map(({id,job}) => operatorFrom({id,name:id,job}))];
@@ -10,6 +11,37 @@ function foe(b,kind="leader") {
   Object.assign(e,{x:6,y:3,leg:8});
   return e;
 }
+
+test("GM can fill the entire field, with one distinct fighter per tile", () => {
+  const roster = Array.from({length:COLS*ROWS+1}, (_,i) => ({...hero,own:true,id:"hero:"+i}));
+  const b = new DefenseBattle(roster, {gm:true});
+  for (let i=0; i<COLS*ROWS; i++) {
+    const id = roster[i].id;
+    assert.equal(b.blocked(id),null);
+    assert.ok(b.deploy(id,i%COLS,Math.floor(i/COLS)));
+    assert.equal(b.blocked(id),"deployed");
+  }
+  assert.equal(b.deployed,COLS*ROWS);
+  assert.equal(b.deploy(roster.at(-1).id,0,0),null);
+  assert.ok(b.retreat(roster[0].id));
+  assert.ok(b.deploy(roster.at(-1).id,0,0));
+  assert.equal(b.deployed,COLS*ROWS);
+  const plain = battle(false);
+  for (const c of plain.cards.slice(0,7)) c.unit = {};
+  assert.equal(plain.blocked(plain.cards[7].op.id),"limit");
+});
+
+test("GM select-all and settlement keep all heroes and mercenaries separate from normal squads", () => {
+  const roster = [...squad,...Array.from({length:20}, (_,i) => ({...hero,own:true,id:"hero:"+i}))];
+  const all = suggestSquad(roster,true), normal = suggestSquad(roster);
+  assert.equal(normal.length,8);
+  assert.deepEqual([...all].sort(),roster.map(op=>op.id).sort());
+  const data = new Map(), storage = {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  writeRecord(storage,"test",{squad:normal});
+  writeRecord(storage,"test",{gmSquad:all});
+  writeRecord(storage,"test",{stars:3,lives:LIVES});
+  assert.deepEqual(readRecord(storage,"test"),{squad:normal,gmSquad:all,stars:3,lives:LIVES});
+});
 
 test("GM deployment and redeployment stay free after time, refunds, skills and kills", () => {
   const b = battle(true);

@@ -11419,7 +11419,9 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     resetHunts();
     const big=Tt("goblin_leader",2),rules=[
       glastText("Goblins attack along two roads. Hold the camp for about five minutes.","哥布靈從兩條路進攻，守住營地約五分鐘。"),
-      glastText("Bring up to eight fighters from every character on this save. Attributes, equipment, refinement, cards and talents all count.","可帶此存檔的任何角色，最多八名。素質、裝備、精煉、卡片與天賦都會套用。"),
+      trainerUnlimitedPoints()
+        ? glastText("Bring and deploy all your characters and mercenaries. One ally per tile.","編隊與部署人數不限，可帶上所有角色與傭兵，每格一人。")
+        : glastText("Bring up to eight fighters from every character on this save. Attributes, equipment, refinement, cards and talents all count.","可帶此存檔的任何角色，最多八名。素質、裝備、精煉、卡片與天賦都會套用。"),
       glastText("Mercenaries with fixed stats fill the missing jobs.","缺少的職業由固定數值的傭兵補上。"),
       trainerUnlimitedPoints()
         ? glastText("Deploy on any empty tile. All allies block along routes and attack all ground and flying enemies.","可部署在任意空格，沿途攔截敵人，攻擊涵蓋全圖地面與飛行敵人。")
