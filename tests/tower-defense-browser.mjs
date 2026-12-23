@@ -390,6 +390,9 @@ try {
     await page.keyboard.press("1");
     await page.waitForFunction(()=>document.querySelector(".td-deck").scrollLeft===0);
     await page.keyboard.press("Escape");
+    // Keep the match clock fixed while software-rendered CI measures the same
+    // roster at six resolutions. Resize, input and DOM layout stay active.
+    await page.evaluate(()=>window.defenseTest.stop());
     for(const [width,height] of [[1280,800],[3840,2160],[844,390],[320,640],[390,844],[960,600]]) {
       await page.setViewportSize({width,height});
       await page.waitForFunction(w => innerWidth===w,width);
@@ -410,9 +413,12 @@ try {
         };
       });
       assert.ok(state.whole && state.arrows && state.count>1 && state.clearance>0, width+"px "+JSON.stringify(state));
-      await page.locator(".td-bottom").screenshot({path:results+"tray"+width+".png"});
+      const clip = await page.locator(".td-bottom").boundingBox();
+      assert.ok(clip && clip.y>=0 && clip.y+clip.height<=height);
+      await page.screenshot({clip,path:results+"tray"+width+".png",timeout:60000});
       await page.locator(".td-page").first().click();
     }
+    await page.evaluate(()=>window.defenseTest.start());
     for(let i=0;i<10 && await next.isEnabled();i++)await next.click();
     assert.ok(await next.isDisabled());
     const last = page.locator(".td-card").last();
