@@ -122,7 +122,19 @@ try {
   await b.page.waitForFunction(() => window.__arena.state().names.join() === "騎士甲", undefined, { timeout: 10000 });
 
   // One bar for both: a heavy hit by one of them lowers it on both screens.
-  const strike = share => a.page.evaluate(share => { const w = window.__arena.world(), m = w.bosses[0]; if (w.state !== "playing" || m.hiddenUntil > w.time) return 0; m.hp -= m.maxHp * share; return share * 1000; }, share);
+  const strike = async share => {
+    const time = await a.page.evaluate(share => {
+      const w = window.__arena.world(), m = w.bosses[0];
+      if (w.state !== "playing" || m.hiddenUntil > w.time) return null;
+      m.hp -= m.maxHp * share;
+      return w.time;
+    }, share);
+    if (time === null) return 0;
+    // The game samples damage on simulation ticks. A slow renderer may not have
+    // sampled the previous strike when a wall-clock interval expires.
+    await a.page.waitForFunction(t => window.__arena.world().time > t, time, {timeout: 10000});
+    return share * 1000;
+  };
   // The crowd wore it down for as long as the browsers took to load. Start full.
   arena.maps.get(1).maya.bar = 1;
   let landed = 0;
@@ -136,6 +148,7 @@ try {
   await Promise.all([a, b].map(p => p.page.evaluate(() => { const g = window.__arena.world(); g.__said = []; const f = g.events.onAnnounce; g.events.onAnnounce = m => { g.__said.push(m); f(m); }; })));
   let dealt = 0;
   for (let i = 0; i < 14; i++) { dealt += await strike(.25); await sleep(600); }
+  await a.page.waitForFunction(() => window.__arena.world().__said.some(m => /蟻后鑽回地底/.test(m)), undefined, {timeout: 10000});
   const said = await a.page.evaluate(() => window.__arena.world().__said);
   assert.ok(said.some(m => /蟻后鑽回地底/.test(m)), "she burrowed: " + said);
   // Every hit counts in full, however little was left on the shared bar; the

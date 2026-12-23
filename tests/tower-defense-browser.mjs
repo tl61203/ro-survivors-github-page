@@ -182,10 +182,16 @@ try {
     await shot("phone-squad");
     await begin(page);
     await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
-    await page.locator('.td-card[data-id="hero:strong"]').tap();
+    await page.locator('.td-card[data-id="hero:strong"]:not(.blocked)').tap();
+    // Wait for the selected card and a projected road tile that can receive touch.
+    await page.locator('.td-card[data-id="hero:strong"].chosen').waitFor();
+    await page.waitForFunction(()=>{
+      const s=window.defenseTest.scene(), {x,y}=s.tilePoint([7,3]);
+      return document.elementFromPoint(x,y)===s.field && s.pickTile(x,y)?.join()==="7,3";
+    });
     const tile = await spot(page,7,3);
     await page.touchscreen.tap(tile.x,tile.y);
-    await page.waitForTimeout(150);
+    await page.locator(".td-facing:not([hidden]) .td-arrow").first().waitFor();
     await shot("phone-facing");
     await page.locator(".td-arrow").nth(2).tap();
     assert.deepEqual(await page.evaluate(()=>window.defenseTest.scene().battle.units.map(u=>[u.x,u.y,u.facing])),[[7,3,2]]);
@@ -231,7 +237,10 @@ try {
     await context.close();
   }
 
-  await Promise.all([desktop(),phone(),gate()]);
+  // Keep the active touch surface in the foreground on software-rendered runners.
+  await desktop();
+  await phone();
+  await gate();
   console.log("Tower defense browser test passed.");
 } finally {
   await browser?.close();

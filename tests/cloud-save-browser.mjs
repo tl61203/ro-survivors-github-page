@@ -959,6 +959,7 @@ async function verifyProtectedSync(base) {
   await dropResponse("CheckpointThree");
   await dropResponse("BeforeReload");
   await setName(page, "AfterReload");
+  await confirmLocalWrite(page);
   await page.reload({waitUntil: "domcontentloaded"});
   await page.locator("#charselect:not(.hidden)").waitFor();
   assert.equal(await storedName(page), "AfterReload");
@@ -997,6 +998,7 @@ async function verifyProtectedSync(base) {
   console.log("Uploading only the local changes on the next login");
   writes.length = 0;
   await setName(page, "LocalNewer");
+  await confirmLocalWrite(page);
   await page.reload({waitUntil: "domcontentloaded"});
   await page.locator("#slots").getByText("LocalNewer").waitFor();
   assert.deepEqual(writes, ["LocalNewer"]);
@@ -1038,6 +1040,7 @@ async function verifyProtectedSync(base) {
   });
   for (const name of ["CloudOnError", "CloudOnStall"]) {
     await setName(page, "LocalBeforeLogin");
+    await confirmLocalWrite(page);
     row = {...row, revision: randomUUID(), save: structuredClone(row.save)};
     row.save.data[charactersKey][0].name = name;
     await page.reload({waitUntil: "domcontentloaded"});
@@ -1400,6 +1403,13 @@ function setName(page, name) {
     characters[0].name = name;
     progressStorage.setItem(charactersKey, JSON.stringify(characters));
   }, {key: charactersKey, name});
+}
+
+// These fixtures reload the tab directly, outside the in-game update button.
+// Wait for IndexedDB, without triggering a cloud sync or acknowledging a lost reply.
+async function confirmLocalWrite(page) {
+  assert.equal(await page.evaluate(async () => (await import("./save-storage.js")).progressSaved()), true,
+    "the local checkpoint must reach disk before the test reloads the page");
 }
 
 function storedName(page) {
