@@ -8,6 +8,9 @@ export class StandaloneJewelerError extends Error {
   }
 }
 
+/** The most gems one batch can craft. */
+export const MAX_CRAFT_COUNT = 9999;
+
 export function createStandaloneJeweler({
   readStash,
   writeStash,
@@ -109,47 +112,71 @@ export function createStandaloneJeweler({
     }
   };
 
-  return {
-    craft(spec, characterId, { quality: fixedQuality, freeDust = false, count = 1 } = {}) {
-      return transact((stash, loose) => {
-        if (typeof spec !== "string" || !safeAmount(count) || count < 1) fail("invalid");
-        // Only deterministic recipes can grant a stack from a single result.
-        if (fixedQuality === undefined && count !== 1) fail("invalid");
-        const recipe = checkedJewel(`${spec}.0`);
-        // The save parser also accepts retired gems. Only current recipes may
-        // be crafted; legacy jewels can still be broken into dust.
-        if (!canCraftJewel(recipe, characterId)) fail("invalid");
-        const dust = checkedAmount(stash.dust ?? 0);
-        const kafra = checkedAmount(stash.kafra ?? 0);
-        const dustCost = freeDust === true ? 0 : craftDust * count;
-        const kafraCost = craftKafra * count;
-        if (!safeAmount(dustCost) || !safeAmount(kafraCost)) fail("overflow");
-        if (dust < dustCost || kafra < kafraCost) fail("missing");
+  // A batch is one transaction: every gem rolls its own quality, and the whole
+  // cost and all the gems are saved together or not at all.
+  const craftBatch = (spec, characterId, count, fixedQuality, freeDust = false) => {
+    if (!safeAmount(count) || count < 1 || (fixedQuality === undefined && count > MAX_CRAFT_COUNT)) fail("invalid");
+    return transact((stash, loose) => {
+      if (typeof spec !== "string") fail("invalid");
+      const recipe = checkedJewel(`${spec}.0`);
+      // The save parser also accepts retired gems. Only current recipes may
+      // be crafted; legacy jewels can still be broken into dust.
+      if (!canCraftJewel(recipe, characterId)) fail("invalid");
+      const dust = checkedAmount(stash.dust ?? 0);
+      const kafra = checkedAmount(stash.kafra ?? 0);
+      const dustCost = freeDust === true ? 0 : craftDust * count;
+      const kafraCost = craftKafra * count;
+      if (!safeAmount(dustCost) || !safeAmount(kafraCost)) fail("overflow");
+      if (dust < dustCost || kafra < kafraCost) fail("missing");
 
-        let quality = fixedQuality;
-        if (quality === undefined) {
-          const roll = random();
-          if (!Number.isFinite(roll) || roll < 0 || roll >= 1) fail("invalid");
-          const target = roll * totalWeight;
-          quality = 0;
-          let cumulative = craftWeights[0];
-          while (quality < craftWeights.length - 1 && target >= cumulative) {
-            cumulative += craftWeights[++quality];
-          }
-        }
-        const key = jewelKey({ ...recipe, quality });
+      // A fixed-quality MOD stack needs one addition, even for a very large batch.
+      if (fixedQuality !== undefined) {
+        const key = jewelKey({ ...recipe, quality: fixedQuality });
         checkedJewel(key);
         const quantity = checkedSum(checkedAmount(loose[key] ?? 0), count);
         return {
-          next: {
-            ...stash,
-            dust: dust - dustCost,
-            kafra: kafra - kafraCost,
-            jewels: { ...loose, [key]: quantity },
-          },
+          next: { ...stash, dust: dust - dustCost, kafra: kafra - kafraCost, jewels: { ...loose, [key]: quantity } },
           result: key,
         };
-      });
+      }
+
+      const jewels = { ...loose };
+      const keys = [];
+      for (let made = 0; made < count; made++) {
+        const roll = random();
+        if (!Number.isFinite(roll) || roll < 0 || roll >= 1) fail("invalid");
+        const target = roll * totalWeight;
+        let quality = 0;
+        let cumulative = craftWeights[0];
+        while (quality < craftWeights.length - 1 && target >= cumulative) {
+          cumulative += craftWeights[++quality];
+        }
+        const key = jewelKey({ ...recipe, quality });
+        checkedJewel(key);
+        jewels[key] = checkedSum(checkedAmount(jewels[key] ?? 0), 1);
+        keys.push(key);
+      }
+      return {
+        next: {
+          ...stash,
+          dust: dust - dustCost,
+          kafra: kafra - kafraCost,
+          jewels,
+        },
+        result: keys,
+      };
+    });
+  };
+
+  return {
+    craft(spec, characterId, { quality, freeDust, count = 1 } = {}) {
+      if (quality === undefined && count !== 1) fail("invalid");
+      const result = craftBatch(spec, characterId, count, quality, freeDust);
+      return quality === undefined ? result[0] : result;
+    },
+
+    craftMany(spec, characterId, count) {
+      return craftBatch(spec, characterId, count);
     },
 
     // GM settlement credits the same numeric value as dust, in Kafra points.

@@ -11,31 +11,31 @@ const TILE = 96, HIGH = 34, FLY = 46;
 const CENTER = [154, 130];
 export const DEFENSE_MAP_ID = "goblin_camp";
 const ROLE_NAMES = {
-  vanguard: ["Vanguard", "先鋒"], guard: ["Guard", "近衛"], defender: ["Defender", "重裝"], specialist: ["Specialist", "特種"],
-  sniper: ["Sniper", "狙擊"], caster: ["Caster", "術師"], medic: ["Medic", "醫療"],
+  vanguard: ["Vanguard", "先鋒", "Vanguarda"], guard: ["Guard", "近衛", "Guarda"], defender: ["Defender", "重裝", "Defensor"], specialist: ["Specialist", "特種", "Especialista"],
+  sniper: ["Sniper", "狙擊", "Atirador"], caster: ["Caster", "術師", "Mago"], medic: ["Medic", "醫療", "Curandeiro"],
 };
 const ROLE_NOTES = {
-  vanguard: ["Cheap. Earns deployment points with every kill.", "費用低，擊倒敵人會回復部署費用。"],
-  guard: ["Hits two enemies at once.", "同時攻擊兩名敵人。"],
-  defender: ["Holds back up to three enemies.", "可同時擋下三名敵人。"],
-  specialist: ["Fast attacks and a short redeployment time.", "攻擊快，再部署時間短。"],
-  sniper: ["Long range. Shoots flyers first.", "射程遠，優先攻擊空中敵人。"],
-  caster: ["Area magic that ignores armor.", "範圍魔法，無視防禦。"],
-  medic: ["Heals allies in range.", "治療範圍內的隊友。"],
+  vanguard: ["Cheap. Earns deployment points with every kill.", "費用低，擊倒敵人會回復部署費用。", "Custa pouco e recupera pontos de mobilização a cada abate."],
+  guard: ["Hits two enemies at once.", "同時攻擊兩名敵人。", "Ataca dois inimigos de uma vez."],
+  defender: ["Holds back up to three enemies.", "可同時擋下三名敵人。", "Bloqueia até três inimigos ao mesmo tempo."],
+  specialist: ["Fast attacks and a short redeployment time.", "攻擊快，再部署時間短。", "Ataca rápido e pode voltar ao campo em pouco tempo."],
+  sniper: ["Long range. Shoots flyers first.", "射程遠，優先攻擊空中敵人。", "Ataca de longe e prioriza inimigos voadores."],
+  caster: ["Area magic that ignores armor.", "範圍魔法，無視防禦。", "Usa magia em área que ignora a defesa."],
+  medic: ["Heals allies in range.", "治療範圍內的隊友。", "Cura aliados ao alcance."],
 };
 const roleNote = (op, gm) => blockLimit(op, gm) === Infinity
   ? ["Deploy anywhere. Unlimited blocking along routes. Attacks hit all ground and flying enemies.", "可自由部署，沿途阻擋任意數量的敵人，攻擊全圖地面與飛行敵人。"]
   : ROLE_NOTES[op.role];
 const SKILL_NOTES = {
-  bash: ["A heavy blow. Restores 6 deployment points.", "重擊一名敵人，並回復 6 點部署費用。"],
-  crazy_uproar: ["Restores 12 deployment points.", "立即回復 12 點部署費用。"],
-  bowling_bash: ["For 8 s, stronger blows hit every enemy in range.", "8 秒內攻擊加強，並命中範圍內所有敵人。"],
-  asura_strike: ["One devastating blow.", "對一名敵人造成毀滅性的一擊。"],
-  auto_guard: ["Takes 60% less damage for 10 s.", "10 秒內受到的傷害減少 60%。"],
-  sonic_blow: ["A burst of blows on one enemy.", "對一名敵人造成大量傷害。"],
-  double_strafe: ["Attacks twice for 10 s.", "10 秒內每次攻擊射出兩發。"],
-  storm_gust: ["Hits and slows every enemy in range.", "連續攻擊範圍內所有敵人並使其減速。"],
-  sanctuary: ["Heals all allies in range for 8 s.", "8 秒內持續治療範圍內所有隊友。"],
+  bash: ["A heavy blow. Restores 6 deployment points.", "重擊一名敵人，並回復 6 點部署費用。", "Desfere um golpe forte e recupera 6 pontos de mobilização."],
+  crazy_uproar: ["Restores 12 deployment points.", "立即回復 12 點部署費用。", "Recupera 12 pontos de mobilização na hora."],
+  bowling_bash: ["For 8 s, stronger blows hit every enemy in range.", "8 秒內攻擊加強，並命中範圍內所有敵人。", "Por 8 s, os ataques ficam mais fortes e atingem todos os inimigos ao alcance."],
+  asura_strike: ["One devastating blow.", "對一名敵人造成毀滅性的一擊。", "Desfere um golpe devastador em um inimigo."],
+  auto_guard: ["Takes 60% less damage for 10 s.", "10 秒內受到的傷害減少 60%。", "Recebe 60% menos dano por 10 s."],
+  sonic_blow: ["A burst of blows on one enemy.", "對一名敵人造成大量傷害。", "Desfere uma sequência de golpes em um inimigo."],
+  double_strafe: ["Attacks twice for 10 s.", "10 秒內每次攻擊射出兩發。", "Dispara duas vezes por ataque durante 10 s."],
+  storm_gust: ["Hits and slows every enemy in range.", "連續攻擊範圍內所有敵人並使其減速。", "Atinge repetidamente todos os inimigos ao alcance e reduz a velocidade deles."],
+  sanctuary: ["Heals all allies in range for 8 s.", "8 秒內持續治療範圍內所有隊友。", "Cura todos os aliados ao alcance durante 8 s."],
 };
 
 const element = (tag, className, text) => {
@@ -77,7 +77,7 @@ export function buildOperators(kit, roster) {
   const own = roster.map(hero => ({ ...hero, rules: operatorFrom(hero) }));
   const hired = MERCENARIES.map(merc => {
     const jobName = kit.jobName(merc.job, merc.look.gender);
-    const name = kit.text(`Hired ${jobName}`, `傭兵${jobName}`);
+    const name = kit.text(`Hired ${jobName}`, `傭兵${jobName}`, `${jobName} (apoio)`);
     return { ...merc, name, jobName, classDef: kit.classDef(merc.job), sprite: merc.job, rules: operatorFrom({ id: merc.id, name, job: merc.job }) };
   });
   return [...own, ...hired];
@@ -109,7 +109,7 @@ export function openDefenseSquad(kit, roster, onStart) {
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-labelledby", "td-squad-title");
-  const title = element("div", "ro-title", T("Goblin Camp Defense · Squad", "哥布靈營地防衛戰 · 編隊"));
+  const title = element("div", "ro-title", T("Goblin Camp Defense · Squad", "哥布靈營地防衛戰 · 編隊", "Acampamento Goblin · Equipe"));
   title.id = "td-squad-title";
   const body = element("div", "td-squad-body"), actions = element("div", "ro-actions td-squad-actions");
   const count = element("b", "td-squad-count");
@@ -140,8 +140,8 @@ export function openDefenseSquad(kit, roster, onStart) {
       const cost = kit.gmDefense ? 0 : rules.cost;
       const limit = blockLimit(rules, kit.gmDefense), block = limit === Infinity ? "∞" : limit;
       info.append(element("b", "", op.name), element("small", "", op.jobName), role,
-        stats(T(`HP ${rules.maxHp}`, `生命 ${rules.maxHp}`), T(`ATK ${rules.atk}`, `攻擊 ${rules.atk}`)),
-        stats(T(`Cost ${cost}`, `費用 ${cost}`), T(`Block ${block}`, `阻擋 ${block}`)));
+        stats(T(`HP ${rules.maxHp}`, `生命 ${rules.maxHp}`, `HP ${rules.maxHp}`), T(`ATK ${rules.atk}`, `攻擊 ${rules.atk}`, `ATQ ${rules.atk}`)),
+        stats(T(`Cost ${cost}`, `費用 ${cost}`, `Custo ${cost}`), T(`Block ${block}`, `阻擋 ${block}`, `Bloqueio ${block}`)));
       card.append(canvas, info);
       card.title = T(...roleNote(rules, kit.gmDefense));
       grid.append(card);
@@ -152,13 +152,13 @@ export function openDefenseSquad(kit, roster, onStart) {
   };
   if (!kit.gmDefense) body.append(element("p", "td-squad-note", T(
     "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
-    "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
+    "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。", "Os goblins vêm por duas estradas. Bloqueie o caminho com combatentes corpo a corpo e posicione arqueiros, magos e curandeiros nos pontos altos.")));
   if (kit.gmDefense) body.append(element("p", "td-squad-note", T(
     "MOD · No squad or deployment limit. Free placement and instant redeployment. Unlimited blocking and automatic skills. Attacks hit all ground and flying enemies. Invincible allies, 20× damage and 2× attack speed.",
     "MOD · 編隊與部署人數不限。任意空格免費部署，撤退後可立即再部署。沿途無限阻擋，自動施放技能，攻擊全圖地面與飛行敵人。我方無敵、傷害 ×20、攻速 ×2。")));
-  section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
-  section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
-  const start = button("ro-btn primary", T("Depart", "出發"), () => {
+  section(T("Your characters", "你的角色", "Seus personagens"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用", "Atributos, equipamentos, refinos e cartas contam."), operators.filter(op => op.rules.own));
+  section(T("Mercenaries", "傭兵", "Mercenários"), T("Fixed stats, free to hire.", "固定數值，免費支援", "Atributos fixos e contratação gratuita."), operators.filter(op => !op.rules.own));
+  const start = button("ro-btn primary", T("Depart", "出發", "Partir"), () => {
     writeRecord(kit.storage, kit.recordKey, kit.gmDefense ? { gmSquad: squad } : { squad });
     close();
     onStart(squad.map(id => operators.find(op => op.id === id)));
@@ -170,7 +170,7 @@ export function openDefenseSquad(kit, roster, onStart) {
       card.classList.toggle("full", !kit.gmDefense && !chosen && squad.length >= SQUAD_LIMIT);
     }
     count.textContent = kit.gmDefense ? T(`Selected ${squad.length}`, `已選 ${squad.length} 人`)
-      : T(`Squad ${squad.length}/${SQUAD_LIMIT}`, `已選 ${squad.length}/${SQUAD_LIMIT}`);
+      : T(`Squad ${squad.length}/${SQUAD_LIMIT}`, `已選 ${squad.length}/${SQUAD_LIMIT}`, `Equipe ${squad.length}/${SQUAD_LIMIT}`);
     start.disabled = !squad.length;
   }
   const close = () => { window.removeEventListener("keydown", keys, true); overlay.remove(); };
@@ -178,8 +178,8 @@ export function openDefenseSquad(kit, roster, onStart) {
     if (event.key !== "Escape") return event.stopPropagation();
     event.preventDefault(); event.stopImmediatePropagation(); close();
   };
-  actions.append(button("ro-btn", T("Cancel", "取消"), close),
-    button("ro-btn", kit.gmDefense ? T("Select all", "全員編隊") : T("Suggest", "自動編隊"), () => { squad = suggest(); update(); }),
+  actions.append(button("ro-btn", T("Cancel", "取消", "Cancelar"), close),
+    button("ro-btn", kit.gmDefense ? T("Select all", "全員編隊", "Selecionar todos") : T("Suggest", "自動編隊", "Sugerir"), () => { squad = suggest(); update(); }),
     count, start);
   panel.append(title, body, actions);
   overlay.append(panel);
@@ -401,7 +401,7 @@ class DefenseScene {
     this.result = null;
     this.menu.hidden = true;
     this.audio.music("geffen");
-    this.announce(this.T("Defend the camp! Enemies arrive in a few seconds.", "守住營地！敵人即將進攻，先部署先鋒。"));
+    this.announce(this.T("Defend the camp! Enemies arrive in a few seconds.", "守住營地！敵人即將進攻，先部署先鋒。", "Defenda o acampamento! Os inimigos já vêm. Posicione a vanguarda primeiro."));
     this.updateHud();
     this.mark();
   }
@@ -458,10 +458,10 @@ class DefenseScene {
       return box;
     };
     const stats = element("div", "td-stats");
-    stats.append(stat(T("Camp", "營地"), this.livesText, "lives"), stat(T("Enemies", "敵人"), this.killsText, "kills"), stat(T("Time", "時間"), this.timeText, "time"));
+    stats.append(stat(T("Camp", "營地", "Base"), this.livesText, "lives"), stat(T("Enemies", "敵人", "Inimigos"), this.killsText, "kills"), stat(T("Time", "時間", "Tempo"), this.timeText, "time"));
     const controls = element("div", "td-controls");
     this.speedButton = button("ro-btn td-speed", "1×", () => { this.speed = this.speed === 1 ? 2 : 1; this.updateHud(); });
-    this.pauseButton = button("ro-btn td-pause", T("Pause", "暫停"), () => this.pause(true));
+    this.pauseButton = button("ro-btn td-pause", T("Pause", "暫停", "Pausar"), () => this.pause(true));
     controls.append(this.speedButton, this.pauseButton);
     this.top.append(stats, controls);
     this.message = element("div", "td-message");
@@ -471,7 +471,7 @@ class DefenseScene {
     this.pointsText = element("b"); this.pointsBar = element("i"); this.limitText = element("small");
     const pointLine = element("span", "td-points-line");
     pointLine.append(this.pointsBar);
-    points.append(element("small", "", T("Cost", "部署費用")), this.pointsText, pointLine, this.limitText);
+    points.append(element("small", "", T("Cost", "部署費用", "Custo")), this.pointsText, pointLine, this.limitText);
     this.deck = element("div", "td-deck");
     if (this.kit.gmDefense) {
       this.bottom.classList.add("td-unlimited");
@@ -500,8 +500,11 @@ class DefenseScene {
       card.dataset.id = op.id;
       card.title = `${i + 1} · ${op.name} · ${T(...roleNote(op.rules, this.kit.gmDefense))}`;
       card.addEventListener("pointerdown", event => this.cardDown(event, op.id));
-      // Keyboard and assistive technology send a click without a pointer.
-      card.addEventListener("click", event => { if (event.detail === 0) this.cardTap(op.id); });
+      // A touch click can have detail 0 even though pointerUp already handled
+      // the tap. Keep clicks without a pointer for keyboards and assistive tech.
+      card.addEventListener("click", event => {
+        if (event.detail === 0 && !event.pointerType) this.cardTap(op.id);
+      });
       this.deck.append(card);
       return [op.id, { card, cost, cover, hp, sp }];
     }));
@@ -509,28 +512,28 @@ class DefenseScene {
     this.facing.hidden = true;
     this.arrows = FACINGS.map((_, i) => {
       const arrow = button("td-arrow", "➤", () => this.confirm(i));
-      arrow.setAttribute("aria-label", T(`Face direction ${i + 1}`, `朝向 ${["右", "下", "左", "上"][i]}`));
+      arrow.setAttribute("aria-label", T(`Face direction ${i + 1}`, `朝向 ${["右", "下", "左", "上"][i]}`, `Virar para ${["a direita", "baixo", "a esquerda", "cima"][i]}`));
       arrow.addEventListener("pointerenter", () => this.turn(i));
       return arrow;
     });
     this.cancelPlace = button("td-cancel", "✕", () => this.cancel());
-    this.cancelPlace.setAttribute("aria-label", T("Cancel deployment", "取消部署"));
+    this.cancelPlace.setAttribute("aria-label", T("Cancel deployment", "取消部署", "Cancelar mobilização"));
     this.facing.append(...this.arrows, this.cancelPlace);
     this.unitPanel = element("div", "td-unit");
     this.unitPanel.hidden = true;
     this.unitName = element("b"); this.unitNote = element("small");
     this.skillButton = button("ro-btn primary td-skill", "", () => this.useSkill());
-    this.retreatButton = button("ro-btn", T("Retreat", "撤退"), () => this.retreat());
+    this.retreatButton = button("ro-btn", T("Retreat", "撤退", "Recuar"), () => this.retreat());
     const unitActions = element("div", "td-unit-actions");
     unitActions.append(this.skillButton, this.retreatButton);
     this.unitPanel.append(this.unitName, this.unitNote, unitActions);
-    this.menu = this.dialog(T("Paused", "暫停"), [
-      [T("Leave", "離開"), () => this.exit()], [T("Restart", "重新開始"), () => this.begin()],
-      [T("Continue", "繼續"), () => this.pause(false)],
+    this.menu = this.dialog(T("Paused", "暫停", "Pausa"), [
+      [T("Leave", "離開", "Sair"), () => this.exit()], [T("Restart", "重新開始", "Reiniciar"), () => this.begin()],
+      [T("Continue", "繼續", "Continuar"), () => this.pause(false)],
     ], element("p", "", this.kit.gmDefense
       ? T("Skills cast automatically. Attacks wait for enemies. Tap an ally to retreat.", "技能會自動施放，攻擊技能會等敵人出現。點選隊友可撤退。")
       : T("Drag a card to the field, then choose a direction. Tap a deployed ally for its skill or to retreat.",
-      "把卡片拖到場上再選擇朝向。點選場上的隊友可以施放技能或撤退。")));
+      "把卡片拖到場上再選擇朝向。點選場上的隊友可以施放技能或撤退。", "Arraste uma carta para o campo e escolha a direção. Toque em um aliado no campo para usar a habilidade ou recuar.")));
     this.menu.hidden = true;
     root.append(this.field, this.message, this.facing, this.unitPanel, this.top, this.bottom, this.menu);
     document.body.append(root);
@@ -645,8 +648,8 @@ class DefenseScene {
   reason(id) {
     const { T } = this;
     return {
-      cooldown: T("Still recovering.", "還在再部署冷卻中。"), points: T("Not enough deployment points.", "部署費用不足。"),
-      limit: T(`Only ${DEPLOY_LIMIT} can be on the field.`, `場上最多 ${DEPLOY_LIMIT} 人。`),
+      cooldown: T("Still recovering.", "還在再部署冷卻中。", "Aguarde para voltar ao campo."), points: T("Not enough deployment points.", "部署費用不足。", "Pontos de mobilização insuficientes."),
+      limit: T(`Only ${DEPLOY_LIMIT} can be on the field.`, `場上最多 ${DEPLOY_LIMIT} 人。`, `O limite é de ${DEPLOY_LIMIT} aliados em campo.`),
     }[this.battle.blocked(id)] ?? null;
   }
 
@@ -671,7 +674,7 @@ class DefenseScene {
     this.placing = { id, tile: null, facing: null };
     const { rules } = this.operators.find(op => op.id === id);
     this.announce(this.battle.gm ? this.T("Choose any empty tile.", "選擇任一空格。")
-      : rules.high ? this.T("Choose a high ground tile.", "選擇一格高台。") : this.T("Choose a road tile.", "選擇一格道路。"));
+      : rules.high ? this.T("Choose a high ground tile.", "選擇一格高台。", "Escolha um ponto alto.") : this.T("Choose a road tile.", "選擇一格道路。", "Escolha uma casa na estrada."));
     this.mark();
     return true;
   }
@@ -736,7 +739,7 @@ class DefenseScene {
     this.facing.hidden = false;
     this.placePanels();
     this.announce(this.battle.gm ? this.T("Choose a facing. Attacks cover the whole map.", "選擇朝向，攻擊涵蓋全圖。")
-      : this.T("Choose which way to face.", "選擇朝向，範圍會跟著改變。"));
+      : this.T("Choose which way to face.", "選擇朝向，範圍會跟著改變。", "Escolha a direção para ajustar o alcance."));
     this.turn(null);
   }
 
@@ -767,7 +770,7 @@ class DefenseScene {
     const { placing } = this;
     if (!placing?.tile || facing === null) return;
     const unit = this.battle.deploy(placing.id, ...placing.tile, facing);
-    if (!unit) this.announce(this.reason(placing.id) ?? this.T("That tile is taken.", "這一格無法部署。"));
+    if (!unit) this.announce(this.reason(placing.id) ?? this.T("That tile is taken.", "這一格無法部署。", "Não é possível ocupar esta casa."));
     this.cancel();
   }
 
@@ -844,7 +847,7 @@ class DefenseScene {
     const unit = this.selected;
     if (!unit) return;
     if (this.battle.useSkill(unit.op.id)) this.cancel();
-    else if (unit.sp >= unit.spMax) this.announce(this.T("No enemy in range.", "範圍內沒有敵人。"));
+    else if (unit.sp >= unit.spMax) this.announce(this.T("No enemy in range.", "範圍內沒有敵人。", "Nenhum inimigo ao alcance."));
   }
 
   retreat() {
@@ -911,7 +914,7 @@ class DefenseScene {
     this.pointsBar.style.transform = `scaleX(${battle.points >= 99 ? 1 : battle.points % 1})`;
     const deployed = battle.deployed;
     set(this.limitText, battle.gm ? this.T(`Fielded ${deployed}`, `已部署 ${deployed}`)
-      : this.T(`Slots ${DEPLOY_LIMIT - deployed}`, `可部署 ${DEPLOY_LIMIT - deployed}`));
+      : this.T(`Slots ${DEPLOY_LIMIT - deployed}`, `可部署 ${DEPLOY_LIMIT - deployed}`, `Vagas ${DEPLOY_LIMIT - deployed}`));
     for (const card of battle.cards) {
       const ui = this.cards.get(card.op.id), blocked = battle.blocked(card.op.id), wait = card.ready - battle.time, { unit } = card;
       set(ui.cost, String(battle.cost(card)));
@@ -1007,7 +1010,7 @@ class DefenseScene {
           audio.play(enemy.def.air ? "condor_die" : "goblin_die", .3, 3);
         } else {
           foe.view.destroy({ children: true });
-          this.announce(this.T(`${kit.monsterName(enemy.def.monster)} broke through!`, `${kit.monsterName(enemy.def.monster)}突破防線！`));
+          this.announce(this.T(`${kit.monsterName(enemy.def.monster)} broke through!`, `${kit.monsterName(enemy.def.monster)}突破防線！`, `${kit.monsterName(enemy.def.monster)} rompeu a defesa!`));
           this.root.classList.remove("breached"); void this.root.offsetWidth; this.root.classList.add("breached");
           audio.play("ef_hit2", .8, 1);
         }
@@ -1040,7 +1043,7 @@ class DefenseScene {
         this.units.delete(unit.id);
         if (event.type === "fall") {
           actor.die();
-          this.announce(this.T(`${unit.op.name} has fallen.`, `${unit.op.name}倒下了。`));
+          this.announce(this.T(`${unit.op.name} has fallen.`, `${unit.op.name}倒下了。`, `${unit.op.name} caiu.`));
           this.leaving.push(Object.assign(actor, { gone: 0, stay: 1.4 }));
         } else {
           this.addEffect(fx.flash(actor.x, actor.y, 2), high);
@@ -1109,7 +1112,7 @@ class DefenseScene {
     this.foes.set(enemy.id, foe);
     this.entities.addChild(view);
     if (enemy.def.boss) {
-      this.announce(this.T(`${kit.monsterName(enemy.def.monster)} is coming!`, `${kit.monsterName(enemy.def.monster)}來襲！`));
+      this.announce(this.T(`${kit.monsterName(enemy.def.monster)} is coming!`, `${kit.monsterName(enemy.def.monster)}來襲！`, `${kit.monsterName(enemy.def.monster)} se aproxima!`));
       this.audio.music("boss");
     }
   }
@@ -1234,24 +1237,24 @@ class DefenseScene {
     const before = readRecord(this.kit.storage, this.kit.recordKey);
     if (won) writeRecord(this.kit.storage, this.kit.recordKey, { stars, lives: battle.lives });
     const row = element("div", "td-stars");
-    row.setAttribute("aria-label", T(`${stars} of 3 stars`, `${stars} 顆星，共 3 顆`));
+    row.setAttribute("aria-label", T(`${stars} of 3 stars`, `${stars} 顆星，共 3 顆`, `${stars} de 3 estrelas`));
     for (let i = 0; i < 3; i++) row.append(element("span", i < stars ? "on" : "", "★"));
     const facts = element("p", "td-facts", T(
       `Camp ${battle.lives}/${LIVES} · Defeated ${battle.kills}/${battle.total} · ${clock(battle.time)}`,
-      `營地耐久 ${battle.lives}/${LIVES} · 擊倒 ${battle.kills}/${battle.total} · ${clock(battle.time)}`));
+      `營地耐久 ${battle.lives}/${LIVES} · 擊倒 ${battle.kills}/${battle.total} · ${clock(battle.time)}`, `Base ${battle.lives}/${LIVES} · Abates ${battle.kills}/${battle.total} · ${clock(battle.time)}`));
     const list = element("ol", "td-scores"), scores = [...this.damage].sort((a, b) => b[1] - a[1]);
     for (const [id, value] of scores) {
       const op = this.operators.find(other => other.id === id), item = element("li"), track = element("i");
       track.style.width = `${Math.max(2, value / scores[0][1] * 100)}%`;
       item.append(track, element("span", "", op.name),
-        element("b", "", `${op.rules.role === "medic" && !battle.gm ? T("Healed", "治療") : T("Damage", "傷害")} ${Math.round(value).toLocaleString()}`));
+        element("b", "", `${op.rules.role === "medic" && !battle.gm ? T("Healed", "治療", "Cura") : T("Damage", "傷害", "Dano")} ${Math.round(value).toLocaleString()}`));
       list.append(item);
     }
     const note = element("p", "td-hint", !won
-      ? T("Try blocking where both roads meet, with archers and mages behind.", "試著在兩條路的交會處擋人，後方配置弓箭手與法師。")
-      : stars > before.stars ? T("New best result!", "新的最佳紀錄！") : stars < 3 ? T("Let nobody through for three stars.", "不放過任何敵人即可獲得三星。") : "");
-    this.result = this.dialog(won ? T("Camp defended", "防衛成功") : T("The camp has fallen", "防衛失敗"),
-      [[T("Back to town", "回到城鎮"), () => this.exit()], [T("Try again", "再挑戰一次"), () => this.begin()]], row, facts, list, note);
+      ? T("Try blocking where both roads meet, with archers and mages behind.", "試著在兩條路的交會處擋人，後方配置弓箭手與法師。", "Bloqueie o cruzamento das estradas e posicione arqueiros e magos na retaguarda.")
+      : stars > before.stars ? T("New best result!", "新的最佳紀錄！", "Novo recorde!") : stars < 3 ? T("Let nobody through for three stars.", "不放過任何敵人即可獲得三星。", "Não deixe nenhum inimigo passar para ganhar três estrelas.") : "");
+    this.result = this.dialog(won ? T("Camp defended", "防衛成功", "Acampamento defendido!") : T("The camp has fallen", "防衛失敗", "O acampamento caiu"),
+      [[T("Back to town", "回到城鎮", "Voltar à cidade"), () => this.exit()], [T("Try again", "再挑戰一次", "Tentar de novo"), () => this.begin()]], row, facts, list, note);
     this.result.classList.add("td-result");
     this.root.append(this.result);
     this.result.querySelector(".primary").focus({ preventScroll: true });
