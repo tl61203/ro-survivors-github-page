@@ -6121,7 +6121,11 @@ function gmReturnGems(characterId,preview,uid=null,hole=null){
   if(Yo({...stash,inventory,jewels})===false)throw new Error(Cg());
   return gems.length;
 }
-function saveLocalJewelSocket(characterId,uid,hole,key){
+function gmCanFitSix(item,stock){
+  return Number.isSafeInteger(stock)&&stock>=6&&ub(item.tier,item.quality)===6&&
+    (item.jewels==null||Array.isArray(item.jewels)&&item.jewels.every(key=>key==null));
+}
+function saveLocalJewelSocket(characterId,uid,hole,key,count=1){
   const character=st(characterId);
   const stash=Pt();
   const item=stash.inventory.find(entry=>entry.uid===uid);
@@ -6130,16 +6134,19 @@ function saveLocalJewelSocket(characterId,uid,hole,key){
   if(!character||!slot||item.unid||item.owner||!Lo(character,item)||!Number.isInteger(hole)||hole<0||hole>=sockets)throw new Error(Cg());
   const jewels={...stash.jewels};
   const fitted=Array.from({length:sockets},(_,index)=>item.jewels?.[index]??null);
+  // Recheck both the sockets and exact stack before one shared save.
+  if(count!==1&&(count!==6||hole!==0||!key||!trainerJewelCraft()||!gmCanFitSix(item,jewels[key])))throw new Error(Cg());
   if(key===null){
     if(!fitted[hole])throw new Error(Cg());
   }else{
     const jewel=na(key);
-    if(!jewel||!tx(jewel.color,slot)||!(jewels[key]>0))throw new Error(Cg());
-    if(--jewels[key]===0)delete jewels[key];
+    if(!jewel||!tx(jewel.color,slot)||!Number.isSafeInteger(jewels[key])||jewels[key]<count)throw new Error(Cg());
+    jewels[key]-=count;
+    if(!jewels[key])delete jewels[key];
   }
-  fitted[hole]=key;
-  item.jewels=fitted;
-  Yo({...stash,jewels});
+  fitted.fill(key,hole,hole+count);
+  const inventory=stash.inventory.map(entry=>entry===item?{...entry,jewels:fitted}:entry);
+  if(Yo({...stash,inventory,jewels})===false)throw new Error(Cg());
 }
 function QU(a,e){let t=st(a),s=!0,n="";
   let selectedJewelJob;
@@ -6292,12 +6299,22 @@ function QU(a,e){let t=st(a),s=!0,n="";
           <div class="ico"><img src="${Ee(J.itemId)}"></div>
           <div class="cand-info"><b style="color:${J.quality?ia(J.quality):"inherit"}">${Yt(ea(J))}</b><small>${Yt(Jn(t,J.uid)?d("Equipado"):d(ne))}</small></div>
           <div class="cand-side">${oe}</div>
-        </div>`},A=m?t.inventory.find(J=>J.uid===m):void 0;let _=`<div class="empty-note">${d("No tienes piezas de tier 3. Solo el equipo de los stages de tier 3 tiene hueco para gemas.")}</div>`;const canRemove=trainerJewelCraft();
-    const pieceGems=canRemove&&A?gmFittedGems(t,t.inventory,A.uid):[];
-    const wornGems=canRemove?gmFittedGems(t,t.inventory):[];
-    if(A){const J=Ae[A.itemId].slot,ne=Eh(A.itemId),oe=N(A).map((Me,fe)=>{const De=Me?na(Me):null;return De?`<div class="jw-hole">${Xp(De)}<div class="cand-info">${vr(De)}<small>${Yt(yi(De,ne))}${R(De)}</small></div><button class="ro-btn" data-unset="${fe}">${canRemove?S("Quitar","Remove","卸下","Retirar","外す"):d("Quitar gema")}</button></div>`:`<div class="jw-hole empty"><div class="jw-cell item-cell"></div><div class="cand-info"><b>${d("Hueco vacío")}</b><small>${d("Elige abajo la gema que quieres poner.")}</small></div></div>`}).join(""),Ie=v().filter(Me=>tx(Me.j.color,J)),rt=bd.filter(Me=>tx(Me,J)).map(Me=>`<b style="color:${_s[Me].css}">${d(py[Me])}</b>`).join(" · "),ht=Ie.map(Me=>`<div class="cand jw-row" data-key="${Yt(Me.key)}">${Xp(Me.j)}<div class="cand-info">${vr(Me.j)}<small>${Yt(yi(Me.j,ne))}${R(Me.j)}</small></div><div class="cand-side"><span class="qty-tag">×${Me.n}</span></div></div>`).join("");_=`
+        </div>`},A=m?t.inventory.find(J=>J.uid===m):void 0;let _=`<div class="empty-note">${d("No tienes piezas de tier 3. Solo el equipo de los stages de tier 3 tiene hueco para gemas.")}</div>`;const gmSockets=trainerJewelCraft();
+    const pieceGems=gmSockets&&A?gmFittedGems(t,t.inventory,A.uid):[];
+    const wornGems=gmSockets?gmFittedGems(t,t.inventory):[];
+    const sixButton=gem=>{
+      if(!gmSockets||!A||ub(A.tier,A.quality)!==6)return "";
+      const label=S("Poner 6","Fit 6","裝 6 顆","Encaixar 6","6個装着");
+      const ready=gmCanFitSix(A,gem.n);
+      const hint=pieceGems.length
+        ? S("Necesitas 6 huecos vacíos","Requires six empty sockets","需要 6 個空槽，請先卸下此件寶石","Requer 6 espaços vazios","空きスロットが6個必要です")
+        : S("Necesitas 6 gemas iguales","Requires six identical gems","需要 6 顆同種類、同品質的寶石","Requer 6 gemas iguais","同じ宝石が6個必要です");
+      const name=label+" · "+Yn(gem.j);
+      return `<button type="button" class="ro-btn small" data-jw-six title="${Yt(ready?name:hint)}" aria-label="${Yt(name)}" ${ready?"":"disabled"}>${label}</button>`;
+    };
+    if(A){const J=Ae[A.itemId].slot,ne=Eh(A.itemId),oe=N(A).map((Me,fe)=>{const De=Me?na(Me):null;return De?`<div class="jw-hole">${Xp(De)}<div class="cand-info">${vr(De)}<small>${Yt(yi(De,ne))}${R(De)}</small></div><button class="ro-btn" data-unset="${fe}">${gmSockets?S("Quitar","Remove","卸下","Retirar","外す"):d("Quitar gema")}</button></div>`:`<div class="jw-hole empty"><div class="jw-cell item-cell"></div><div class="cand-info"><b>${d("Hueco vacío")}</b><small>${d("Elige abajo la gema que quieres poner.")}</small></div></div>`}).join(""),Ie=v().filter(Me=>tx(Me.j.color,J)),rt=bd.filter(Me=>tx(Me,J)).map(Me=>`<b style="color:${_s[Me].css}">${d(py[Me])}</b>`).join(" · "),ht=Ie.map(Me=>`<div class="cand jw-row" data-key="${Yt(Me.key)}">${Xp(Me.j)}<div class="cand-info">${vr(Me.j)}<small>${Yt(yi(Me.j,ne))}${R(Me.j)}</small></div><div class="cand-side"><span class="qty-tag">×${Me.n}</span>${sixButton(Me)}</div></div>`).join("");_=`
         <div class="jw-piece"><div class="item-cell${A.quality?` q${A.quality}`:""}"><img src="${Ee(A.itemId)}"></div><div><b style="color:${A.quality?ia(A.quality):"inherit"}">${Yt(ea(A))}</b><small>${d("Admite")}: ${rt}</small>${ne>1?`<small class="jw-two">${d("Arma a dos manos: sus gemas rinden el doble.")}</small>`:""}</div></div>
-        ${canRemove?`<div class="jw-remove-actions">
+        ${gmSockets?`<div class="jw-remove-actions">
           <button type="button" class="ro-btn small" data-jw-remove="piece" ${pieceGems.length?"":"disabled"}>${S("Esta pieza","Remove from piece","卸下此件寶石","Esta peça","この装備から外す")} ×${pieceGems.length}</button>
           <button type="button" class="ro-btn small" data-jw-remove="worn" ${wornGems.length?"":"disabled"}>${S("Equipo puesto","Remove all worn","卸下全身寶石","Equipados","全装備から外す")} ×${wornGems.length}</button>
           <small>${S("Se devuelven a la bolsa.","Returned to the shared bag.","卸下後放回共用袋。","Voltam à bolsa.","共有バッグに戻ります。")}${globalThis.roBattleTrainer.autoSellJewels?S("Venta automática activa."," Auto-sale is on.","已開啟自動出售，未鑲嵌的寶石會在下次遠征結算時賣出。"," Venda automática ativa.","自動売却が有効です。"):""}</small>
@@ -6317,15 +6334,26 @@ function QU(a,e){let t=st(a),s=!0,n="";
       const count=gmReturnGems(a,gems,uid,hole);
       n=`<div class="ref-result ok">${S("Devueltas","Returned to bag","已放回共用袋","Devolvidas","バッグに返却")} ×${count}</div>`;
     });
-    if(canRemove){
+    if(gmSockets){
       content.querySelector('[data-jw-remove="piece"]').onclick=()=>remove(pieceGems,A.uid);
       content.querySelector('[data-jw-remove="worn"]').onclick=()=>remove(wornGems);
     }
     content.querySelectorAll("[data-unset]").forEach(button=>button.onclick=()=>{
       const hole=Number(button.dataset.unset);
-      return canRemove?remove(pieceGems.filter(row=>row[1]===hole),A.uid,hole):U(A,hole);
+      return gmSockets?remove(pieceGems.filter(row=>row[1]===hole),A.uid,hole):U(A,hole);
     });
-    content.querySelectorAll(".smith-detail .jw-row").forEach(J=>J.onclick=()=>B(A,J.dataset.key));
+    content.querySelectorAll(".smith-detail .jw-row").forEach(row=>{
+      const key=row.dataset.key;
+      row.onclick=event=>{
+        const six=event.target.closest("[data-jw-six]");
+        if(!six)return B(A,key);
+        if(six.disabled||!row.isConnected||m!==A.uid)return;
+        b(async()=>{
+          saveLocalJewelSocket(a,A.uid,0,key,6);
+          n=`<div class="ref-result ok">${S("Engarzadas","Socketed","已鑲嵌","Encaixadas","装着しました")} · ${Yt(Yn(na(key)))} ×6</div>`;
+        });
+      };
+    });
   },R=G=>{return !canUseJewel(t,G)?` · <span class="jw-short">${d("No es de tu job")}</span>`:""},B=(G,O)=>{const A=na(O);if(!A)return;const _=N(G),F=Math.max(0,_.indexOf(null)),V=_[F]?na(_[F]):null,J=[d("Vas a poner {what} en {piece}.",{what:vr(A),piece:`<b>${Yt(ea(G))}</b>`})];V&&J.push(`<div class="ref-warn">${d("La gema que tiene ahora ({what}) se romperá y no te dará nada.",{what:Yt(Yn(V))})}</div>`),(!local&&J.push(`<div class="ref-warn">${d("La pieza dejará de ser comerciable para siempre, aunque luego le quites la gema.")}</div>`)),ga(d("Engarzar gema"),J.join(""),d("Engarzar"),()=>b(async()=>{local?saveLocalJewelSocket(a,G.uid,F,O):await _B(G.uid,F,O),H.ui("bs_refinesuccess",.5),n=""}))},U=(G,O)=>{const A=N(G)[O],_=A?na(A):null;_&&ga(d("Quitar gema"),`${d(local?"La gema que tiene ahora ({what}) se romperá y no te dará nada.":"Al quitarla, {what} se romperá y no te dará nada. La pieza seguirá sin poder comerciarse. ¿Seguro?",{what:vr(_)})}`,d("Quitar gema"),()=>b(async()=>{local?saveLocalJewelSocket(a,G.uid,O,null):await IB(G.uid,O),H.ui("bs_refinefailed",.4),n=""}))},z=G=>{G.key==="Escape"&&document.getElementById("npc-dialog").classList.contains("hidden")&&Y()},Y=()=>{s=!1,window.removeEventListener("keydown",z),ve("jeweler"),e()};Dt("jw-tabs").querySelectorAll(".tab-btn").forEach(G=>G.onclick=()=>(Nl=G.dataset.tab,n="",p())),Dt("jw-go").onclick=()=>{br||(Nl==="break"?E():Nl==="craft"&&q())},Dt("jw-close").onclick=Y,window.addEventListener("keydown",z),gt("jeweler"),p()}const e9=196;function QA(){return structuredClone(Vc())}function q1(a){const e=[];for(let t=0;t<a.length;t+=3)for(let s=0;s<a[t+2];s++)e.push(a[t],a[t+1]);return e}function t9(a,e,t,s,n){const o=s.char;hm(lq()),s.tune&&Object.assign(Vc(),structuredClone(s.tune)),sw(s.seed);const loadout=yg({...o,pet:void 0},o.trainerTowerFreeSkills===true);if(o.trainerTowerFreeSkills===true)trainerFlexibleSkillLoadout(loadout);const i=new Is(a,Oc(o),e,loadout,t,"endless");i.seed=s.seed;const r=pt.endless;i.charExp=new Iw(o,{jobCap:r.jobCap,jobExp:r.jobExp,count:1}),i.look={look:o.look,equip:Qs(o),promotion:o.promotion,awakened:awakened$(o)},i.setDifficulty({...An}),i.deterministic=!0;const l=Xn(o);i.endlessUps=l.ups,i.recomputeStats(),i.grantSkills(l.skills);const c=Math.max(1,Wc(o)),u=Math.min(Math.max(1,s.wave),c);return i.endless=new Xz(i,u,c,n,s.preset??null),i}var a9={commit:"7e733d390"};const s9=[.5,1,2,4,8,16],n9=48;function ZA(a){let e=0;for(let t=2;t<a.length;t+=3)e+=a[t];return e}const Yp=a=>{const e=Math.floor(a*Is.STEP);return`${Math.floor(e/60)}:${String(e%60).padStart(2,"0")}`};class o9{constructor(e,t,s,n){w(this,"playing",!1);w(this,"speed",1);w(this,"total");w(this,"acc",0);w(this,"el");w(this,"desync",-1);w(this,"checked",0);w(this,"ended",!1);w(this,"onKey",e=>{var t,s;e.key===" "?(e.preventDefault(),this.toggle()):e.key==="ArrowRight"?this.seek((((t=this.game())==null?void 0:t.ticks)??0)+600*this.speed):e.key==="ArrowLeft"&&this.seek((((s=this.game())==null?void 0:s.ticks)??0)-600*this.speed)});w(this,"shown","");this.data=e,this.game=t,this.restart=s,this.fastForward=n,this.total=ZA(e.runs),this.el=document.createElement("div"),this.el.id="demo-bar";const o=new Date(e.started).toLocaleString();this.el.innerHTML=`
       <div class="demo-info">
         <b>${d("Demo")} #${e.id}</b>

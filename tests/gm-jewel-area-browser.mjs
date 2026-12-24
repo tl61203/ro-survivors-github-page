@@ -73,6 +73,10 @@ try {
           W.recomputeStats();
           return area-W.stats.areaMult;
         },
+        stock(key,count){
+          const stash=Pt();
+          Yo({...stash,jewels:{...stash.jewels,[key]:count}});
+        },
         fail(value){fail=value},
         flush(){return bag.flush()},
         read(){
@@ -106,6 +110,62 @@ try {
   }
   await click('#jw-tabs [data-tab="set"]');
   const choose=uid=>click('#jw-pieces [data-uid="'+uid+'"]');
+  const six=key=>page.locator('.jw-row[data-key="'+key+'"] [data-jw-six]');
+  const stock=(key,count)=>page.evaluate(([key,count])=>gemTest.stock(key,count),[key,count]);
+  await choose("weapon");
+  assert.equal(await six("o.area.4").count(),0);
+  for(const width of [390,1280]){
+    await page.setViewportSize({width,height:830});
+    assert.ok(await six("r.area.4").evaluate(button=>{
+      const r=button.getBoundingClientRect(),row=button.closest(".jw-row");
+      return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&button.scrollWidth<=button.clientWidth+1&&row.scrollWidth<=row.clientWidth+1;
+    }),"six-gem button overflow at "+width);
+  }
+  // The displayed quantity may have been changed by another action.
+  const red="r.area.4";
+  await stock(red,5);
+  const short=await read();
+  await six(red).click();
+  await page.locator("#jw-content .ref-result.fail").waitFor();
+  assert.deepEqual(await read(),short);
+  assert.ok(await six(red).isDisabled());
+  await stock(red,7);
+  await choose("weapon");
+  const unchanged=await read();
+  await page.evaluate(()=>gemTest.fail(true));
+  await six(red).click();
+  await page.locator("#jw-content .ref-result.fail").waitFor();
+  assert.deepEqual(await read(),unchanged);
+  await page.evaluate(()=>gemTest.fail(false));
+  for(const [color,uid] of Object.entries(slots)){
+    const key=color+".area.4";
+    await choose(uid);
+    const prev=await read();
+    await six(key).click();
+    await page.locator("#jw-content .ref-result.ok").waitFor();
+    assert.ok(await page.locator("#npc-dialog").isHidden());
+    const next=await read();
+    assert.deepEqual(next.gear[uid],[Array(6).fill(key),4115]);
+    assert.equal(next.writes,prev.writes+1);
+    assert.equal(next.loose[key]??0,prev.loose[key]-6);
+    if(key===red){
+      assert.ok(await six("g.area.4").isDisabled());
+      await click("#jw-close");
+      const bonus=await page.evaluate(()=>gemTest.battle());
+      assert.ok(Math.abs(bonus-1.08)<1e-6,"six red gems on a two-handed weapon "+bonus);
+      await page.evaluate(()=>gemTest.flush());
+      await open();
+      assert.deepEqual(await read(),{...next,writes:0});
+      await click('#jw-tabs [data-tab="set"]');
+      await choose(uid);
+    }
+    await click('[data-jw-remove="piece"]');
+    assert.deepEqual((await read()).loose,prev.loose);
+  }
+  await stock(red,6);
+  await choose("spare");
+  assert.ok(await six(red).isDisabled(),"existing jewel protected");
+  console.log("Six gems in one write, five colors, stale count, occupied slot, rollback and reload passed");
   for(const [color,uid] of Object.entries(slots)){
     await choose(uid);
     const key=color+".area.4";
@@ -168,6 +228,7 @@ try {
   }
   await click('#jw-tabs [data-tab="set"]');
   assert.equal(await page.locator("[data-jw-remove]").count(),0);
+  assert.equal(await page.locator("[data-jw-six]").count(),0);
   assert.deepEqual(errors,[]);
   console.log("5 colors, 25 strengths, combat area delta",delta,"one write per return, rollback, spare item and reload passed");
 }finally{await browser?.close();server.kill()}
