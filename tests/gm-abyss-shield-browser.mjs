@@ -57,7 +57,12 @@ try {
         check(!trainerDualWield({...context,[flag]:true}),"Dual enabled in "+flag);
       }
       check(!trainerDualWield({...context,raid:{remote:1}}),"Remote damage replay");
-      check(!trainerDualWield({...context,stageId:DARK_LORD_RAID}),"Unrelated raid");
+      check(!trainerDualWield({...context,stageId:"unknown"}),"Unrelated raid");
+      const dark={...context,stageId:DARK_LORD_RAID};
+      check(trainerDualWield(dark),"Local Dark Lord raid");
+      for(const flag of ["remote","replica"]){
+        check(!trainerDualWield({...dark,raid:{[flag]:true}}),"Dark Lord "+flag);
+      }
       const advanceTo=time=>{while(time>s.time+1e-8)raid.tick(Math.min(.05,time-s.time));};
       const opens=s.barrier;
       check(Math.abs(opens-s.time-25)<.1,"First shield time");
