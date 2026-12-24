@@ -160,7 +160,7 @@ try {
           const a=hero();
           const sword={...Lh(1105),quality:3,tier:3,ilvl:40,affixes:[],refine:30};
           const weak={...sword,uid:"weak",quality:1,tier:2,refine:0};
-          const upgraded={...sword,uid:"better",refine:99};
+          const upgraded={...sword,uid:"better",quality:5,refine:0};
           const higherTier={...weak,uid:"tier",tier:4};
           const safe={...weak,uid:"safe",safe:true};
           a.inventory.push(sword);
@@ -173,7 +173,7 @@ try {
           a.equipped.shield=second.uid;
           check(!trainerSellExpeditionLoot(a,[weak]).gear,"Sold off-hand tier upgrade");
           second.tier=sword.tier;
-          check(Xo(upgraded,a.job)>Xo(sword,a.job),"Test gear has no score gain");
+          check(trainerBaseGearScore(upgraded,a.job)>trainerBaseGearScore(sword,a.job),"Test gear has no base score gain");
           const drops=[weak,upgraded,higherTier,safe];
           const result=trainerSellExpeditionLoot(a,drops);
           check(result.gear===1&&result.kafra===Kd(weak)&&drops.map(i=>i.uid).join()==="better,tier,safe","Gear auto-sale");

@@ -124,7 +124,7 @@ try {
           const sold=trainerSellExpeditionLoot({...hero,equipped},loot);
           if(loot.map(x=>x.uid).join()!==kept.join()||sold.kafra!==expected)throw Error(JSON.stringify({equipped,kept,actual:loot.map(x=>x.uid),sold,expected}));
         };
-        const sword=piece("sword",1117,4,10),shield=piece("shield",2103),bow=piece("bow",Object.values(Ae).find(d=>d.slot==="weapon"&&!d.starter&&!Ao(hero,d)).id,1);
+        const sword=piece("sword",1117),shield=piece("shield",2103),bow=piece("bow",Object.values(Ae).find(d=>d.slot==="weapon"&&!d.starter&&!Ao(hero,d)).id,1);
         const one={weapon:"main"}, both={...one,shield:"guard"}, dual={...one,shield:"alt"};
         try{
           options.autoSellGear=true;
@@ -132,18 +132,75 @@ try {
           check(one,[sword,shield,bow],["sword","shield"]);
           check({shield:"guard"},[sword,shield],["sword"]);
           const guard=hero.inventory.find(i=>i.uid==="guard");
-          if(Xo(sword,hero.job)<=Xo(guard,hero.job))throw Error("Test weapon must score above the shield");
-          check(both,[sword,shield,piece("better",2103,4,99)],["sword","better"]);
+          const boost=(gear,id)=>{
+            gear.refine=99;
+            gear.cards.fill(id);
+            gear.jewels=Array(6).fill("g.str.4");
+            return gear;
+          };
+          const raw=i=>trainerBaseGearScore(i,hero.job);
+          const displayed=i=>Xo(i,hero.job);
+          guard.quality=3;
+          boost(guard,4322);
+          const alt=hero.inventory.find(i=>i.uid==="alt");
+          alt.quality=3;
+          boost(alt,4115);
+          const original=JSON.stringify(hero.inventory);
+          if(raw(sword)<=raw(guard)||raw(shield)<=raw(guard)||raw(sword)<=raw(alt)||
+            displayed(shield)>=displayed(guard)||displayed(sword)>=displayed(alt))throw Error("Bad base GS fixtures");
+          check(both,[sword,shield,{...shield,quality:3,uid:"tie"}],["sword","shield"]);
+          check(dual,[sword,shield,{...sword,quality:3,uid:"equal"}],["sword"]);
+          check({weapon:"alt",shield:"main"},[sword],["sword"]);
+          if(original!==JSON.stringify(hero.inventory))throw Error("Scoring modified inventory");
+          const result={wornGS:displayed(alt),bareGS:raw(alt),newGS:raw(sword)};
+          for(const {id,gear} of ua){
+            if(gear==="weapon"||gear==="shield")continue;
+            const def=Object.values(Ae).find(d=>d.slot===gear && !d.starter && Ao(hero,d));
+            if(!def)throw Error("No usable item for "+id);
+            const drop=piece("better-"+id,def.id);
+            const worn=boost({...piece("old-"+id,def.id),quality:2},4115);
+            hero.inventory.push(worn);
+            const slots={[id]:worn.uid};
+            if(gear==="acc"){
+              const other={...worn,uid:"other-"+id};
+              hero.inventory.push(other);
+              slots[id==="acc1"?"acc2":"acc1"]=other.uid;
+            }
+            if(raw(worn)>=raw(drop)||displayed(worn)<=displayed(drop))throw Error("Bad fixture "+id);
+            check(slots,[drop,{...drop,uid:"same-"+id,quality:2}],[drop.uid]);
+          }
           const unusable={...bow,tier:4,refine:99};
           check(both,[unusable],[]);
           check({...one,shield:"low"},[unusable],[]);
-          check(dual,[piece("highShield",2103,4,99)],Xo(piece("highShield",2103,4,99),hero.job)>Xo(hero.inventory.find(i=>i.uid==="alt"),hero.job)?["highShield"]:[]);
-          check(dual,[sword,shield,piece("upgrade",1117,4,99)],["upgrade"]);
+          check(dual,[piece("same",1117,4,99),piece("shield",2103,4,99)],["same"]);
+          alt.quality=5;
+          check(dual,[sword,shield],[]);
           check({...one,shield:"low"},[sword,shield],["sword","shield"]);
           check(dual,[{...sword,safe:true},{...shield,unid:true}],["sword","shield"]);
           options.autoSellGear=false;
           check(both,[sword,shield],["sword","shield"]);
+          return result;
         }finally{options.autoSellGear=auto;}
+      },
+      kept:uid=>handsHero().inventory.some(i=>i.uid===uid && i.affixes?.[0]?.skill==="bash"),
+      settle(){
+        const hero=handsHero();
+        for(const slot of ["weapon","shield"]){
+          const item=hero.inventory.find(it=>it.uid===hero.equipped[slot]);
+          Object.assign(item,{refine:99,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4")});
+        }
+        const initial=new Set(hero.inventory.map(v=>v.uid));
+        const stock=()=>handsHero().inventory.filter(it=>initial.has(it.uid));
+        io(hero);
+        const before=JSON.stringify(stock());
+        const same={id:1117,quality:5,tier:4,ilvl:60,affixes:[]};
+        const better={...same,affixes:[{stat:"skill",skill:"bash",value:.5}]};
+        const result=Rw(handsHero(),{trainerExpedition:true,stage:"prontera",time:1,level:1,
+          baseExp:0,jobExp:0,kills:0,skipped:true,win:false,loot:[same,better],cards:[],jewels:[],balls:[]});
+        const kept=handsHero().inventory.filter(it=>!initial.has(it.uid));
+        if(before!==JSON.stringify(stock())||result.sale.gear!==1||kept.length!==1||
+           kept[0].affixes[0]?.skill!=="bash")throw Error("Wrong expedition sale "+JSON.stringify([kept,result.sale]));
+        return kept[0].uid;
       },
       allWeapons(){
         const types=new Set(), jobs=new Set();
@@ -348,7 +405,7 @@ try {
   console.log("Main and off hand, both equip orders",all);
   assert.ok(all.withShield>0);
   console.log("Main, off hand, merged, ATK, DEF",await page.evaluate(()=>hands.verifyStats()));
-  await page.evaluate(()=>hands.sales());
+  console.log("Bare GS upgrade kept",await page.evaluate(()=>hands.sales()));
   console.log("Auto-sale with empty, mixed, dual and tier upgrades passed");
   const looks=await page.evaluate(()=>hands.sampleLooks());
   console.log("Off-hand layers by facing",looks);
@@ -457,6 +514,12 @@ try {
   assert.deepEqual(swapped,[[18,["g.str.4"],[4115]],[0,[],[]],[7,["g.dex.4"],[4115]]]);
   assert.deepEqual(flipped,swapped);
   assert.deepEqual(equipped,{weapon:"new",shield:"other"});
+  const kept=await page.evaluate(()=>hands.settle());
+  await page.evaluate(()=>hands.flush());
+  await load();
+  assert.equal(await page.evaluate(uid=>hands.kept(uid),kept),true);
+  assert.deepEqual((await state()).equipped,equipped);
+  console.log("Settlement saved only the same-tier affix upgrade and preserved equipped upgrades");
   assert.deepEqual(errors,[]);
   console.log("Two-handed weapon pair, off-hand effects, upgrades, cards, preset and reload passed");
 }finally{await browser?.close();server.kill()}
