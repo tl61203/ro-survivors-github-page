@@ -32,9 +32,18 @@ const url=await new Promise((resolve,reject)=>{
 });
 const hook=`
 Be.fpsCap=true;Be.fpsLimit=20;
+// A slow second client can finish loading after the opening wave is already
+// active. Hold ambient spawns from the first tick, then have the host invoke
+// the real spawn method for Alice and check exactly seven credited kills.
+const spawnHall=Is.prototype.spawn;
+Is.prototype.spawn=function(dt){
+  if(this.stageId==="gl_knt01"&&this.coop)return;
+  return spawnHall.call(this,dt);
+};
 const score=hl;
 hl=c=>c.id===window.fixtureId?window.fixtureGS:score(c);
 window.expedition={
+  spawnHall,
   // Run one long frame after the party countdown, including the real tick budget.
   slowFrame(){
     const ticker=Es.ticker, before=W.time, limit=ticker.maxFPS;
@@ -230,7 +239,7 @@ async function expedition(players,stage,map,mvp){
       const t=window.expedition,w=t.world();
       await w.world3d.whenReady();
       w.autoPick=w.autoChest=true;
-      t.spawn=w.spawn.bind(w);w.spawn=()=>{};
+      t.spawn=(w.stageId==="gl_knt01"?t.spawnHall:w.spawn).bind(w);w.spawn=()=>{};
       for(const weapon of w.weapons)weapon.timer=99999;
       t.hits=[];
       w.hurtPlayer=(amount,enemy,share,magic)=>{if(enemy?.def.boss)t.hits.push({amount,share,magic});};

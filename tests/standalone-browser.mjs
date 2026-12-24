@@ -89,7 +89,9 @@ try {
   // Deterministically exercise both RNG outcomes without changing production
   // randomness or writing any test controls into the shipped bundle.
   const bossRoll = "ge() < bossChance", mobRoll = "ge() < ry(id, rate, false)", gearPick = "bP(ge(), weights)";
-  for (const roll of [bossRoll, mobRoll, gearPick]) assert.equal(main.split(roll).length-1,1);
+  for (const roll of [bossRoll, mobRoll]) assert.equal(main.split(roll).length-1,1);
+  // The GM-only guaranteed mob roll uses the same weighted picker as boss loot.
+  assert.equal(main.split(gearPick).length-1,2);
   const cardRoll="guaranteed||ge()<u";
   assert.equal(main.split(cardRoll).length-1,1);
   const curseRoll="if (ge() >= chance) return;";
@@ -104,7 +106,7 @@ try {
     .replace(gemRoll,"(window.__roExtraGemRoll??ge()) < chance ? E(M) : 0")
     .replace(bossRoll, "(window.__roGearDropRoll ?? ge()) < bossChance")
     .replace(mobRoll, "(window.__roGearDropRoll ?? ge()) < ry(id, rate, false)")
-    .replace(gearPick, "bP(window.__roGearPick ?? ge(), weights)")
+    .replaceAll(gearPick, "bP(window.__roGearPick ?? ge(), weights)")
     .replace(pullRoll,"const i=(window.__roPullRoll??ge())*Math.PI*2,r=(window.__roPullRoll??ge())*s*.18;");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: instrumented + hook }));
   const ready = async () => {
