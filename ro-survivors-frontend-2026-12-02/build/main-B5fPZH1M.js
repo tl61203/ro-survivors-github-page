@@ -1105,7 +1105,8 @@ function trainerSolo(run){
 // timing and priority, but let the second weapon pick targets in its own range.
 function trainerDualWield(run){
   return !!run.loadout?.trainerOffhand && !!globalThis.roBattleTrainer &&
-    !run.replayMoves && !run.raid && trainerSolo(run);
+    !run.replayMoves && (!run.raid || (run.stageId===ABYSS_RAID && !run.raid.remote && !run.raid.replica)) &&
+    trainerSolo(run);
 }
 function trainerSwingOffhand(run, basic) {
   if (!trainerDualWield(run) || run.loadout.missingWeapon || run.player.dead) return;
@@ -1133,7 +1134,9 @@ function trainerSecondHit(run,enemy,source,amount) {
   const skill=we[source];
   if (!skill || !ActiveWeapon.trainerAttackDefinition(skill) || !trainerDualWield(run) ||
       enemy.dead || enemy.removed || inFuryBurst(run,enemy)) return;
-  const extra=limitFuryDamage(run,enemy,amount);
+  // The first hit has already paid the tank stance penalty. Recheck the
+  // remaining shield and HP after that hit without scaling the amount again.
+  const extra=capOutgoingHit(run,enemy,amount);
   if (!(extra>0)) return;
   run.logDamage(source,"副手",extra,enemy.hp);
   if (enemy.def.boss==="mvp" && !enemy.trap) run.mvpDealt+=extra;
@@ -1957,7 +1960,16 @@ function wp(a,e,t,s="dark",near=55){return(o,i,r)=>{const phase=i.tierFury,rate=
 // RaidBattle.netHit receives the already scaled amount from a teammate.
 function limitFuryDamage(game, enemy, amount, pending) {
   if (game.raid) amount = game.raid.outgoing(amount);
-  return nativeFuryLimit(game, enemy, amount, pending);
+  return capOutgoingHit(game, enemy, amount, pending);
+}
+function capOutgoingHit(game, enemy, amount, pending) {
+  // The raid consumes the barrier before HP. Fury protects only the HP
+  // below half. Budget pending poison stacks against the same barrier.
+  const raid=game.raid;
+  const barrier=raid?.state?.shield && game.stageId===ABYSS_RAID && enemy.def.boss &&
+    globalThis.roBattleTrainer && !game.replayMoves && !raid.remote && !raid.replica &&
+    trainerSolo(game) && enemy===raid.boss ? raid.state.shield : 0;
+  return nativeFuryLimit(game, enemy, amount, pending, barrier);
 }
 // Called before any death check or follow-up hit can bypass the transition.
 function subtractEnemyHp(game, enemy, amount, source) {
@@ -3188,7 +3200,7 @@ const GlastHeimStory = createGlastHeimStory(kA, {
     if (game !== W || game.glastStory.disposed) return;
     game.player.sprite.setSheets(parts);
     game.look.look = look;
-    game.loadout = yg({ ...character, advancedJob }, trainerSolo(game)&&!game.replayMoves&&!game.raid);
+    game.loadout = yg({ ...character, advancedJob }, trainerSolo(game)&&!game.replayMoves&&(!game.raid||game.stageId===ABYSS_RAID));
     game.recomputeStats();
     H.play("ef_blessing", 0.8);
     game.angelWings();
@@ -12371,7 +12383,8 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
     } catch (error) { return towerLaunchFailed(a.id, error); }
   }
   ve("loading"),Gt.hide(),Ht=a,Js=!1;const E={...expeditionProgressionEvents(),onLoot:(T,q)=>yt==null?void 0:yt.toast(T,q),onDrop:T=>yt==null?void 0:yt.reveal(T,()=>{(W==null?void 0:W.state)==="reveal"&&(W.state="playing")}),onGameOver:T=>{Ko||(closeSharedHuntPick(W),Ot==null||Ot.gameOver(T),Pc(T))},onBosses:T=>yt==null?void 0:yt.bosses(T),onAnnounce:T=>!er&&(yt==null?void 0:yt.announce(T)),onBanhammer:()=>!er&&(yt==null?void 0:yt.banhammer())};if(c){const T=a.id,q=(u==null?void 0:u.last)??Math.max(1,Wc(a));gE=(u==null?void 0:u.wave)??Math.min(o,q),yE=u?{char:a,wave:u.wave,seed:u.seed,preset:u.preset??null}:{char:a,wave:gE,seed:(i==null?void 0:i.seed)??Gk(),tune:(i==null?void 0:i.tune)??QA()};const j=()=>{const D=W,R=()=>window.setTimeout(()=>W===D&&(W==null?void 0:W.endless)&&Pc(!0),4e3),B=D==null?void 0:D.endless;B&&!B.failed?q3(B.wave.n,R):R()},N={onStart:()=>{},onCleared:()=>{},onComplete:()=>{}};if(W=t9(Es,M,E,yE,i?N:u?{...N,onComplete:j,onPick:D=>{!er&&Qt?.local&&Qt.checkpoint();Rm(D)},onStart:()=>{!er&&Qt?.local&&Qt.checkpoint()},onCleared:(D,R)=>{!er&&Qt?.local&&Qt.clearFloor(D,R)}}:{onPick:Rm,onStart:D=>qu(T,R=>R.reached=Math.max(R.reached,D)),onCleared:(D,R)=>qu(T,B=>{B.best=Math.max(B.best,D),B.earned+=R,B.reached=Math.max(B.reached,Math.min(D+1,q))}),onComplete:j}),Qt==null||Qt.attach(W,D=>Gg(D.endless)),Qt){const D=W;Qt.onGone=()=>W===D&&!Js&&Pc(!1,!0)}!i&&W.endless&&rW(W.endless,u?u.best??0:Xn(a).best),!i&&!h&&((C=W.endless)!=null&&C.offer)&&Rm(W.endless)}else{
-  const soloEquipment=standalone&&!n&&!i&&!raid&&!stageScript.worldRun&&!stageScript.guildWar;
+  // The solo Abyss uses raid mechanics without a party or a network peer.
+  const soloEquipment=standalone&&!n&&!i&&(!raid||s===ABYSS_RAID)&&!stageScript.worldRun&&!stageScript.guildWar;
   const loadout=yg(a,soloEquipment);
   if(standalone&&!n&&!i&&trainerUnlimitedPoints()){
     trainerFlexibleSkillLoadout(loadout);

@@ -42,6 +42,17 @@ test("poison stacks share one damage budget, including odd maximum HP", () => {
   assert.equal(limitFuryDamage(game,enemy,1,500),0);
 });
 
+test("the barrier is consumed before half HP and is shared by pending hits", () => {
+  const game=stage(4),enemy={...boss(),hp:501,maxHp:1001};
+  assert.equal(limitFuryDamage(game,enemy,500,0,40),41);
+  assert.equal(limitFuryDamage(game,enemy,500,39,40),2);
+  assert.equal(limitFuryDamage(game,enemy,500,41,40),0);
+  assert.equal(limitFuryDamage(game,enemy,500),1);
+  enemy.tierFury=true;
+  enemy.furyUntil=game.time+FURY_SECONDS;
+  assert.equal(limitFuryDamage(game,enemy,500,0,40),0);
+});
+
 test("ordinary mobs, lower tiers and special modes keep their existing rules", () => {
   for (const game of [stage(1),stage(2),stage(3),{...stage(4),isStory:true},
     {...stage(4),endless:{}},{...stage(4),script:{arena:{}}}]) {

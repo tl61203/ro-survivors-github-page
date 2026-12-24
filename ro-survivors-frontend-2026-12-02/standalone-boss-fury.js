@@ -44,10 +44,10 @@ export const inFuryBurst = (game, enemy) => enemy?.furyUntil > game.time + 1e-9;
 
 // Clamp before kill checks, floating numbers, damage statistics and lifesteal.
 // Multiple poisons share a single tick, so include the damage already pending.
-export function limitFuryDamage(game, enemy, damage, pending = 0) {
+export function limitFuryDamage(game, enemy, damage, pending = 0, shield = 0) {
   if (!enemy.def.boss) return damage;
   if (enemy.tierFury) return inFuryBurst(game, enemy) ? 0 : damage;
-  const available = enemy.hp - pending - halfHealth(enemy);
+  const available = enemy.hp + shield - pending - halfHealth(enemy);
   if (damage < available || !eligible(game, enemy)) return damage;
   return Math.max(0, available);
 }
