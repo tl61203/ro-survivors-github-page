@@ -17,7 +17,7 @@ SITE = "https://tl61203.github.io/ro-survivors-github-page/"
 MARKER = ".github/mod-upstream.txt"
 GAME = "ro-survivors-frontend-2026-12-02"
 LOCAL = {".gitignore", ".gitattributes", ".gitmodules", "README.md", "scripts/sync-mod.py",
-         GAME + "/gm-motion.js", "tests/fixtures/guild-war-files.mjs", "tests/test_mod_sync.py",
+         GAME + "/gm-motion.js", GAME + "/gm-hunt.js", "tests/fixtures/guild-war-files.mjs", "tests/test_mod_sync.py",
          "scripts/stage-pages.mjs", "scripts/ci-policy.mjs", "scripts/wait-pages-artifact.mjs"}
 BOT = "github-actions[bot]"
 MAIL = "41898282+github-actions[bot]@users.noreply.github.com"
@@ -417,7 +417,7 @@ def verify():
     from precache import render
     root = Path(GAME)
     expected = {name: hashlib.sha256((root / name).read_bytes()).digest()
-                for name in ("index.html", "release.json", "save-storage.js", "save-transfer.js", "gm-motion.js", "standalone-guild-war-rules.js",
+                for name in ("index.html", "release.json", "save-storage.js", "save-transfer.js", "gm-motion.js", "gm-hunt.js", "standalone-guild-war-rules.js",
                              "standalone-guild-war-rewards.js", "standalone-ant-hell.js", "standalone-tower.js")}
     expected["sw.js"] = hashlib.sha256(render(root).encode()).digest()
     for path in (root / "build").glob("*.js"):
