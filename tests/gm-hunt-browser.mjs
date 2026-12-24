@@ -42,6 +42,14 @@ try {
       const p=run.player;
       const origin={x:p.x,y:p.y};
       const step=(n=1)=>{for(let i=0;i<n;i++)run.tick(1/60)};
+      const badge=document.getElementById("gm-ai-auto");
+      const expectBadge=(on,context)=>{
+        yt.update();
+        check(!badge.hidden===on && !!badge.getClientRects().length===on,"AI Auto "+context);
+      };
+      check(badge.getAttribute("aria-label")==="AI Auto","Hunt indicator missing");
+      if(mod) check(getComputedStyle(badge).pointerEvents==="none","Hunt indicator blocks movement");
+      expectBadge(false,"before first tick");
       const distance=enemy=>Math.hypot(p.x-enemy.x,p.y-enemy.y);
       const spawn=(x,y)=>{
         const enemy=run.spawnEnemy("poring",1,false,{x,y});
@@ -54,7 +62,7 @@ try {
       const small=spawn(p.x-270,p.y),boss=spawn(p.x+650,p.y);
       boss.def={...boss.def,boss:"mvp"};
       run.rebuildGrid();
-      step(12);
+      step(12);expectBadge(mod,"pursuit");
       if(!mod){
         check(distance(origin)===0&&!run.gmHunt,"Moved without MOD");
         return "ordinary run unchanged";
@@ -75,24 +83,27 @@ try {
       }
       check(ranges.atk_bow>ranges.atk_sword&&ranges.atk_lance>ranges.atk_dagger,"Weapon range");
       const keyStart=p.x;
-      run.keys.add("a");step(8);run.keys.clear();
+      run.keys.add("a");step(8);run.keys.clear();expectBadge(false,"WASD");
       check(p.x<keyStart&&!run.gmHunt.target,"WASD takeover failed");
-      const left=p.x;step(60);
+      const left=p.x;step(60);expectBadge(false,"manual delay");
       check(p.x===left,"Moved too soon after key release");
-      step(40); check(p.x>left,"Hunt did not resume");
-      run.touchMove.x=-1;step(2);run.touchMove.x=0;
+      step(40);expectBadge(true,"after keyboard release"); check(p.x>left,"Hunt did not resume");
+      run.touchMove.x=-1;step(2);run.touchMove.x=0;expectBadge(false,"touch");
       check(!run.gmHunt.target,"Touch takeover failed");
       const clicked={x:p.x-110,y:p.y};
       run.moveTo(clicked.x,clicked.y);
-      step(45);
+      step(45);expectBadge(false,"manual path");
       check(distance(clicked)<7&&!run.gmHunt.target,"Manual path interrupted");
       const before=p.x;
-      step(100);
+      step(100);expectBadge(true,"after click");
       check(p.x>before,"Did not resume after click");
       for(let i=0;i<400&&boss.hp===boss.maxHp;i++)step();
       check(boss.hp<boss.maxHp,"Did not reach and hit boss");
       step(25);const stop={x:p.x,y:p.y};step(20);
       check(distance(stop)<1&&distance(boss)>25,"Ran through attack radius "+JSON.stringify([distance(stop),distance(boss),run.gmHunt.stop,boss.x,p.x,boss.hp]));
+      expectBadge(true,"in attack range");
+      run.state="paused";expectBadge(false,"paused");
+      run.state="playing";expectBadge(true,"resumed");
       boss.hiddenUntil=run.time+2;step(2);
       check(run.gmHunt.target===small,"Hidden MVP still targeted");
       boss.hiddenUntil=0;step(16);
@@ -119,6 +130,7 @@ try {
       p.x=12.5*ta;p.y=12.5*ta;
       run.bounds={x0:0,y0:0,x1:(width-1)*ta,y1:(height-1)*ta};
       run.enemies=[];run.gmHunt.reset();
+      step();expectBadge(true,"waiting for a target");
       const across=spawn(36.5*ta,12.5*ta);
       run.rebuildGrid();
       check(!walk.lineClear(p.x,p.y,across.x,across.y),"Missing wall");
@@ -129,13 +141,20 @@ try {
         check(walk.walkable(p.x,p.y),"Walked through terrain");
       }
       check(crossed&&across.hp<across.maxHp,"Failed detour "+JSON.stringify([ta,p.x,p.y,across.x,across.y,run.gmHunt.index]));
-      return {manual:true,boss:true,walk:true,basics:Object.keys(ranges).length,excluded:excluded.length,stop:Math.round(run.gmHunt.stop),hadMap:!!originalWalk};
+      return {badge:true,manual:true,boss:true,walk:true,basics:Object.keys(ranges).length,excluded:excluded.length,stop:Math.round(run.gmHunt.stop),hadMap:!!originalWalk};
     };
   `}));
   for(const mod of [true,false]){
     await page.goto(url+(mod?"?trainer=1":""),{waitUntil:"domcontentloaded"});
     await page.locator("#sp-play:enabled").waitFor({state:"attached",timeout:90000});
     console.log("Dungeon hunt",await page.evaluate(value=>huntTest(value),mod));
+    if(mod){
+      const badge=page.locator("#gm-ai-auto");
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      assert.equal(await badge.evaluate(el=>getComputedStyle(el).animationName),"gm-ai-breathe");
+      await page.emulateMedia({reducedMotion:"reduce"});
+      assert.equal(await badge.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+    }
   }
   assert.deepEqual(errors,[]);
 }finally{await browser?.close();server.kill()}

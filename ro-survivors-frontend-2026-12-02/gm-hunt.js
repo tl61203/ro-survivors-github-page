@@ -23,6 +23,7 @@ function basicDistance(run) {
 }
 
 export class GmHunt {
+  active = false;
   target = null;
   path = null;
   skipUntil = new WeakMap();
@@ -61,12 +62,13 @@ export class GmHunt {
 
   step(run, manual) {
     const {player, walk, time} = run;
+    this.active = !manual && time >= this.resume;
     if (manual) {
       this.reset();
       this.resume = time + MANUAL_HOLD;
       return null;
     }
-    if (time < this.resume) return null;
+    if (!this.active) return null;
     if (time >= this.nextScan || (this.target && !alive(this.target,time))) {
       const enemy = this.pick(run);
       if (enemy !== this.target) this.reset();
