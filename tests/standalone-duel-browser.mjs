@@ -126,14 +126,14 @@ try{
   assert.equal(plain.healed,0);
   assert.ok(drained.healed>0,JSON.stringify({plain,drained}));
   report.checks.push('Phendark drains HP from a melee hit on the opposing player through the server');
-  // The server applies the dragon cards, so the client only has to say which hits are magic.
-  const handle=room.pvp.handle,magic=[];
-  room.pvp.handle=(member,packet)=>{if(member.mid===room.pvp.view().players[1].mid&&packet.t==='duelHit')magic.push(packet.magic===true);return handle(member,packet);};
-  await b.page.evaluate(()=>{const g=window.__duelTest.world();for(const src of ['firebolt','atk_sword'])window.__duelDamage(g.enemies[0],1,{src});});
-  for(let i=0;i<100&&magic.length<2;i++)await a.page.waitForTimeout(20);
+  // The server applies the resistance cards, so the client only has to say the kind of each hit.
+  const handle=room.pvp.handle,kinds=[];
+  room.pvp.handle=(member,packet)=>{if(member.mid===room.pvp.view().players[1].mid&&packet.t==='duelHit')kinds.push([packet.magic,packet.fire]);return handle(member,packet);};
+  await b.page.evaluate(()=>{const g=window.__duelTest.world();for(const src of ['firebolt','coldbolt','magnum','atk_sword'])window.__duelDamage(g.enemies[0],1,{src});});
+  for(let i=0;i<100&&kinds.length<4;i++)await a.page.waitForTimeout(20);
   room.pvp.handle=handle;
-  assert.deepEqual(magic,[true,false]);
-  report.checks.push('the client marks magic hits for the dragon cards');
+  assert.deepEqual(kinds,[[true,true],[true,false],[false,true],[false,false]]);
+  report.checks.push('the client marks magic, physical and fire hits for the resistance cards');
   report.checks.push('native Bastion absorbs damage without losing HP, High Orc reflects once through the journal, and native Heal receives exactly one scaled acknowledgement');
  }
 

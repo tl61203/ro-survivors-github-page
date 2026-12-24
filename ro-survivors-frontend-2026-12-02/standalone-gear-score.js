@@ -9,6 +9,7 @@ import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBL
 const LIMITED_TARGET_SHARE = 0.25;
 const REGEN_KNEE = 3; // HP/s per card
 const DAMAGE_UNIT = 500; // total base damage per cast at neutral power
+const PHYSICAL_SHARE = 0.5; // share of the damage taken that is physical
 const RANGE_UNIT = 100; // world units
 const CONTROL_SHARE = 0.5; // bosses ignore crowd control
 const KILLS_PER_SECOND = 1; // estimate for kill-count effects
@@ -52,6 +53,7 @@ function extendedScore(ext, weights, skills) {
     silenceResist = 0, nightmareSlowResist = 0,
     performerDamage = 0, sonicBlowChance = 0, counterStunChance = 0, counterSleepChance = 0, undeadExp = 0, humanDrain = 0,
     wizardFireDamage = 0, magicResist = 0, magicWardChance = 0, spellBreakChance = 0, counterBlindChance = 0, dragonExp = 0,
+    physicalDamage = 0, physicalLargeDamage = 0, physicalResist = 0, fireResist = 0,
     xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0, xmasPumpkin = 0,
     xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
   } = ext;
@@ -63,8 +65,8 @@ function extendedScore(ext, weights, skills) {
       + GIANT_WHISPER.crit * (weights.critChance ?? 0))
     + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
     + (undeadExp + dragonExp) * weights.expMult + humanDrain * (weights.lifesteal ?? 0)
-    + (performerDamage + wizardFireDamage + orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
-    + (magicResist + spellBreakChance + magicWardChance * DETALE_WARD.seconds + neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
+    + (performerDamage + wizardFireDamage + orcDamage + physicalMobDamage + physicalLargeDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
+    + (magicResist + spellBreakChance + magicWardChance * DETALE_WARD.seconds + neutralResist + demonResist + fireResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
     // The pumpkin repeats one critical hit on the enemies around the target.
     + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);
   const triggered = darkLordMeteorChance
@@ -91,7 +93,9 @@ function extendedScore(ext, weights, skills) {
     + (physicalBossDamage + magicBossDamage) * weights.bossEliteMult
     + alarmHp * (weights.maxHpPct ?? 0)
     + punkSpeed * (weights.speedMult ?? 0) * PUNK.duration / PUNK.cooldown
-    + timeholderMatk * weights.damageMult
+    + (timeholderMatk + physicalDamage) * weights.damageMult
+    // Most monsters deal physical damage, but boss spells ignore this resistance.
+    + physicalResist * weights.damageReduction * PHYSICAL_SHARE
     + (timeholderMatk ? weights.stunChance * CONTROL_SHARE * TIMEHOLDER.duration / TIMEHOLDER.cooldown : 0)
     + meleeReflect * weights.endureReflect
     // Maya negates the whole hit and counters for ten attack units.

@@ -36,8 +36,9 @@ const act = (page, id) => page.locator(`[data-party-action="${id}"]`);
 const all = (fn, value) => Promise.all(pages.map(page => page.waitForFunction(fn, value, { timeout: 20000 })));
 const each = (fn, value) => Promise.all(pages.map(page => page.evaluate(fn, value)));
 
-async function player(url, name, job) {
-  const page = await browser.newPage({ locale: "zh-TW", viewport: { width: 1000, height: 760 }, serviceWorkers: "block" });
+async function player(url, name, job, phone) {
+  const page = await browser.newPage({ locale: "zh-TW", viewport: phone ?? { width: 1000, height: 760 },
+    ...(phone ? { hasTouch: true, isMobile: true, screen: phone } : {}), serviceWorkers: "block" });
   // Four independent software-rendered maps share the same CI runner.
   await page.addInitScript(() => localStorage.setItem("ro-survivors:settings",
     JSON.stringify({ lang: "zh-TW", muted: true, resolution: "low" })));
@@ -80,23 +81,14 @@ try {
     "--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets", "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"] });
   await player(url, "深淵隊長", "swordsman");
-  await Promise.all([["深淵補師", "acolyte"], ["深淵法師", "mage"], ["深淵弓手", "archer"]].map(args => player(url, ...args)));
+  await Promise.all([["深淵補師", "acolyte"], ["深淵法師", "mage", { width: 390, height: 844 }],
+    ["深淵弓手", "archer", { width: 844, height: 390 }]].map(args => player(url, ...args)));
   const [leader, healer, mage] = pages;
   await open(leader);
   await act(leader, "create").click();
   await leader.locator(".party-members").waitFor();
   const code = await leader.locator("#party-current-code").inputValue();
-  // Do not open the dungeon picker over a still-busy party dialog.
-  await act(leader, "close").click();
-  await leader.locator("#npc-dialog").waitFor({ state: "hidden" });
-  await leader.evaluate(() => window.raidTest.dungeons());
-  await leader.locator('#sd-list [data-stage="abyss_03"]').click();
-  await leader.locator("#sd-detail").filter({ hasText: "五人強度" }).waitFor();
-  assert.equal(await leader.locator("#sd-detail [data-raid-tank]").count(), 0);
-  await leader.locator('#sd-detail [data-raid-raid="2"]').click();
-  await leader.locator('#sd-detail [data-raid-pace="2"]').click();
-  await leader.locator("#sd-go").click();
-  // The trip makes room for the fourth member.
+  // Four gather while the party still points at an ordinary expedition.
   for (const page of pages.slice(1)) {
     await open(page);
     if (!await page.locator(".party-more").evaluate(el => el.open)) await page.locator(".party-more summary").click();
@@ -108,9 +100,34 @@ try {
     await act(page, "join").click();
     await page.locator(".party-members").waitFor();
   }
+  const [leaderNote] = await Promise.all([leader, mage].map(async page => {
+    await open(page);
+    const note = page.locator(".standalone-party [role=status]").filter({ hasText: "超過三人只能前往大型遠征" });
+    await note.waitFor();
+    assert.equal(await page.locator(".party-members li").count(), 4, "no empty rows");
+    assert.equal(await act(page, "ready").isDisabled(), true);
+    assert.equal(await page.locator("#town-party").textContent(), "組隊 4/5");
+    await page.screenshot({ path: output + (page === mage ? "party-of-four-phone.png" : "party-of-four.png") });
+    return note.textContent();
+  }));
+  assert.match(leaderNote, /請由隊長改選大型遠征/);
+  assert.equal(await act(leader, "start").isDisabled(), true);
+  await act(leader, "trip").filter({ hasText: "選擇大型遠征" }).click();
+  // The window opens on the large expedition; the other party hunts are closed.
+  await leader.locator('#sd-list .sel[data-stage="abyss_03"]').waitFor();
+  await leader.locator('#sd-list [data-stage="shared_boss"]').click();
+  await leader.locator('#sd-list [data-stage="shared_boss"] .stg-state').filter({ hasText: "最多 3 人" }).waitFor();
+  assert.equal(await leader.locator("#sd-go").isDisabled(), true);
+  await leader.screenshot({ path: output + "party-of-four-dungeons.png" });
+  await leader.locator('#sd-list [data-stage="abyss_03"]').click();
+  await leader.locator("#sd-detail").filter({ hasText: "五人強度" }).waitFor();
+  assert.equal(await leader.locator("#sd-detail [data-raid-tank]").count(), 0);
+  await leader.locator('#sd-detail [data-raid-raid="3"]').click();
+  await leader.locator('#sd-detail [data-raid-pace="2"]').click();
+  await leader.locator("#sd-go").click();
   for (const page of pages) {
     await open(page);
-    await page.locator(".party-trip-text").filter({ hasText: "大型遠征・深淵湖地下洞穴" }).filter({ hasText: "困難" }).filter({ hasText: "2 倍速" }).waitFor();
+    await page.locator(".party-trip-text").filter({ hasText: "大型遠征・深淵湖地下洞穴" }).filter({ hasText: "噩夢" }).filter({ hasText: "2 倍速" }).waitFor();
     if (page === leader) await page.locator(".standalone-party [data-raid-tank]").check();
     await act(page, "ready").click();
   }
@@ -136,7 +153,7 @@ try {
     return [g.stageId, g.raid.scale.boss, g.raid.state.floor, g.raid.tank, g.difficulty.hp, g.raid.compactRoster,
       g.difficulty.pace, g.raid.loot, Math.round(g.mobDmg / .7 * 100) / 100];
   });
-  assert.deepEqual(setup, pages.map(page => ["abyss_03", 18.8, 0, page === leader, 1, true, 2, 3, 3.2]));
+  assert.deepEqual(setup, pages.map(page => ["abyss_03", 26.7, 0, page === leader, 1, true, 2, 5, 4.2]));
 
   const positions = () => each(() => {
     const g = window.raidTest.world(), cell = g.raid.effects.cell;
@@ -181,8 +198,26 @@ try {
   const tank = await leader.evaluate(() => window.raidTest.world().coop.me);
   await leader.evaluate(() => window.raidTest.world().raid.provoke());
   await all(id => window.raidTest.world().raid.state.target === id, tank);
-  await leader.screenshot({ path: output + "party-boss.png" });
+  // A ring around each name shows the threat: all four on every screen, red on the tank.
+  await all(() => document.querySelectorAll(".raid-threat").length === 4 && document.querySelector('.raid-threat[data-threat="target"]'));
+  for (const [i, page] of pages.entries()) {
+    // The mage nearly catches up with the tank.
+    await host.evaluate(([from, to]) => { const { threat } = window.raidTest.world().raid; threat.set(to, threat.get(from) * .9); },
+      [tank, await mage.evaluate(() => window.raidTest.world().coop.me)]);
+    await page.locator('.raid-threat[data-threat="near"]').waitFor();
+    await page.waitForTimeout(300);
+    const seen = await page.evaluate(() => [...document.querySelectorAll(".raid-threat")].map(ring => {
+      const own = !!ring.closest("#basic-info"), box = ring.getBoundingClientRect();
+      return [own ? "" : ring.closest(".rp-row").querySelector("b").textContent, ring.dataset.threat, box.width > 20 && box.height > 15];
+    }));
+    const name = member => member === page ? "" : ["深淵隊長", "深淵補師", "深淵法師", "深淵弓手"][pages.indexOf(member)];
+    const ring = member => seen.find(row => row[0] === name(member));
+    assert.deepEqual([seen.length, ring(leader)[1], ring(mage)[1]], [4, "target", "near"], JSON.stringify(seen));
+    assert.ok(seen.every(row => row[2]));
+    await page.screenshot({ path: output + `party-threat-${i}.png` });
+  }
   await finish();
+  await all(() => !document.querySelector(".raid-threat"));
   await all(() => window.raidTest.world().raid.state.moveAt > 0);
   await all(() => window.raidTest.world().raid.floor === 1);
   const second = await positions();
@@ -201,6 +236,24 @@ try {
   await finish();
   await all(() => window.raidTest.world().raid.floor === 2);
   await boss(2);
+  // The nightmare teleport: one landing spot and one circle for the whole party.
+  await host.evaluate(() => {
+    const g = window.raidTest.world(), { boss } = g.raid, brain = g.bossBrains.get(boss);
+    Object.assign(g.raid.state, { barrier: Infinity, shield: 0, stun: 0 });
+    brain.gcd = 1e9;
+    boss.busyUntil = 0;
+    brain.cast(g, brain.skills.length - 1, g.bossTarget(boss));
+  });
+  const circles = await Promise.all((await all(() => {
+    const g = window.raidTest.world(), zone = g.world3d.groundSprites.find(z => z.w === 440 && z.progress > .1 && z.progress < 1);
+    return zone && [zone.x, zone.y, Math.hypot(g.raid.boss.x - zone.x, g.raid.boss.y - zone.y)];
+  })).map(handle => handle.jsonValue()));
+  console.log("Teleport circles", circles);
+  for (const [x, y, gap] of circles) {
+    assert.ok(Math.hypot(x - circles[0][0], y - circles[0][1]) < 60, "the same circle on every screen");
+    assert.ok(gap < 120, "the boss stands in its circle");
+  }
+  await host.waitForTimeout(1500);
   // Dragon Fear throws every player on their own screen, wherever the host runs.
   const guestId = await guest.evaluate(() => window.raidTest.world().coop.me);
   await host.evaluate(() => Object.assign(window.raidTest.world().raid.state, { barrier: Infinity, shield: 0, stun: 0 }));

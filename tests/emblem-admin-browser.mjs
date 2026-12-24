@@ -223,7 +223,25 @@ try {
   await click("war-save");await click("war-commit");
   await page.getByText("設定已生效。").waitFor();
   assert.equal(war.status().maxMetal,212000);
+  // The player cap applies to the running battle and can be restored from the log.
+  const applied=()=>page.waitForFunction(()=>!document.getElementById("war-form").inert);
+  const caps=()=>["pvp","pvpBurst","pvpRefill"].map(k=>war.status().rules[k]);
+  const field=name=>page.locator('#war-form [name="'+name+'"]');
+  assert.equal(await field("pvpBurst").inputValue(),"400");
+  await field("pvp").fill("5");await field("pvpBurst").fill("450");await field("pvpRefill").fill("250");
+  await page.locator('[value="now"]').check();
+  await click("war-save");
+  await loc("war-changes").getByText("玩家單發傷害上限　400 → 450").waitFor();
+  await field("pvpBurst").scrollIntoViewIfNeeded();
+  await click("war-commit");await applied();
+  assert.deepEqual(caps(),[5,450,250]);
+  await shot("war-player-cap");
   await loc("war-history").getByText("還原變更前設定").first().click();
+  assert.equal(await field("pvpBurst").inputValue(),"400");
+  await page.locator('[value="now"]').check();
+  await click("war-save");await click("war-commit");await applied();
+  assert.deepEqual(caps(),[3,400,200]);
+  await loc("war-history").getByText("還原變更前設定").nth(2).click();
   assert.equal(await page.locator('[name="hp"]').inputValue(),"182000");
   await page.locator('[name="schedule"]').selectOption("weekly");
   await page.locator('[value="at"]').check();

@@ -20,7 +20,7 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   const active=()=>started&&!finished&&client.online&&snapshot?.startAt!==null&&clock()>=snapshot.startAt;
   function mine(){return snapshot?.players.find(p=>p.mid===client.me);}
   function theirs(){return snapshot?.players.find(p=>p.mid!==client.me);}
-  function build(){return {t:"duelBuild",skills:draft.skills,chests:draft.chests,ready:draft.ready,mhp:g.stats.maxHp,stats:{def:g.stats.def??0,mdef:g.stats.mdef??0,armor:g.stats.armor??0,reduction:g.stats.damageReduction??0,...Object.fromEntries(["magicResist","magicWardChance","spellBreakChance"].map(k=>[k,Math.max(0,Math.min(1,g.stats.ext?.[k]??0))]))}};}
+  function build(){return {t:"duelBuild",skills:draft.skills,chests:draft.chests,ready:draft.ready,mhp:g.stats.maxHp,stats:{def:g.stats.def??0,mdef:g.stats.mdef??0,armor:g.stats.armor??0,reduction:g.stats.damageReduction??0,...Object.fromEntries(["magicResist","magicWardChance","spellBreakChance","physicalResist","fireResist"].map(k=>[k,Math.max(0,Math.min(1,g.stats.ext?.[k]??0))]))}};}
   function announce(){if(loaded&&client.online)client.sendPvp(build());}
   function render(){
     const other=theirs(),own=mine(),complete=duelComplete(draft);
@@ -66,19 +66,20 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   const heal=g.healPlayer.bind(g),trickle=g.trickleHeal.bind(g);
   g.healPlayer=(...args)=>healWith(heal,args);g.trickleHeal=(...args)=>healWith(trickle,args);g.flushHeal=()=>{};
   function resetTarget(){if(!target)return;const other=theirs();target.maxHp=theirs()?.mhp??g.stats.maxHp;target.hp=Math.max(.001,theirs()?.hp??target.maxHp);target.killed=target.removed=false;if(target.dead)target.setState("move");target.def={...target.def,damage:0,def:other?.def??0,mdef:other?.mdef??0};target.busyUntil=Infinity;}
-  function hit(raw,reactionTo,magic=false){
+  // `kind` stays empty when one packet can mix sources, such as damage over time.
+  function hit(raw,reactionTo,kind={}){
     if(reacting){reactionDamage+=raw;return;}
     if(!active()||!target)return;
     const control=Math.max(0,target.stunUntil-g.time,target.freezeUntil-g.time),slow=Math.max(0,target.slowUntil-g.time);
     const weak=Math.max(0,target.weakUntil-g.time);
-    if(raw>0||control>0||slow>0||weak>0)client.sendPvp({t:"duelHit",seq:++seq,damage:Math.min(1e12,Math.max(0,raw)),control:Math.min(30,control),slow:Math.min(30,slow),weak:{value:Math.max(0,Math.min(1,target.weak??0)),seconds:Math.min(30,weak)},...magic?{magic}:{},...reactionTo?{reactionTo}:{}});
+    if(raw>0||control>0||slow>0||weak>0)client.sendPvp({t:"duelHit",seq:++seq,damage:Math.min(1e12,Math.max(0,raw)),control:Math.min(30,control),slow:Math.min(30,slow),weak:{value:Math.max(0,Math.min(1,target.weak??0)),seconds:Math.min(30,weak)},...kind,...reactionTo?{reactionTo}:{}});
     target.stunUntil=target.freezeUntil=target.slowUntil=target.weakUntil=0;
   }
   g.damageEnemy=(enemy,amount,options)=>{
     if(enemy!==target)return damage(enemy,amount,options);
     if(!active())return;
     resetTarget();const before=enemy.hp;collecting++;g.addNumber=()=>{};
-    try{damage(enemy,amount,options);const raw=Math.max(0,before-enemy.hp);hit(raw,undefined,!!native.magic?.(options?.src));}
+    try{damage(enemy,amount,options);const raw=Math.max(0,before-enemy.hp);const src=options?.src;hit(raw,undefined,{magic:!!native.magic?.(src),fire:!!native.fire?.(src)});}
     finally{collecting--;g.addNumber=numbers;resetTarget();}
   };
   g.killEnemy=(enemy,...args)=>{if(enemy===target){if(!collecting){hit(target.maxHp);resetTarget();}return;}return kill(enemy,...args);};

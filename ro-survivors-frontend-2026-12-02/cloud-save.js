@@ -1777,7 +1777,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
       const cloud = row && {...row, digest: cloudDigest, uploadId: cloudSave?.uploadId};
       const recovered = pendingReceipt && !imported ? await recoverUpload({
-        owner, lease, base, receipt: pendingReceipt, cloud,
+        owner, base, receipt: pendingReceipt, cloud,
+        copies: async uploadId => check(await accountQuery(client, owner, "copies", uploadId)),
       }) : null;
       const common = recovered ?? base;
       const decision = reconcileProgress({owner, base: common, local: digest, cloud,
@@ -1786,7 +1787,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         // is progress too. A fresh browser can have only default-valued save keys.
         hasLocal: hasLocal(local) || Boolean(common?.owner === owner && entries.size)});
       const uploadId = decision === "upload" && !afterRace ? crypto.randomUUID() : null;
-      const receipt = uploadId && await uploadReceipt({owner, lease, revision: row?.revision, uploadId, digest});
+      const receipt = uploadId && await uploadReceipt({owner, revision: row?.revision, uploadId, digest});
       if (!current() || lease !== play?.saveLease() || imported !== pendingImport() ||
           (recovered && readBase()?.revision !== base?.revision) ||
           !sameProgress(entries, readLocal())) {
@@ -1886,7 +1887,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       }
     }).finally(() => {
       syncPromise = undefined;
-      if (current() && checked) play?.ready(syncState?.key === "connection");
+      // A title that still cannot load the cloud save must not let play continue:
+      // the next sync would only send the player back here again.
+      if (current() && checked) play?.ready(["connection", "syncTab", "localWrite"].includes(syncState?.key) && syncState.key);
       if (current() && checked) { finishGuildAccount(); enterCharacters(); }
       if (checked) render();
       if (urgentPending && !busy) flushImportant();

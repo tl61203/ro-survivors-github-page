@@ -95,6 +95,7 @@ export class AbyssRaid extends DarkLordRaid {
     if (!this.effects.status) return;
     const left = end => Math.max(0, end - s.time).toFixed(1) + uiText(" 秒");
     const boss = this.boss;
+    this.effects.standings?.(this.standings());
     if (!boss) {
       const cleared = this.game.nextBoss > s.floor, spawn = s.floorAt + FLOOR_SECS;
       return this.effects.status(name, s.moveAt ? uiText("前往下一層 ") + left(s.moveAt)

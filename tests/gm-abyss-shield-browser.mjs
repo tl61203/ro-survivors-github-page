@@ -51,6 +51,7 @@ try {
       const hit=(damage)=>w.damageEnemy(boss,damage,{src:"bash",final:true,bossTaken:true});
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};
       check(raid.tank===tank && w.difficulty.raid===level,"Wrong difficulty or stance");
+      if(level===3)check(raid.scale?.blink===true && raid.scale.loot===5,"Missing nightmare mechanics");
       check(w.endlessUps==null,"Tower bonuses leaked into the Abyss");
       check(raid.effects.assistEnemyShield(),"Missing solo shield assist");
       if(live){
@@ -210,19 +211,20 @@ try {
   await open();
   assert.equal(await page.locator('#trainer-settings input[type="checkbox"]').count(),0);
   console.log("MOD Dark Lord",await page.evaluate(()=>window.testDarkShield(true)));
-  for(const [floor,level,tank] of [[0,2,false],[1,0,false],[1,1,false],[1,2,true],[2,2,true]]){
+  for(const [floor,level,tank] of [[0,2,false],[1,0,false],[1,1,false],[1,2,true],[2,2,true],[0,3,false],[1,3,true],[2,3,false]]){
     await open();
     const result=await page.evaluate(args=>window.testShield(args),{level,tank,floor,live:true});
     console.log("Live shield",JSON.stringify(result));
   }
   const results=[];
-  for (const [level,tank] of [[0,false],[1,false],[1,true],[2,false]]){
+  for (const [level,tank] of [[0,false],[1,false],[1,true],[2,false],[3,false],[3,true]]){
     await open();
     const report=await page.evaluate(args=>window.testShield(args),{level,tank});
     console.log("Hydrolancer",JSON.stringify(report));
     results.push(report);
   }
   assert.ok(results[0].hp<results[1].hp && results[1].hp<results[3].hp);
+  assert.ok(results[4].hp>results[3].hp && results[4].capacity>results[3].capacity);
   assert.equal(results[2].lost,2*Math.round(results[1].lost/2*.8));
   assert.deepEqual(errors,[]);
 }finally{await browser?.close();server.kill()}

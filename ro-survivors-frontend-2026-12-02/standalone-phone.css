@@ -275,7 +275,7 @@ html.phone-ui {
 }
 .phone-ui #splash .sp-foot :is(.sp-legal,.sp-meta,.sp-meta a) { background: none; color: #fff; text-shadow:0 1px 3px #142e22; font-size: 11px; }
 
-/* Character selection. Reuse all fifteen live slots and the selected sprite. */
+/* Character selection. Reuse all twenty live slots and the selected sprite. */
 .phone-ui body:has(#charselect:not(.hidden)) #sp-top { display:none; }
 html.phone-ui body #charselect {
   --character-panel: clamp(267px, 42dvh, 373px);

@@ -7,6 +7,7 @@ import {createHash} from "node:crypto";
 import {join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {standings,newRound,creditCapture,allowedPoint} from "../server/guild-war.mjs";
+import {defaults} from "../server/guild-war-settings.mjs";
 import {warLoadout} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-loadout.js";
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {warNoticeText} from "../ro-survivors-frontend-2026-12-02/standalone-town-war-news.js";
@@ -17,6 +18,8 @@ const hero={name:"守衛",look:{job:"swordsman",gender:"m",equip:{weapon:1252}},
 const user=(id,guild=id)=>({seat:id,guild,name:guild,emblem:1});
 const build=()=>({...freshBuild("swordsman"),skills:["bash","magnum","sword_dance","shield_bash"]});
 const hitsToBreak=Math.ceil(METAL_HP/3000);
+// A resolved blow that takes 300 HP from a player at the default ratio, below the cap.
+const PVP_HIT=300,PVP_BLOW=PVP_HIT/PVP_RATIO;
 const baseHeal=METAL_HP/100;
 const team=(id,captures,kills=0,reached=0)=>({id,name:id,emblem:1,captures,kills,reached});
 
@@ -227,7 +230,11 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
   // Nine Abyss Lake cards.
   assert.deepEqual([4378,4379,4380,4381,4382,4383,4384,4385,4386].map(id=>WAR_CARDS[id].slot),
     ["shoes","headgear","weapon","shoes","armor","armor","accessory","accessory","armor"]);
-  assert.equal(Object.keys(WAR_CARDS).length,181);
+  // Seven Sphinx Dungeon B5 cards.
+  assert.deepEqual([4064,4099,4104,4112,4126,4138,4148].map(id=>WAR_CARDS[id].slot),
+    ["accessory","armor","weapon","headgear","weapon","shield","headgear"]);
+  assert.deepEqual(WAR_CARDS[4148], {slot:"headgear",mvp:true,stats:{dex:3,haste:.06}});
+  assert.equal(Object.keys(WAR_CARDS).length,188);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{
@@ -308,6 +315,27 @@ test("only native starter skills and learned, equippable nodes appear in war",()
   assert.ok(pool().includes("blitz_beat"));
   assert.ok(!pool().includes("detecting"));
   assert.ok(!warSkillPool("ninja",freshBuild("ninja")).includes("mirror_image"));
+});
+
+test("an awakened Star Gladiator or Soul Linker shares 100 points across two specializations",()=>{
+  for(const job of ["star_gladiator","soul_linker"])for(const gender of ["m","f"]){
+    const def=WAR_JOBS[job],advancedJob=def.advancements[gender];
+    assert.deepEqual([advancedJob,def.points,def.advancedPoints],["awakened_"+job,50,100]);
+    // Fill the first specialization, then spend the rest in the second, taking one path per skill.
+    const talents={};
+    let left=100;
+    for(const branch of [0,1])for(const [id,t] of Object.entries(WAR_TALENTS)
+      .filter(([,t])=>t.job===job&&t.branch===branch&&!t.path?.endsWith(".b")).sort((a,b)=>a[1].row-b[1].row)){
+      const rank=Math.min(left,t.max);
+      if(rank)talents[id]=rank;
+      left-=rank;
+    }
+    assert.equal(left,0);
+    const build={...freshBuild(job),talents,spec:0,secondarySpec:1};
+    assert.ok(warBuild(job,{...build,advancedJob},gender));
+    assert.equal(warBuild(job,build,gender),null,"two specializations need the awakening");
+    assert.equal(warBuild(job,{...build,advancedJob:"champion"},gender),null);
+  }
 });
 
 test("each advanced route requires a point in the exact mastery and a valid specialization",()=>{
@@ -1198,12 +1226,39 @@ test("the ledger applies PvP scaling once and credits one kill, even on duplicat
   const first=arena.tick().events.filter(e=>e.kind==="hurt");
   assert.equal(first.length,1);
   assert.equal(first[0].to,enemy.id);
-  assert.equal(first[0].amount,10);
-  for(let i=0;i<Math.ceil(enemy.spawn[3]/(3000*PVP_RATIO));i++){
-    at+=2000;arena.blow(a.id,[[enemy.id,3000,1]]);
+  assert.equal(first[0].amount,100*PVP_RATIO);
+  for(let i=0;i<Math.ceil(enemy.spawn[3]/PVP_HIT);i++){
+    at+=2000;arena.blow(a.id,[[enemy.id,PVP_BLOW,1]]);
   }
   assert.equal(arena.rank().find(r=>r.id==="a").kills,1);
   assert.equal(arena.status().metal,METAL_HP);
+});
+
+test("the PvP ratio applies before a player cap that is separate from the metal's",()=>{
+  for(const pvp of [10,3]){
+    let at=0;
+    const arena=createLedger({now:()=>at,random:()=>.25,initial:{...defaults,pvp,pvpBurst:400,pvpRefill:200}});
+    const a=arena.join(user("a"),hero,build(),0),b=arena.join(user("b"),hero,build(),0);
+    for(const p of [a,b])arena.control(p.id,{t:"native",life:1,seq:1});
+    const hurt=amount=>{
+      arena.blow(a.id,[[b.id,amount,1]]);
+      return arena.tick().events.filter(e=>e.kind==="hurt").reduce((n,e)=>n+e.amount,0);
+    };
+    const metal=amount=>{
+      const before=arena.tick().hp;
+      arena.blow(a.id,[[0,amount,0]]);
+      return before-arena.tick().hp;
+    };
+    at=2300;
+    assert.equal(hurt(1000),1000*pvp/100,"below the cap only the ratio applies");
+    at+=2000;
+    assert.equal(hurt(30000),400,"the burst cap does not move with the ratio");
+    assert.equal(hurt(30000),0);
+    assert.equal(metal(30000),3000,"players and the metal have separate allowances");
+    at+=1000;
+    assert.equal(hurt(30000),200);
+    assert.equal(metal(30000),1500);
+  }
 });
 
 for(const mode of ["online","rejoin during countdown","rejoin after countdown","leave just before revival","Osiris card"]){
@@ -1221,8 +1276,8 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
     move(1,...position);
     assert.deepEqual(row().slice(1,3),position);
     at=2300;
-    for(let seq=1;seq<=Math.ceil(spawn[3]/(3000*PVP_RATIO));seq++){
-      arena.resolve(attacker.id,{t:"native",life:1,seq,hits:[[id,3000,1]]});
+    for(let seq=1;seq<=Math.ceil(spawn[3]/PVP_HIT);seq++){
+      arena.resolve(attacker.id,{t:"native",life:1,seq,hits:[[id,PVP_BLOW,1]]});
       const target=row();
       if(!target[3]||target[6]!==1)break;
       at+=2000;
@@ -1282,9 +1337,9 @@ function lethalHits(arena,attacker,victim,advance,seq=0){
   const {id,spawn}=victim;
   arena.control(id,{t:"native",life:spawn[6],seq:1});
   advance(2200);
-  for(let i=0;i<Math.ceil(spawn[3]/(3000*PVP_RATIO));i++){
-    arena.resolve(attacker.id,{t:"native",life:attacker.spawn[6],seq:++seq,hits:[[id,3000,spawn[6]]]});
-    if(i+1<Math.ceil(spawn[3]/(3000*PVP_RATIO)))advance(2000);
+  for(let i=0;i<Math.ceil(spawn[3]/PVP_HIT);i++){
+    arena.resolve(attacker.id,{t:"native",life:attacker.spawn[6],seq:++seq,hits:[[id,PVP_BLOW,spawn[6]]]});
+    if(i+1<Math.ceil(spawn[3]/PVP_HIT))advance(2000);
   }
   return seq;
 }
@@ -1543,8 +1598,8 @@ for(const deathDelay of [1000,4000])test(`combat after a capture preserves kills
   const strike=(...hits)=>arena.resolve(a.id,{t:"native",life:1,seq:++seq,hits});
   arena.control(b.id,{t:"native",life:1,seq:1});
   for(let i=1;i<hitsToBreak;i++){at+=2000;strike([0,3000,0]);}
-  for(let i=1;i<Math.ceil(b.spawn[3]/(3000*PVP_RATIO));i++){
-    at+=2000;strike([b.id,3000,1]);
+  for(let i=1;i<Math.ceil(b.spawn[3]/PVP_HIT);i++){
+    at+=2000;strike([b.id,PVP_BLOW,1]);
   }
   at+=2000;
   strike([0,3000,0]);
@@ -1552,7 +1607,7 @@ for(const deathDelay of [1000,4000])test(`combat after a capture preserves kills
   const mob=arena.tick().entities.find(row=>row[0]<0);
   at+=deathDelay;
   arena.resolve(b.id,{t:"native",life:1,seq:2,hits:[[0,3000,1]]});
-  strike([mob[0],100,0],[b.id,3000,1]);
+  strike([mob[0],100,0],[b.id,PVP_BLOW,1]);
   const frame=arena.tick();
   assert.equal(frame.hp,0);
   assert.equal(frame.epoch,1);
@@ -1939,8 +1994,8 @@ test("recall revives only downed guild members in the arena, once across all aut
   const victims=[p,q,absent,outsider];
   for(const v of victims)arena.control(v.id,{t:"native",seq:2,life:1});
   at=2300;
-  for(let seq=1;seq<=Math.ceil(q.spawn[3]/(3000*PVP_RATIO));seq++){
-    arena.resolve(attacker.id,{t:"native",seq,life:1,hits:victims.map(v=>[v.id,3000,1])});
+  for(let seq=1;seq<=Math.ceil(q.spawn[3]/PVP_HIT);seq++){
+    arena.resolve(attacker.id,{t:"native",seq,life:1,hits:victims.map(v=>[v.id,PVP_BLOW,1])});
     at+=2000;
   }
   arena.tick();

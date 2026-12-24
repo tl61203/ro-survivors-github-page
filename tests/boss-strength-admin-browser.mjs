@@ -8,6 +8,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createWorldBoss } from "../server/world-boss.mjs";
+import { createGuildWar } from "../server/guild-war.mjs";
 
 const admin = new URL("../admin/", import.meta.url), results = new URL("../test-results/", import.meta.url);
 await mkdir(results, { recursive: true });
@@ -28,6 +29,14 @@ events.strong = { manage(actor, request) {
   sent.push(request);
   const state = structuredClone(events.dungeon.manage(actor, { mode: "read" }));
   for (const key of [...tuning, ...rate]) delete state.rules[key];
+  return state;
+} };
+// The siege, current and from before the player cap was adjustable.
+const siege = events.siege = createGuildWar({ now });
+events.oldSiege = { manage(actor, request) {
+  sent.push(request);
+  const state = structuredClone(siege.manage(actor, { mode: "read" }));
+  delete state.rules.pvpBurst; delete state.rules.pvpRefill;
   return state;
 } };
 const stub = `import {warDashboard} from "./war.js";
@@ -61,6 +70,21 @@ try {
   const field = name => page.locator(`#war-form [name="${name}"]`), value = name => field(name).inputValue();
   const open = async (...args) => { await page.evaluate(args => window.openBoss(...args), args); await page.locator("#war-form").waitFor(); };
   const shot = name => page.screenshot({ path: fileURLToPath(new URL(name + ".png", results)), fullPage: true });
+
+  await open("siege", null);
+  assert.deepEqual(await Promise.all(["pvp", "pvpBurst", "pvpRefill"].map(value)), ["3", "400", "200"]);
+  await shot("war-player-cap");
+  await open("oldSiege", null);
+  assert.equal(await field("pvp").isVisible(), true);
+  for (const name of ["pvpBurst", "pvpRefill"]) assert.equal(await field(name).isVisible(), false);
+  await field("pvp").fill("5");
+  await page.locator('#war-form [value="now"]').check();
+  await page.locator("#war-save").click(); await page.locator("#war-commit").click();
+  await page.waitForFunction(() => !document.querySelector("#war-form").inert);
+  const known = sent.findLast(request => request.mode === "now").rules;
+  assert.equal(known.pvp, 5);
+  assert.ok(!("pvpBurst" in known) && !("pvpRefill" in known));
+  sent.length = 0;
 
   await open("world");
   assert.deepEqual(await Promise.all(strong.slice(0, 6).map(value)), ["300", "150", "100", "15", "6", "100"]);
@@ -156,4 +180,5 @@ try {
 } finally {
   await browser.close();
   server.close();
+  siege.close();
 }

@@ -25,7 +25,8 @@ test("all advancement routes resolve to their own outfit across both bodies and 
   assert.equal(advancedOutfit("knight_peco", "f"), "lord_knight");
   assert.equal(advancedOutfit("crusader_peco", "m"), "paladin");
   assert.equal(advancedOutfit("swordsman", "m"), undefined);
-  assert.equal(advancedOutfit("soul_linker", "f"), undefined);
+  // Awakened classes keep their own outfit.
+  for (const job of ["star_gladiator", "soul_linker"]) assert.equal(advancedOutfit(job, "f"), undefined);
   assert.equal(advancedOutfit("bard", "unknown"), undefined);
 });
 

@@ -41,6 +41,19 @@ test("the dragon cards resist, ward and break an opponent's magic only",()=>{
  roll=.079;const breaker=duel({spellBreakChance:.08},()=>roll);spell(breaker,1);assert.equal(breaker.player(2).hp,1000);roll=.08;spell(breaker,2);assert.equal(breaker.player(2).hp,980);
  const forged=fixture();forged.build(2,20,20,true,{magicResist:2});assert.equal(forged.player(2).ready,false);
 });
+test("the Sphinx shield cards resist physical hits only, and never hits of unknown kind",()=>{
+ const f=fixture();f.build(1);f.build(2,20,20,true,{physicalResist:.1});f.advance(3000);
+ const hit=(seq,kind)=>{const before=f.player(2).hp;f.match.handle(f.members.get(1),{t:"duelHit",seq,damage:100,control:0,slow:0,...kind});return before-f.player(2).hp;};
+ assert.deepEqual([hit(1,{magic:false}),hit(2,{magic:true}),hit(3,{})],[18,20,20]);
+ const forged=fixture();forged.build(2,20,20,true,{physicalResist:2});assert.equal(forged.player(2).ready,false);
+});
+test("the Pasana card resists fire hits of either kind, on top of the physical shield",()=>{
+ const f=fixture();f.build(1);f.build(2,20,20,true,{physicalResist:.1,fireResist:.2});f.advance(3000);
+ const hit=(seq,kind)=>{const before=f.player(2).hp;f.match.handle(f.members.get(1),{t:"duelHit",seq,damage:100,control:0,slow:0,...kind});return +(before-f.player(2).hp).toFixed(6);};
+ assert.deepEqual([hit(1,{magic:true,fire:true}),hit(2,{magic:true,fire:false}),hit(3,{magic:false,fire:true}),hit(4,{})],[16,20,14.4,20]);
+ assert.equal(hit(5,{magic:true,fire:1}),0,"a malformed kind is dropped");
+ const forged=fixture();forged.build(2,20,20,true,{fireResist:2});assert.equal(forged.player(2).ready,false);
+});
 test("reconnection keeps HP, ready state and receipts; disconnect before countdown cancels that countdown",()=>{
  const f=fixture();f.build(1);f.build(2);f.members.get(2).online=false;f.advance(500);assert.equal(f.match.view().startAt,null);
  f.members.get(2).online=true;f.match.tick();assert.equal(f.match.view().startAt,1003500);f.advance(3000);f.hit(1,1,100);f.match.welcome(f.members.get(2));

@@ -141,6 +141,7 @@ function outgoing(p,id,a,m,target,level,at,random){
   if(target.guardianGuild)scale*=1+((a.school==="magic"?s.magicBossDamage:s.physicalBossDamage)??0);
   if(a.school==="ranged")scale*=1+(s.xmasRangedPhysicalDamage??0);
   if(target.id<0&&a.school!=="magic")scale*=1+(s.physicalMobDamage??0);
+  if(a.school!=="magic")scale*=1+(s.physicalDamage??0);
   if(target.kind?.startsWith("orc_"))scale*=1+(s.orcDamage??0);
   scale*=1+buff(target,"marked",at);
   scale*=1-buff(p,"weakened",at);
@@ -184,7 +185,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
     const chance=(s.extraGemChance??0)+(target.kind.startsWith("orc_")?s.orcArcherChance??0:0);
     return chance>0&&random()<chance;
   }
-  function defend(p,raw,at,from,magic=false){
+  function defend(p,raw,at,from,magic=false,fire=false){
     const {s}=stats.get(p);
     const flee=1-(1-s.flee)*(1-buff(p,"flee",at));
     const miss=()=>{record("miss",{to:p.id});return 0;};
@@ -205,7 +206,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
     const reduction=Math.min(cap,Math.min(.6,s.damageReduction??0)+buff(p,"reduction",at)+
       buff(p,"advancedWard",at)+brace+(from?.id<0?s.neutralResist??0:0)+(p.hp<.4*p.mhp?s.xmasLowHpGuard??0:0));
     if(from?.id<0)raw*=1-buff(from,"weakened",at);
-    const loss=(raw-s.armor-buff(p,"armor",at))*(1-reduction)*80/(80+(s.def??0))*(magic?1-(s.magicResist??0):1);
+    const loss=(raw-s.armor-buff(p,"armor",at))*(1-reduction)*80/(80+(s.def??0))*(1-((magic?s.magicResist:s.physicalResist)??0))*(1-(fire?s.fireResist??0:0));
     let damage=Math.max(1,Math.round(loss*(1+(s.extraDamageTaken??0))));
     if(s.clockGuard&&damage>=.2*p.mhp*hpScale(p)&&reduction<cap&&!(p.clockReadyAt>at)){
       damage=Math.max(1,Math.round(damage*(1-Math.min(s.clockGuard,(cap-reduction)/(1-reduction)))));
@@ -361,7 +362,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
       if(!alive(p))break;
       const amount=outgoing(p,id,a,m,q,level(),at,random);
       if(amount>0){
-        const dealt=strike(p,q.id,amount,at,false,a.school==="magic");
+        const dealt=strike(p,q.id,amount,at,false,a.school==="magic",a.element==="fire");
         // An evaded or blocked hit cannot also deliver an on-hit status.
         if(!dealt)continue;
         if(s.lifesteal)heal(p,dealt*s.lifesteal/hpScale(p),"lifesteal");

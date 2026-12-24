@@ -82,12 +82,14 @@ async function checkWarCrests(a,b,war){
 
 // Seed resolved strikes to advance the isolated ledger to specific battle states.
 // Advance only the disposable arena clock between hits, never the browser's.
+// HP a resolved blow takes from a player at the default ratio, below the cap.
+const PVP_HIT=300;
 // In a live battle the target may already be hurt or regenerate between
 // strikes. Stop on the actual lethal blow so we never skip the revive timer.
 function untilDown(war,target,hit){
   const initial=war.arena.vitals(target);
   assert.ok(initial?.ready&&initial.hp>0,JSON.stringify(initial));
-  const maxHits=3*Math.ceil(initial.mhp/(3000*PVP_RATIO))+4;
+  const maxHits=3*Math.ceil(initial.mhp/PVP_HIT)+4;
   for(let seq=1;seq<=maxHits;seq++){
     war.advance(2000);
     hit(seq,war.arena.vitals(target).life);
@@ -103,7 +105,7 @@ function attack(war, target, epoch, hits, guild="other") {
     {...freshBuild("swordsman"), skills:["magnum","sword_dance","shield_bash","endure"]},
     war.arena.start);
   assert.ok(id);
-  const hit=(seq,life)=>war.arena.resolve(id, {t:"native",seq,life:war.arena.vitals(id).life,hits:[[target,3000,life]]});
+  const hit=(seq,life)=>war.arena.resolve(id, {t:"native",seq,life:war.arena.vitals(id).life,hits:[[target,target>0?PVP_HIT/PVP_RATIO:3000,life]]});
   try{
     if(hits===undefined)return untilDown(war,target,hit);
     for(let seq=1;seq<=hits;seq++){
@@ -300,7 +302,7 @@ async function verifyProgression(a,b,war){
   });
   const beforeDeath=await progress();
   const source=await a.evaluate(()=>window.__warGame().guildWar.me);
-  untilDown(war,killer,(_,life)=>war.arena.blow(source,[[killer,3000,life]]));
+  untilDown(war,killer,(_,life)=>war.arena.blow(source,[[killer,PVP_HIT/PVP_RATIO,life]]));
   await b.waitForFunction(()=>window.__warGame().player.dead,null,{timeout:5000});
   await b.locator("#guild-war-respawn").filter({hasText:"第 1 次陣亡"}).waitFor();
   await b.evaluate(()=>window.__warConnection.close());
@@ -754,7 +756,7 @@ async function verifyGuildPotion(a,b,war,screen){
   const target=await enter(b,"archer",["arrow_shower","arrow_rain","fire_arrow"]);
   await a.waitForFunction(()=>[...window.__warGame().guildWar.mates.values()].some(m=>m.avatar?.player));
   war.advance(3000);
-  attack(war,target,1,Math.ceil(300/(3000*PVP_RATIO)));
+  attack(war,target,1,Math.ceil(300/PVP_HIT));
   war.advance(1000);
   await b.waitForFunction(()=>window.__warGame().hp<window.__warGame().stats.maxHp-150);
   // A raw support claim no longer reaches a teammate, even with the right skill.
@@ -1234,12 +1236,6 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     const status=war.arena.status();
     await dialog.locator(".war-merit").filter({hasText:"可用戰功 0"}).waitFor();
     assert.match(await dialog.locator(".war-merit-summary").innerText(),/擊破華麗金屬 \+5，擊殺敵方玩家 \+1，結算城主 \+100/);
-    const combatRules=dialog.getByText(/傷害、減傷、閃避、回血和技能冷卻由伺服器判定/);
-    assert.match(await combatRules.innerText(),/重連都會保留剩餘冷卻時間/);
-    if(process.env.GUILD_SCREENSHOTS){
-      await combatRules.evaluate(node=>node.scrollIntoView({block:"center"}));
-      await page.screenshot({path:process.env.GUILD_SCREENSHOTS+"/combat-rules-"+size+".png"});
-    }
     await checkRanking(tables.nth(0),status.rows);
     assert.equal(status.maxMetal,182000);
     // A live scoreboard can replace its children between Playwright calls.
@@ -1255,7 +1251,7 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     assert.ok(maximum.scroll<=maximum.width,JSON.stringify(maximum));
     await checkRanking(tables.nth(1),status.previous.rows);
     assert.match(await dialog.innerText(),/整點時的守方另得 5 分/);
-    assert.match(await dialog.innerText(),/來自敵方玩家的傷害降至原本的 10%/);
+    assert.doesNotMatch(await dialog.innerText(),/來自敵方玩家的傷害降至|技能冷卻由伺服器判定/);
     assert.equal(await dialog.getByText(/總分|原城主加分/).count(),0);
     if(process.env.GUILD_SCREENSHOTS)await page.screenshot({path:process.env.GUILD_SCREENSHOTS+"/standings-"+size+".png"});
     await checkWarAvailability(page,dialog,size,guildDB.rpc("ro_guild_snapshot",alice).guild.war_merit.guild);

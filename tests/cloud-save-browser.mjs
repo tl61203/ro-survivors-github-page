@@ -171,7 +171,10 @@ async function startDevice(base, viewport, seed, enabled = true, protection = nu
       }
       if (protection && url.pathname.endsWith("/ro_cloud_history")) {
         const revision = url.searchParams.get("revision")?.slice(3);
+        const uploadId = url.searchParams.get("save->>uploadId")?.slice(3);
         assert.equal(url.searchParams.get("owner_id"), "eq." + owner);
+        if (uploadId) return route.fulfill({json: protection.history.filter(entry => entry.save.uploadId === uploadId)
+          .map(({revision}) => ({revision}))});
         if (revision) return route.fulfill({json: protection.history.filter(entry => entry.revision === revision)});
         assert.equal(url.searchParams.get("select"), "revision,updated_at");
         return route.fulfill({json: protection.history.map(({revision, updated_at}) => ({revision, updated_at}))});
@@ -883,11 +886,52 @@ async function verifyCloudRefining(base) {
   await page.context().close();
 }
 
+// Returning to the title only helps if the cloud save really loads there. A
+// second open tab prevents that, so play must stay paused with the reason shown.
+async function verifyBlockedCloudLoad(base) {
+  row = null;
+  password = resetPassword;
+  const lease = randomUUID();
+  const protection = {
+    rpc(name, args) {
+      if (name === "ro_cloud_claim") {
+        return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+      }
+      assert.equal(name, "ro_cloud_commit");
+      if (args.p_revision !== (row?.revision ?? null)) return {conflict: true};
+      const head = {revision: randomUUID(), updated_at: new Date().toISOString()};
+      row = {...head, save: args.p_save};
+      return head;
+    },
+  };
+  const page = await startDevice(base, {width: 390, height: 740}, oldCharacter, true, protection);
+  const panel = await passwordLogin(page, resetPassword);
+  await panel.locator("#cloud-save-close").click();
+  const other = await page.context().newPage();
+  await other.goto(new URL("legal.html", base).href);
+  await other.evaluate(name => {
+    void navigator.locks.request(name, {mode: "shared"}, () => new Promise(() => {}));
+  }, accountSlot(authKey(base), owner) + "progress:tab");
+  const data = structuredClone(row.save.data);
+  data[charactersKey][0].name = "OtherDevice";
+  row = {revision: randomUUID(), updated_at: new Date().toISOString(), save: {...row.save, data}};
+  await page.reload({waitUntil: "domcontentloaded"});
+  const blocker = page.locator("#cloud-device[open]");
+  await blocker.getByText(/關閉其他遊戲分頁/).waitFor({timeout: 15000});
+  assert.equal(await storedName(page), oldCharacter.name);
+  await other.close();
+  await blocker.locator("#cloud-device-retry").click();
+  await blocker.waitFor({state: "detached", timeout: 8000});
+  assert.equal(await storedName(page), "OtherDevice");
+  await page.context().close();
+}
+
 async function verifyProtectedSync(base) {
   row = null;
-  const lease = randomUUID();
+  let lease = randomUUID();
   const writes = [];
   const protection = {
+    history: [],
     rpc(name, args) {
       if (name === "ro_cloud_claim") {
         return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
@@ -922,10 +966,11 @@ async function verifyProtectedSync(base) {
     await setName(page, name);
     await page.evaluate(() => window.dispatchEvent(new Event("ro-save-important")));
   };
-  const dropResponse = async name => {
+  const dropResponse = async (name, {leaseExpires = false} = {}) => {
     // The server commits normally. Only the response is lost.
     await page.route("**/rpc/ro_cloud_commit", route => {
       protection.rpc("ro_cloud_commit", route.request().postDataJSON());
+      if (leaseExpires) lease = randomUUID();
       return route.abort("connectionreset");
     }, {times: 1});
     const failed = page.waitForEvent("requestfailed", {
@@ -966,6 +1011,28 @@ async function verifyProtectedSync(base) {
   assert.equal(row.save.data[charactersKey][0].name, "AfterReload");
   assert.equal(await blocker.count(), 0);
 
+  // The same phone, away past its lease, still recognises its own upload.
+  await enterGame();
+  await dropResponse("BeforeSleep", {leaseExpires: true});
+  await checkpoint("AfterSleep");
+  await expectSynced();
+  assert.equal(row.save.data[charactersKey][0].name, "AfterSleep");
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.locator("#charselect:not(.hidden)").waitFor();
+
+  // Restoring that upload from history elsewhere is a rollback, not a lost response.
+  await enterGame();
+  await dropResponse("RolledBackTo", {leaseExpires: true});
+  protection.history = [row];
+  row = {...row, revision: randomUUID()};
+  await checkpoint("NotUploaded");
+  await blocker.getByText(/回到首頁後會自動載入雲端存檔/).waitFor({timeout: 8000});
+  assert.equal(row.save.data[charactersKey][0].name, "RolledBackTo");
+  await blocker.getByRole("button", {name: "回到首頁"}).click();
+  await page.locator("#slots").getByText("RolledBackTo").waitFor();
+  assert.equal(await lastRestoreBackup(page), "NotUploaded");
+  protection.history = [];
+
   // A new cloud revision must not replace a running character mid-game.
   await enterGame();
   await dropResponse("CheckpointFour");
@@ -979,7 +1046,8 @@ async function verifyProtectedSync(base) {
   await page.locator("#slots").getByText("OtherDevice").waitFor();
   assert.equal(await storedName(page), "OtherDevice");
   assert.equal(await lastRestoreBackup(page), "LocalOnly");
-  assert.deepEqual(writes.slice(3), ["CheckpointThree", "BeforeReload", "AfterReload", "CheckpointFour"]);
+  assert.deepEqual(writes.slice(3),
+    ["CheckpointThree", "BeforeReload", "AfterReload", "BeforeSleep", "AfterSleep", "RolledBackTo", "CheckpointFour"]);
 
   console.log("Keeping uploaded progress that the device itself could not store");
   await page.evaluate(() => {
@@ -1698,6 +1766,8 @@ try {
   await verifyPlayerMail(base);
   console.log("Checking lost save responses and a subsequent cross-device conflict during play");
   await verifyProtectedSync(base);
+  console.log("Keeping play paused while another tab prevents the cloud save from loading");
+  await verifyBlockedCloudLoad(base);
   console.log("Preserving unsynced changes from a linked legacy save at upgrade");
   await verifyLegacySlots(base);
   console.log("Testing whole-save import, cancel, reload, preview changes and explicit cloud replacement");

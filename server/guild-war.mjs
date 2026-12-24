@@ -9,7 +9,7 @@ import {CENTER,HOUR,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,CELL,HALL,WAR_MAP,WAR_PR
   from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {PARTY_LIMIT,validatePartyProfile} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
-import {defaults,validRules,currentSlot,nextSlot,castleAt,durationFor,openCommands} from "./guild-war-settings.mjs";
+import {defaults,validRules,upgradeRules,withCap,currentSlot,nextSlot,castleAt,durationFor,openCommands} from "./guild-war-settings.mjs";
 import {createWarCards} from "./guild-war-cards.mjs";
 import {createGuildWarHistory} from "./guild-war-history.mjs";
 
@@ -68,7 +68,9 @@ function pose(a){
   if(a.respawn)row.push(a.deaths,a.respawnMs);
   return row;
 }
-const MAX_HIT=3000;
+// Damage allowance per attacker and target: a full burst, refilled per second.
+// Players have their own adjustable cap, rules.pvpBurst and rules.pvpRefill.
+const MAX_HIT=3000, HIT_REFILL=1500;
 // Mirror the account service's award rates for display. Neither a ranking
 // score nor a guild's spendable balance is an input to this calculation.
 const meritRules=Object.freeze({capture:5,kill:1,winner:100});
@@ -229,6 +231,8 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const savedMax=saved.v===3?saved.maxMetal:18000;
     if(saved.control){
       const c=saved.control;
+      for(const settings of [c.rules,...Array.isArray(c.queue)?c.queue.map(q=>q?.rules):[]])
+        if(upgradeRules(settings))dirty=true;
       if(!validRules(c.rules)||!Number.isSafeInteger(c.cursor)||c.cursor<0||!Number.isSafeInteger(c.activeId)||
         !Array.isArray(c.queue)||!c.queue.every(q=>validRules(q.rules)&&Number.isSafeInteger(q.id)&&
           (q.mode==="next"||q.mode==="at"&&Number.isSafeInteger(q.due))))throw Error("Invalid saved siege settings");
@@ -538,6 +542,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   // A committed command survives a crash between the SQLite commit and
   // journal rename. No untrusted input is applied directly to the arena.
   for(const change of commands.since(cursor)){
+    upgradeRules(change.rules);
     if(!validRules(change.rules)&&change.mode!=="cancel")throw Error("Corrupt war settings log");
     upgradeMetalDefault(change.rules);
     boundary(change.at);accept(change);
@@ -603,7 +608,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(failed)return {error:"unavailable"};
     if(request.mode!=="read"){
       if(request.version!==version())return {error:"changed"};
-      const {mode,due:when,target,rules:settings}=request;
+      const {mode,due:when,target}=request,settings=withCap(request.rules,rules);
       if(mode==="now"&&!round.idle&&settings?.enabled===false&&request.confirmCancel!==round.start)
         return {error:"confirm_cancel"};
       let cmd;
@@ -953,12 +958,11 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     monsters.set(-id,{id:-id,kind,...gate,hp:mhp,mhp,elite,face:0,next:at+500,attack:0});
     revision++;
   }
-  function hurt(from,target,damage,at,reflected=false,magic=false){
+  function hurt(from,target,damage,at,reflected=false,magic=false,fire=false){
     if(!target?.ready||!living(target)||target.protect>at||target.guild===from.guild||target.guild===from.guardianGuild)return 0;
-    const raw=from.id>0?damage*(rules.pvp/100):damage;
-    if(!(raw>0))return 0;
+    if(!(damage>0))return 0;
     combat.sustain(target,at);
-    const defended=combat.defend(target,raw,at,from,magic);
+    const defended=combat.defend(target,damage,at,from,magic,fire);
     const amount=Math.min(target.hp,defended);
     if(!Number.isFinite(amount)||amount<=0)return 0;
     record("hurt",{from:from.id,to:target.id,amount,life:target.life});
@@ -1001,7 +1005,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     players.clear();monsters.clear();budgets.clear();
     host=null;nextSpawn=0;events=[];revision++;
   }
-  function strike(p,id,amount,at,reflected=false,magic=false){
+  function strike(p,id,amount,at,reflected=false,magic=false,fire=false){
     const guard=round.guardian;
     const target=id===0?CENTER:id>0?players.get(id):id===guard?.id?guard:monsters.get(id);
     if(guard && target===guard && guard.guardianGuild===p.guild)return;
@@ -1011,13 +1015,16 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     // Limit burst damage across reconnects, separately per target so
     // real area hits on a crowd don't consume another target's allowance.
     const key=p.id+":"+id;
-    const budget=budgets.get(key)??{at,credit:MAX_HIT};
-    budget.credit=Math.min(MAX_HIT,budget.credit+Math.max(0,at-budget.at)*1.5);
-    const dealt=Math.min(amount,budget.credit);
+    // Blows on players are capped after the PvP ratio, so changing the ratio
+    // never moves the most a player can lose to one attacker.
+    const [burst,refill]=id>0?[rules.pvpBurst,rules.pvpRefill]:[MAX_HIT,HIT_REFILL];
+    const budget=budgets.get(key)??{at,credit:burst};
+    budget.credit=Math.min(burst,budget.credit+Math.max(0,at-budget.at)/1000*refill);
+    const dealt=Math.min(id>0?amount*(rules.pvp/100):amount,budget.credit);
     budgets.set(key,{at,credit:budget.credit-dealt});
     if(!dealt)return 0;
     p.protect=0;dirty=true;
-    if(id>0)return hurt(p,target,dealt,at,reflected,magic);
+    if(id>0)return hurt(p,target,dealt,at,reflected,magic,fire);
     if(id===0)regenerateMetal(at);
     const loss=Math.min(id===0?round.hp:target.hp,dealt);
     record("impact",{from:p.id,to:id,amount:loss});
@@ -1153,7 +1160,9 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       melee(at);
       defend(at);
       if(at-last>=5000){
-        for(const [key,budget] of budgets)if(at-budget.at>5000)budgets.delete(key);
+        // A forgotten allowance starts full again, so wait until it would have refilled.
+        const idle=Math.max(5000,1000*rules.pvpBurst/rules.pvpRefill);
+        for(const [key,budget] of budgets)if(at-budget.at>idle)budgets.delete(key);
         last=at;
       }
       if(dirty&&at-lastSave>=5000)persist();

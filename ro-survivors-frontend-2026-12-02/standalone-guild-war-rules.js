@@ -24,7 +24,7 @@ export const METAL_REGEN = Object.freeze({delayMs:10000,intervalMs:3000,percent:
 export const METAL_PROTECTION_MS = 30000;
 export const WAR_RESTART_MS = 5000;
 export const DEFENDER_PRIORITY_MS = 5000;
-export const PVP_RATIO = 0.10;
+export const PVP_RATIO = 0.03;
 export const RESPAWN = 7000;
 export const warRespawnMs = (deaths=1) => Math.min(30000,RESPAWN+3000*Math.max(0,deaths-1));
 export const MAX_PERSONAL_LEVELS=5;

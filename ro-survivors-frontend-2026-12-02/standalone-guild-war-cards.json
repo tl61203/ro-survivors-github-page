@@ -271,6 +271,12 @@
         "damageReduction": 0.03
       }
     },
+    "4064": {
+      "slot": "accessory",
+      "stats": {
+        "dex": 3
+      }
+    },
     "4066": {
       "slot": "shield",
       "stats": {
@@ -383,6 +389,13 @@
         "speedMult": 0.02
       }
     },
+    "4099": {
+      "slot": "armor",
+      "stats": {
+        "armor": 1,
+        "fireResist": 0.2
+      }
+    },
     "4100": {
       "slot": "shoes",
       "stats": {
@@ -403,6 +416,12 @@
         "areaMult": 0.04
       }
     },
+    "4104": {
+      "slot": "weapon",
+      "stats": {
+        "physicalDamage": 0.06
+      }
+    },
     "4109": {
       "slot": "headgear",
       "stats": {
@@ -421,6 +440,13 @@
       "slot": "weapon",
       "stats": {
         "bossEliteMult": 0.08
+      }
+    },
+    "4112": {
+      "slot": "headgear",
+      "stats": {
+        "vit": 1,
+        "damageReduction": 0.03
       }
     },
     "4113": {
@@ -482,6 +508,13 @@
         "damageMult": 0.06
       }
     },
+    "4126": {
+      "slot": "weapon",
+      "stats": {
+        "str": 1,
+        "physicalLargeDamage": 0.15
+      }
+    },
     "4127": {
       "slot": "headgear",
       "stats": {
@@ -531,6 +564,12 @@
         "damageMult": 0.05
       }
     },
+    "4138": {
+      "slot": "shield",
+      "stats": {
+        "physicalResist": 0.1
+      }
+    },
     "4140": {
       "slot": "weapon",
       "stats": {
@@ -572,6 +611,14 @@
       "stats": {
         "areaMult": 0.2,
         "damageMult": 0.1
+      }
+    },
+    "4148": {
+      "slot": "headgear",
+      "mvp": true,
+      "stats": {
+        "dex": 3,
+        "haste": 0.06
       }
     },
     "4155": {

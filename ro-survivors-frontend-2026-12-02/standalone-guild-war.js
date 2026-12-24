@@ -1,7 +1,7 @@
 import { warRanking } from "./standalone-guild-war-ranking.js";
 import { mountWarHistory } from "./standalone-guild-war-history.js";
 import {partyServerURL} from "./standalone-party-client.js";
-import {WAR_JOBS,WAR_CARDS,STANDARD,WAR_STAGE,WAR_GUARDIANS,WAR_MONSTERS,WAR_WEAPONS,WAR_PROTOCOL,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,METAL_REGEN,METAL_PROTECTION_MS,PVP_RATIO,freshBuild,warBuild,warStats,
+import {WAR_JOBS,WAR_CARDS,STANDARD,WAR_STAGE,WAR_GUARDIANS,WAR_MONSTERS,WAR_WEAPONS,WAR_PROTOCOL,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,METAL_REGEN,METAL_PROTECTION_MS,freshBuild,warBuild,warStats,
   SLOTS,warAppearance,gearOptions,warSlots,warCards,cardType,cardList,cardCapacity,warSkillSelection,equipWeapon,equipOffhand,validWarTalents,guaranteedChests,chestLimit} from "./standalone-guild-war-rules.js";
 import {mountNativeWar,metalWaitText} from "./standalone-guild-war-view.js";
 import {warLoadout,WAR_RECORD_SLOTS} from "./standalone-guild-war-loadout.js";
@@ -387,13 +387,12 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       const regen=rule?.regenPercent??METAL_REGEN.percent;
       const opening=rule?.opening??1;
       const endLabel=hours(round)?"整點":"結算";
-      content.append(text("p",`華麗金屬被擊破後，最後一擊的公會改為防守。${WAR_RESTART_MS/1000} 秒內可繼續戰鬥或主動離場，倒數結束後場內玩家回到戰前準備。金屬重生時回滿血，全場共用 ${rule?.protection??METAL_PROTECTION_MS/1000} 秒無敵時間。來自敵方玩家的傷害降至原本的 ${rule?.pvp??PVP_RATIO*100}%，同公會免傷。`),
+      content.append(text("p",`華麗金屬被擊破後，最後一擊的公會改為防守。${WAR_RESTART_MS/1000} 秒內可繼續戰鬥或主動離場，倒數結束後場內玩家回到戰前準備。金屬重生時回滿血，全場共用 ${rule?.protection??METAL_PROTECTION_MS/1000} 秒無敵時間。`),
         text("p",regen?`華麗金屬連續 ${rule?.regenDelay??METAL_REGEN.delayMs/1000} 秒未受傷後，每 ${rule?.regenInterval??METAL_REGEN.intervalMs/1000} 秒恢復最大生命值的 ${regen}%。再次受傷會中斷恢復並重新計時。`:"華麗金屬不會自動回血。"),
         text("p",round?.holdPoints
           ? `👑 本場排名　原城主開場已有 ${opening} 次攻佔。每次攻佔得 1 分，${endLabel}時的守方另得 ${round.holdPoints} 分。最高分獲勝，同分依序看原城主、擊殺數、先達成者。`
           : `👑 原城主開場已有 ${opening} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。`));
       content.append(text("p",`開戰或戰場重開時，守方公會可先進場，其他公會等 ${DEFENDER_PRIORITY_MS/1000} 秒。無城主時全員可立即進場。進場與復活同時倒數，兩者都結束就能進場。`));
-      content.append(text("p","傷害、減傷、閃避、回血和技能冷卻由伺服器判定。多段攻擊與持續傷害會在施放時合併結算。換裝、復活或重連都會保留剩餘冷卻時間。"));
       if(rule)content.append(text("p",`復活等待 ${rule.respawn} 秒，每次陣亡再增加 ${rule.respawnStep} 秒，最多 ${rule.respawnMax} 秒。`));
       if(round?.castles){
         if(rule.enabled && rule.schedule==="dual" && round.scheduleChanges?.length)
@@ -466,7 +465,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       render(effect);
     }
     const panel=native.createTalentPanel({
-      read:()=>hero,board,tooltip:tip,reset,specReset,
+      read:()=>hero,board,tooltip:tip,reset,specReset,siege:true,
       onChange:update,
       onJob(id){treeJob=id;branch=id===job?(build.spec??0):0;render();},
       onBranch(index){branch=index;render();},
@@ -559,7 +558,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
         const load=button("載入",()=>edit("load"),true);
         if(entry.build.advancedJob&&entry.build.advancedJob!==advancedJob){
           load.disabled=true;
-          info.append(text("span","需對應的進階二轉職業"));
+          info.append(text("span","需對應的進階二轉或覺醒職業"));
         }
         actions.append(load);
       }else{
@@ -668,7 +667,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
         const card=native.card(id);
         const filled=text("div",null,"war-socket-card");
         filled.dataset.equippedCard=id;
-        filled.title=card.name+" · "+card.effects;
+        filled.title=[card.name,card.effects,card.set].filter(Boolean).join(" · ");
         filled.append(picture(card.icon),text("span",card.name));
         if(actions){
           const remove=button("",()=>actions.remove(id));
@@ -758,10 +757,11 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       const desc=text("span"),name=text("b",card.name);
       if(card.mvp)name.prepend(text("span","王卡","war-mvp"));
       desc.append(name,text("small",card.effects));
+      if(card.set)desc.append(text("small",card.set,"card-set"));
       const state=text("strong");
       b.append(picture(card.icon),desc,state);
       list.append(b);
-      return {card,b,state,search:[card.name,card.effects,String(card.id)].join(" ").toLowerCase()};
+      return {card,b,state,search:[card.name,card.effects,card.set,String(card.id)].join(" ").toLowerCase()};
     });
     function showRack(key){
       editor.classList.remove("war-browsing");

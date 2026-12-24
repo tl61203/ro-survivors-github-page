@@ -198,6 +198,40 @@ test("a raid opens two extra seats and cannot carry them into an ordinary expedi
   assert.equal((await join("己")).error,"full");
 });
 
+test("a five-seat party gathers first and may only leave for a raid",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const normal={stage:"glast_heim",diff:RAID_TRIP.diff};
+  const {code,mid,token,room}=await request(base,"/rooms",{profile:profile("甲"),trip:normal,seats:5});
+  assert.equal(room.seats,5);
+  const members=[await connect(base,{code,mid,token})];
+  for(const name of ["乙","丙","丁","戊"]){
+    const joined=await request(base,`/rooms/${code}/join`,{profile:profile(name)});
+    members.push(await connect(base,{code,mid:joined.mid,token:joined.token}));
+  }
+  assert.equal((await request(base,`/rooms/${code}/join`,{profile:profile("己")})).error,"full");
+  const [leader]=members;
+  const everyoneReady=async()=>{
+    const all=leader.next(m=>m.t==="room"&&m.room.members.length===5&&m.room.members.every(x=>x.ready));
+    for(const member of members)member.send({t:"ready",ready:true});
+    await all;
+  };
+  const refused=async packet=>{const reply=leader.next(m=>m.t==="error");leader.send(packet);return (await reply).error;};
+  await everyoneReady();
+  assert.equal(await refused({t:"start"}),"party_too_large");
+  assert.equal(await refused({t:"trip",trip:{...normal,stage:"geffen_dungeon"}}),"party_too_large");
+  const changed=leader.next(m=>m.t==="room"&&m.room.trip.stage===RAID_TRIP.stage);
+  leader.send({t:"trip",trip:RAID_TRIP});await changed;
+  await everyoneReady();
+  const started=leader.next(m=>m.t==="start");
+  leader.send({t:"start"});
+  assert.equal((await started).room.members.length,5);
+});
+
+test("only an ordinary party can ask for five seats",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  for(const seats of [4,6,"5",null])assert.equal((await request(base,"/rooms",{profile:profile("甲"),seats})).room.seats,undefined);
+});
+
 test("a party can form at Glast Heim and change to Geffen Dungeon with challenges",async t=>{
   const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
   const diff={count:1,damage:1,hp:1,speed:1,events:1,pace:1};

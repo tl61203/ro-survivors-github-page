@@ -14,9 +14,10 @@ import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 const root=new URL("../",import.meta.url), game=new URL("ro-survivors-frontend-2026-12-02/",root);
 const main=(await readFile(new URL("build/main-B5fPZH1M.js",game),"utf8"))
   .replace("ge() < h.fixedEggChance","(window.eggRoll??ge()) < h.fixedEggChance")
-  .replace("o&&ge()<u&&","o&&(window.cardRoll??ge())<u&&")
+  .replace("guaranteed||ge()<u","guaranteed||(window.cardRoll??ge())<u")
   .replace("ge() < ry(id, rate, false)","(window.gearRoll??ge()) < ry(id, rate, false)")
   .replace("ge() < bossChance","(window.gearRoll??ge()) < bossChance");
+assert.equal(main.split("window.cardRoll??ge()").length,2,"Missing party card probability hook");
 const town=JSON.parse(await readFile(new URL("standalone-town-config.json",game),"utf8"));
 town.chatRelay={enabled:false};
 const bus=await townRealtimeFixture(), battle=createPartyServer();
@@ -77,6 +78,9 @@ const errors=[];
 let browser;
 async function player(name) {
   const page=await browser.newPage({locale:"zh-TW",viewport:{width:1280,height:900},serviceWorkers:"block"});
+  // Two independent maps share the runner's software renderer.
+  await page.addInitScript(()=>localStorage.setItem("ro-survivors:settings",
+    JSON.stringify({lang:"zh-TW",muted:true,resolution:"low"})));
   await page.context().grantPermissions(["local-network-access"]);
   page.on("pageerror",error=>{errors.push(error.message);console.error(name,error);});
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
@@ -102,7 +106,7 @@ async function player(name) {
     return [before,low,at,t.allowed("geffen_dungeon")];
   });
   assert.deepEqual(gates,[false,false,true,false]);
-  for(const [id,locked] of [["glast_heim",false],["geffen_dungeon",true],["gl_knt01",true],["gl_prison1",true]]){
+  for(const [id,locked] of [["glast_heim",false],["geffen_dungeon",true],["gl_knt01",true],["gl_prison1",true],["in_sphinx5",true]]){
     await (await card(page,id)).click();
     assert.equal(await page.locator("#stg-go").isDisabled(),locked,id);
     assert.equal(await page.locator("#stg-story").isVisible(),false);
@@ -189,7 +193,7 @@ async function checkHallWaves(host,mate){
 }
 async function expedition(players,stage,map,mvp){
   const [leader]=players;
-  const hall=stage==="gl_knt01",prison=stage==="gl_prison1";
+  const hall=stage==="gl_knt01",prison=stage==="gl_prison1",sphinx=stage==="in_sphinx5";
   if(hall)for(const p of players)
     assert.deepEqual(await p.evaluate(()=>window.expedition.hallGates()),[false,false,true]);
   await open(leader);
@@ -214,7 +218,7 @@ async function expedition(players,stage,map,mvp){
   assert.equal(pending.blocked,true);
   for(const p of players){
     await open(p);
-    await p.locator(".party-trip-text").filter({hasText:prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
+    await p.locator(".party-trip-text").filter({hasText:sphinx?"人面獅身像 地下 5 樓":prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
     await p.locator(".pw-trip").filter({hasText:`目的地：${pace}×`}).waitFor();
     assert.ok((await p.locator(".party-trip-text").textContent()).includes("x"+pace));
     await action(p,"ready").click();
@@ -256,7 +260,12 @@ async function expedition(players,stage,map,mvp){
     await mate.waitForFunction(()=>window.expedition.world().buffValue("silence")>0);
     await host.evaluate(()=>window.expedition.cast("Juicio oscuro"));
   }else{
-    if(hall||prison){
+    if(sphinx){
+      assert.equal(stats[2],84);
+      // The first ray points at the target, so the closest hero is always hit by magic.
+      await host.evaluate(()=>window.expedition.cast("Rayos del sol"));
+      await mate.waitForFunction(()=>window.expedition.hits.some(h=>h.magic&&!h.share));
+    }else if(hall||prison){
       assert.equal(stats[2],prison?76:72);
       await host.evaluate(name=>window.expedition.cast(name),prison?"Latigazo":"Meteoros oscuros");
       await mate.waitForFunction(magic=>window.expedition.hits.some(h=>!!h.magic===magic&&!h.share),hall);
@@ -268,7 +277,7 @@ async function expedition(players,stage,map,mvp){
     for(const p of players){
       await p.waitForFunction(()=>window.expedition.boss()?.tierFury);
       const phase=await p.evaluate(()=>{const t=window.expedition,b=t.boss();return [b.hp,b.damage,t.rate(b)];});
-      assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison?2:4]);
+      assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison||sphinx?2:4]);
     }
     await host.waitForFunction(()=>window.expedition.boss().furyUntil<=window.expedition.world().time);
     if(prison){
@@ -284,7 +293,7 @@ async function expedition(players,stage,map,mvp){
       await host.evaluate(([x,y])=>Object.assign(window.expedition.boss(),{x,y}),spot);
       await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)<12;},spot);
     }
-    await host.evaluate(name=>window.expedition.cast(name),prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
+    await host.evaluate(name=>window.expedition.cast(name),sphinx?"Eclipse del desierto":prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
   }
   // Zealotus's chains deal ordinary physical damage; the other challenge skills take a share of max HP.
   await mate.waitForFunction(mode=>window.expedition.hits.some(hit=>mode.own?!hit.share&&!!hit.magic===mode.magic:hit.share),{own:prison,magic:false});
@@ -309,7 +318,8 @@ async function expedition(players,stage,map,mvp){
   assert.deepEqual(await mate.evaluate(()=>window.expedition.world().runJewels),jewels);
   let sharedGear;
   for(const p of players){
-    await p.locator("#gameover:not(.hidden)").waitFor();
+    // The shared loot window advances in simulation time on both clients.
+    await p.locator("#gameover:not(.hidden)").waitFor({timeout:90000});
     assert.equal(await p.locator("#picker").isVisible(),false,"a pending choice cannot cover the results");
     assert.ok(await p.evaluate(id=>window.expedition.saved().mvpsDefeated.includes(id),mvp));
     if(stage==="geffen_dungeon"){
@@ -334,8 +344,13 @@ async function expedition(players,stage,map,mvp){
       if(sharedGear)assert.deepEqual(rewards.gear,sharedGear,"both inventories receive the same equipment rolls");
       sharedGear=rewards.gear;
     }
-    if(prison)
+    if(prison||sphinx)
       assert.ok(await p.evaluate(id=>window.expedition.saved().stagesCleared.includes(id),stage));
+    if(sphinx){
+      // Clearing the last expedition shows the "to be continued" notice.
+      await p.locator("#npc-dialog").filter({hasText:"待續"}).waitFor();
+      await p.locator("#npc-options button").first().click();
+    }
     assert.equal(await p.locator("#npc-dialog").isVisible(),false,"results are ready to dismiss");
     await p.locator("#btn-restart").click();
     await townReady(p);
@@ -356,6 +371,7 @@ try{
   await expedition([leader,mate],"geffen_dungeon","gef_dun01","doppelganger");
   await expedition([leader,mate],"gl_knt01","gl_knt01","dark_illusion");
   await expedition([leader,mate],"gl_prison1","gl_prison1","zealotus");
+  await expedition([leader,mate],"in_sphinx5","in_sphinx5","pharaoh");
   assert.deepEqual(errors,[]);
 }finally{
   server.kill();

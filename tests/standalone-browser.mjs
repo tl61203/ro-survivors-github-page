@@ -90,7 +90,7 @@ try {
   // randomness or writing any test controls into the shipped bundle.
   const bossRoll = "ge() < bossChance", mobRoll = "ge() < ry(id, rate, false)", gearPick = "bP(ge(), weights)";
   for (const roll of [bossRoll, mobRoll, gearPick]) assert.equal(main.split(roll).length-1,1);
-  const cardRoll="o&&ge()<u&&";
+  const cardRoll="guaranteed||ge()<u";
   assert.equal(main.split(cardRoll).length-1,1);
   const curseRoll="if (ge() >= chance) return;";
   assert.equal(main.split(curseRoll).length-1,1);
@@ -99,7 +99,7 @@ try {
   const pullRoll="const i=ge()*Math.PI*2,r=ge()*s*.18;";
   assert.equal(main.split(pullRoll).length-1,1);
   const instrumented=main.replace(petRoll,"(window.__roPetDropRoll??ge())<un(!!e.def.boss)*c")
-    .replace(cardRoll,"o&&(window.__roCardDropRoll??ge())<u&&")
+    .replace(cardRoll,"guaranteed||(window.__roCardDropRoll??ge())<u")
     .replace(curseRoll,"if ((window.__roCurseRoll ?? ge()) >= chance) return;")
     .replace(gemRoll,"(window.__roExtraGemRoll??ge()) < chance ? E(M) : 0")
     .replace(bossRoll, "(window.__roGearDropRoll ?? ge()) < bossChance")

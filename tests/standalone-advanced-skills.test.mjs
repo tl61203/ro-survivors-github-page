@@ -118,6 +118,12 @@ test("each Glast Heim promotion unlocks one matching skill with an available ico
   assert.equal(ids.size, routes.length);
   assert.equal(advancedSkillFor({ job: "bard", advancedJob: "clown", look: { gender: "f" } }), undefined);
   assert.equal(advancedSkillFor({ job: "star_gladiator", advancedJob: "lord_knight" }), undefined);
+  for (const job of ["star_gladiator", "soul_linker"]) {
+    const awakened = { job, advancedJob: `awakened_${job}`, look: { gender: "m" } };
+    assert.equal(advancedSkillFor(awakened), undefined);
+    assert.deepEqual(advancedSkillsFor(awakened), []);
+    assert.deepEqual(advancedTalentIdsFor(awakened), []);
+  }
 });
 
 test("each advancement has six early five-rank talents that modify its own skills", () => {

@@ -51,12 +51,12 @@ test("only local changes against a verified cloud version upload automatically",
 });
 
 test("a lost response advances only the verified checkpoint, including on first upload", async () => {
-  const owner = "player", lease = "lease";
+  const owner = "player", copies = async () => [];
   const cloud = {revision: "r2", digest: "checkpoint", uploadId: "attempt"};
   for (const base of [null, {owner, revision: "r1", digest: "previous"}]) {
-    const receipt = await uploadReceipt({owner, lease, revision: base?.revision,
+    const receipt = await uploadReceipt({owner, revision: base?.revision,
       uploadId: cloud.uploadId, digest: cloud.digest});
-    const recovered = await recoverUpload({owner, lease, base, receipt, cloud});
+    const recovered = await recoverUpload({owner, base, receipt, cloud, copies});
     assert.deepEqual(recovered, {owner, revision: "r2", digest: "checkpoint"});
     const decide = local => reconcileProgress({owner, base: recovered, local, cloud, hasLocal: true});
     assert.equal(decide("checkpoint"), "adopt");
@@ -64,22 +64,31 @@ test("a lost response advances only the verified checkpoint, including on first 
   }
 });
 
-test("a different upload, progress, account, lease or base cannot authorize an upload", async () => {
-  const owner = "player", lease = "lease";
+test("a different upload, progress, account, restored copy or base cannot authorize an upload", async () => {
+  const owner = "player", copies = async () => [];
   const base = {owner, revision: "r1", digest: "previous"};
   const cloud = {revision: "r2", digest: "checkpoint", uploadId: "attempt"};
-  const receipt = await uploadReceipt({owner, lease, revision: base.revision,
+  const receipt = await uploadReceipt({owner, revision: base.revision,
     uploadId: cloud.uploadId, digest: cloud.digest});
   for (const override of [
     {receipt: null}, {cloud: null}, {cloud: {...cloud, uploadId: undefined}},
     {cloud: {...cloud, uploadId: "independent"}}, {cloud: {...cloud, digest: "other progress"}},
     {owner: "other", base: {...base, owner: "other"}}, {base: {...base, owner: "other"}},
-    {lease: "new lease after takeover", cloud: {...cloud, revision: "restored"}},
+    {copies: async () => [{revision: "r2"}], cloud: {...cloud, revision: "restored"}},
     {base: null}, {base: {...base, revision: "new base"}},
   ]) {
-    const input = {owner, lease, base, receipt, cloud, ...override};
+    const input = {owner, base, receipt, cloud, copies, ...override};
     const recovered = await recoverUpload(input);
     assert.equal(recovered, null);
     assert.equal(reconcileProgress({...input, local: "local", hasLocal: true}), input.cloud ? "restore" : "missing");
   }
+});
+
+test("the history snapshot a device handoff takes is not a restored copy", async () => {
+  const owner = "player";
+  const cloud = {revision: "r2", digest: "checkpoint", uploadId: "attempt"};
+  const receipt = await uploadReceipt({owner, uploadId: cloud.uploadId, digest: cloud.digest});
+  const copies = async id => id === cloud.uploadId ? [{revision: "r2"}] : [];
+  assert.deepEqual(await recoverUpload({owner, base: null, receipt, cloud, copies}),
+    {owner, revision: "r2", digest: "checkpoint"});
 });

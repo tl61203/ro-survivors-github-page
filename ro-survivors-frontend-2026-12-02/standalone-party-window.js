@@ -1,6 +1,6 @@
 import { uiText } from "./standalone-pt-br.js";
 import {pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
-import {isRaidStage,partyRoomLimit} from "./standalone-party-protocol.js";
+import {isRaidStage, partyOverTrip, partyRoomLimit} from "./standalone-party-protocol.js";
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
 
@@ -97,7 +97,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   function render() {
     const room = state.room;
     panel.hidden = !room;
-    panel.classList.toggle("raid-roster", isRaidStage(room?.trip?.stage) && room.members.length>3);
+    panel.classList.toggle("raid-roster", room?.members.length>3);
     panel.classList.toggle("collapsed", collapsed);
     body.hidden = collapsed;
     toggle.textContent = collapsed ? "□" : "＿";
@@ -119,7 +119,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     const target = state.proposedTrip ?? room.trip;
     try { place = text(stageName(target?.stage)); } catch {}
     const destinationLabel = state.proposedTrip ? uiText("確認中") : uiText("目的地");
-    trip.textContent = room.quickQueue?uiText("快速對戰・保持原隊伍配對中"):room.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:state.connection !== "online" ? uiText("正在連線戰鬥服務…") : place ? `${destinationLabel}：${target.diff?.pace ?? 1}× ${place}` : "";
+    trip.textContent = partyOverTrip(room,target)?uiText("超過三人，請改選大型遠征"):room.quickQueue?uiText("快速對戰・保持原隊伍配對中"):room.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:state.connection !== "online" ? uiText("正在連線戰鬥服務…") : place ? `${destinationLabel}：${target.diff?.pace ?? 1}× ${place}` : "";
     if(room.warWaiting){
       heading.textContent=uiText("公會戰等候中");
       trip.textContent=uiText("請至公會情報組隊進場");

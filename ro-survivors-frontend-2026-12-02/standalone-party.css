@@ -599,7 +599,7 @@ body:has(#npc-dialog:not(.hidden) .raid-lobby) #town-party-window { visibility:h
   #run-party.raid-compact i::before { content:none }
 }
 #run-party.raid-compact [data-health=low] { border-color:#ff8b86 }
-#run-party.raid-compact .targeted { border-color:#ffc465 }
+#run-party.raid-compact .targeted { border-color:#ff4b3e }
 #run-party.raid-compact .raid-tank small { color:#ffe3a7; font-weight:800 }
 #run-party.raid-compact .down { --raid-name-fill:#805111; background:#632433f2; border-color:#ff958e }
 #run-party.raid-compact .down small { display:none }

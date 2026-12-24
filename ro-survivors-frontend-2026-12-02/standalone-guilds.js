@@ -593,7 +593,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     const member = guild()?.member_id;
     const available = () => member && member===guild()?.member_id && ready() && dialog.open &&
       !town?.busy() && town?.warParty()!==null && ["select","town","plaza"].includes(game.scene().place);
-    if (!available()) return message(uiText("請取消配對，並確認一般隊伍全員在線、同屬一個公會。"),true);
+    if (!available()) return message(uiText("請取消配對，並確認隊伍不超過三人、全員在線、同屬一個公會。"),true);
     const character = game.scene().read();
     if (!character) return message(uiText("請先選擇出戰角色。"),true);
     openingWar = true;

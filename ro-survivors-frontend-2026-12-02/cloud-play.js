@@ -301,9 +301,9 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     due: () => Date.now() >= nextCheck,
     blocked: () => dialog.open,
     offline: () => { if (!valid()) lose("deviceOffline"); },
-    ready: failed => {
+    ready: blockedBy => {
       if (!valid() || !reason || reason === "deviceReload" || transferring()) return;
-      if (failed) block("deviceOffline");
+      if (blockedBy) block(blockedBy === "connection" ? "deviceOffline" : blockedBy);
       else unblock();
     },
     reload: () => block("deviceReload"),

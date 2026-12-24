@@ -5,7 +5,7 @@ const weekdays="日一二三四五六";
 const siegeLabels={
   enabled:"開放公會戰",schedule:"排程",days:"開戰日",startMinute:"開戰時間",interval:"間隔（分）",duration:"每場（分）",
   hp:"水晶血量",regenDelay:"未受傷等待（秒）",regenInterval:"回血間隔（秒）",regenPercent:"每次回血（%）",
-  protection:"重生無敵（秒）",pvp:"玩家傷害（%）",respawn:"基礎復活（秒）",respawnStep:"每次增加（秒）",respawnMax:"復活上限（秒）",
+  protection:"重生無敵（秒）",pvp:"玩家傷害（%）",pvpBurst:"玩家單發傷害上限",pvpRefill:"上限每秒補回",respawn:"基礎復活（秒）",respawnStep:"每次增加（秒）",respawnMax:"復活上限（秒）",
   opening:"原城主開場加分",hold:"最後守城加分",
   rightMinute:"右旗開戰時間",rightDuration:"右旗時長（分）",
 };
@@ -25,6 +25,7 @@ const strengthFields={
   "boss-body":{attack:[10,5000],size:[50,250]},
   "boss-casts":{casting:[50,200],spread:[1,100],spreadMax:[1,20],bar:[50,2000]},
 };
+const capFields={pvpBurst:[1,10000],pvpRefill:[1,10000]};
 const strengthRules=["crowd",...Object.values(strengthFields).flatMap(Object.keys)];
 const modes={now:"立即",next:"下一場",at:"指定時間",cancel:"取消排程"};
 const pad=n=>String(n).padStart(2,"0");
@@ -101,13 +102,14 @@ export function warDashboard({rpc,denied}){
   }
   for(const [group,limits] of Object.entries({
     metal:{hp:[100,10000000],protection:[0,600],regenDelay:[0,3600],regenInterval:[1,600],regenPercent:[0,100]},
-    combat:{pvp:[0,100],respawn:[1,300],respawnStep:[0,60],respawnMax:[1,600]},
+    combat:{pvp:[0,100],...capFields,respawn:[1,300],respawnStep:[0,60],respawnMax:[1,600]},
     points:{opening:[0,100],hold:[0,100]},
   })){
     for(const [name,[min,max]] of Object.entries(limits)){
       const label=make("label",labels[name]), input=document.createElement("input");
       Object.assign(input,{name,type:"number",min,max,step:1,required:true});
       label.append(input);
+      if(name in capFields)label.className="war-cap";
       el(group).append(label);
     }
   }
@@ -119,7 +121,7 @@ export function warDashboard({rpc,denied}){
       document.getElementById(group).append(label);
     }
   }
-  const usedLabels=()=>Object.keys(labels).filter(k=>!boss||k in state.rules);
+  const usedLabels=()=>Object.keys(labels).filter(k=>!boss&&!(k in capFields)||k in state.rules);
   const estimate=()=>fields.crowd.checked?state.adaptivePart:state.adaptive;
   let endpoint,state,version,timer,intent,tunable=false,dirty=false,serial=0,posting=false;
   function say(text="",error=false){
@@ -166,8 +168,14 @@ export function warDashboard({rpc,denied}){
       part.hidden=!shown;
       for(const input of part.querySelectorAll("input"))input.disabled=!shown;
     }
-    // Drafts from the history may be older than the strength rules.
+    const capped=!boss&&"pvpBurst" in state.rules;
+    for(const label of form.querySelectorAll(".war-cap")){
+      label.hidden=!capped;
+      label.querySelector("input").disabled=!capped;
+    }
+    // Drafts from the history may be older than the strength or player cap rules.
     if(boss)r={...state.rules,...r};
+    else if(capped)r={pvpBurst:state.rules.pvpBurst,pvpRefill:state.rules.pvpRefill,...r};
     fields.crowd.checked=!!r.crowd;
     for(const k of usedLabels()){
       if(k==="rightMinute"||k==="rightDuration"||k==="crowd")continue;

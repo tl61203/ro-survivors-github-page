@@ -181,8 +181,8 @@ try{
     assert.equal(await person.page.locator('.party-more').evaluate(node=>node.open),false,"section folds again after joining");
   }
   report.invalidRoomRecovery=true;
-  const fourth=await fetch(battleURL+`/rooms/${code}/join`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:{name:"第四人",look:{job:"archer",gender:"m",equip:{}}}})});
-  assert.equal(fourth.status,409);assert.equal((await fourth.json()).error,"full");report.fourthRejected=true;
+  // Five may gather; the party server tests cover the fourth, the fifth and where they can go.
+  assert.equal(await a.page.locator("#town-party").textContent(),"組隊 3/5");report.fiveSeats=true;
   if(directInvites){assert.ok(!JSON.stringify(townBus.packets.filter(p=>p.event==="whisper")).includes(code));report.invitesEncrypted=true;}
   const observer=await person("南門測試丁","swordsman");
   // Without an invitation, joining by room code stays folded under 其他加入方式.
@@ -246,7 +246,7 @@ try{
   for(const person of people){
     const panel=person.page.locator('#town-party-window');await panel.waitFor();
     await person.page.waitForFunction(()=>document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===3);
-    assert.equal(await panel.locator('.pw-heading').textContent(),'組隊 3/3');
+    assert.equal(await panel.locator('.pw-heading').textContent(),'組隊 3/5');
     assert.deepEqual(await panel.locator('.pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
     assert.equal(await panel.locator('.pw-member').first().locator('.pw-leader').getAttribute('aria-label'),'隊長');
     assert.equal(await panel.locator('.pw-member.is-me .pw-name').evaluate(node=>node.firstChild.textContent),person.name);
@@ -293,7 +293,7 @@ try{
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
   assert.equal(await a.page.locator('#town-party-window .pw-body').isHidden(),true);
-  assert.equal(await a.page.locator('#town-party-window .pw-heading').textContent(),'組隊 3/3・準備 3/3');
+  assert.equal(await a.page.locator('#town-party-window .pw-heading').textContent(),'組隊 3/5・準備 3/3');
   assert.deepEqual(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('ro-survivors.party-window.v1'))),{collapsed:true});
   await a.page.screenshot({path:fileURLToPath(new URL("party-window-collapsed.png",results)),animations:"disabled"});
   await a.page.waitForTimeout(300);
@@ -653,7 +653,7 @@ try{
   // The team survives the battle: same three members back in the lobby, nobody ready,
   // the leader still leads and can take everyone out again.
   for(const person of people){
-    await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/3'&&document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===0,null,{timeout:15000});
+    await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/5'&&document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===0,null,{timeout:15000});
     assert.deepEqual(await person.page.locator('#town-party-window .pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
     await person.page.locator('#chat-log .chat-line').filter({hasText:'隊伍仍保留'}).first().waitFor({state:'attached'});
   }
@@ -666,7 +666,7 @@ try{
   await a.page.locator("#sp-play").click();await a.page.locator("#charselect:not(.hidden)").waitFor();
   await a.page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name:a.name,job:a.job});await a.page.locator("#btn-town").click();
   await a.page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:20000});await a.page.locator("#loading").waitFor({state:"hidden",timeout:120000});
-  for(const person of people)await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/3',null,{timeout:20000});
+  for(const person of people)await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/5',null,{timeout:20000});
   assert.equal(await savedSlot(),leaderSlot,"the reloaded page reuses its slot");
   report.reloadKeepsPartySlot=true;console.log("Reload keeps the party slot passed");
   for(const person of people){await openPartyUI(person);await person.page.waitForFunction(()=>{const b=document.querySelector('[data-party-action="ready"]');return b&&!b.disabled;});await person.page.locator('[data-party-action="ready"]').click();}

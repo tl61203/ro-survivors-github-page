@@ -105,11 +105,11 @@ test("2.7.0 includes all four pt-BR notes and both projectile speed bonuses", ()
 
 test("expedition labels follow the locale without changing the raid data", async t => {
   const { ABYSS_LEVELS, ABYSS_FLOORS } = await import(new URL("standalone-abyss-lake.js", root));
-  const { raidJobHint, raidTankOption } = await import(new URL("standalone-dark-lord-raid.js", root));
+  const { raidJobHint, raidTankOption } = await import(new URL("standalone-raid-menu.js", root));
   const original = globalThis.document;
   t.after(() => { if (original) globalThis.document = original; else delete globalThis.document; });
   globalThis.document = { documentElement: { lang: "pt-BR" } };
-  assert.deepEqual(ABYSS_LEVELS.map(level => uiText(level.name)), ["Fácil", "Normal", "Difícil"]);
+  assert.deepEqual(ABYSS_LEVELS.map(level => uiText(level.name)), ["Fácil", "Normal", "Difícil", "Pesadelo"]);
   for (const level of ABYSS_LEVELS) assert.match(uiText(level.note), /dificuldade para 5 jogadores/);
   for (const floor of ABYSS_FLOORS) assert.match(uiText(floor.title), /Lago do Abismo/);
   assert.match(raidTankOption(), /Postura de tanque/);

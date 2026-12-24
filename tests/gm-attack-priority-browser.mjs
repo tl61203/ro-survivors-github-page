@@ -203,6 +203,13 @@ try {
       tick(120);
       check(!pending.echo && !repeats && pending.casts===1 && run.weapons[1].casts>0,"Stale basic repeat fired");
 
+      const [movementFallback,disabled]=equip("atk_sword","charge_attack");
+      run.disabledSkills=new Set(["charge_attack"]);
+      tick(120);
+      check(!disabled.casts && movementFallback.casts>0,"Disabled movement skill interfered with basic attacks");
+      run.disabledSkills.clear();
+      tick(60);
+      check(disabled.casts===1 && disabled.cdTotal===10,"Re-enabled charge lost its GM cooldown");
       const [charge,strike]=equip("atk_sword","charge_attack");
       tick(240);
       check(strike.casts===1 && strike.cdTotal===10 && charge.casts>0,"Long cooldown blocked all fallback");

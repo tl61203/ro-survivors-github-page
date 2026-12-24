@@ -389,6 +389,18 @@ export function linkKnightsDrops(drops) {
 export const GIANT_WHISPER = Object.freeze({ threshold: 80, atk: 20, hp: .03, crit: .03 });
 
 const DARK_ILLUSION_SET_HP = .10;
+// The one card set. Both cards list it apart from their own effects, and it counts once.
+export const DARK_SET_CARDS = Object.freeze([4169, 4168]);
+export function darkSetText(text) {
+  const hp = Math.round(100 * DARK_ILLUSION_SET_HP) + "%";
+  return text(
+    `Conjunto Dark Illusion + Dark Lord: PS máx. +${hp}. Solo se aplica una vez.`,
+    `Set (Dark Illusion + Dark Lord): Max HP +${hp}. Applies only once.`,
+    `套裝（迷幻之王卡片＋黑暗之王卡片）：最大 HP +${hp}。只計一次。`,
+    `Conjunto (Ilusão das Trevas + Lorde das Trevas): HP máx. +${hp}. Só conta uma vez.`,
+    `セット（ダークイリュージョン＋ダークロード）：最大HP+${hp}。重複しません。`
+  );
+}
 
 export function registerKnightsCards(define, { neutral, flee, dex, extra, text }) {
   define(4133, "raydric", "garment", [neutral(.20)]);
@@ -427,13 +439,12 @@ export function registerKnightsCards(define, { neutral, flee, dex, extra, text }
   define(4169, "dark_illusion", "headgear", [
     extra("darkIllusion", amount => {
       const percent = Math.round(100 * amount) + "%";
-      const hp = Math.round(100 * DARK_ILLUSION_SET_HP) + "%";
       return text(
-        `Tiempo de lanzamiento -${percent}. Con la carta Dark Lord, PS máx. +${hp}.`,
-        `Cast time -${percent}. With Dark Lord Card, Max HP +${hp}.`,
-        `詠唱時間 -${percent}。搭配黑暗之王卡片時，最大 HP +${hp}。`,
-        `Tempo de conjuração -${percent}. Com a Carta Senhor das Trevas, HP máx. +${hp}.`,
-        `詠唱時間-${percent}。ダークロードカードと共に装備時、最大HP+${hp}。`
+        `Tiempo de lanzamiento -${percent}.`,
+        `Cast time -${percent}.`,
+        `詠唱時間 -${percent}。`,
+        `Tempo de conjuração -${percent}.`,
+        `詠唱時間-${percent}。`
       );
     })(.20),
   ]);
@@ -464,6 +475,10 @@ export function variableCastFactor(ext) {
 const magicBursts = new Set(["blaze", "fire", "dark", "holy", "thunder", "water", "shaman", "sound"]);
 export function isMagicBurst(effect) {
   return magicBursts.has(effect);
+}
+
+export function isFireBurst(effect) {
+  return effect === "blaze" || effect === "fire";
 }
 
 export function aliceHitFactor(guard, boss) {

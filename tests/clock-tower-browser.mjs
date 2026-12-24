@@ -38,10 +38,10 @@ try {
     if (response.status() >= 400 && path.includes("/assets/")) errors.push(path);
   });
   const source = await readFile(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
-  const cardRoll = "o&&ge()<u&&";
+  const cardRoll = "guaranteed||ge()<u";
   assert.equal(source.split(cardRoll).length,2);
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
-    contentType: "text/javascript", body: source.replace(cardRoll,"o&&(window.clockCardRoll??ge())<u&&") + `
+    contentType: "text/javascript", body: source.replace(cardRoll,"guaranteed||(window.clockCardRoll??ge())<u") + `
       window.clockTest = { We, EG, Ff, PARTY_STAGES, d, OI, II, io, st, Zi, An, cl, hide:()=>Gt.hide(),
         world:()=>W, qi, Ae, YG, H, re, Ec, Zt, dg, wn, Rw, Pt, Lh, ig, yg, hl, K5,
         cardName:jt, cardImage:Ca, socketCard:vb, cardScore:Wl };

@@ -164,6 +164,10 @@
   margin: 0;
 }
 
+/* Set effects stand apart from a card's own effects. */
+.card-set, .cand-info small.card-set, #guild-war .war-choice small.card-set { display:block; color:#c2410c; font-weight:700 }
+.cand-info small.card-set { white-space:normal }
+
 /* Keep the merchant beside Play, even with the south gate shortcut. */
 @media (min-width: 721px) {
   .select-window .btn-row:has(#btn-vendor:not(.hidden)) .ro-btn {
@@ -761,6 +765,14 @@ body:not(.in-standalone-party-battle) #hud.has-battle-controls #speed-btn { disp
 #sd-list .stg-card.open .stg-state { color: #8f4b4f; border-color: #ebbfc1; }
 #sd-list .stg-card.cleared .stg-state { background: #9e5f62; border-color: #7d3d41; }
 #sd-detail .stg-banner-lv { background: #9e5f62; text-shadow: 1px 1px 0 #461e20; }
+/* 副本王 is being retired: mark its card and banner. */
+#sd-list .stg-card, #sd-detail .stg-banner { position: relative; }
+.special-dungeons-window .sd-closing { position: absolute; top: 8px; right: 8px; z-index: 1; font-style: normal; font-size: var(--fs-xs); font-weight: 900; line-height: 1.5; padding: 0 8px; border-radius: 8px; background: #c0392b; color: #fff; text-shadow: none; white-space: nowrap; }
+#sd-list .sd-closing { top: auto; bottom: 8px; }
+/* The phone strip's cards are too narrow for the status and this tag side by side. */
+@media (max-width: 479px), (max-width: 720px) and (min-height: 451px) {
+  #sd-list .stg-card:has(.sd-closing) { width: min(248px, 90%); }
+}
 
 .special-dungeons-window .sd-rules { margin: 0; padding-left: 18px; font-size: var(--fs-md); line-height: 1.5; }
 .special-dungeons-window .sd-rules li { margin: 2px 0; }
@@ -1130,3 +1142,27 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
   #dark-lord-raid > div { gap:2px 6px }
 }
 #dark-lord-raid progress[hidden] { display:none }
+
+/* Threat runs clockwise around each member. Red is whom the boss follows, yellow
+   is about to pull it. The outer half of each stroke is clipped. */
+.raid-threat {
+  --threat:#7cc4ff; position:absolute; z-index:1; inset:-4px; width:calc(100% + 8px); height:calc(100% + 8px);
+  border-radius:50%; overflow:hidden; pointer-events:none;
+}
+.raid-threat rect { width:100%; height:100%; rx:50%; ry:50%; fill:none; stroke:#101a30; stroke-width:8px }
+.raid-threat rect + rect { stroke:var(--threat); transition:stroke-dasharray .25s }
+.raid-threat[data-threat=target] { --threat:#ff4b3e }
+.raid-threat[data-threat=near] { --threat:#ffc83d }
+.raid-threat ~ .hud-lv { z-index:2 }
+#run-party.raid-compact .raid-threat { inset:0; width:100%; height:100%; border-radius:4px }
+#run-party.raid-compact .raid-threat rect { rx:4px; ry:4px; stroke-width:5px }
+
+/* Movement skills whose auto-cast the player can switch off (standalone-skill-toggle.js). */
+#skillbar .skill-slot.can-toggle { pointer-events: auto; cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#skillbar .skill-slot.toggle-off { box-shadow: inset 0 0 0 2px #c62828; }
+#skillbar .skill-slot.toggle-off img { filter: grayscale(1) brightness(.6); }
+#skillbar .skill-slot.toggle-off :is(.cd, .cdt) { display: none; }
+#skillbar .skill-slot.toggle-off::after { content: "OFF"; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%) rotate(-12deg); padding: 2px 0; font: 900 11px/1 system-ui, sans-serif; text-align: center; color: #fff; background: #c62828e6; pointer-events: none; }
+.st-toggle { display: flex; flex-direction: column; padding: 6px 10px; color: #1f7a3a; font-size: var(--fs-sm); border-top: 1px solid var(--ro-border); }
+.st-toggle.off { color: #b3261e; }
+.st-toggle span { color: var(--ro-text); }

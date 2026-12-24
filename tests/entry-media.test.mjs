@@ -59,7 +59,8 @@ test("all optional media match the shipped index, use independent keys and reduc
       const expected=Object.keys(manifest.sprites).filter(key=>!/^(fx|ui|chest)_/.test(key));
       assert.deepEqual([...used].sort(),expected.sort());
       assert.ok(index.media.portraits.keys.includes("maya"));
-      assert.ok(packed < 400000);
+      // 400 000 bytes until the seven residents of Sphinx Dungeon B5.
+      assert.ok(packed < 410000);
     }
     else assert.ok(packed < original * 0.85 && list.length < used.size / 5);
   }
@@ -192,8 +193,8 @@ test("each icon and 96x128 card thumbnail ships once outside the combat packs", 
     }
   }
   assert.equal(originals.size + art.size, 0);
-  // 850 000 bytes until the nine Abyss Lake cards.
-  assert.ok(size < 880000, "media packs hold " + size + " bytes");
+  // 850 000 bytes until the nine Abyss Lake cards, 880 000 until the seven Sphinx Dungeon ones.
+  assert.ok(size < 905000, "media packs hold " + size + " bytes");
   for (const pack of index.battle.packs) {
     const data = JSON.parse(gunzipSync(await read(pack.file)));
     assert.ok(Object.keys(data).every(key => !key.startsWith("items/")));

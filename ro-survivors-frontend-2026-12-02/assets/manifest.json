@@ -346,7 +346,14 @@
     "acidus_silver": "sprites/abyss_03/acidus_silver.json",
     "dragon_egg": "sprites/abyss_03/dragon_egg.json",
     "hydrolancer": "sprites/abyss_03/hydrolancer.json",
-    "detale": "sprites/abyss_03/detale.json"
+    "detale": "sprites/abyss_03/detale.json",
+    "zerom": "sprites/in_sphinx5/zerom.json",
+    "requiem": "sprites/in_sphinx5/requiem.json",
+    "pasana": "sprites/in_sphinx5/pasana.json",
+    "marduk": "sprites/in_sphinx5/marduk.json",
+    "minorous": "sprites/in_sphinx5/minorous.json",
+    "anubis": "sprites/in_sphinx5/anubis.json",
+    "pharaoh": "sprites/in_sphinx5/pharaoh.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2489,7 +2496,34 @@
     "abyss_03_detale_move": "sounds/abyss_03/abyss_03_detale_move.wav",
     "abyss_03_detale_attack1": "sounds/abyss_03/abyss_03_detale_attack1.wav",
     "abyss_03_detale_die1": "sounds/abyss_03/abyss_03_detale_die1.wav",
-    "abyss_03_detale_die2": "sounds/abyss_03/abyss_03_detale_die2.wav"
+    "abyss_03_detale_die2": "sounds/abyss_03/abyss_03_detale_die2.wav",
+    "in_sphinx5_requiem_move": "sounds/in_sphinx5/in_sphinx5_requiem_move.wav",
+    "in_sphinx5_zerom_attack": "sounds/in_sphinx5/in_sphinx5_zerom_attack.wav",
+    "in_sphinx5_monster_flesh": "sounds/monster_flesh.wav",
+    "in_sphinx5_zerom_die": "sounds/in_sphinx5/in_sphinx5_zerom_die.wav",
+    "in_sphinx5_requiem_die": "sounds/in_sphinx5/in_sphinx5_zerom_die.wav",
+    "in_sphinx5_pasana_move": "sounds/in_sphinx5/in_sphinx5_pasana_move.wav",
+    "in_sphinx5_pasana_attack": "sounds/in_sphinx5/in_sphinx5_pasana_attack.wav",
+    "in_sphinx5_pasana_damage": "sounds/in_sphinx5/in_sphinx5_pasana_damage.wav",
+    "in_sphinx5_pasana_die": "sounds/in_sphinx5/in_sphinx5_pasana_die.wav",
+    "in_sphinx5_marduk_stand": "sounds/in_sphinx5/in_sphinx5_marduk_stand.wav",
+    "in_sphinx5_marduk_move": "sounds/in_sphinx5/in_sphinx5_marduk_move.wav",
+    "in_sphinx5_marduk_attack": "sounds/in_sphinx5/in_sphinx5_marduk_attack.wav",
+    "in_sphinx5_monster_clothes": "sounds/monster_clothes.wav",
+    "in_sphinx5_marduk_damage": "sounds/in_sphinx5/in_sphinx5_marduk_damage.wav",
+    "in_sphinx5_marduk_die": "sounds/in_sphinx5/in_sphinx5_marduk_die.wav",
+    "in_sphinx5_minorous_stand": "sounds/in_sphinx5/in_sphinx5_minorous_stand.wav",
+    "in_sphinx5_minorous_move": "sounds/in_sphinx5/in_sphinx5_minorous_move.wav",
+    "in_sphinx5_minorous_attack": "sounds/in_sphinx5/in_sphinx5_minorous_attack.wav",
+    "in_sphinx5_monster_feather": "sounds/monster_feather.wav",
+    "in_sphinx5_minorous_damage": "sounds/in_sphinx5/in_sphinx5_minorous_damage.wav",
+    "in_sphinx5_minorous_die": "sounds/in_sphinx5/in_sphinx5_minorous_die.wav",
+    "in_sphinx5_anubis_move": "sounds/in_sphinx5/in_sphinx5_anubis_move.wav",
+    "in_sphinx5_anubis_attask1": "sounds/in_sphinx5/in_sphinx5_anubis_attask1.wav",
+    "in_sphinx5_anubis_attack2": "sounds/in_sphinx5/in_sphinx5_anubis_attack2.wav",
+    "in_sphinx5_anubis_damage": "sounds/in_sphinx5/in_sphinx5_anubis_damage.wav",
+    "in_sphinx5_pharaoh_attack": "sounds/in_sphinx5/in_sphinx5_pharaoh_attack.wav",
+    "in_sphinx5_pharaoh_die": "sounds/in_sphinx5/in_sphinx5_pharaoh_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2546,7 +2580,8 @@
     "xmas_fild01": "maps/xmas_fild01/map.json",
     "gl_knt01": "maps/gl_knt01/map.json",
     "gl_prison1": "maps/gl_prison1/map.json",
-    "abyss_lake": "maps/abyss_lake/map.json"
+    "abyss_lake": "maps/abyss_lake/map.json",
+    "in_sphinx5": "maps/in_sphinx5/map.json"
   },
   "characters": {
     "bodies": {
@@ -15565,6 +15600,87 @@
         "_______________________",
         "Type: Card",
         "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4099": {
+      "name": "Pasana Card",
+      "image": "cards/4099.png",
+      "description": [
+        "Armor +1.",
+        "Fire damage taken -20%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4104": {
+      "name": "Requiem Card",
+      "image": "cards/4104.png",
+      "description": [
+        "Physical damage +6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4112": {
+      "name": "Marduk Card",
+      "image": "cards/4112.png",
+      "description": [
+        "VIT +1.",
+        "Damage taken -3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4126": {
+      "name": "Minorous Card",
+      "image": "cards/4126.png",
+      "description": [
+        "STR +1.",
+        "Physical damage to Large monsters +15%, bosses included.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4138": {
+      "name": "Anubis Card",
+      "image": "cards/4138.png",
+      "description": [
+        "Physical damage taken -10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "4148": {
+      "name": "Pharaoh Card",
+      "image": "cards/4148.png",
+      "description": [
+        "DEX +3.",
+        "Skill cooldowns -6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4064": {
+      "name": "Zerom Card",
+      "image": "cards/4064.png",
+      "description": [
+        "DEX +3.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
         "Weight: 1"
       ]
     }

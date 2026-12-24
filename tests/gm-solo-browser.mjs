@@ -31,8 +31,25 @@ try {
       import {selectSaveSlot as changeSlotForTest} from "../save-slots.js";
       window.gmTest = {
         panel(){ Gt.hide(); xmasPanel("gm"); },
-        prisonLoot(){
-          const stage=We.find(s=>s.id==="gl_prison1");
+        cappedBuild(seed=false){
+          const id="cap-gm";
+          if(seed){
+            const hero={...OI("swordsman"),id,name:"GM cap",job:"swordsman",slot:19,
+              look:{gender:"m",hair:1,hairColor:0,cloth:0},record:II(),level:120,exp:500,jobLevel:50,
+              createdAt:Date.now(),trainerUnlimitedBuild:true,trainerFreeTalentPaths:true,
+              stats:{str:99,agi:99,vit:99,int:99,dex:99,luk:99}};
+            hero.talents=trainerMaxTalents(hero);
+            sd([...js(),hero]);
+          }
+          const hero=st(id);
+          const expected=Object.entries(trainerMaxTalents(hero));
+          if(hero.level!==99||hero.exp!==0||hero.slot!==19||Object.values(hero.stats).some(n=>n!==99)||
+              !expected.length||expected.some(([key,value])=>hero.talents[key]!==value))
+            throw Error("GM point allocation lost during level correction");
+          return expected.length;
+        },
+        stageLoot(stageId){
+          const stage=We.find(s=>s.id===stageId);
           const mobs=[...stage.monsters,...stage.minis.map(m=>m.id),stage.mvp.id];
           const gear=[...new Set(mobs.flatMap(mob=>qi[mob].map(drop=>drop.id)))];
           const slots=gear.map(itemId=>guestGearCardSlots({itemId,tier:stage.tier,quality:5}));
@@ -353,7 +370,12 @@ try {
   assert.deepEqual(await page.evaluate(()=>gmTest.pets()),{
     maya:{intimacy:1000,at:10},poring:{intimacy:1000,at:20,acc:true},garm:{intimacy:1000,at:123}
   });
-  const prison=await page.evaluate(()=>gmTest.prisonLoot());
+  const maxed=await page.evaluate(()=>gmTest.cappedBuild(true));
+  const sphinx=await page.evaluate(()=>gmTest.stageLoot("in_sphinx5"));
+  assert.ok(sphinx.gear>0 && sphinx.slots.every(n=>n===6),JSON.stringify(sphinx));
+  assert.deepEqual(sphinx.cards.filter(c=>c.onSale).map(c=>c.card).sort(),[4126,4138,4148]);
+  console.log("GM Sphinx relics",sphinx.gear,"shop cards",sphinx.cards.map(c=>c.card));
+  const prison=await page.evaluate(()=>gmTest.stageLoot("gl_prison1"));
   assert.ok(prison.gear>=22 && prison.slots.every(n=>n===6), JSON.stringify(prison));
   assert.ok(prison.cards.length>=3 && prison.cards.every(c=>c.card && c.onSale), JSON.stringify(prison.cards));
   console.log("GM prison Relics with six slots:",prison.gear,"shop cards:",prison.cards.map(c=>c.card));
@@ -376,6 +398,7 @@ try {
   assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");
   assert.deepEqual(counts,[9,9,9,9,9,9]);
   for(const id of Object.values(XMAS_BALL_CARDS).flat())assert.ok(catalog.includes(id),"Missing shop card "+id);
+  assert.equal(await page.evaluate(()=>gmTest.cappedBuild()),maxed);
   await page.evaluate(()=>gmTest.openSmith());
   await page.locator('#smith-list [data-uid="gm-smith"]').click();
   await page.locator("#smith-go").click({timeout:5000});
