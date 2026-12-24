@@ -36,6 +36,11 @@ try {
         hero.equipped={weapon:"right",shield:"guard"};
         for(const [uid,id] of [["right",1105],["guard",2103],["left",1117],["other",1117],["bow",1701]]){
           const item={...Lh(id,6),uid,quality:5,tier:4,ilvl:60,affixes:[],cards:Array(6).fill(null)};
+          if(uid==="left"){
+            item.cards[0]=4115;
+            item.refine=7;
+            item.jewels=["g.dex.4"];
+          }
           if(uid==="guard"){
             item.cards[0]=4322;
             item.refine=99;
@@ -49,9 +54,94 @@ try {
       preset:()=>v9(handsHero()),
       restore:p=>w9(handsHero(),p),
       flush:()=>handsStore.flush(),
+      totals(){
+        const hero=handsHero();
+        const item=slot=>hero.inventory.find(x=>x.uid===hero.equipped[slot]);
+        const a=kn(item("weapon")),b=kn(item("shield"));
+        return {a,b,merged:!!pairedHandStats(hero,zo(hero)),offhand:ea(item("shield"))};
+      },
+      verifyStats(){
+        const base=handsHero();
+        const read=(hero,equipped)=>{
+          const profile={...hero,equipped},stats=Ia(Oc(profile));
+          const build=yg(profile);
+          build.applyStats(stats);
+          return {stats,build};
+        };
+        const cases=[];
+        for(const [main,off] of [[1105,1105],[1105,1117],[1117,1117],[1117,2103],[1117,1105],[1105,2103]]){
+          const hero={...base,inventory:[{...Lh(main,0),uid:"m",tier:4,quality:5,refine:12},
+            {...Lh(off,0),uid:"s",tier:4,quality:5,refine:7,jewels:["g.str.4"]}],equipped:{weapon:"m",shield:"s"}};
+          const original=JSON.stringify(hero.inventory);
+          const both=read(hero,hero.equipped),single=read(hero,{weapon:"m"}),left=read(hero,{shield:"s"}),empty=read(hero,{});
+          const merged=!!pairedHandStats(hero,zo(hero));
+          if(merged!==(main===1117)||both.build.weapon.itemId!==main||
+             both.build.weapon.wtype!==Ae[main].wtype||both.build.shield!==(off===2103))throw Error("hand roles "+[main,off]);
+          for(const key of ["atk","matk","def","str"]){
+            const expected=single.stats[key]+left.stats[key]-empty.stats[key];
+            if(!(Math.abs(both.stats[key]-expected)<1e-6))throw Error("unexpected "+key+" "+[main,off,expected,both.stats[key]]);
+          }
+          if(both.stats.str<=single.stats.str||original!==JSON.stringify(hero.inventory))throw Error("socket contribution or save mutation");
+          if(pairedHandStats({...hero,pvpWeapon:Ae[main]},zo(hero)))throw Error("GM bonus in PvP");
+          if(pairedHandStats(hero,zo({...hero,equipped:{weapon:"m"}})))throw Error("ghost bonus");
+          cases.push([main,off,merged,both.stats.atk,both.stats.def]);
+        }
+        return cases;
+      },
+      transferSameSlot(){
+        const hero=handsHero();
+        const item=(h,uid)=>h.inventory.find(i=>i.uid===uid);
+        const main=item(hero,"other");
+        main.refine=18;
+        main.jewels=["g.str.4"];
+        main.cards[0]=4115;
+        hero.equipped={weapon:"other",shield:"left"};
+        const spare={...Lh(1117,6),uid:"new",quality:5,tier:4,ilvl:60,affixes:[]};
+        hero.inventory.push(spare);
+        io(hero);
+        const saved=handsHero();
+        if(!saveEquipmentChange(saved,"shield","new",true))throw Error("matching swap failed");
+        const result=handsHero();
+        const refs=h=>["other","left","new"].map(id=>{
+          const v=item(h,id);
+          return [v.refine??0,v.jewels?.filter(Boolean)??[],v.cards.filter(Boolean)];
+        });
+        const preset=v9(result);
+        preset.e.weapon=["new",1117];
+        preset.e.shield=["other",1117];
+        preset.c.other.fill(null);preset.c.new.fill(null);
+        const before=refs(result);
+        w9(result,preset);
+        return [before,refs(handsHero()),handsHero().equipped];
+      },
+      sales(){
+        const piece=(uid,itemId,tier=4,refine=0)=>({...Lh(itemId,6),uid,itemId,tier,refine,ilvl:60,quality:5,affixes:[]});
+        const hero={...handsHero(),cards:{},inventory:[piece("main",1117,4,99),piece("guard",2103),
+          piece("alt",1117,4,25),piece("low",2103,2,99)]};
+        const options=globalThis.roBattleTrainer, auto=options.autoSellGear;
+        const check=(equipped,loot,kept)=>{
+          const expected=loot.filter(x=>!kept.includes(x.uid)).reduce((n,x)=>n+Kd(x),0);
+          const sold=trainerSellExpeditionLoot({...hero,equipped},loot);
+          if(loot.map(x=>x.uid).join()!==kept.join()||sold.kafra!==expected)throw Error(JSON.stringify({equipped,kept,actual:loot.map(x=>x.uid),sold,expected}));
+        };
+        const sword=piece("sword",1117,4,10),shield=piece("shield",2103),bow=piece("bow",Object.values(Ae).find(d=>d.slot==="weapon"&&!d.starter&&!Ao(hero,d)).id,1);
+        const one={weapon:"main"}, both={...one,shield:"guard"}, dual={...one,shield:"alt"};
+        try{
+          options.autoSellGear=true;
+          check({},[sword,shield,bow],["sword","shield"]);
+          check(one,[sword,shield,bow],["sword","shield"]);
+          check({shield:"guard"},[sword,shield],["sword"]);
+          check(both,[sword,shield,piece("better",2103,4,99)],["better"]);
+          check(dual,[sword,shield,piece("upgrade",1117,4,99)],["upgrade"]);
+          check({...one,shield:"low"},[sword,shield],["sword","shield"]);
+          check(dual,[{...sword,safe:true},{...shield,unid:true}],["sword","shield"]);
+          options.autoSellGear=false;
+          check(both,[sword,shield],["sword","shield"]);
+        }finally{options.autoSellGear=auto;}
+      },
       allWeapons(){
         const types=new Set(), jobs=new Set();
-        let count=0;
+        let count=0,withShield=0;
         for(const item of Object.values(Ae)){
           if(item.slot!=="weapon") continue;
           const owners=TL(item)??["swordsman"];
@@ -66,12 +156,22 @@ try {
                  hero.equipped[first]!=="a"||hero.equipped[next]!=="b"||Dc(hero)||
                  Qs(hero,{}).offhand!==item.id) throw Error([job,item.id,first].join("/"));
             }
+            if(Vo(item)&&Ao(hero,Ae[2103])){
+              hero.inventory.push({uid:"buckler",itemId:2103});
+              for(const first of ["weapon","shield"]){
+                hero.equipped={};
+                const sword=()=>X5(hero,"a","weapon"),shield=()=>X5(hero,"buckler","shield");
+                if(!(first==="weapon"?sword()&&shield():shield()&&sword())||
+                  hero.equipped.weapon!=="a"||hero.equipped.shield!=="buckler"||!Dc(hero))throw Error("lost shield "+[job,item.id,first].join("/"));
+              }
+              withShield++;
+            }
             types.add(item.wtype); jobs.add(job); count++;
           }
         }
         const hero=handsHero();
         if(X5(hero,"bow","shield"))throw Error("Class restriction was lost");
-        return {types:types.size,jobs:jobs.size,count};
+        return {types:types.size,jobs:jobs.size,count,withShield};
       },
       async sampleLooks(){
         const tested=[];
@@ -123,6 +223,7 @@ try {
         const result={idle,sit,attack,resumed,shield:count("shield"),weapon:count("weapon"),second:count("offhand"),
           def:stat.def,atk:stat.atk,score:hl(hero),canShield:NA(hero)&&yg(hero).shield,
           shared:Yf(hero).equip.shield??null,look:og(handsID),equipped:hero.equipped,
+          guardItem:hero.inventory.find(x=>x.uid==="guard"),
           guard:hero.inventory.find(x=>x.uid==="guard").cards.filter(Boolean),
           left:hero.inventory.find(x=>x.uid==="left")};
         player.view.destroy({children:true});
@@ -138,11 +239,31 @@ try {
   const click=s=>page.locator(s).click();
   const open=async()=>{await page.evaluate(()=>hands.open());await click('#charpanel [data-tab="cos"]');await click('#cp-cos-filters [data-s="shield"]')};
   const state=()=>page.evaluate(()=>hands.state());
+  const checkTotal=async merged=>{
+    const {a,b,merged:actual}=await page.evaluate(()=>hands.totals());
+    assert.equal(actual,merged);
+    const sum=page.locator("#cp-eq-current [data-hand-total]");
+    assert.equal(await sum.count(),merged?1:0);
+    if(!merged)return;
+    const line=await sum.innerText();
+    if(a.atk+b.atk)assert.ok(line.includes("+"+(a.atk+b.atk)+" ATK"),line);
+    if(a.matk+b.matk)assert.ok(line.includes("+"+(a.matk+b.matk)+" MATK"),line);
+    if(a.def+b.def)assert.ok(line.includes("DEF "+(a.def+b.def)),line);
+    const detail=page.locator("#cp-eq-current [data-hand-detail]");
+    await detail.locator("summary").click();
+    assert.ok(await detail.locator("b").first().isVisible());
+    assert.ok(await detail.locator(".bon-card:not(.empty)").count()>0);
+    console.log("Equipped main",line,await detail.locator("summary").innerText());
+  };
   await load();
   await page.evaluate(()=>hands.init());
   const all=await page.evaluate(()=>hands.allWeapons());
   assert.ok(all.types>=19 && all.jobs>=20 && all.count>100,JSON.stringify(all));
   console.log("Main and off hand, both equip orders",all);
+  assert.ok(all.withShield>0);
+  console.log("Main, off hand, merged, ATK, DEF",await page.evaluate(()=>hands.verifyStats()));
+  await page.evaluate(()=>hands.sales());
+  console.log("Auto-sale with empty, mixed, dual and tier upgrades passed");
   const looks=await page.evaluate(()=>hands.sampleLooks());
   console.log("Off-hand layers by facing",looks);
   assert.deepEqual(looks[0],["assassin",true,false,0],"native dual sprite must not get a third weapon");
@@ -184,15 +305,17 @@ try {
   const mixed=await state();
   assert.deepEqual(mixed.equipped,{weapon:"right",shield:"left"});
   assert.equal(mixed.canShield,false);
-  assert.equal(mixed.left.refine,99);
-  assert.equal(mixed.left.jewels[0],"g.str.4");
+  assert.deepEqual(mixed.left,visible.left);
+  assert.deepEqual(mixed.guardItem,visible.guardItem);
   assert.deepEqual(mixed.guard,[4322]);
   assert.ok(mixed.atk>visible.atk);
   assert.equal(mixed.idle,"ready");
   assert.equal(mixed.second,8);
   await click('#charpanel [data-tab="equip"]');
   await click('#cp-slots-right [data-slot="weapon"]');
+  await checkTotal(false);
   await click('#cp-eq-list [data-uid="other"] .cand-eq');
+  await checkTotal(true);
   const pair=await state();
   assert.deepEqual(pair.equipped,{weapon:"other",shield:"left"});
   assert.equal(pair.shield,0);
@@ -204,10 +327,49 @@ try {
   assert.deepEqual(await state(),pair);
   await page.evaluate(p=>hands.restore(p),pairPreset);
   assert.deepEqual(await state(),pair);
+  await open();
+  await click("#cp-cos-shield-eye");
+  await click('#charpanel [data-tab="equip"]');
+  await click('#cp-slots-right [data-slot="shield"]');
+  await click('#cp-eq-list [data-uid="guard"] .cand-eq');
+  const blocked=await state();
+  assert.deepEqual(blocked.equipped,{weapon:"other",shield:"guard"});
+  assert.equal(blocked.shield,8);
+  assert.equal(blocked.canShield,true);
+  assert.deepEqual(blocked.guardItem,visible.guardItem);
+  assert.deepEqual(blocked.left,visible.left);
+  await click('#cp-slots-right [data-slot="weapon"]');
+  await checkTotal(true);
+  await click('#cp-eq-list [data-uid="right"] .cand-eq');
+  await checkTotal(false);
+  assert.equal((await state()).canShield,true);
+  await click('#cp-eq-list [data-uid="other"] .cand-eq');
+  await checkTotal(true);
+  const guardPreset=await page.evaluate(()=>hands.preset());
+  await page.evaluate(()=>hands.flush());
+  await load();
+  assert.deepEqual(await state(),blocked);
+  await page.evaluate(p=>{p.c.left.fill(null);hands.restore(p)},pairPreset);
+  assert.deepEqual(await state(),pair);
+  await page.evaluate(p=>{p.c.guard.fill(null);hands.restore(p)},guardPreset);
+  assert.deepEqual(await state(),blocked);
+  await page.evaluate(p=>hands.restore(p),pairPreset);
+  assert.deepEqual(await state(),pair);
+  console.log("Two-handed main and shield, equip-only swaps, presets and reload passed");
   const battle=await page.evaluate(()=>hands.battle());
   console.log("Live expedition",battle);
   assert.deepEqual(battle.slice(0,4),["ready",true,false,1117]);
   assert.ok(battle[4]>=pair.atk);
+  await load();
+  await page.evaluate(p=>hands.restore(p),guardPreset);
+  const shieldRun=await page.evaluate(()=>hands.battle());
+  console.log("Live expedition with shield",shieldRun);
+  assert.deepEqual(shieldRun.slice(0,4),["ready",false,true,1117]);
+  await load();
+  const [swapped,flipped,equipped]=await page.evaluate(()=>hands.transferSameSlot());
+  assert.deepEqual(swapped,[[18,["g.str.4"],[4115]],[0,[],[]],[7,["g.dex.4"],[4115]]]);
+  assert.deepEqual(flipped,swapped);
+  assert.deepEqual(equipped,{weapon:"new",shield:"other"});
   assert.deepEqual(errors,[]);
   console.log("Two-handed weapon pair, off-hand effects, upgrades, cards, preset and reload passed");
 }finally{await browser?.close();server.kill()}

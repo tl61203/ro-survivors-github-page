@@ -461,8 +461,8 @@ function activeCardSlots(item, character, compareSlot) {
         // When comparing replacements, count copies in the slots we keep first.
         const incoming = Ae[item.itemId];
         if (slot === compareSlot ||
-            (slot === "shield" && Vo(incoming) && !canPairWeapons(incoming,def)) ||
-            (compareSlot === "shield" && Vo(def) && !canPairWeapons(def,incoming))) continue;
+            (slot === "shield" && Vo(incoming) && !canPairOffhand(incoming,def)) ||
+            (compareSlot === "shield" && Vo(def) && !canPairOffhand(def,incoming))) continue;
       } else if (inst.uid === item.uid) break;
       for (const id of inst.cards) seen.add(id);
     }
@@ -503,10 +503,28 @@ function K5(a){const e=Ia(Oc(a));return yg(a).applyStats(e),Q0(e),Nm(e,_e(a.prom
   if (s.offhand && trainerUnlimitedPoints()) s.dualWield = true;
   return iI(a, s, cosmetics);
 }
-const my={head_top:"headTop",head_mid:"headMid",head_low:"headLow"};function iI(a,e,t){var l,c;if(!Object.keys(t).length)return e;const s=CE(Cn(a)),n=a.look.gender,o=[];for(const u of TE){const h=t[u];if(h!==void 0){if(h===rm)e[my[u]]=void 0;else if(lm("head",s,n,h)){e[my[u]]=h;for(const m of _a[h].covers??[])o.push(m)}}}for(const u of o)e[my[u]]=void 0;const i=t.weapon;i&&e.weapon&&!e.offhand&&((l=Ae[e.weapon])==null?void 0:l.wtype)===((c=_a[i])==null?void 0:c.wtype)&&lm("weapon",s,n,i)&&(e.weapon=i);const r=t.shield;return r&&e.shield&&lm("shield",s,n,r)&&(e.shield=r),e}function bb(a){const e=AL[a.job];return e&&!a.equipped.weapon?e:null}function rI(a,e){const t=a;for(const[s,n]of Object.entries(e))typeof n=="number"&&(t[s]=(t[s]??0)+n)}function zo(a){const e=[];for(const{id:t}of ua){const s=a.equipped[t],n=s?a.inventory.find(i=>i.uid===s):void 0,o=n?Ae[n.itemId]:void 0;n&&o&&e.push({slot:t,inst:n,def:o})}return e}const lI={archer:.85},cI={swordsman:{oneHand:.75,twoHand:.915},merchant:{oneHand:.925,twoHand:1.475,cd:.05},thief:{oneHand:.35,twoHand:.5},acolyte:{oneHand:.25,twoHand:.25,reach:.25}};function yg(a){var y,p,b;const e={},t={},s=[],n=[],o=[],i=ao(a.job);
-  const advancedTalents = activeAdvancedTalents(a);o.push(v=>{for(const{id:x}of da)v[x]+=a.stats[x]-1;v.intPoints=a.stats.int});const l=i.reduce((v,x)=>v*(lI[x]??1),1);l!==1&&o.push(v=>v.ext.jobDmg=l);const c=a.pvpWeapon?a.pvpWeapon.wtype:(y=zo(a).find(v=>v.slot==="weapon"))==null?void 0:y.def.wtype,u=a.pvpWeapon?!!a.pvpShield:Dc(a);for(const[v,x]of Object.entries(a.talents)){const k=It[v];
+const my={head_top:"headTop",head_mid:"headMid",head_low:"headLow"};function iI(a,e,t){var l,c;if(!Object.keys(t).length)return e;const s=CE(Cn(a)),n=a.look.gender,o=[];for(const u of TE){const h=t[u];if(h!==void 0){if(h===rm)e[my[u]]=void 0;else if(lm("head",s,n,h)){e[my[u]]=h;for(const m of _a[h].covers??[])o.push(m)}}}for(const u of o)e[my[u]]=void 0;const i=t.weapon;i&&e.weapon&&!e.offhand&&((l=Ae[e.weapon])==null?void 0:l.wtype)===((c=_a[i])==null?void 0:c.wtype)&&lm("weapon",s,n,i)&&(e.weapon=i);const r=t.shield;return r&&e.shield&&lm("shield",s,n,r)&&(e.shield=r),e}function bb(a){const e=AL[a.job];return e&&!a.equipped.weapon?e:null}function rI(a,e){const t=a;for(const[s,n]of Object.entries(e))typeof n=="number"&&(t[s]=(t[s]??0)+n)}function zo(a){const e=[];for(const{id:t}of ua){const s=a.equipped[t],n=s?a.inventory.find(i=>i.uid===s):void 0,o=n?Ae[n.itemId]:void 0;n&&o&&e.push({slot:t,inst:n,def:o})}return e}const lI={archer:.85},cI={swordsman:{oneHand:.75,twoHand:.915},merchant:{oneHand:.925,twoHand:1.475,cd:.05},thief:{oneHand:.35,twoHand:.5},acolyte:{oneHand:.25,twoHand:.25,reach:.25}};// Combine the two refined base stat lines only for a GM two-handed main.
+// Keep each item intact. Its affixes, cards and gems retain their own rules.
+function pairedHandStats(character, gear) {
+  if (character.pvpWeapon) return null;
+  const main = gear.find(entry => entry.slot === "weapon");
+  const second = gear.find(entry => entry.slot === "shield");
+  if (!main || !second || !Vo(main.def) || !canPairOffhand(main.def, second.def)) return null;
+  const right = kn(main.inst), left = kn(second.inst);
+  const total = {atk:right.atk+left.atk, matk:right.matk+left.matk, def:right.def+left.def};
+  return {main:main.inst, second:second.inst, right, left, total};
+}
+function yg(a){var y,p,b;const e={},t={},s=[],n=[],o=[],i=ao(a.job);
+  const advancedTalents = activeAdvancedTalents(a);o.push(v=>{for(const{id:x}of da)v[x]+=a.stats[x]-1;v.intPoints=a.stats.int});const l=i.reduce((v,x)=>v*(lI[x]??1),1);l!==1&&o.push(v=>v.ext.jobDmg=l);const gear=zo(a), paired=pairedHandStats(a,gear);
+  const c=a.pvpWeapon?a.pvpWeapon.wtype:(y=gear.find(v=>v.slot==="weapon"))==null?void 0:y.def.wtype,u=a.pvpWeapon?!!a.pvpShield:Dc(a);for(const[v,x]of Object.entries(a.talents)){const k=It[v];
     if (k?.advanced && !advancedTalents.has(k)) continue;
-    if(!(!k||x<=0||!i.includes(k.job))&&(k.learn&&n.push(k.learn),!!AE(k,c,u))){if(k.stat&&o.push(M=>k.stat(M,x)),(p=k.gearStat)!=null&&p.weapons.includes(c??"")&&o.push(M=>k.gearStat.stat(M,x)),k.mod)for(const M of[k.mod.skill,...k.mod.also??[]]){const E=e[M]??(e[M]=sc());for(const[$,C]of Object.entries(M===k.mod.skill&&k.mod.own?{...k.mod.per,...k.mod.own}:k.mod.per)){const L=E;$==="splashR"?L.splashR=Math.max(L.splashR,C):L[$]+=C*x}k.mod.hit&&rI(E.hit,k.mod.hit(x)),(t[M]??(t[M]=[])).push({name:k.name,text:k.desc(x)})}k.start&&s.push(k.start)}}const h=i.map(v=>cI[v]).find(Boolean);if(h&&!Xv.has(c??"")){const v=e[b=Nu]??(e[b]=sc());v.dmg+=Vo(a.pvpWeapon??Y5(a,"weapon"))?h.twoHand:h.oneHand,v.cd+=h.cd??0,v.reach+=h.reach??0}for(const{inst:v}of zo(a)){const x=kn(v);(x.atk||x.matk||x.def)&&o.push(k=>{k.atk+=x.atk,k.matk+=x.matk,k.def+=x.def});for(const k of Ri(v))o.push(M=>k.apply(M,1));for(const{skill:k,dmg:M}of ME(v.affixes,ed(v.refine)))(e[k]??(e[k]=sc())).dmg+=M,(t[k]??(t[k]=[])).push({name:ea(v),text:d("+{p}% de daño",{p:Math.round(M*100)})});for(const k of activeCardSlots(v,a)){const M=k?Zt[k]:void 0;if(M)for(const E of M.bonuses)o.push($=>E.apply($,1))}if(v.jewels){const k=[];applyEquippedJewels(v.jewels,Eh(v.itemId),a,e,k,t);for(const M of k)o.push(E=>M.apply(E,1))}}const m=Zn(a);if(m)for(const v of F5(m,a.pvpPets??Ln()))o.push(x=>v.apply(x,1));const f=zo(a).find(v=>v.slot==="weapon"),g=a.pvpWeapon?(a.pvpWeapon.id?{itemId:a.pvpWeapon.id,wtype:a.pvpWeapon.wtype}:null):f?{itemId:f.inst.itemId,wtype:f.def.wtype}:null;
+    if(!(!k||x<=0||!i.includes(k.job))&&(k.learn&&n.push(k.learn),!!AE(k,c,u))){if(k.stat&&o.push(M=>k.stat(M,x)),(p=k.gearStat)!=null&&p.weapons.includes(c??"")&&o.push(M=>k.gearStat.stat(M,x)),k.mod)for(const M of[k.mod.skill,...k.mod.also??[]]){const E=e[M]??(e[M]=sc());for(const[$,C]of Object.entries(M===k.mod.skill&&k.mod.own?{...k.mod.per,...k.mod.own}:k.mod.per)){const L=E;$==="splashR"?L.splashR=Math.max(L.splashR,C):L[$]+=C*x}k.mod.hit&&rI(E.hit,k.mod.hit(x)),(t[M]??(t[M]=[])).push({name:k.name,text:k.desc(x)})}k.start&&s.push(k.start)}}const h=i.map(v=>cI[v]).find(Boolean);if(h&&!Xv.has(c??"")){const v=e[b=Nu]??(e[b]=sc());v.dmg+=Vo(a.pvpWeapon??Y5(a,"weapon"))?h.twoHand:h.oneHand,v.cd+=h.cd??0,v.reach+=h.reach??0}
+  for(const {inst:v} of gear){
+    if (v !== paired?.second) {
+      const x = v === paired?.main ? paired.total : kn(v);
+      if (x.atk || x.matk || x.def) o.push(k=>{ k.atk+=x.atk; k.matk+=x.matk; k.def+=x.def; });
+    }
+    for(const k of Ri(v))o.push(M=>k.apply(M,1));for(const{skill:k,dmg:M}of ME(v.affixes,ed(v.refine)))(e[k]??(e[k]=sc())).dmg+=M,(t[k]??(t[k]=[])).push({name:ea(v),text:d("+{p}% de daño",{p:Math.round(M*100)})});for(const k of activeCardSlots(v,a)){const M=k?Zt[k]:void 0;if(M)for(const E of M.bonuses)o.push($=>E.apply($,1))}if(v.jewels){const k=[];applyEquippedJewels(v.jewels,Eh(v.itemId),a,e,k,t);for(const M of k)o.push(E=>M.apply(E,1))}}const m=Zn(a);if(m)for(const v of F5(m,a.pvpPets??Ln()))o.push(x=>v.apply(x,1));const f=gear.find(v=>v.slot==="weapon"),g=a.pvpWeapon?(a.pvpWeapon.id?{itemId:a.pvpWeapon.id,wtype:a.pvpWeapon.wtype}:null):f?{itemId:f.inst.itemId,wtype:f.def.wtype}:null;
   if (i.includes("acolyte")) o.push(stats=>applyRidewordBonus(stats,i));
   o.push(stats => applyKnightsCardStats(stats, a.stats));
   const advancedCatalog = isStandaloneGame() ? advancedSkillsFor(a).map(skill=>skill.id) : [];
@@ -536,9 +554,9 @@ function V5(job, item, dual = trainerUnlimitedPoints()) {
 function W5(job, item, slot, dual = trainerUnlimitedPoints()) {
   return ua.find(entry => entry.id === slot)?.gear === item.slot || (slot === "shield" && V5(job,item,dual));
 }
-// A second weapon occupies the shield slot, but never grants shield skills.
-function canPairWeapons(main, second) {
-  return main?.slot === "weapon" && second?.slot === "weapon" && trainerUnlimitedPoints();
+// The GM off hand accepts either item type, even with a two-handed main.
+function canPairOffhand(main, second) {
+  return main?.slot === "weapon" && (second?.slot === "weapon" || second?.slot === "shield") && trainerUnlimitedPoints();
 }
 function Dc(a){return zo(a).some(e=>e.slot==="shield"&&e.def.slot==="shield")}function uI(a,e){return ua.filter(t=>t.gear===a.slot||e&&t.id==="shield"&&V5(e,a)).map(t=>t.id)}function resolveEquipSlot(character, definition, preferredSlot) {
   const slots = uI(definition, character.job);
@@ -554,7 +572,7 @@ function X5(character, uid, preferredSlot) {
   if (!slot) return false;
   character.equipped[slot] = uid;
   const main = Y5(character, "weapon"), second = Y5(character, "shield");
-  if (Vo(main) && !canPairWeapons(main, second)) {
+  if (Vo(main) && !canPairOffhand(main, second)) {
     if (slot === "weapon") delete character.equipped.shield;
     if (slot === "shield") delete character.equipped.weapon;
   }
@@ -800,7 +818,7 @@ function js(){
   for(const n of e){if(n.inventory=a.inventory,n.cards=a.cards,Jm.set(n,Qr()),!n.starterGiven){rC(n);for(const r of n.inventory)t.add(r.uid);s=!0}const o=Object.keys(pt).find(r=>{var l;return pt[r].jobWeapon&&((l=n.stagesCleared)==null?void 0:l.includes(r))});for(const r of o?NI(n,o):[])n.inventory.push({...Lh(r.id,ig(r.id,r.quality)),quality:r.quality,affixes:r.affixes,ilvl:r.ilvl,tier:r.tier,isNew:!0}),s=!0;for(const[r,l]of Object.entries(n.equipped))l&&!t.has(l)&&(delete n.equipped[r],s=!0);if(equipSoulLinkerRod(n))s=!0;
     if (n.equipped.shield) {
       const main = Y5(n,"weapon");
-      if (Vo(main) && !canPairWeapons(main,Y5(n,"shield"))) {
+      if (Vo(main) && !canPairOffhand(main,Y5(n,"shield"))) {
         delete n.equipped.shield;
         s = true;
       }
@@ -3912,7 +3930,7 @@ clusterTarget(e=!1,t=90){var s;return((s=this.clusterSpot(t,e))==null?void 0:s.e
     const update=e.update;
     e.update=dt=>withTrainerAttackFx(this,()=>update.call(e,dt),skillOpacity);
   }
-  this.fx.push(e),(t?this.warnLayer:this.fxLayer).addChild(e.view)}critFx(e){if(this.critFxCount>=Z8[Be.fxQuality])return;const t=LP("fx_crit",e.x,e.y,.9*(e.def.scale??1));if(!t)return;this.critFxCount++;const s=t.update.bind(t);t.update=n=>{const o=s(n);return o&&this.critFxCount--,o},this.addFx(t),H.play(oa()<.5?"ef_hit2":"ef_hit4",.5,3)}addNumber(e,t,s,n,o,i=1.6,r=!1){if(this.numbers.length>=e7[Be.fxQuality]||!Be.damageNumbers)return;const l=new jP(e,t,s,n,o,i,r);return this.numbers.push(l),this.numberLayer.addChild(l.view),l}comboEcho(e,t,s){if(!(!t.num||t.num.dead||t.last<=0)&&(t.total+=Math.max(1,Math.round(t.last*(.9+oa()*.2))),t.num.setValue(t.total,t.crit?16769126:s.numColor??16777215,t.crit),s.sound&&H.play(s.sound,.3,3),s.hitFx&&this.fxRoom())){const n=s.hitFx(e.x,e.y);n&&this.addFx(n)}}schedule(e,t){const opacity=this.trainerAttackFx;this.scheduled.push({t:e,fn:opacity?()=>withTrainerAttackFx(this,t,opacity):t})}};w(Co,"STORY_ITEM_LEVEL",5),w(Co,"STEP",1/60);let Is=Co;function MM(a,e,t,s){const n=e==="mvp"?84:66,o=e==="mvp"?9:8,i=10,r=-n/2+i;a.roundRect(r-3,-3,n+6,o+6,5).fill({color:16777215,alpha:.95}),a.roundRect(r-1,-1,n+2,o+2,3).fill({color:1053468,alpha:.9}),s>0&&(a.roundRect(r,0,n*s,o,2).fill(t),a.rect(r+1,1,Math.max(0,n*s-2),o*.35).fill({color:16777215,alpha:.4}));const l=r-3-i+2,c=o/2;a.circle(l,c,i).fill(16777215),a.circle(l,c,i-1.8).fill(t),a.circle(l,c-1.2,4.6).fill(16777215),a.roundRect(l-3,c+1.5,6,3.8,1).fill(16777215),a.circle(l-1.8,c-1.2,1.4).fill(t),a.circle(l+1.8,c-1.2,1.4).fill(t),a.rect(l-.5,c+2.6,1,2.7).fill(t)}function gr(a,e){return(Math.floor(a/e)+1)*e}function vo(a,e,t){return a<e?e:a>t?t:a}const q7=420,_7=1e3;function c0(a,e){return(a+32768)*65536+(e+32768)}A6(Is.prototype.springTrap);let $M=null,EM=new Set;const CA=()=>`<span class="untradable-tag" title="${d("No se puede dar en un intercambio")}">${d("No comerciable")}</span>`;function I7(a){var e;return Math.max(0,Math.min(a,((e=_h())==null?void 0:e.kafra)??0))}const CM=()=>d("Los Puntos Kafra comerciables son los que ganas desde que llegó el comercio equitativo: se pueden dar en un comercio. Los de antes no, y se gastan primero en la tienda, el herrero y la torre.");function Xc(a,e,t=!1){if(a===trainerKafraBalance&&trainerUnlimitedPoints())return `∞ ${d("Puntos Kafra")}`;const s=I7(a),n=o=>t?`<b>${e(o)}</b>`:e(o);return s?s>=a?`<span title="${CM()}">${n(a)} ${d("Puntos Kafra")} <span class="kafra-trade">${d("(todos comerciables)")}</span></span>`:`<span title="${CM()}">${n(a-s)} ${d("Puntos Kafra")} + <span class="kafra-trade">${d("{n} comerciables",{n:n(s)})}</span></span>`:`${n(a)} ${d("Puntos Kafra")}`}function TA(a){var t;if((t=Ae[a.itemId])!=null&&t.starter||a.owner)return!0;const e=_h();return e!=null&&e.bound?(e!==$M&&($M=e,EM=new Set(e.bound)),EM.has(a.uid)):!1}function wv(a){return TA(a)?CA():""}function TM(a){return TA(a)?`<span class="nt-mark" title="${d("No comerciable")}"></span>`:""}function AM(a,e){const t=_h();if(!t||e<=0)return"";const s=Math.min(e,t.cards[a]??0);return s>=e?"":s?`<span class="untradable-tag" title="${d("No se puede dar en un intercambio")}">${d("{n} comerciables",{n:s})}</span>`:CA()}const Tc=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),R7=a=>a.length?`<ul class="bon-list">${wn(a).flatMap(line=>line.split("\n")).map(e=>`<li>${e}</li>`).join("")}</ul>`:"";function Am(a,character){var t;const e=wn(Ri(a)).map(s=>`<li>${s}</li>`);for(const s of activeCardSlots(a,character)){const n=s?Zt[s]:void 0;if(!n)continue;const o=Tc(jt(s));e.push(`<li class="bon-card" title="${o}"><img src="${menuCard(s)}" alt="">${wn(n.bonuses).join(" · ")}</li>`)}for(let s=0;s<ub(a.tier,a.quality);s++){const n=(t=a.jewels)!=null&&t[s]?na(a.jewels[s]):null;e.push(n?`<li class="bon-card bon-jewel" title="${Tc(Yn(n))}"><img src="${re.icons.get(_s[n.color].icon)??""}" alt="">${Tc(yi(n,Eh(a.itemId)))}</li>`:`<li class="bon-card bon-jewel empty">${d("Hueco de gema vacío")}</li>`)}return e.length?`<ul class="bon-list">${e.join("")}</ul>`:""}function LM(a){var n;const e=new Map;if(!a)return e;const t=kn(a);t.atk&&e.set("atk",{v:t.atk,text:o=>`+${o} ATK`}),t.matk&&e.set("matk",{v:t.matk,text:o=>`+${o} MATK`}),t.def&&e.set("def",{v:t.def,text:o=>`DEF ${Qe(o,1)}`});const s=o=>{const i=o.group,r=i?i.id:"t:"+o.text(1),l=e.get(r);l?l.v=i?i.add(l.v,i.value):l.v+1:e.set(r,i?{v:i.value,text:i.text}:{v:1,text:()=>o.text(1),count:!0})};for(const o of Ri(a))s(o);for(const o of activeCardSlots(a))if(o)for(const i of((n=Zt[o])==null?void 0:n.bonuses)??[])s(i);for(const o of a.jewels??[]){const i=o?na(o):null,r=i&&i.color!=="r"&&i.color!=="y"?bc[i.what]:void 0;i&&r&&s(r(pg(i,Eh(a.itemId))))}return e}function B7(a,e){var r;const t=LM(a),s=LM(e),n=[],o=[],i=(l,c)=>{if(Math.abs(c)<1e-6)return;const u=c>0?n:o;if(l.count)for(let h=Math.abs(c);h>0;h--)u.push(l.text(1));else u.push(l.text(Math.abs(c)))};for(const[l,c]of s)i(c,c.v-(((r=t.get(l))==null?void 0:r.v)??0));for(const[l,c]of t)s.has(l)||i(c,-c.v);return{gain:n,lose:o}}const D7={weapon:"Arma",armor:"Armadura",shield:"Escudo",garment:"Capa",shoes:"Calzado",headgear:"Casco",accessory:"Accesorio"},AA='<span class="safe-tag" aria-hidden="true">🔒</span>',kv=a=>Vo(a)&&trainerUnlimitedPoints()? `<span class="two-hand-tag">${S("Dos manos · Dual","Two-handed · Dual compatible","雙手・可雙持","Duas mãos · Dupla","両手・二刀流可")}</span>` : Vo(a)?`<span class="two-hand-tag" title="${d("No se puede llevar escudo con esta arma")}">${d("Dos manos")}</span>`:"";function gl(a,e="",character){const t=Ae[a.itemId];if(!t)return"";const s=kn(a),n=[s.atk?`+${s.atk} ATK`:"",s.matk?`+${s.matk} MATK`:"",s.def?`DEF ${Qe(s.def,1)}`:""].filter(Boolean),o=[a.refine?d("Refinado +{n}: ×{m}",{n:a.refine,m:Qe(ed(a.refine),2)}):""].filter(Boolean),i=ua.find(l=>l.gear===t.slot).name,r=a.cards.filter(l=>!!l);return`<div class="tip-item"><img class="tip-icon" src="${Ee(a.itemId)}" alt=""><div>
+  this.fx.push(e),(t?this.warnLayer:this.fxLayer).addChild(e.view)}critFx(e){if(this.critFxCount>=Z8[Be.fxQuality])return;const t=LP("fx_crit",e.x,e.y,.9*(e.def.scale??1));if(!t)return;this.critFxCount++;const s=t.update.bind(t);t.update=n=>{const o=s(n);return o&&this.critFxCount--,o},this.addFx(t),H.play(oa()<.5?"ef_hit2":"ef_hit4",.5,3)}addNumber(e,t,s,n,o,i=1.6,r=!1){if(this.numbers.length>=e7[Be.fxQuality]||!Be.damageNumbers)return;const l=new jP(e,t,s,n,o,i,r);return this.numbers.push(l),this.numberLayer.addChild(l.view),l}comboEcho(e,t,s){if(!(!t.num||t.num.dead||t.last<=0)&&(t.total+=Math.max(1,Math.round(t.last*(.9+oa()*.2))),t.num.setValue(t.total,t.crit?16769126:s.numColor??16777215,t.crit),s.sound&&H.play(s.sound,.3,3),s.hitFx&&this.fxRoom())){const n=s.hitFx(e.x,e.y);n&&this.addFx(n)}}schedule(e,t){const opacity=this.trainerAttackFx;this.scheduled.push({t:e,fn:opacity?()=>withTrainerAttackFx(this,t,opacity):t})}};w(Co,"STORY_ITEM_LEVEL",5),w(Co,"STEP",1/60);let Is=Co;function MM(a,e,t,s){const n=e==="mvp"?84:66,o=e==="mvp"?9:8,i=10,r=-n/2+i;a.roundRect(r-3,-3,n+6,o+6,5).fill({color:16777215,alpha:.95}),a.roundRect(r-1,-1,n+2,o+2,3).fill({color:1053468,alpha:.9}),s>0&&(a.roundRect(r,0,n*s,o,2).fill(t),a.rect(r+1,1,Math.max(0,n*s-2),o*.35).fill({color:16777215,alpha:.4}));const l=r-3-i+2,c=o/2;a.circle(l,c,i).fill(16777215),a.circle(l,c,i-1.8).fill(t),a.circle(l,c-1.2,4.6).fill(16777215),a.roundRect(l-3,c+1.5,6,3.8,1).fill(16777215),a.circle(l-1.8,c-1.2,1.4).fill(t),a.circle(l+1.8,c-1.2,1.4).fill(t),a.rect(l-.5,c+2.6,1,2.7).fill(t)}function gr(a,e){return(Math.floor(a/e)+1)*e}function vo(a,e,t){return a<e?e:a>t?t:a}const q7=420,_7=1e3;function c0(a,e){return(a+32768)*65536+(e+32768)}A6(Is.prototype.springTrap);let $M=null,EM=new Set;const CA=()=>`<span class="untradable-tag" title="${d("No se puede dar en un intercambio")}">${d("No comerciable")}</span>`;function I7(a){var e;return Math.max(0,Math.min(a,((e=_h())==null?void 0:e.kafra)??0))}const CM=()=>d("Los Puntos Kafra comerciables son los que ganas desde que llegó el comercio equitativo: se pueden dar en un comercio. Los de antes no, y se gastan primero en la tienda, el herrero y la torre.");function Xc(a,e,t=!1){if(a===trainerKafraBalance&&trainerUnlimitedPoints())return `∞ ${d("Puntos Kafra")}`;const s=I7(a),n=o=>t?`<b>${e(o)}</b>`:e(o);return s?s>=a?`<span title="${CM()}">${n(a)} ${d("Puntos Kafra")} <span class="kafra-trade">${d("(todos comerciables)")}</span></span>`:`<span title="${CM()}">${n(a-s)} ${d("Puntos Kafra")} + <span class="kafra-trade">${d("{n} comerciables",{n:n(s)})}</span></span>`:`${n(a)} ${d("Puntos Kafra")}`}function TA(a){var t;if((t=Ae[a.itemId])!=null&&t.starter||a.owner)return!0;const e=_h();return e!=null&&e.bound?(e!==$M&&($M=e,EM=new Set(e.bound)),EM.has(a.uid)):!1}function wv(a){return TA(a)?CA():""}function TM(a){return TA(a)?`<span class="nt-mark" title="${d("No comerciable")}"></span>`:""}function AM(a,e){const t=_h();if(!t||e<=0)return"";const s=Math.min(e,t.cards[a]??0);return s>=e?"":s?`<span class="untradable-tag" title="${d("No se puede dar en un intercambio")}">${d("{n} comerciables",{n:s})}</span>`:CA()}const Tc=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),R7=a=>a.length?`<ul class="bon-list">${wn(a).flatMap(line=>line.split("\n")).map(e=>`<li>${e}</li>`).join("")}</ul>`:"";function Am(a,character){var t;const e=wn(Ri(a)).map(s=>`<li>${s}</li>`);for(const s of activeCardSlots(a,character)){const n=s?Zt[s]:void 0;if(!n)continue;const o=Tc(jt(s));e.push(`<li class="bon-card" title="${o}"><img src="${menuCard(s)}" alt="">${wn(n.bonuses).join(" · ")}</li>`)}for(let s=0;s<ub(a.tier,a.quality);s++){const n=(t=a.jewels)!=null&&t[s]?na(a.jewels[s]):null;e.push(n?`<li class="bon-card bon-jewel" title="${Tc(Yn(n))}"><img src="${re.icons.get(_s[n.color].icon)??""}" alt="">${Tc(yi(n,Eh(a.itemId)))}</li>`:`<li class="bon-card bon-jewel empty">${d("Hueco de gema vacío")}</li>`)}return e.length?`<ul class="bon-list">${e.join("")}</ul>`:""}function LM(a){var n;const e=new Map;if(!a)return e;const t=kn(a);t.atk&&e.set("atk",{v:t.atk,text:o=>`+${o} ATK`}),t.matk&&e.set("matk",{v:t.matk,text:o=>`+${o} MATK`}),t.def&&e.set("def",{v:t.def,text:o=>`DEF ${Qe(o,1)}`});const s=o=>{const i=o.group,r=i?i.id:"t:"+o.text(1),l=e.get(r);l?l.v=i?i.add(l.v,i.value):l.v+1:e.set(r,i?{v:i.value,text:i.text}:{v:1,text:()=>o.text(1),count:!0})};for(const o of Ri(a))s(o);for(const o of activeCardSlots(a))if(o)for(const i of((n=Zt[o])==null?void 0:n.bonuses)??[])s(i);for(const o of a.jewels??[]){const i=o?na(o):null,r=i&&i.color!=="r"&&i.color!=="y"?bc[i.what]:void 0;i&&r&&s(r(pg(i,Eh(a.itemId))))}return e}function B7(a,e){var r;const t=LM(a),s=LM(e),n=[],o=[],i=(l,c)=>{if(Math.abs(c)<1e-6)return;const u=c>0?n:o;if(l.count)for(let h=Math.abs(c);h>0;h--)u.push(l.text(1));else u.push(l.text(Math.abs(c)))};for(const[l,c]of s)i(c,c.v-(((r=t.get(l))==null?void 0:r.v)??0));for(const[l,c]of t)s.has(l)||i(c,-c.v);return{gain:n,lose:o}}const D7={weapon:"Arma",armor:"Armadura",shield:"Escudo",garment:"Capa",shoes:"Calzado",headgear:"Casco",accessory:"Accesorio"},AA='<span class="safe-tag" aria-hidden="true">🔒</span>',kv=a=>Vo(a)&&trainerUnlimitedPoints()? `<span class="two-hand-tag">${S("Dos manos · Admite escudo o arma","Two-handed · Shield or weapon","雙手・可配盾或雙持","Duas mãos · Escudo ou arma","両手・盾と二刀流可")}</span>` : Vo(a)?`<span class="two-hand-tag" title="${d("No se puede llevar escudo con esta arma")}">${d("Dos manos")}</span>`:"";function gl(a,e="",character){const t=Ae[a.itemId];if(!t)return"";const s=kn(a),n=[s.atk?`+${s.atk} ATK`:"",s.matk?`+${s.matk} MATK`:"",s.def?`DEF ${Qe(s.def,1)}`:""].filter(Boolean),o=[a.refine?d("Refinado +{n}: ×{m}",{n:a.refine,m:Qe(ed(a.refine),2)}):""].filter(Boolean),i=ua.find(l=>l.gear===t.slot).name,r=a.cards.filter(l=>!!l);return`<div class="tip-item"><img class="tip-icon" src="${Ee(a.itemId)}" alt=""><div>
     <b style="color:${a.quality?ia(a.quality):"inherit"}">${Tc(ea(a))}</b>
     <div class="muted">${a.quality?`${Ue[a.quality].name} · `:""}${t.starter?"":`Tier ${En(a)} · `}${i}${t.rare?` · ★ ${d("raro")}`:""}${t.starter?` · ${d("equipo inicial")}`:""}${t.season?` · ${d("Festival")}`:""}</div>${kv(t)}${wv(a)}${a.safe?`<span class="safe-chip">${d("Protegido")}</span>`:""}
   </div></div>
@@ -4489,12 +4507,17 @@ function equipmentSaveError(stale = false) {
   qe(d("Cambiar equipo"), message, [{ label: d("Vale"), primary: true }]);
 }
 
+// Shields and secondary weapons share a position, not their upgrades.
+function sameGearType(from, to) {
+  const slot = from && Ae[from.itemId]?.slot;
+  return !!slot && slot === (to && Ae[to.itemId]?.slot);
+}
 // Plan a replacement without mutating either piece. The equipment comparison
 // and the actual change use the same socket rules and the same refine level.
 function planGearTransfer(from, to) {
   if (!from || !to || from.uid === to.uid || from.unid || to.unid) return null;
-  const source = Ae[from.itemId], target = Ae[to.itemId];
-  if (!source || !target) return null;
+  if (!sameGearType(from, to)) return null;
+  const target = Ae[to.itemId];
   const oldLevel = from.refine ?? 0, newLevel = to.refine ?? 0;
   const swap = Number.isInteger(oldLevel) && Number.isInteger(newLevel) &&
     oldLevel <= GM_REFINE_LIMIT && oldLevel > newLevel && newLevel >= 0;
@@ -4540,13 +4563,24 @@ function transferPresetUpgrades(hero, before, after, worn) {
   // Resolve all slots first. Swapping hands or rings must never move upgrades
   // off an item that stays equipped, even when its slot has changed.
   const wasWorn = new Set(Object.values(before));
+  const keepCards = new Set(), donors = new Map();
   for (const {id} of ua) {
+    if (before[id] && before[id] !== after[id] && worn.has(before[id])) keepCards.add(before[id]);
     const oldUid = before[id], newUid = after[id];
-    if (!oldUid || !newUid || worn.has(oldUid) || wasWorn.has(newUid)) continue;
+    if (!oldUid || !newUid || oldUid === newUid) continue;
     const from = hero.inventory.find(item => item.uid === oldUid);
     const to = hero.inventory.find(item => item.uid === newUid);
-    if (from && Lo(hero, from) && !_w(hero, oldUid)) transferGearUpgrades(from, to);
+    if (!sameGearType(from,to) || worn.has(oldUid) || wasWorn.has(newUid)) {
+      // A cross-type change or slot swap is equip-only, even with a saved card layout.
+      keepCards.add(oldUid);
+      keepCards.add(newUid);
+      continue;
+    }
+    if (!Lo(hero,from) || _w(hero,oldUid)) continue;
+    donors.set(newUid,oldUid);
+    transferGearUpgrades(from,to);
   }
+  return {keepCards, donors};
 }
 
 // Work on the latest saved records. The ordinary autosave path ignores write
@@ -4575,7 +4609,7 @@ function saveEquipmentChange(hero, slot, uid, moveCards) {
           if (!current || !shown || JSON.stringify(current.cards) !== JSON.stringify(shown.cards)) return null;
         }
         const from = draft.inventory.find(entry => entry.uid === previous);
-        if (Ae[from.itemId]?.slot !== Ae[target.itemId]?.slot || !pI(draft, previous, uid)) return null;
+        if (!sameGearType(from, target) || !pI(draft, previous, uid)) return null;
       }
       let transferred = false;
       if (previous && trainerUnlimitedPoints()) {
@@ -4624,7 +4658,25 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
     return slot==="shield" && trainerUnlimitedPoints()
       ? {...entry, name:S("Escudo / Secundaria","Shield / Off hand","盾牌／副手","Escudo / Secundária","盾／サブ武器")}
       : entry;
-  },h=I=>I?t.inventory.find(P=>P.uid===I):void 0,m=I=>Xo(I,t.job,t),f=I=>[...Ri(I),...activeCardSlots(I,t).flatMap(P=>{var X;return P?((X=Zt[P])==null?void 0:X.bonuses)??[]:[]})],g=I=>I.length?`<ul class="bon-list">${wn(I).map(P=>`<li>${P}</li>`).join("")}</ul>`:"",y=(I,P=0)=>`<span class="gs">GS <b>${I}</b>${P?`<i class="${P>0?"up":"down"}">${P>0?"▲":"▼"}${Math.abs(P)}</i>`:""}</span>`,p=I=>{const P=kn(I),X=[P.atk?`+${P.atk} ATK`:"",P.matk?`+${P.matk} MATK`:"",P.def?`DEF ${Qe(P.def,1)}`:""].filter(Boolean);return X.length?`<div class="base-stats">${X.join(" · ")}</div>`:""},b=I=>{var P;return(I.quality?`${Ue[I.quality].name} · `:"")+((P=Ae[I.itemId])!=null&&P.starter?"":`Tier ${En(I)} · `)},v=I=>{const X=Ae[I.itemId]?kn(I):{atk:0,matk:0,def:0};return[...[X.atk?`+${X.atk} ATK`:"",X.matk?`+${X.matk} MATK`:"",X.def?`DEF ${Qe(X.def,1)}`:""].filter(Boolean),...wn(f(I))].slice(0,3).join(" · ")},x=(I,P="")=>I.cards.length?`<div class="card-slots${P?" click":""}"${P?` id="${P}" title="${d("Añadir cartas")}"`:""}>${I.cards.map(X=>X?`<div class="card-slot filled" title="${ot(jt(X))}"><img src="${menuCard(X)}"></div>`:`<div class="card-slot" title="${d("Hueco libre")}">◇</div>`).join("")}</div>`:"",k=I=>t.inventory.some(P=>{var X;return P.isNew&&((X=Ae[P.itemId])==null?void 0:X.slot)===I&&Lo(t,P)&&Ao(t,Ae[P.itemId])&&!Jn(t,P.uid)}),M = uid => {
+  },h=I=>I?t.inventory.find(P=>P.uid===I):void 0,m=I=>Xo(I,t.job,t),f=I=>[...Ri(I),...activeCardSlots(I,t).flatMap(P=>{var X;return P?((X=Zt[P])==null?void 0:X.bonuses)??[]:[]})],g=I=>I.length?`<ul class="bon-list">${wn(I).map(P=>`<li>${P}</li>`).join("")}</ul>`:"",y=(I,P=0)=>`<span class="gs">GS <b>${I}</b>${P?`<i class="${P>0?"up":"down"}">${P>0?"▲":"▼"}${Math.abs(P)}</i>`:""}</span>`,baseLine=stats=>[
+    stats.atk && `+${stats.atk} ATK`, stats.matk && `+${stats.matk} MATK`, stats.def && `DEF ${Qe(stats.def,1)}`
+  ].filter(Boolean).join(" · "),
+  p=item=>{
+    const hands=item.uid===t.equipped.weapon && pairedHandStats(t,zo(t));
+    if (!hands) {
+      const line=baseLine(kn(item));
+      return line ? `<div class="base-stats">${line}</div>` : "";
+    }
+    const label=S("Ambas manos","Both hands","雙手合計","Duas mãos","両手合計");
+    const extra=S("Mano secundaria","Off hand","副手","Mão secundária","サブ");
+    const main=S("Mano principal","Main hand","主手","Mão principal","メイン");
+    return `<div class="base-stats" data-hand-total><b>${label}　${baseLine(hands.total)||"—"}</b></div>
+      <details class="muted" data-hand-detail>
+        <summary style="cursor:pointer">${extra}　${baseLine(hands.left)||"—"}</summary>
+        <div>${main}　${baseLine(hands.right)||"—"}</div>
+        <b>${extra} · ${ot(l(hands.second))}</b>${Am(hands.second,t)}
+      </details>`;
+  },b=I=>{var P;return(I.quality?`${Ue[I.quality].name} · `:"")+((P=Ae[I.itemId])!=null&&P.starter?"":`Tier ${En(I)} · `)},v=I=>{const X=Ae[I.itemId]?kn(I):{atk:0,matk:0,def:0};return[...[X.atk?`+${X.atk} ATK`:"",X.matk?`+${X.matk} MATK`:"",X.def?`DEF ${Qe(X.def,1)}`:""].filter(Boolean),...wn(f(I))].slice(0,3).join(" · ")},x=(I,P="")=>I.cards.length?`<div class="card-slots${P?" click":""}"${P?` id="${P}" title="${d("Añadir cartas")}"`:""}>${I.cards.map(X=>X?`<div class="card-slot filled" title="${ot(jt(X))}"><img src="${menuCard(X)}"></div>`:`<div class="card-slot" title="${d("Hueco libre")}">◇</div>`).join("")}</div>`:"",k=I=>t.inventory.some(P=>{var X;return P.isNew&&((X=Ae[P.itemId])==null?void 0:X.slot)===I&&Lo(t,P)&&Ao(t,Ae[P.itemId])&&!Jn(t,P.uid)}),M = uid => {
     const item = h(uid);
     if (!item?.isNew) return false;
     // Inspecting a new item only clears its badge. Never write the open
@@ -4696,7 +4748,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
     const fittedCards = current?.cards.filter(Boolean).length ?? 0;
     const freeSockets = item.cards.filter(card => card === null).length;
     // A shield and an off-hand weapon share a slot, but accept different cards.
-    if (!fittedCards || !freeSockets || Ae[current.itemId]?.slot !== Ae[item.itemId]?.slot) return equip(false);
+    if (!fittedCards || !freeSockets || !sameGearType(current, item)) return equip(false);
     const movedCards = Math.min(fittedCards, freeSockets);
     const upgrades = trainerUnlimitedPoints() && planGearTransfer(current,item);
     const hint = upgrades ? `<p class="muted">${S("Al equipar se conserva el mejor refinado y se pasan las gemas que quepan.","Equipping keeps the higher refine level and transfers gems into compatible empty sockets.","換裝會保留較高精煉度，並自動轉移能放入空槽的寶石。以下選項只決定卡片去留。","Ao equipar, mantém o maior refino e transfere as gemas compatíveis para espaços vazios.","高い精錬値を引き継ぎ、対応する空きスロットへ宝石を移します。")}</p>` : "";
@@ -5160,17 +5212,31 @@ function trainerSellExpeditionLoot(character,drops){
   const settings=globalThis.roBattleTrainer;
   const sold={gear:0,cards:0,jewels:0,kafra:0};
   if(settings?.autoSellGear===true){
-    const equipped=zo(character), dual=trainerUnlimitedPoints();
+    // Resolve each worn piece once. Occupancy follows the physical slot,
+    // including an invisible shield or a weapon in the shield position.
+    const equipped=new Map(zo(character).map(({slot,inst,def})=>
+      [slot,{type:def.slot,tier:En(inst),score:Xo(inst,character.job)}]));
+    const dual=trainerUnlimitedPoints();
     const protectedGear=drops.filter(item=>{
       const def=Ae[item.itemId];
-      if(!def||def.starter||item.unid||item.safe)return true;
-      // Keep a usable weapon until both hands are filled, then compare both.
-      const pair = dual && def.slot==="weapon" && Ao(character,def);
-      const slots = pair ? ["weapon","shield"] : def.slot==="acc" ? ["acc1","acc2"] : [def.slot];
-      const sameSlot=equipped.filter(({slot})=>slots.includes(slot));
-      if(sameSlot.length<slots.length)return true;
-      const tier=En(item), score=Xo(item,character.job);
-      if(!sameSlot.every(({inst})=>tier<=En(inst)&&score<=Xo(inst,character.job)))return true;
+      if(!def||def.starter||item.unid||item.safe||item.owner)return true;
+      const hand=def.slot==="weapon"||def.slot==="shield";
+      const wearable=!hand || Ao(character,def);
+      const slots=def.slot==="acc" ? ["acc1","acc2"] :
+        dual && wearable && def.slot==="weapon" ? ["weapon","shield"] : [def.slot];
+      const tier=En(item);
+      let score;
+      for(const slot of slots){
+        const worn=equipped.get(slot);
+        if(!worn){
+          if(wearable)return true;
+          continue;
+        }
+        // Different gear types can have very different GS at the same tier.
+        // A full off hand still protects tier upgrades, regardless of type.
+        if(tier>worn.tier)return true;
+        if(worn.type===def.slot && (score??=Xo(item,character.job))>worn.score)return true;
+      }
       sold.gear++;
       sold.kafra+=Kd(item);
       return false;
@@ -6246,9 +6312,42 @@ function m9(a,e){if(isStandaloneGame())syncStandaloneTowerDyes();if(!st(a))retur
     }
   }
   const previousGear=a.equipped;
-  const o=Object.values(previousGear).filter(m=>!!m);a.equipped={};for(const m of ua){const f=(h=e.e)==null?void 0:h[m.id];if(!f)continue;const[g,y]=f,p=a.inventory.find(v=>v.uid===g);if(!p){t.push(d("Ya no tienes {item}.",{item:`<b>${Vn(kt(y))}</b>`}));continue}const b=_w(a,g);if(b){t.push(d("{item} lo lleva {char}.",{item:`<b>${Vn(ea(p))}</b>`,char:`<b>${Vn(b)}</b>`}));continue}X5(a,g,m.id),a.equipped[m.id]!==g&&t.push(d("No puedes ponerte {item}.",{item:`<b>${Vn(ea(p))}</b>`}))}const i=e.c??{},r=new Set(Object.values(a.equipped));
-  if (trainerUnlimitedPoints()) transferPresetUpgrades(a,previousGear,a.equipped,r);
-  const l=o.filter(m=>!r.has(m)),c=m=>{for(const f of l){const g=a.inventory.find(b=>b.uid===f),y=i[f],p=g?g.cards.findIndex((b,v)=>b===m&&(y==null?void 0:y[v])!==m):-1;if(p>=0)return Xu(a,f,p),!0}return!1};for(const[m,f]of Object.entries(i)){const g=a.inventory.find(y=>y.uid===m);if(!(!g||!Array.isArray(f)))for(let y=0;y<g.cards.length;y++)g.cards[y]&&g.cards[y]!==(f[y]??null)&&Xu(a,m,y)}for(const[m,f]of Object.entries(i)){const g=a.inventory.find(y=>y.uid===m);if(!(!g||!Array.isArray(f)))for(let y=0;y<g.cards.length;y++){const p=f[y];if(!p||g.cards[y]===p)continue;let b=vb(a,m,y,p);b&&!a.cards[p]&&c(p)&&(b=vb(a,m,y,p)),b&&t.push(d("Te falta {card}.",{card:`<b>${Vn(jt(p))}</b>`}))}}const u=Cn(a);return Number.isInteger(e.d)&&e.d!==a.look.cloth&&(Km(u,a.look.gender,e.d)&&!Lv(u,a.look,e.d,a.look.cloth)?a.look={...a.look,cloth:e.d}:t.push(d("Ese tinte ya no lo puede llevar: se queda el de ahora."))),e.p?mg(e.p)?a.pet=e.p:t.push(d("Ya no tienes a {pet}.",{pet:`<b>${Vn(Aa(e.p))}</b>`})):delete a.pet,io(a),cq(a.id,e.w??{}),t}function k9(a,e){const t=Array(isStandaloneGame()?STANDALONE_PRESET_SLOTS:I$).fill(null);let s="",n=!0,o=!1;const i=(p,b)=>{const v=ua.map(M=>{var E;return(E=b.e)==null?void 0:E[M.id]}).filter(M=>!!M&&!!Ae[M[1]]).map(([M,E])=>`<img src="${Ee(E)}" alt=""${p.inventory.some($=>$.uid===M)?"":' class="gone"'}>`).join(""),x=da.map((M,E)=>{var $;return`${M.id.toUpperCase()} ${(($=b.s)==null?void 0:$[E])??"?"}`}).join(" · "),k=b.p?`<img class="ps-pet" src="${Tt(Wo(oo(b.p)))}" alt="" title="${Vn(Aa(b.p))}">`:"";return`<div class="ps-gear">${v||`<span class="muted">${d("Sin equipo")}</span>`}${k}</div><small>${x} · ${d("{n} puntos de talento",{n:rb(b.t??{})})}</small>`},r=()=>{const p=st(a);if(!p)return g();xr("ps-list").innerHTML=t.map((b,v)=>{const x=b!=null&&b.name?Vn(b.name):d("Preset {n}",{n:v+1}),k=b?` <button class="ps-pen" data-name="${v}" title="${d("Cambiar de nombre")}"${n||o?" disabled":""}>✎</button>`:"",M=`<div><b>${x}</b>${k}${b?` <small class="muted">· ${new Date(b.at).toLocaleDateString(d("es-ES"))}</small>`:""}</div>`,E=n?`<small class="muted">${d("Cargando…")}</small>`:b?i(p,b.data):`<small class="muted">${d("Vacío")}</small>`,$=n||o?" disabled":"",C=`${b?`<button class="ro-btn small primary" data-load="${v}"${$}>${d("Cargar")}</button>`:""}<button class="ro-btn small" data-save="${v}"${$}>${d("Guardar")}</button>${b?`<button class="ro-btn small" data-clear="${v}"${$}>${d("Vaciar")}</button>`:""}`;return`<div class="chr-ach ps-row"><div class="chr-info">${M}${E}</div><div class="ps-btns">${C}</div></div>`}).join(""),xr("ps-note").innerHTML=s||`<span class="muted">${isStandaloneGame()
+  const o=Object.values(previousGear).filter(m=>!!m);a.equipped={};for(const m of ua){const f=(h=e.e)==null?void 0:h[m.id];if(!f)continue;const[g,y]=f,p=a.inventory.find(v=>v.uid===g);if(!p){t.push(d("Ya no tienes {item}.",{item:`<b>${Vn(kt(y))}</b>`}));continue}const b=_w(a,g);if(b){t.push(d("{item} lo lleva {char}.",{item:`<b>${Vn(ea(p))}</b>`,char:`<b>${Vn(b)}</b>`}));continue}X5(a,g,m.id),a.equipped[m.id]!==g&&t.push(d("No puedes ponerte {item}.",{item:`<b>${Vn(ea(p))}</b>`}))}const r=new Set(Object.values(a.equipped));
+  const transfer=trainerUnlimitedPoints() ? transferPresetUpgrades(a,previousGear,a.equipped,r) : null;
+  const layout=e.c??{};
+  const layouts=Object.entries(layout).filter(([uid,cards])=>Array.isArray(cards)&&!transfer?.keepCards.has(uid));
+  const removed=o.filter(uid=>!r.has(uid));
+  const takeCard=(card,target)=>{
+    // A saved pair can have the same card in both hands. Never borrow the
+    // main hand's copy for an off-hand change, or vice versa.
+    const donors=transfer ? [transfer.donors.get(target)] : removed;
+    for(const uid of donors){
+      if(!uid || transfer?.keepCards.has(uid))continue;
+      const item=a.inventory.find(entry=>entry.uid===uid);
+      const index=item?.cards.findIndex((id,slot)=>id===card&&layout[uid]?.[slot]!==card)??-1;
+      if(index>=0){ Xu(a,uid,index);return true; }
+    }
+    return false;
+  };
+  for(const [uid,cards] of layouts){
+    const item=a.inventory.find(entry=>entry.uid===uid);
+    if(!item)continue;
+    for(let slot=0;slot<item.cards.length;slot++){
+      if(item.cards[slot] && item.cards[slot]!==cards[slot])Xu(a,uid,slot);
+    }
+  }
+  for(const [uid,cards] of layouts){
+    const item=a.inventory.find(entry=>entry.uid===uid);
+    if(!item)continue;
+    for(let slot=0;slot<item.cards.length;slot++){
+      const card=cards[slot];
+      if(!card || item.cards[slot]===card)continue;
+      let error=vb(a,uid,slot,card);
+      if(error && !a.cards[card] && takeCard(card,uid))error=vb(a,uid,slot,card);
+      if(error)t.push(d("Te falta {card}.",{card:`<b>${Vn(jt(card))}</b>`}));
+    }
+  }
+  const u=Cn(a);return Number.isInteger(e.d)&&e.d!==a.look.cloth&&(Km(u,a.look.gender,e.d)&&!Lv(u,a.look,e.d,a.look.cloth)?a.look={...a.look,cloth:e.d}:t.push(d("Ese tinte ya no lo puede llevar: se queda el de ahora."))),e.p?mg(e.p)?a.pet=e.p:t.push(d("Ya no tienes a {pet}.",{pet:`<b>${Vn(Aa(e.p))}</b>`})):delete a.pet,io(a),cq(a.id,e.w??{}),t}function k9(a,e){const t=Array(isStandaloneGame()?STANDALONE_PRESET_SLOTS:I$).fill(null);let s="",n=!0,o=!1;const i=(p,b)=>{const v=ua.map(M=>{var E;return(E=b.e)==null?void 0:E[M.id]}).filter(M=>!!M&&!!Ae[M[1]]).map(([M,E])=>`<img src="${Ee(E)}" alt=""${p.inventory.some($=>$.uid===M)?"":' class="gone"'}>`).join(""),x=da.map((M,E)=>{var $;return`${M.id.toUpperCase()} ${(($=b.s)==null?void 0:$[E])??"?"}`}).join(" · "),k=b.p?`<img class="ps-pet" src="${Tt(Wo(oo(b.p)))}" alt="" title="${Vn(Aa(b.p))}">`:"";return`<div class="ps-gear">${v||`<span class="muted">${d("Sin equipo")}</span>`}${k}</div><small>${x} · ${d("{n} puntos de talento",{n:rb(b.t??{})})}</small>`},r=()=>{const p=st(a);if(!p)return g();xr("ps-list").innerHTML=t.map((b,v)=>{const x=b!=null&&b.name?Vn(b.name):d("Preset {n}",{n:v+1}),k=b?` <button class="ps-pen" data-name="${v}" title="${d("Cambiar de nombre")}"${n||o?" disabled":""}>✎</button>`:"",M=`<div><b>${x}</b>${k}${b?` <small class="muted">· ${new Date(b.at).toLocaleDateString(d("es-ES"))}</small>`:""}</div>`,E=n?`<small class="muted">${d("Cargando…")}</small>`:b?i(p,b.data):`<small class="muted">${d("Vacío")}</small>`,$=n||o?" disabled":"",C=`${b?`<button class="ro-btn small primary" data-load="${v}"${$}>${d("Cargar")}</button>`:""}<button class="ro-btn small" data-save="${v}"${$}>${d("Guardar")}</button>${b?`<button class="ro-btn small" data-clear="${v}"${$}>${d("Vaciar")}</button>`:""}`;return`<div class="chr-ach ps-row"><div class="chr-info">${M}${E}</div><div class="ps-btns">${C}</div></div>`}).join(""),xr("ps-note").innerHTML=s||`<span class="muted">${isStandaloneGame()
   ? standalonePresetHelp(S, o)
   : o?d("No se pudo conectar con el servidor. Los presets necesitan cuenta y conexión."):d("Guarda lo que llevas ahora (stats, talentos, equipo con sus cartas, cosméticos, tinte y pet) y vuelve a ponértelo con un clic. Son de este personaje.")}</span>`,xr("ps-list").querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>c(Number(b.dataset.save))),xr("ps-list").querySelectorAll("[data-load]").forEach(b=>b.onclick=()=>f(Number(b.dataset.load))),xr("ps-list").querySelectorAll("[data-clear]").forEach(b=>b.onclick=()=>m(Number(b.dataset.clear))),xr("ps-list").querySelectorAll("[data-name]").forEach(b=>b.onclick=()=>u(Number(b.dataset.name)))},l=async(p,b,v)=>{var x;n=!0,r();try{await OB(a,p,b),t[p]=b?{slot:p,at:Date.now(),name:(x=t[p])==null?void 0:x.name,data:b}:null,s=v,H.ui("ef_coin",.4)}catch(k){s=`<span class="error">${Vn(k.message)}</span>`}n=!1,r()},c=p=>{const b=st(a);if(!b)return;const v=()=>void l(p,v9(b),d("Guardado en el preset {n}.",{n:p+1}));t[p]?ga(d("Guardar preset"),d("¿Cambiar el preset {n} por lo que llevas ahora?",{n:p+1}),d("Guardar"),v):v()},u=p=>{const b=t[p];if(!b)return;const v=()=>{var k;return void h(p,((k=document.getElementById("ps-name-input"))==null?void 0:k.value)??"")};qe(d("Cambiar de nombre"),`<p>${d("Escribe el nombre del preset {n}. Si lo dejas vacío, vuelve a llamarse «Preset {n}».",{n:p+1})}</p><label class="field">${d("Nombre")} <input id="ps-name-input" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>`,[{label:d("Cancelar")},{label:d("Cambiar"),primary:!0,run:v}]);const x=document.getElementById("ps-name-input");x&&(x.value=b.name??"",x.onkeydown=k=>{k.key==="Enter"&&(ve("npc-dialog"),v())},setTimeout(()=>x.select(),50))},h=async(p,b)=>{const v=t[p];if(!(!v||b.trim()===(v.name??""))){n=!0,r();try{const x=await FB(a,p,b);x?v.name=x:delete v.name,s=""}catch(x){s=`<span class="error">${Vn(x.message)}</span>`}n=!1,r()}},m=p=>ga(d("Vaciar preset"),d("¿Vaciar el preset {n}? No toca lo que llevas puesto.",{n:p+1}),d("Vaciar"),()=>void l(p,null,d("Preset {n} vacío.",{n:p+1}))),f=p=>{const b=st(a),v=t[p];if(!b||!v)return;const x=w9(b,v.data);H.ui("ef_blessing",.3),s=x.length?`${d("Preset {n} puesto, menos:",{n:p+1})}<br>${x.join("<br>")}`:d("Preset {n} puesto.",{n:p+1}),e(),r()},g=()=>{window.removeEventListener("keydown",y),ve("presets")},y=p=>{p.key==="Escape"&&g()};window.addEventListener("keydown",y),xr("ps-close").onclick=g,r(),gt("presets"),NB(a).then(p=>{var b;if(n=!1,!p)o=!0;else for(const v of p)v.slot>=0&&v.slot<t.length&&((b=v.data)==null?void 0:b.v)===1&&(t[v.slot]=v);r()})}const em=9,qa=a=>document.getElementById(a),mi=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),q0=(a,e="")=>`<img class="gc-orb${e}" src="${Ee(Fc[a])}" alt="">`;function trainerUnlimitedGacha(){
   return globalThis.roBattleTrainer?.unlimitedGacha===true&&!en()&&xa(Ir)===Ir&&isGuestSlot();
