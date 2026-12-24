@@ -250,6 +250,20 @@ export class DarkLordRaid {
       if (Array.isArray(row) && Number.isSafeInteger(row[0])) this.add(row[0], row[1]);
     }
   }
+  // Both raid clocks use the encounter's live shield owner. No monster
+  // or floor list: the same rule covers mini-bosses and other shield bearers.
+  get assistedTarget() {
+    if (!(this.state.shield > 0) || this.remote || this.replica || this.game.coop ||
+        this.game.standaloneParty || !this.effects.assistEnemyShield?.()) return null;
+    return this.boss ?? null;
+  }
+  updateShield() {
+    const s = this.state;
+    // Give real damage priority. Resolve the remainder through the encounter's
+    // own stun and cooldown, without a damage event, even across a long frame.
+    if (s.time >= s.expires - 1 && this.assistedTarget) this.finishShield(true);
+    else if (s.time >= s.expires) this.finishShield(false);
+  }
   finishShield(success) {
     const s = this.state;
     s.shield = 0;
@@ -286,7 +300,7 @@ export class DarkLordRaid {
     s.time += dt;
     this.select();
     if (s.shield) {
-      if (s.time >= s.expires) this.finishShield(false);
+      this.updateShield();
     } else if (s.time >= s.stun) {
       if (s.cast) {
         if (s.cast === "heavy" && !this.actor(s.victim)) s.victim = s.target;
@@ -358,6 +372,15 @@ export class DarkLordRaid {
 // list, and taunts, healing and wounds feed it.
 export function threatBattle(Game) {
   return class ThreatBattle extends Game {
+    nearestEnemies(count, range) {
+      const boss = this.raid?.assistedTarget;
+      if (!boss || count <= 0 || boss.hiddenUntil > this.time ||
+          Math.hypot(boss.x - this.player.x, boss.y - this.player.y) >= range)
+        return super.nearestEnemies(count, range);
+      const targets = super.nearestEnemies(count, range);
+      if (targets[0] === boss) return targets;
+      return [boss, ...targets.filter(target => target !== boss)].slice(0, count);
+    }
     bossTarget() { return this.raid.target(); }
     chaseTarget(enemy) {
       const target = enemy === this.raid.boss ? this.bossTarget() : null;

@@ -308,20 +308,31 @@ try {
   await ready();
   await page.keyboard.press("F8");
   const panel=page.locator("#trainer-settings");
-  const defaults=await page.evaluate(()=>roBattleTrainer);
-  for (const [name,value] of Object.entries(defaults)) {
-    const control=panel.locator("[name="+name+"]");
-    if(name==="pickup") await control.selectOption(String(1-value));
-    else await control.setChecked(!value);
+  const flags=["absoluteEvade","fullHpRegen","pullShamans","autoTower","autoLoot","autoSellGear",
+    "autoSellCards","autoSellJewels","background","refine","freeRefine","unlimitedGacha"];
+  const alwaysOn=async pickup=>{
+    assert.equal(await panel.locator('input[type="checkbox"]').count(),0);
+    const values=await page.evaluate(()=>roBattleTrainer);
+    for(const name of flags)assert.equal(values[name],true,name);
+    assert.equal(values.pickup,pickup);
+  };
+  await alwaysOn(1);
+  const scopeLabels=await panel.locator(".fixed-rates b").evaluateAll(items=>items.map(item=>[
+    item.textContent,item.parentElement.querySelector(".scope-tag")?.textContent
+  ]));
+  assert.ok(scopeLabels.length>0&&scopeLabels.every(([,label])=>["單人","個人","塔內","塔防"].includes(label)));
+  for(const [text,scope] of [["拾取範圍","單人"],["自動破盾","單人"],["雙持武器","單人"],["未鑲嵌寶石","單人"],
+    ["精煉成功率","個人"],["塔強化","塔內"],["免費部署","塔防"]]){
+    assert.equal(scopeLabels.find(([name])=>name.includes(text))?.[1],scope,text);
   }
+  await page.evaluate(flags=>localStorage.setItem("ro-survivors.battle-trainer.settings.v1",
+    JSON.stringify({...Object.fromEntries(flags.map(key=>[key,false])),autoHydroShield:false,pickup:10})),flags);
   await page.reload();
   await ready();
-  const saved=await page.evaluate(()=>roBattleTrainer);
-  for (const [name,value] of Object.entries(defaults))
-    assert.equal(saved[name],name==="pickup"?1-value:!value,name);
+  await alwaysOn(0);
   await page.keyboard.press("F8");
-  await panel.locator("[data-reset]").click();
-  assert.deepEqual(await page.evaluate(()=>roBattleTrainer),defaults);
+  await panel.locator("[name=pickup]").selectOption("1");
+  await alwaysOn(1);
   // Sweep across a link under the panel in one pointer move at 4K.
   const previousViewport=page.viewportSize();
   await page.setViewportSize({width:3840,height:2160});
@@ -332,7 +343,6 @@ try {
   await page.mouse.up();
   assert.ok((await panel.boundingBox()).x<100);
   await page.setViewportSize(previousViewport);
-  for(const name of ["autoLoot","unlimitedGacha","refine","freeRefine"]) await panel.locator("[name="+name+"]").check();
   await panel.locator("[name=pickup]").selectOption("0");
   await page.keyboard.press("F8");
   assert.equal(await page.evaluate(()=>document.activeElement.id),"stage");
@@ -373,21 +383,14 @@ try {
   assert.equal(piece.level,1);
   assert.equal(piece.cap,99);
   assert.equal(piece.ore,0);
-  await page.keyboard.press("F8");
-  await panel.locator("[name=freeRefine]").uncheck();
-  assert.ok(await page.locator("#smith-max").isDisabled());
-  await panel.locator("[name=freeRefine]").check();
-  await page.keyboard.press("F8");
+  assert.ok(await page.locator("#smith-max").isEnabled());
   await page.locator("#smith-max").click({timeout:5000});
   assert.deepEqual(await page.evaluate(()=>gmTest.smith()),{...piece,level:piece.cap});
   await page.locator("#smith-close").click();
   await page.evaluate(()=>gmTest.panel());
   assert.deepEqual(await page.locator("#fe-bar .fe-cur b").allTextContents(),["∞","∞","∞"]);
   assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),6);
-  await page.keyboard.press("F8");
-  await panel.locator("[name=unlimitedGacha]").uncheck();
-  assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),0);
-  await page.keyboard.press("F8");
+  await alwaysOn(0);
   await page.locator("#festival-close").click();
   await page.evaluate(()=>gmTest.town());
   await page.evaluate(()=>gmTest.combat());

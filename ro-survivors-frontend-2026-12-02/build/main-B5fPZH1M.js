@@ -11529,6 +11529,7 @@ ns.hit.push((game, enemy, damage, hit) => prisonCardHit(game, enemy, damage, hit
 
 const raidEffects = (game, name) => ({
   ...raidHud(name),
+  assistEnemyShield:()=>trainerLocalWeapons(game) && trainerUnlimitedPoints(),
   strike(kind, player){
     const heavy=kind==="heavy";
     Kn(game,player,heavy?80:170,heavy?0xff725c:0xad8eff,430);
@@ -11541,8 +11542,6 @@ let AbyssBattle;
 // Only this expedition needs its rules, so the title screen never downloads them.
 const loadAbyssBattle = async () => AbyssBattle ??= (await import("../standalone-abyss-raid.js")).abyssBattle(Is, game=>({
   ...raidEffects(game, boss=>boss ? d(boss.def.name) : uiText("大型遠征")),
-  assistHydrolancer:()=>globalThis.roBattleTrainer?.autoHydroShield===true &&
-    trainerLocalWeapons(game) && trainerUnlimitedPoints(),
   cell: dt/2,
   arrive(player){ Kn(game,player,120,0x8ecbff,500); H.play("ef_teleportation",.5); },
 }));

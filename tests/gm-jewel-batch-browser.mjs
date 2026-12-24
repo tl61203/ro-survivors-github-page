@@ -141,18 +141,18 @@ try {
   await ready();
   const {writes,...saved}=before;
   assert.deepEqual(await read(),{...saved,writes:0});
-  const toggle=page.locator('#trainer-settings input[name="autoSellJewels"]');
+  assert.equal(await page.locator('#trainer-settings input[type="checkbox"]').count(),0);
   const settle=(expedition,jewels=[])=>page.evaluate(([expedition,jewels])=>batchTest.settle(expedition,jewels),[expedition,jewels]);
   await page.evaluate(()=>batchTest.open());
-  assert.equal(await toggle.isChecked(),false);
-  assert.equal((await settle(true,["g.str.0"])).jewels,0);
+  assert.equal(await page.evaluate(()=>roBattleTrainer.autoSellJewels),true);
+  assert.equal(await settle(false,["g.str.0"]),null);
   assert.deepEqual((await read()).jewels,{...before.jewels,"g.str.0":1});
-  await click("#trainer-launcher");
-  await toggle.check();
+  await page.evaluate(()=>localStorage.setItem("ro-survivors.battle-trainer.settings.v1",
+    JSON.stringify({autoSellJewels:false})));
   await page.evaluate(()=>batchTest.flush());
   await page.reload();
   await ready();
-  assert.ok(await toggle.isChecked());
+  assert.equal(await page.evaluate(()=>roBattleTrainer.autoSellJewels),true);
   await page.evaluate(()=>batchTest.open());
   assert.equal(await settle(false,["g.str.1"]),null);
   const prior=await read();

@@ -1,4 +1,4 @@
-// Check solo dual wield and the actual second-floor shield in a disposable browser.
+// Exercise all timed enemy shields, including solo focus, co-op isolation and normal mode.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -25,7 +25,7 @@ try {
   page.on("pageerror",error=>errors.push(error.message));
   await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:source+`
 
-    window.testShield=async({level,tank,live=false})=>{
+    window.testShield=async({level,tank,live=false,floor=1})=>{
       Es.ticker.stop();Gt.hide();
       const job="swordsman",id="hydro-test";
       io({...OI(job),id,job,name:"Hydro",level:79,jobLevel:50,slot:0,record:II(),
@@ -41,18 +41,18 @@ try {
       const raid=w.raid,s=raid.state;
       w.state="playing";
       w.walk.updateFlow(w.player.x,w.player.y);
-      w.nextBoss=s.floor=1;
+      w.nextBoss=s.floor=floor;
       raid.enterFloor();
       s.floorAt=s.time-180;
       w.tick(.05);
       const boss=raid.boss;
-      if(boss?.def.id!=="hydrolancer")throw Error("Second floor boss "+boss?.def.id);
+      if(boss?.def.id!==["acidus","hydrolancer","detale"][floor])throw Error("Wrong floor boss "+boss?.def.id);
       const hp=boss.maxHp,half=Math.floor(hp/2);
       const hit=(damage)=>w.damageEnemy(boss,damage,{src:"bash",final:true,bossTaken:true});
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};
       check(raid.tank===tank && w.difficulty.raid===level,"Wrong difficulty or stance");
       check(w.endlessUps==null,"Tower bonuses leaked into the Abyss");
-      check(globalThis.roBattleTrainer.autoHydroShield===true,"Default setting not restored");
+      check(raid.effects.assistEnemyShield(),"Missing solo shield assist");
       if(live){
         // Run the battle loop from spawn through expiry, with the normal horde,
         // targeting and cooldowns. No manual hits or changes to HP or shield.
@@ -72,9 +72,20 @@ try {
         check(start>0&&remaining>0&&s.hit===0&&!s.shield,"No assisted break");
         check(Math.abs(breakAt-start-9)<.04&&Math.abs(s.stun-breakAt-5)<.01,"Early break or wrong stun");
         check(s.barrier===breakAt+45,"Wrong next barrier");
-        return {live,level,tank,remaining,breakAt,stun:s.stun-breakAt};
+        return {live,boss:boss.def.id,level,tank,remaining,breakAt,stun:s.stun-breakAt};
       }
       check(trainerDualWield(w) && w.loadout.trainerOffhand?.itemId===1105,"Missing solo offhand");
+      // Zi uses the same equipped items when a local character joins a party,
+      // but omits the extra strike. Compare the actual character stat builders.
+      const equipped=st(id),party=yg(equipped,false);
+      const atk=loadout=>{
+        const stats=Ia(Oc(equipped));
+        loadout.applyStats(stats);
+        return stats.atk;
+      };
+      check(!party.trainerOffhand && atk(party)===atk(yg(equipped,true)) &&
+        atk(party)>atk(yg({...equipped,equipped:{weapon:"main"}},false)),
+        "Party should keep equipped stats without double hits");
       const context={loadout:w.loadout,stageId:ABYSS_ID,raid};
       for(const flag of ["coop","standaloneParty","guildWar","replayMoves"]){
         check(!trainerDualWield({...context,[flag]:true}),"Dual enabled in "+flag);
@@ -117,15 +128,12 @@ try {
         check(!raid.assistedTarget,"Assist leaked into "+key);
         w[key]=prev;
       }
-      for(const floor of [0,2]){
-        s.floor=floor;
-        check(!raid.assistedTarget,"Wrong assisted floor");
-      }
-      s.floor=1;
-      globalThis.roBattleTrainer.autoHydroShield=false;
-      check(!raid.assistedTarget && w.nearestEnemy(120)!==boss,"Assist cannot be disabled");
+      // A non-MOD run must still use normal rupture. Restore the same
+      // isolated state for the remaining checks.
+      document.body.classList.add("cloud-player");
+      check(!raid.assistedTarget && w.nearestEnemy(120)!==boss,"Assist leaked out of solo MOD");
       advanceTo(s.expires+.01);
-      globalThis.roBattleTrainer.autoHydroShield=true;
+      document.body.classList.remove("cloud-player");
       check(s.hit===1 && s.attack==="rupture" && !s.shield && !s.stun,"Insufficient damage must still fail");
       // One HP above frenzy: originally, even a million damage only removed
       // a single shield point because the HP cap ran before shield absorption.
@@ -147,24 +155,65 @@ try {
       check(s.hit===1&&s.stun>s.time&&!s.shield&&boss.hp===half,"Late step triggered rupture");
       return {level,tank,hp,capacity,lost,half,shield:s.shield,stun};
     };
+    window.testDarkShield=async mod=>{
+      Es.ticker.stop();Gt.hide();
+      const job="swordsman",id="dark-raid";
+      io({...OI(job),id,job,name:"Dark",level:79,jobLevel:50,slot:0,record:II(),
+        look:{gender:"m",hair:1,hairColor:0,cloth:0},createdAt:Date.now()});
+      await Zi(st(id),undefined,raidTrip(DARK_LORD_RAID).diff,DARK_LORD_RAID);
+      const w=W;
+      await w.world3d.whenReady();Es.ticker.stop();
+      w.state="playing";w.pendingLevelUps=0;w.spawn(.05);
+      const raid=w.raid,s=raid.state,boss=raid.boss;
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+      const advance=dt=>raid.update(w,dt);
+      check(boss?.def.id==="dark_lord"&&!raid.assistedTarget,"Expected an unshielded Dark Lord");
+      advance(s.barrier-s.time);
+      check(s.shield===80000&&!!raid.assistedTarget===mod,"Unexpected shield");
+      const hp=boss.hp,damage=w.mvpDealt;
+      advance(8.99);
+      check(s.shield===80000&&!s.stun,"Early shield break");
+      if(!mod){
+        advance(1.02);
+        check(s.hit===1&&s.attack==="rupture"&&!s.stun,"Ordinary game lost rupture");
+        return "normal rupture";
+      }
+      for(const flag of ["coop","standaloneParty","replayMoves","wbRun","guildWar","pvp"]){
+        const prior=w[flag];w[flag]={};
+        check(!raid.assistedTarget,"Dark Lord assist leaked into "+flag);
+        w[flag]=prior;
+      }
+      const prior=w.coop;w.coop={me:1,mates:new Map()};
+      check(!trainerAbsoluteEvade(w)&&!trainerDualWield(w)&&!trainerBackground(w)&&
+        !trainerBonusLoot(w)&&!trainerLoot(w,"loot"),"Solo settings leaked into party");
+      w.coop=prior;
+      boss.x=w.player.x+75;boss.y=w.player.y;
+      check(w.nearestEnemy(120)===boss&&w.nearestEnemy(50)!==boss,"Dark Lord focus");
+      advance(.02);
+      check(!s.shield&&!s.hit&&s.stun===s.time+5&&s.barrier===s.stun+22,"Wrong success timers");
+      check(hp===boss.hp&&damage===w.mvpDealt&&!raid.assistedTarget,"Phantom hit");
+      advance(s.barrier-s.time);
+      check(s.shield===80000,"No repeat shield");
+      advance(10.1);
+      check(!s.shield&&!s.hit&&s.stun===s.time+5,"Late frame caused rupture");
+      return "two successful breaks";
+    };
   `}));
-  async function open(){
-    await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded",timeout:60000});
+  async function open(mod=true){
+    await page.goto(url+(mod?"?trainer=1":""),{waitUntil:"domcontentloaded",timeout:60000});
     await page.locator("#sp-play:enabled").waitFor({state:"attached",timeout:90000});
   }
+  await open(false);
+  console.log("Dark Lord",await page.evaluate(()=>window.testDarkShield(false)));
+  await page.evaluate(()=>localStorage.setItem("ro-survivors.battle-trainer.settings.v1",
+    JSON.stringify({autoHydroShield:false})));
   await open();
-  const assist=page.locator('#trainer-settings [name="autoHydroShield"]');
-  assert.ok(await assist.isChecked());
-  await page.locator("#trainer-launcher").click();
-  await assist.uncheck();
-  await open();
-  assert.equal(await assist.isChecked(),false);
-  await page.locator("#trainer-launcher").click();
-  await assist.check();
-  for(const [level,tank] of [[0,false],[1,false],[2,true]]){
+  assert.equal(await page.locator('#trainer-settings input[type="checkbox"]').count(),0);
+  console.log("MOD Dark Lord",await page.evaluate(()=>window.testDarkShield(true)));
+  for(const [floor,level,tank] of [[0,2,false],[1,0,false],[1,1,false],[1,2,true],[2,2,true]]){
     await open();
-    const result=await page.evaluate(args=>window.testShield(args),{level,tank,live:true});
-    console.log("Live Hydrolancer",JSON.stringify(result));
+    const result=await page.evaluate(args=>window.testShield(args),{level,tank,floor,live:true});
+    console.log("Live shield",JSON.stringify(result));
   }
   const results=[];
   for (const [level,tank] of [[0,false],[1,false],[1,true],[2,false]]){

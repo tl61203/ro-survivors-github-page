@@ -1293,17 +1293,21 @@
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('trainer') !== '1') return;
-  const defaults = {absoluteEvade:true, fullHpRegen:true, autoHydroShield:true, pickup:1, pullShamans:true, autoTower:true, autoLoot:false, autoSellGear:true, autoSellCards:true, autoSellJewels:false, background:false, refine:false, freeRefine:false, unlimitedGacha:false};
+  // Only the pickup radius is configurable. Ignore old opt-outs on every load.
+  const state = {
+    absoluteEvade:true, fullHpRegen:true, pullShamans:true, autoTower:true, autoLoot:true,
+    autoSellGear:true, autoSellCards:true, autoSellJewels:true, background:true,
+    refine:true, freeRefine:true, unlimitedGacha:true, pickup:1
+  };
   const settingsKey = 'ro-survivors.battle-trainer.settings.v1';
-  const state = {...defaults};
   let saved;
   try {
     saved = JSON.parse(localStorage.getItem(settingsKey));
   } catch {}
-  if ([3, 10, 25].includes(saved?.pickup)) saved.pickup = 0;
+  if ([0, 3, 10, 25].includes(saved?.pickup)) state.pickup = 0;
   const saveSettings = () => {
     try {
-      localStorage.setItem(settingsKey, JSON.stringify(state));
+      localStorage.setItem(settingsKey, JSON.stringify({pickup:state.pickup}));
       return true;
     } catch {
       return false;
@@ -1324,41 +1328,86 @@
   }
   .cloud-player #trainer-ui {display:none}
   #trainer-launcher {font-weight:800}
-  #trainer-settings {display:flex;flex-direction:column;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
+  #trainer-settings {display:flex;flex-direction:column;width:min(390px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
   #trainer-settings.hidden {display:none}
   #trainer-settings .ro-title {display:flex;align-items:center;gap:8px;touch-action:none;user-select:none;cursor:grab}
   #trainer-settings .ro-title span {flex:1}
-  #trainer-settings .ro-body {display:grid;gap:7px;padding:10px 14px;overflow:auto}
-  #trainer-settings label {display:flex;gap:15px;justify-content:space-between;align-items:center;cursor:pointer}
-  #trainer-settings .fixed-rates {display:flex;flex-wrap:wrap;gap:5px 12px;padding:6px 8px;background:#e4ecfb;border-radius:5px}
-  #trainer-settings select {font:inherit;color:inherit}
+  #trainer-settings .ro-body {display:grid;gap:10px;padding:10px 12px;min-height:0;overflow:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr);line-height:1.45;font-size:14px;color:#223455}
+  #trainer-settings .scope-note {margin:0;color:#364e7f;font-size:13px}
+  #trainer-settings .fixed-rates {border:1px solid #c9d7f3;background:#ffffffdb;border-radius:10px;overflow-wrap:anywhere}
+  #trainer-settings .fixed-rates strong {display:block;color:#274e99;background:#e7efff;border-radius:9px 9px 0 0;font-size:15px;padding:5px 10px}
+  #trainer-settings [data-scope] {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 9px;padding:6px 9px;align-items:baseline}
+  #trainer-settings [data-scope]+[data-scope] {border-top:1px solid #e4ebf8}
+  #trainer-settings .scope-tag {font-size:12px;font-weight:800;white-space:nowrap;line-height:1.6;padding:0 7px;border-radius:6px;background:#e0ebff;color:#1d4fa8}
+  #trainer-settings [data-scope="personal"] .scope-tag {background:#d9f5ed;color:#086151}
+  #trainer-settings [data-scope="tower"] .scope-tag {background:#eee5ff;color:#64419d}
+  #trainer-settings [data-scope="defense"] .scope-tag {background:#ffedcc;color:#844500}
+  #trainer-settings label[data-scope] {grid-template-columns:auto minmax(0,1fr) auto;cursor:pointer}
+  #trainer-settings .fixed-rates small {grid-column:2;font-size:13px;color:#4d5e81}
+  #trainer-settings .sale-note {background:#fff6e7;color:#8c381e;border-radius:0 0 9px 9px}
+  #trainer-settings .sale-note small {color:inherit}
+  #trainer-settings output:empty {display:none}
+  #trainer-settings select {font:inherit;font-weight:700;color:#244582;border:1px solid #abc0ea;border-radius:6px;background:#f5f8ff;padding:3px 6px}
   </style>
   <button id="trainer-launcher" class="ro-btn small" type="button" aria-controls="trainer-settings" aria-expanded="false" title="F8">MOD</button>
   <section id="trainer-settings" class="ro-window hidden" aria-labelledby="trainer-title">
-  <header class="ro-title"><span id="trainer-title">MOD</span><button class="ro-btn small" type="button" data-close aria-label="關閉 MOD">×</button></header>
+  <header class="ro-title"><span id="trainer-title">MOD · 常駐開啟</span><button class="ro-btn small" type="button" data-close aria-label="關閉 MOD">×</button></header>
   <div class="ro-body">
-    <div class="fixed-rates"><b>本局金幣 ×20</b><b>掉寶率 100%</b><b>副本內 EXP ×2</b><b>普攻 1 秒／一般攻擊技能 0.5 秒</b><b>範圍技能 → 範圍普攻 → 單體技能 → 一般普攻</b><b>技能增益持續至本局結束</b><b>重抽／放逐／專注不限次數</b><b>遠征結算基本／職業經驗 ×20</b></div>
-    <label>絕對迴避（免疫負面效果） <input type="checkbox" name="absoluteEvade"></label>
-    <label>每秒回復 100% 最大生命 <input type="checkbox" name="fullHpRegen"></label>
-    <label>拾取範圍 <select name="pickup"><option value="1">原範圍</option><option value="0">全圖</option></select></label>
-    <label>裝備精煉 100% <input type="checkbox" name="refine"></label>
-    <label>精煉不耗礦石 <input type="checkbox" name="freeRefine"></label>
-    <label>無限扭蛋與雪夜祭禮物 <input type="checkbox" name="unlimitedGacha"></label>
-    <label>全圖吸薩滿與圖騰 <input type="checkbox" name="pullShamans"></label>
-    <label>自動收取裝備和卡片 <input type="checkbox" name="autoLoot"></label>
-    <label><span>遠征結算自動出售裝備<br><small>有空位、Tier 或裸裝 GS 更高就保留。同類裝備另試算轉移精煉、卡片與寶石後的 GS，並比較雙方 +99。任一可穿戴位置提升就保留。</small></span><input type="checkbox" name="autoSellGear"></label>
-    <label>遠征結算出售超過 20 張的卡片 <input type="checkbox" name="autoSellCards"></label>
-    <label><span>遠征結算出售所有未鑲嵌寶石<br><small>含共用袋內的舊寶石與製作品，保留已鑲嵌寶石。依品質每顆換 20～160 卡普拉點數。</small></span><input type="checkbox" name="autoSellJewels"></label>
-    <label><span>三頭龍自動破盾（單人）<br><small>深淵湖 2 樓優先攻擊射程內的護盾，剩 1 秒時自動破盾。</small></span><input type="checkbox" name="autoHydroShield"></label>
-    <label>無盡塔自動選卡 <input type="checkbox" name="autoTower"></label>
-    <label>背景繼續戰鬥 <input type="checkbox" name="background"></label>
-    <small>一般單人關卡。自動處理升級與寶箱選項。</small>
-    <button type="button" class="ro-btn small" data-reset>恢復修改器設定</button>
-    <output data-settings-status role="status" style="max-width:240px"></output>
-    <div class="fixed-rates"><b>塔點數、天賦、素質、事蹟、卡普拉皆無限</b><b>塔強化滿等，僅在魔物終結塔內生效</b></div>
-    <div class="fixed-rates"><b>塔防部署點數 ∞</b><b>編隊與部署人數不限</b><b>自動施放技能</b><b>全圖對空、對地攻擊，沿途無限阻擋</b><b>全場免費部署、撤退後無冷卻</b><b>我方無敵、傷害 ×20、攻速 ×2</b></div>
+    <p class="scope-note">組隊時「單人」功能會暫停。「個人」只影響你的角色或背包，隊友不會獲得加成。</p>
+    <div class="fixed-rates">
+      <strong>戰鬥與拾取</strong>
+      <label data-scope="solo"><b>拾取範圍</b><select name="pickup"><option value="1">原範圍</option><option value="0">全圖</option></select></label>
+      <output data-settings-status role="status"></output>
+      <div data-scope="solo"><b>絕對迴避、免疫負面效果</b></div>
+      <div data-scope="solo"><b>每秒回復 100% HP</b></div>
+      <div data-scope="solo"><b>自動破盾</b><small>優先攻擊射程內有倒數護盾的敵人。剩 1 秒時自動破盾。</small></div>
+      <div data-scope="solo"><b>雙持武器追加攻擊</b><small>普攻兩手各打一次，攻擊技能每段打兩次。</small></div>
+      <div data-scope="solo"><b>普攻冷卻 1 秒，一般攻擊技能 0.5 秒</b></div>
+      <div data-scope="solo"><b>優先範圍攻擊</b><small>範圍技能 → 範圍普攻 → 單體技能 → 一般普攻</small></div>
+      <div data-scope="solo"><b>技能增益持續至本局結束</b></div>
+      <div data-scope="solo"><b>全圖吸取薩滿與圖騰</b></div>
+      <div data-scope="solo"><b>自動收取裝備與卡片</b></div>
+      <div data-scope="solo"><b>背景戰鬥、自動選卡與開寶箱</b></div>
+      <div data-scope="solo"><b>重抽、放逐、專注次數無限</b></div>
+    </div>
+    <div class="fixed-rates">
+      <strong>遠征結算 · 自動出售</strong>
+      <div data-scope="solo"><b>保留空位可穿、階級或裸裝 GS 更高的裝備</b><small>同類裝備另比較轉移精煉、卡片、寶石後及雙方 +99 的 GS。任一可穿戴位置提升就保留。</small></div>
+      <div data-scope="solo"><b>每種卡片留 20 張，多的出售</b></div>
+      <div data-scope="solo" class="sale-note"><b>出售所有未鑲嵌寶石</b><small>包含共用袋內的舊寶石和製作品。每顆換 20～160 卡普拉點數，已鑲嵌的寶石會保留。</small></div>
+    </div>
+    <div class="fixed-rates">
+      <strong>獎勵與角色</strong>
+      <div data-scope="solo"><b>拾取金幣 ×20、掉寶率 100%</b></div>
+      <div data-scope="solo"><b>副本內 EXP ×2</b></div>
+      <div data-scope="solo"><b>遠征基本與職業經驗 ×20</b></div>
+      <div data-scope="personal"><b>裝備、精煉、卡片與寶石屬性</b><small>使用單機角色組隊時，已穿裝備仍計入自己的戰力。</small></div>
+      <div data-scope="personal"><b>精煉成功率 100%，不耗礦石</b></div>
+      <div data-scope="personal"><b>無限扭蛋與雪夜祭禮物</b></div>
+      <div data-scope="personal"><b>天賦、素質、事蹟與卡普拉點數無限</b></div>
+    </div>
+    <div class="fixed-rates">
+      <strong>魔物終結塔</strong>
+      <div data-scope="tower"><b>自動選卡</b></div>
+      <div data-scope="tower"><b>塔點數無限、塔強化滿等</b><small>塔強化只在塔內生效。</small></div>
+    </div>
+    <div class="fixed-rates">
+      <strong>塔防</strong>
+      <div data-scope="defense"><b>部署點數無限、編隊與部署人數不限</b></div>
+      <div data-scope="defense"><b>免費部署、撤退與再部署無冷卻</b></div>
+      <div data-scope="defense"><b>自動施放技能、全圖對空與對地攻擊</b></div>
+      <div data-scope="defense"><b>沿途無限阻擋、我方無敵</b></div>
+      <div data-scope="defense"><b>我方傷害 ×20、攻速 ×2</b></div>
+    </div>
   </div></section>`;
   const panel = root.querySelector('#trainer-settings');
+  const scopes = {solo:'單人', personal:'個人', tower:'塔內', defense:'塔防'};
+  for (const row of panel.querySelectorAll('[data-scope]')) {
+    const tag = document.createElement('span');
+    tag.className = 'scope-tag';
+    tag.textContent = scopes[row.dataset.scope];
+    row.prepend(tag);
+  }
   const launcher = root.querySelector('#trainer-launcher');
   const handle = panel.querySelector('.ro-title');
   const stage = document.getElementById('stage');
@@ -1411,39 +1460,13 @@
     if (moved) try { localStorage.setItem(positionKey, JSON.stringify(position)); } catch {}
   });
   window.addEventListener('resize', fit);
-  const controls = root.querySelectorAll('input[type=checkbox],select[name]');
-  const settingsStatus = root.querySelector('[data-settings-status]');
-  const persist = () => {
-    settingsStatus.textContent = saveSettings() ? '' : '此瀏覽器無法儲存修改器設定。';
-  };
-  const renderSettings = () => {
-    for (const input of controls) {
-      if (input.type === 'checkbox') input.checked = state[input.name];
-      else input.value = String(state[input.name]);
-    }
-  };
-  for (const input of controls) {
-    const value = saved?.[input.name];
-    if (input.type === 'checkbox' ? typeof value === 'boolean' :
-        typeof value === 'number' && Array.from(input.options).some(option => Number(option.value) === value)) {
-      state[input.name] = value;
-    }
-    input.onchange = () => {
-      state[input.name] = input.type === 'checkbox' ? input.checked : Number(input.value);
-      persist();
-      if (pointerInput) focusGame();
-      if (input.name === 'freeRefine' || input.name === 'refine') window.dispatchEvent(new Event('ro-trainer-refine'));
-      if (input.name === 'unlimitedGacha') window.dispatchEvent(new Event('ro-trainer-gacha'));
-    };
-  }
-  renderSettings();
-  root.querySelector('[data-reset]').onclick = () => {
-    Object.assign(state, defaults);
-    renderSettings();
-    persist();
+  const pickup = panel.querySelector('select[name="pickup"]');
+  const settingsStatus = panel.querySelector('[data-settings-status]');
+  pickup.value = String(state.pickup);
+  pickup.onchange = () => {
+    state.pickup = Number(pickup.value);
+    settingsStatus.textContent = saveSettings() ? '' : '此瀏覽器無法儲存拾取範圍。';
     if (pointerInput) focusGame();
-    window.dispatchEvent(new Event('ro-trainer-refine'));
-    window.dispatchEvent(new Event('ro-trainer-gacha'));
   };
   root.addEventListener('pointerdown', () => { pointerInput = true; });
   root.addEventListener('keydown', event => {

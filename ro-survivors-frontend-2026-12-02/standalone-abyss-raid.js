@@ -30,12 +30,6 @@ export class AbyssRaid extends DarkLordRaid {
   get boss() { return this.game.bosses.find(b => !b.dead && !b.removed); }
   get floorTime() { return this.state.time - this.state.floorAt; }
   get shieldHp() { return Math.round((this.boss?.maxHp ?? 0) * SHIELD.share); }
-  get assistedTarget() {
-    if (this.state.floor !== 1 || !this.state.shield || this.remote || this.replica ||
-        this.game.coop || this.game.standaloneParty || !this.effects.assistHydrolancer?.()) return null;
-    const boss = this.boss;
-    return boss?.def.id === "hydrolancer" ? boss : null;
-  }
   // A teammate's own stance and buffs were already counted on their screen.
   outgoing(amount) { return this.remote ? amount : super.outgoing(amount); }
   damage(amount, id = this.me, source, enemy = this.boss) {
@@ -65,10 +59,7 @@ export class AbyssRaid extends DarkLordRaid {
       this.select();
       if (!s.barrier) s.barrier = s.time + SHIELD.first;
       if (s.shield) {
-        // Let normal hits consume the shield first. In solo MOD mode only,
-        // clear the remainder before rupture, without awarding damage or HP loss.
-        if (s.time >= s.expires - 1 && this.assistedTarget) this.finishShield(true);
-        else if (s.time >= s.expires) this.finishShield(false);
+        this.updateShield();
       } else if (s.time >= s.barrier && s.time >= s.stun) {
         s.shield = this.shieldHp;
         s.expires = s.time + SHIELD.seconds;
@@ -168,15 +159,6 @@ export function abyssBattle(Game, effects) {
       if (nextBoss === raid.state.floor && raid.floorTime >= FLOOR_SECS) this.script.bosses[nextBoss].t = -Infinity;
       super.spawn(dt);
       if (this.nextBoss > nextBoss) this.mvpUntil = this.time + BOSS_SECS;
-    }
-    nearestEnemies(count, range) {
-      const boss = this.raid?.assistedTarget;
-      if (!boss || count <= 0 || boss.hiddenUntil > this.time ||
-          Math.hypot(boss.x - this.player.x, boss.y - this.player.y) >= range)
-        return super.nearestEnemies(count, range);
-      const targets = super.nearestEnemies(count, range);
-      if (targets[0] === boss) return targets;
-      return [boss, ...targets.filter(target => target !== boss)].slice(0, count);
     }
     floorCleared() {
       this.mvpUntil = -1;
