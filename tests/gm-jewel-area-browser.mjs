@@ -1,0 +1,173 @@
+// Test all five global area gems, live stats, and one-click socket returns in a disposable browser.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const root=new URL("../",import.meta.url);
+const game=new URL("ro-survivors-frontend-2026-12-02/",root);
+const entry=(await readFile(new URL("index.html",game),"utf8")).match(/build\/main-[\w-]+\.js/)[0];
+const source=await readFile(new URL(entry,game),"utf8");
+const server=spawn(process.platform==="win32"?"python":"python3",["serve_local.py","--no-browser","--port","0"],{cwd:root});
+let browser;
+try {
+  const url=await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error("Server startup timeout")),15000);
+    server.stdout.on("data",chunk=>{
+      const match=chunk.toString().match(/http:\/\/127\.0\.0\.1:\d+\//);
+      if(match){clearTimeout(timeout);resolve(match[0])}
+    });
+    server.once("error",reject);
+  });
+  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
+  const page=await browser.newPage({serviceWorkers:"block",locale:"zh-TW"});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:source+`
+
+    import {progressStorage as bag} from "../save-storage.js";
+    {
+      const id="jewel-test",hero=()=>st(id);
+      const write=bag.setItem;
+      let fail=false,writes=0;
+      window.gemTest={
+        open(){
+          Gt.hide();
+          if(!hero()){
+            io({...OI("swordsman"),id,name:"Socket",job:"swordsman",slot:0,level:65,jobLevel:45,
+              record:II(),look:{gender:"m",hair:1,hairColor:0,cloth:0},createdAt:Date.now()});
+            const c=hero();
+            c.equipped={};
+            for(const [uid,item] of [["weapon",1117],["head_top",2207],["armor",2303],["acc1",2603],["spare",1105]]){
+              c.inventory.push({...Lh(item,6),uid,refine:99,quality:5,tier:4,ilvl:60,affixes:[],
+                cards:[4115],jewels:uid==="spare"?["g.dex.4"]:[]});
+              if(uid!=="spare")c.equipped[uid]=uid;
+            }
+            io(c);
+          }
+          QU(id,()=>{});
+          bag.setItem=function(key,value){
+            if(key===Ir){
+              if(fail)throw new DOMException("full","QuotaExceededError");
+              writes++;
+            }
+            return write.call(this,key,value);
+          };
+        },
+        check(){
+          for(const color of bd){
+            for(let q=0;q<5;q++){
+              const jewel=na(color+".area."+q),orange=na("o.area."+q);
+              if(!jewel||pg(jewel)!==pg(orange)||yi(jewel)!==yi(orange)||
+                nI(f_(jewel),"swordsman")!==nI(f_(orange),"swordsman"))throw Error("area "+color+q);
+            }
+          }
+          const legacy=na("y.magnum.area.4");
+          if(!legacy||pg(legacy)!==.15||pg(na("y.area.4"))!==.09)throw Error("skill-specific area changed");
+        },
+        async battle(){
+          await Zi(hero(),undefined,{...An},"prontera");
+          await W.world3d.whenReady();Es.ticker.stop();
+          const area=W.stats.areaMult,c=hero();
+          W.loadout=yg({...c,inventory:c.inventory.map(item=>({...item,jewels:[]}))});
+          W.recomputeStats();
+          return area-W.stats.areaMult;
+        },
+        fail(value){fail=value},
+        flush(){return bag.flush()},
+        read(){
+          const stash=Pt();
+          return {writes,loose:stash.jewels??{},gear:Object.fromEntries(stash.inventory
+            .filter(i=>i.refine===99).map(i=>[i.uid,[i.jewels.filter(Boolean),i.cards[0]]]))};
+        }
+      };
+    }
+  `}));
+  page.setDefaultTimeout(12000);
+  const click=q=>page.locator(q).click();
+  const read=()=>page.evaluate(()=>gemTest.read());
+  async function open(gm=true){
+    await page.goto(url+(gm?"?trainer=1":""),{waitUntil:"domcontentloaded",timeout:60000});
+    await page.locator("#sp-play:enabled").waitFor({state:"attached",timeout:90000});
+    await page.evaluate(()=>gemTest.open());
+  }
+  await open();
+  await page.evaluate(()=>gemTest.check());
+  await click('#jw-tabs [data-tab="craft"]');
+  const slots={r:"weapon",g:"weapon",o:"head_top",b:"armor",y:"acc1"};
+  for(const color of Object.keys(slots)){
+    await click('[data-col="'+color+'"]');
+    await click('[data-what="area"]');
+    await click('[data-jw-count="6"]');
+    await click("#jw-go");
+    await page.locator(".jw-got").waitFor();
+    assert.equal((await read()).loose[color+".area.4"],6);
+    assert.ok((await page.locator(".jw-got").innerText()).includes("9%"));
+  }
+  await click('#jw-tabs [data-tab="set"]');
+  const choose=uid=>click('#jw-pieces [data-uid="'+uid+'"]');
+  for(const [color,uid] of Object.entries(slots)){
+    await choose(uid);
+    const key=color+".area.4";
+    await click('.jw-row[data-key="'+key+'"]');
+    await page.locator("#npc-dialog:not(.hidden) button").last().click();
+    await page.waitForFunction(key=>gemTest.read().loose[key]===5,key);
+    assert.ok((await read()).gear[uid][0].includes(key));
+  }
+  await click("#jw-close");
+  const delta=await page.evaluate(()=>gemTest.battle());
+  assert.ok(Math.abs(delta-.63)<1e-6,"live area bonus "+delta);
+  await page.evaluate(()=>gemTest.flush());
+  await open();
+  await click('#jw-tabs [data-tab="set"]');
+  await choose("weapon");
+  const piece='[data-jw-remove="piece"]',worn='[data-jw-remove="worn"]';
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:830});
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll("[data-jw-remove]")].every(b=>{
+      const r=b.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&b.scrollWidth<=b.clientWidth+1;
+    })),"layout "+width);
+  }
+  const before=await read();
+  await page.evaluate(()=>gemTest.fail(true));
+  await click(piece);
+  await page.locator("#jw-content .ref-result.fail").waitFor();
+  assert.deepEqual(await read(),before);
+  await page.evaluate(()=>gemTest.fail(false));
+  await click(piece);
+  let after=await read();
+  assert.equal(after.writes,1);
+  assert.deepEqual(after.gear.weapon,[[],4115]);
+  assert.equal(after.loose["r.area.4"],6);
+  assert.equal(after.loose["g.area.4"],6);
+  assert.equal(after.loose["b.area.4"],5);
+  assert.ok(await page.locator(piece).isDisabled());
+  await click(worn);
+  after=await read();
+  assert.equal(after.writes,2);
+  assert.ok(await page.locator(worn).isDisabled());
+  assert.deepEqual(after.gear.spare,[["g.dex.4"],4115]);
+  for(const [color,slot] of Object.entries(slots)){
+    assert.deepEqual(after.gear[slot],[[],4115]);
+    assert.equal(after.loose[color+".area.4"],6);
+  }
+  await choose("spare");
+  await click('[data-unset="0"]');
+  const single=await read();
+  assert.equal(single.loose["g.dex.4"],1);
+  assert.deepEqual(single.gear.spare,[[],4115]);
+  assert.equal(single.writes,3);
+  await page.evaluate(()=>gemTest.flush());
+  await open();
+  assert.deepEqual(await read(),{...single,writes:0});
+  await open(false);
+  await click('#jw-tabs [data-tab="craft"]');
+  for(const color of ["g","r","y","b"]){
+    await click('[data-col="'+color+'"]');
+    assert.equal(await page.locator('[data-what="area"]').count(),0);
+  }
+  await click('#jw-tabs [data-tab="set"]');
+  assert.equal(await page.locator("[data-jw-remove]").count(),0);
+  assert.deepEqual(errors,[]);
+  console.log("5 colors, 25 strengths, combat area delta",delta,"one write per return, rollback, spare item and reload passed");
+}finally{await browser?.close();server.kill()}
