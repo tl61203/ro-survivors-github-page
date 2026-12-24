@@ -34,7 +34,7 @@ try {
     const boosted=item=>({...item,refine:99,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4")});
     const hero=()=>st(testId);
     const check=(ok,msg)=>{if(!ok)throw Error(msg)};
-    const raw=item=>trainerBaseGearScore(item,job);
+    const raw=item=>Xo({...item,refine:0,cards:[],jewels:[]},job);
     const score=item=>Xo(item,job);
     const greatsword=gear("blade",1163,[
       {stat:"str",value:4},{stat:"int",value:4},{stat:"crit",value:.04},
@@ -59,8 +59,23 @@ try {
           check(JSON.stringify([who.inventory,who.equipped,item])===before,"Mutation "+label);
           check(sold.gear===(keep?0:1)&&loot.length===(keep?1:0)&&sold.kafra===(keep?0:Kd(item)),label);
         };
-        expect(oldHands(h,greatsword),spear,true,"Future +99 upgrade");
+        expect(oldHands(h,greatsword),spear,false,"Future +99 alone cannot protect a downgrade");
         const blade=boosted(greatsword),pole=boosted(spear);
+        const strong=oldHands(h,pole);
+        check(raw(greatsword)>raw(pole)&&score(blade)<score(pole),"Bare score must reverse");
+        expect(strong,greatsword,false,"Bare upgrade becomes a downgrade");
+        const higher={...spear,affixes:[],tier:5};
+        expect(strong,higher,false,"Higher tier alone cannot protect a downgrade");
+        expect(strong,{...greatsword,safe:true},true,"Protected");
+        expect(strong,{...greatsword,unid:true},true,"Unidentified");
+        expect(strong,{...greatsword,owner:testId},true,"Owned");
+        const batch=[greatsword,higher,spear].map(item=>({...item}));
+        const sale=trainerSellExpeditionLoot(strong,batch);
+        check(batch.length===0&&sale.gear===3&&sale.kafra===Kd(greatsword)+Kd(higher)+Kd(spear),"Three false positives");
+        const partial={...spear,cards:[null],quality:4};
+        const planned=trainerGearPreview(oldHands(h,blade))("weapon",partial);
+        check(planned.movedCards===1&&planned.moved<6&&planned.delta<0,"Socket limit");
+        expect(oldHands(h,blade),partial,false,"Not enough sockets");
         const swap={...blade,uid:"strong",affixes:[...blade.affixes,{stat:"str",value:15}]};
         for(const slot of ["weapon","shield"]){
           const slots=slot==="weapon"?{weapon:blade.uid,shield:swap.uid}:{weapon:swap.uid,shield:blade.uid};
@@ -78,6 +93,17 @@ try {
           score(boosted(one))<score(boosted(two)),"Socket fixture");
         expect(oldHands(h,boosted(one)),two,true,"Card and gem reversal");
         expect(oldHands(h,{...one,refine:99}),two,false,"Do not invent socket bonuses");
+        // A second copy becomes active on the other ring when the first
+        // is removed. The item alone loses GS, but the character gains GS.
+        const ring1=gear("ring-a",2603),ring2=gear("ring-b",2603,[{stat:"str",value:12}]);
+        ring1.cards[0]=ring2.cards[0]=4324;
+        const rings=fill(h,[ring1,ring2],{acc1:ring1.uid,acc2:ring2.uid});
+        const replacement={...gear("no-sockets",2603,[{stat:"str",value:1}]),cards:[]};
+        const wornAfter=fill(h,[replacement,ring2],{acc1:replacement.uid,acc2:ring2.uid});
+        const diff=hl(wornAfter)-hl(rings);
+        check(score(replacement)<score(ring1)&&diff>0,"Unique card reactivation fixture");
+        check(trainerGearPreview(rings)("acc1",replacement).delta===diff,"Wrong unique card priority");
+        expect(rings,replacement,true,"Reactivated unique in the other slot");
         const positions=[];
         for(const {id,gear:kind} of ua){
           const def=Object.values(Ae).find(d=>d.slot===kind&&!d.starter&&Ao(h,d));
@@ -96,7 +122,8 @@ try {
           const who=fill(h,[old,other],slots);
           expect(who,drop,true,"Same bare GS, better after transfer "+id);
           expect(who,{...drop,affixes:old.affixes},false,"True tie "+id);
-          expect(who,{...drop,affixes:[],tier:5},true,"Higher tier "+id);
+          const higher={...drop,affixes:[],tier:5};
+          expect(who,higher,score({...higher,refine:99})>score(old),"Tier alone is not decisive "+id);
           positions.push(id);
         }
         return positions;
@@ -127,6 +154,18 @@ try {
         await saleStore.flush();
         return {bare:[raw(old),raw(drop)],actual:[score(old),score(newItem)],sold:sale.gear,profit:sale.kafra};
       },
+      openInventory(){
+        const h=hero();
+        const strong=gear("ring1",2603,[{stat:"str",value:9}]);
+        const weak=gear("ring2",2603);
+        h.inventory.push({...spear,uid:"new-pole",isNew:true},strong,weak,
+          {...gear("new-ring",2603,[{stat:"str",value:5}]),isNew:true},
+          {...gear("unid",2303),isNew:true,unid:true});
+        h.equipped.acc1=strong.uid;
+        h.equipped.acc2=weak.uid;
+        io(h);
+        Gt.hide();LG(testId,{onBack(){}});
+      },
       verify(){
         const h=hero(),bySlot=Object.fromEntries(zo(h).map(g=>[g.slot,g.inst]));
         return [bySlot.weapon.itemId,bySlot.shield.itemId,score(bySlot.weapon),score(bySlot.shield)];
@@ -146,6 +185,39 @@ try {
   assert.deepEqual(report.actual,[2831,2842]);
   await open();
   assert.deepEqual(await page.evaluate(()=>checkSales.verify()),[1477,1163,2842,2831]);
+  await page.evaluate(()=>checkSales.openInventory());
+  page.setDefaultTimeout(8000);
+  const click=sel=>page.locator(sel).click();
+  await click('#charpanel [data-tab="equip"]');
+  const ups=()=>page.locator('#charpanel .equip-slot .gm-gs-up').evaluateAll(badges=>badges.map(b=>{
+    const icon=b.parentElement.getBoundingClientRect(), tag=b.getBoundingClientRect();
+    const slot=b.closest(".equip-slot"), box=slot.getBoundingClientRect();
+    if(b.textContent!=="UP"||!tag.width||!tag.height||tag.top<box.top-1||tag.right>box.right||
+        tag.left<box.left||tag.top>icon.top+1||tag.right<icon.right-1)throw Error("UP position "+slot.dataset.slot);
+    return slot.dataset.slot;
+  }).sort());
+  assert.deepEqual(await ups(),["acc2","shield"]);
+  await click('#charpanel .equip-slot[data-slot="weapon"]');
+  const newPole='#cp-eq-list [data-uid="new-pole"]';
+  await page.locator(newPole).hover();
+  assert.match(await page.locator('#cp-eq-cmp [data-other-slot]').innerText(),/▲11 GS/);
+  assert.equal(await page.locator(newPole+" .gs i").count(),0);
+  await click('#charpanel .equip-slot[data-slot="shield"]');
+  await click(newPole);
+  assert.deepEqual(await ups(),["acc2","shield"],"Viewing the new item must not clear UP");
+  assert.equal(await page.locator(newPole+" .new-tag").count(),0);
+  assert.equal(await page.locator(newPole+" .gs .up").innerText(),"▲11");
+  await page.locator(newPole).hover();
+  assert.match(await page.locator("#cp-eq-cmp [data-preview-cards]").innerText(),/6/);
+  const gs=async()=>Number(await page.locator("#cp-gs b").innerText());
+  const before=await gs();
+  await click(newPole+" .cand-eq");
+  await click("#npc-options .primary");
+  assert.equal(await gs()-before,11);
+  assert.deepEqual(await ups(),["acc2"],"Equipping the upgrade must clear UP");
+  await click('#charpanel .equip-slot[data-slot="acc2"]');
+  await click('#cp-eq-list [data-uid="new-ring"] .cand-eq');
+  assert.deepEqual(await ups(),[]);
   assert.deepEqual(errors,[]);
   console.log("Verified",positions.length,"slots, transfer, settlement, payout and reload",report);
 }finally{await browser?.close();server.kill()}

@@ -641,7 +641,10 @@ function stagePrerequisite(stage) {
   while (index >= 0 && We[index].season) index--;
   return We[index] ?? null;
 }
-for(const a of We)Yv(a,["name","place"]);function ox(a){if(isStandaloneGame())return;if(!(_e(a).tier!=="extended"||dC(a)))return We.find(e=>{var t;return((t=e.secret)==null?void 0:t.job)===a})??null}function hl(a){return zo(a).reduce((e,t)=>e+Xo(t.inst,a.job,a),0)+aI(a,a.job)}const mI={mastering:["golden_thief_bug"],kraken:["eddga","moonlight"],lab_hunter:["ygnizem"]};function Xm(a,e){return a.includes(e)||(mI[e]??[]).some(t=>a.includes(t))}function Ym(a,e,t=hl(a)){const s=We[e],n=a.mvpsDefeated??[];const i=stagePrerequisite(s),r=!i||Xm(n,i.mvp.id),l=t>=s.gsMin,c=!s.jobLvMin||a.jobLevel>=s.jobLvMin,u=!s.story||(a.stagesCleared??[]).includes(s.story),h=!!s.storyOnly&&(!!a.promotion||(a.stagesCleared??[]).includes(s.id));return{needMvp:i,mvpOk:r,gsOk:l,jobOk:c,unlocked:r&&l&&c,cleared:Xm(n,s.mvp.id),storyOk:u,closed:h}}
+for(const a of We)Yv(a,["name","place"]);function ox(a){if(isStandaloneGame())return;if(!(_e(a).tier!=="extended"||dC(a)))return We.find(e=>{var t;return((t=e.secret)==null?void 0:t.job)===a})??null}function equippedGearScore(hero) {
+  return zo(hero).reduce((total, entry) => total + Xo(entry.inst, hero.job, hero), 0);
+}
+function hl(a){return equippedGearScore(a)+aI(a,a.job)}const mI={mastering:["golden_thief_bug"],kraken:["eddga","moonlight"],lab_hunter:["ygnizem"]};function Xm(a,e){return a.includes(e)||(mI[e]??[]).some(t=>a.includes(t))}function Ym(a,e,t=hl(a)){const s=We[e],n=a.mvpsDefeated??[];const i=stagePrerequisite(s),r=!i||Xm(n,i.mvp.id),l=t>=s.gsMin,c=!s.jobLvMin||a.jobLevel>=s.jobLvMin,u=!s.story||(a.stagesCleared??[]).includes(s.story),h=!!s.storyOnly&&(!!a.promotion||(a.stagesCleared??[]).includes(s.id));return{needMvp:i,mvpOk:r,gsOk:l,jobOk:c,unlocked:r&&l&&c,cleared:Xm(n,s.mvp.id),storyOk:u,closed:h}}
 const GLAST_STORY_JOB_MIN = 50;
 function isGlastStoryRun(character, stageId) {
   return isStandaloneGame() && stageId === "glast_heim" && !glastStoryCleared(character);
@@ -4917,34 +4920,52 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
     delete item.isNew;
     return true;
   },E=`<span class="new-tag">${d("Nuevo")}</span>`,$=I=>{const P=h(t.equipped[I.id]),X=P?P.cards.filter(Boolean).length:0;return`<div class="equip-slot${Da===I.id?" sel":""}${P!=null&&P.quality?` q${P.quality}`:""}" data-slot="${I.id}">
-      <div class="ico">${P?`<img src="${Ee(P.itemId)}">`:""}</div>
+      <div class="ico">${P?`<img src="${Ee(P.itemId)}">`:""}${upgradeSlots.has(I.id)?`<span class="gm-gs-up" title="${S("Mejora el GS total","Raises total GS","換裝後總 GS 提升","Aumenta o GS total","総合 GS 上昇")}">UP</span>`:""}</div>
       <div><span class="lbl">${I.name}${k(I.gear)?E:""}</span><span class="nm">${P?ot(l(P)):"—"}</span></div>
       ${P?`<span class="slot-side">${P.cards.length?`<span class="cards">${"◆".repeat(X)}${"◇".repeat(P.cards.length-X)}</span>`:""}<span class="slot-gs">${m(P)}</span></span>`:""}
     </div>`},C=K5,L=()=>C(t),compareGear=item=>comparisonItem(item,t,Da),T=I=>{const{gain:P,lose:X}=B7(compareGear(h(t.equipped[Da])),compareGear(I));if(!P.length&&!X.length)return`<div class="muted">${d("No cambia ninguna estadística.")}</div>`;const Z=(ae,pe,de,le)=>le.length?`<div class="cmp-sec ${pe}"><b>${ae}</b><ul>${le.map(Ge=>`<li><i>${de}</i> ${Ge}</li>`).join("")}</ul></div>`:"";return Z(d("Ganas"),"up","▲",P)+Z(d("Pierdes"),"down","▼",X)};let q=null,j=null;
   // Refresh the ranked list once per equipment change, never on each hover.
   let candidates = [];
+  const upgradeSlots = new Set();
   const N=()=>{
-    const others=nu(t), dual=trainerUnlimitedPoints(), current=dual && h(t.equipped[Da]);
-    return t.inventory.filter(item=>{
+    const others=nu(t), dual=trainerUnlimitedPoints(), compare=dual && trainerGearPreview(t);
+    const list=[];
+    upgradeSlots.clear();
+    for (const item of t.inventory) {
       const def=Ae[item.itemId];
-      return def&&W5(t.job,def,Da,dual)&&Lo(t,item)&&Ao(t,def)&&!Jn(t,item.uid);
-    }).map(item=>{
+      if (!def || !Lo(t,item) || !Ao(t,def) || Jn(t,item.uid)) continue;
       const by=others.get(item.uid);
-      const plan=current&&!by&&planGearTransfer(current,item);
-      const preview=plan?{...item,...plan.incoming}:item;
-      return {g:item,by,preview,s:m(compareGear(preview)),moved:plan?.moved??0};
-    }).sort((left,right)=>right.s-left.s)
+      const selected=W5(t.job,def,Da,dual);
+      if (!compare || by || item.unid) {
+        if (selected) list.push({g:item,by,preview:item,s:m(compareGear(item))});
+        continue;
+      }
+      const result = selected && compare(Da,item);
+      if (result && result.delta > 0) upgradeSlots.add(Da);
+      for (const slot of uI(def,t.job)) {
+        if (slot===Da || (upgradeSlots.has(slot) && (!result || result.delta>0))) continue;
+        const alt = compare(slot,item);
+        if (alt.delta <= 0) continue;
+        upgradeSlots.add(slot);
+        // A weapon or ring can improve only the other position.
+        if (result && result.delta<=0) result.other = ot(u(slot).name)+" ▲"+alt.delta+" GS";
+      }
+      if (result) list.push({g:item,by,...result});
+    }
+    // Unavailable items have no simulated swap. Keep them below usable ones.
+    return list.sort((a,b)=>Number(b.delta!=null)-Number(a.delta!=null) ||
+      (b.delta??b.s)-(a.delta??a.s));
   },D=()=>{const I=u(Da),P=h(t.equipped[Da]),X=P?m(P):0,Z=candidates,ae=q?Z.find(Ye=>Ye.g.uid===q):void 0;let pe=`<div class="box-title">${I.name} · ${d("Equipado")}</div>`;if(!P)pe+=`<div class="empty-note">${d("Nada equipado en esta ranura.")}</div>`;else{const Ye=Ae[P.itemId];pe+=`<div class="eq-item"><img class="big" src="${Ee(P.itemId)}"><div class="eq-info">
         <div class="eq-name"><b style="color:${c(P)}">${ot(l(P))}</b>${y(X)}</div>
         <span class="muted">${b(P)}${I.name}${Ye.starter?` · ${d("equipo inicial")}`:""}</span>${wv(P)}${kv(Ye)}
         ${p(P)}${Am(P,t)}${x(P,"cp-cur-sockets")}
         <div class="btn-row">${P.cards.length?`<button class="ro-btn small" id="cp-add-cards">${d("Añadir cartas")}</button>`:""}${P.cards.some($t=>$t)?`<button class="ro-btn small" id="cp-strip-cards">${d("Quitar cartas")}</button>`:""}<button class="ro-btn small" id="cp-unequip">${d("Quitar")}</button></div>
-      </div></div>`}const de=bb(t);de&&Da==="weapon"&&(pe+=`<div class="error">${d("¡Sin {what} no puedes atacar!",{what:d(de)})}</div>`),Se("cp-eq-current").innerHTML=pe,Se("cp-eq-cmp").innerHTML=`<div class="box-title">${d("Comparación")}</div>${ae?`<div class="cmp-head">${d("Si cambias por")} <b style="color:${c(ae.g)}">${ot(l(ae.preview))}</b>${y(ae.s,ae.s-(P?m(compareGear(P)):0))}</div>${ae.moved?`<div class="muted">${S("Gemas transferidas","Gems transferred","轉移寶石","Gemas transferidas","宝石移動")} × ${ae.moved}</div>`:""}${T(ae.preview)}`:`<div class="cmp-hint">${d(Z.length?"Pasa el ratón por un objeto de la lista (o tócalo) para ver qué ganas y qué pierdes.":"No tienes nada con lo que comparar.")}</div>`}`;const le=document.getElementById("cp-add-cards");le&&P&&(le.onclick=()=>O(P.uid));const Ge=document.getElementById("cp-strip-cards");Ge&&P&&(Ge.onclick=()=>{fy(t,P.uid)&&(H.ui("ef_coin",.4),n(),Ja())});const Pe=document.getElementById("cp-cur-sockets");Pe&&P&&(Pe.onclick=()=>O(P.uid));const Je=document.getElementById("cp-unequip");Je&&(Je.onclick=()=>changeEquipment(Da))},R=()=>{const I=h(t.equipped[Da]),P=I?m(compareGear(I)):0,X=candidates;Se("cp-eq-list-title").textContent=`${d("Para esta ranura")} (${X.length})`;const Z=Se("cp-eq-list");
+      </div></div>`}const de=bb(t);de&&Da==="weapon"&&(pe+=`<div class="error">${d("¡Sin {what} no puedes atacar!",{what:d(de)})}</div>`),Se("cp-eq-current").innerHTML=pe,Se("cp-eq-cmp").innerHTML=`<div class="box-title">${d("Comparación")}</div>${ae?`<div class="cmp-head">${d("Si cambias por")} <b style="color:${c(ae.g)}">${ot(l(ae.preview))}</b>${y(ae.s,ae.delta??(ae.s-(P?m(compareGear(P)):0)))}</div>${ae.other?`<div class="muted" data-other-slot>${ae.other}</div>`:""}${ae.movedCards?`<div class="muted" data-preview-cards>${S("Con traslado de cartas","With card transfer","含轉移卡片","Com transferência de cartas","カード移動込み")} × ${ae.movedCards}</div>`:""}${ae.moved?`<div class="muted">${S("Gemas transferidas","Gems transferred","轉移寶石","Gemas transferidas","宝石移動")} × ${ae.moved}</div>`:""}${T(ae.preview)}`:`<div class="cmp-hint">${d(Z.length?"Pasa el ratón por un objeto de la lista (o tócalo) para ver qué ganas y qué pierdes.":"No tienes nada con lo que comparar.")}</div>`}`;const le=document.getElementById("cp-add-cards");le&&P&&(le.onclick=()=>O(P.uid));const Ge=document.getElementById("cp-strip-cards");Ge&&P&&(Ge.onclick=()=>{fy(t,P.uid)&&(H.ui("ef_coin",.4),n(),Ja())});const Pe=document.getElementById("cp-cur-sockets");Pe&&P&&(Pe.onclick=()=>O(P.uid));const Je=document.getElementById("cp-unequip");Je&&(Je.onclick=()=>changeEquipment(Da))},R=()=>{const I=h(t.equipped[Da]),P=I?m(compareGear(I)):0,X=candidates;Se("cp-eq-list-title").textContent=`${d("Para esta ranura")} (${X.length})`;const Z=Se("cp-eq-list");
     equipmentPages.show(X, Da, items => {
-      Z.innerHTML=X.length?items.map(({g:ae,s:pe,by:de})=>`<div class="cand${ae.quality?` q${ae.quality}`:""}${ae.uid===j?" sel":""}${de?" worn":""}" data-uid="${ae.uid}">
+      Z.innerHTML=X.length?items.map(({g:ae,s:pe,by:de,delta,other})=>`<div class="cand${ae.quality?` q${ae.quality}`:""}${ae.uid===j?" sel":""}${de?" worn":""}" data-uid="${ae.uid}">
         <div class="ico"><img src="${Ee(ae.itemId)}">${ae.isNew?E:""}${TM(ae)}</div>
-        <div class="cand-info"><b style="color:${c(ae)}">${ot(l(ae))}</b><small>${de?d("lo lleva {who}",{who:ot(de)}):ot(v(ae))}</small></div>
-        <div class="cand-side">${y(pe,pe-P)}${de?"":`<button class="ro-btn small cand-eq">${d("Equipar")}</button>`}</div>
+        <div class="cand-info"><b style="color:${c(ae)}">${ot(l(ae))}</b><small>${de?d("lo lleva {who}",{who:ot(de)}):other||ot(v(ae))}</small></div>
+        <div class="cand-side">${y(pe,delta??(pe-P))}${de?"":`<button class="ro-btn small cand-eq">${d("Equipar")}</button>`}</div>
       </div>`).join(""):`<div class="empty-note">${d("No tienes nada para esta ranura.")}</div>`,Z.querySelectorAll(".cand").forEach(ae=>{const pe=ae.dataset.uid;ae.onpointerenter=le=>{le.pointerType!=="mouse"||q===pe||(q=pe,D())},ae.onclick=()=>{if(q=j=pe,M(pe))return J(),z();Z.querySelectorAll(".cand.sel").forEach(le=>le.classList.remove("sel")),ae.classList.add("sel"),D()},ae.ondblclick=()=>{ae.classList.contains("worn")||B(pe)};const de=ae.querySelector(".cand-eq");de&&(de.onclick=le=>{le.stopPropagation(),B(pe)})}),Z.onpointerleave=()=>{q!==j&&(q=j,D())}
     });
   },
@@ -4985,7 +5006,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
       {label: upgrades ? S("Dejar cartas","Leave cards","保留卡片","Manter cartas","カードを残す") : d("Dejarlas"), run: () => equip(false)},
       {label: d("Pasar cartas"), primary: true, run: () => equip(true)}
     ]);
-  },z=()=>{const I=["head_top","head_mid","armor","garment","acc1"],P=["head_low","weapon","shield","shoes","acc2"];Se("cp-slots-left").innerHTML=I.map(Ce=>$(u(Ce))).join(""),Se("cp-slots-right").innerHTML=P.map(Ce=>$(u(Ce))).join(""),document.querySelectorAll("#charpanel .equip-slot").forEach(Ce=>{Ce.onclick=()=>{Da=Ce.dataset.slot,q=j=null,z()}});const X=[...new Set(Object.values(t.equipped))];let Z=0;for(const Ce of X){const wt=h(Ce);if(wt)for(const ha of wt.cards)ha&&Z++}const ae=Se("cp-strip-all");ae.textContent=d("Quitar todas las cartas"),ae.classList.toggle("hidden",!Z),ae.onclick=()=>ga(d("Quitar todas las cartas"),d(Z===1?"Se va a quitar 1 carta del equipo que llevas puesto. Vuelve a tu álbum.":"Se van a quitar {n} cartas de todo el equipo que llevas puesto. Vuelven a tu álbum.",{n:Z}),d("Quitar cartas"),()=>{let Ce=0;for(const wt of X)Ce+=fy(t,wt);Ce&&(H.ui("ef_coin",.4),n(),Ja())});const pe=hl(t);Se("cp-gs").innerHTML=`<span>${d("Gearscore")}</span><b>${pe}</b>`;const de=t.inventory.some(Ce=>Ce.isNew&&Lo(t,Ce));document.querySelectorAll('#charpanel .tab-btn[data-tab="equip"], #charpanel .tab-btn[data-tab="inv"]').forEach(Ce=>Ce.classList.toggle("has-new",de)),Wh(),candidates=N(),D(),R();const le=L(),Ge=T1(t),Pe=le.pierceChance+_E(Ge),Je=[["HP",`${Math.round(le.maxHp)}`],["Daño",`+${ma(le.damageMult-1)}`],["Celeridad",`${Math.round(le.haste*100)} (-${ma(1-Hr(le.haste))} ${d("de enfriamiento")})`],["Velocidad",`+${ma(le.speedMult-1)}`],["DEF",`${Qe(le.def,1)} (-${ma(Jr(le.def))} ${d("de daño")})`],["Armadura",`${Math.round(le.armor*10)/10}`],["Daño recibido",`-${ma(Math.min(.6,le.damageReduction))}`],["Crítico",ma(le.critChance)],...Pe>0||Xv.has(Ge??"")?[["Perforación",ma(Pe)]]:[],["Flee",ma(Math.min(.5,le.flee))],["Área",`+${ma(le.areaMult-1)}`],["EXP",`+${ma(le.expMult-1)}`],["Zeny",`+${ma(le.zenyMult-1)}`],["Descubrimiento",`+${ma(le.discovery)}`]],Ye=[["Daño crítico",le.critMult-1.6,`×${Qe(le.critMult,2)}`],["Doble casteo",le.doubleChance,ma(le.doubleChance)],["Daño a jefes y élites",le.bossEliteMult-1,`+${ma(le.bossEliteMult-1)}`],["Daño a jefes y no-muertos",le.bossUndeadMult-1,`+${ma(le.bossUndeadMult-1)}`],["Alcance cuerpo a cuerpo",le.reachMult-1,`+${ma(le.reachMult-1)}`],["Daño con poca vida",le.lowHpDamage,`+${ma(le.lowHpDamage)}`],["Regeneración",le.regen,`${Qe(le.regen,2)} HP/s`],["Aturdir al golpear",le.stunChance,ma(le.stunChance)],["Robo de vida",le.lifesteal,ma(le.lifesteal)],["Rapidez de casteo",le.castHaste||le.ext.darkIllusion||0,`${Math.round(le.castHaste*100)} (-${ma(1-Hr(le.castHaste)*variableCastFactor(le.ext))})`]];for(const[Ce,wt,ha]of Ye)Math.abs(wt)>1e-6&&Je.push([Ce,ha]);le.revives&&Je.push(["Revivir",`${le.revives}×`]);const $t=bb(t);Se("cp-stats").innerHTML=Je.map(([Ce,wt])=>`<div class="stat-chip"><span>${d(Ce)}</span><b>${wt}</b></div>`).join("")+($t?`<div class="error stat-missing">${d("¡Sin {what} no puedes atacar!",{what:d($t)})}</div>`:"")};let Y="",G=0;const O=I=>{const P=h(I);!P||!P.cards.length||(Y=I,G=Math.max(0,P.cards.indexOf(null)),A(!1),gt("cp-sock"))},A=(I=!0)=>{var $t;const P=h(Y),X=P&&Ae[P.itemId];if(!P||!X)return ve("cp-sock");
+  },z=()=>{candidates=N();const I=["head_top","head_mid","armor","garment","acc1"],P=["head_low","weapon","shield","shoes","acc2"];Se("cp-slots-left").innerHTML=I.map(Ce=>$(u(Ce))).join(""),Se("cp-slots-right").innerHTML=P.map(Ce=>$(u(Ce))).join(""),document.querySelectorAll("#charpanel .equip-slot").forEach(Ce=>{Ce.onclick=()=>{Da=Ce.dataset.slot,q=j=null,z()}});const X=[...new Set(Object.values(t.equipped))];let Z=0;for(const Ce of X){const wt=h(Ce);if(wt)for(const ha of wt.cards)ha&&Z++}const ae=Se("cp-strip-all");ae.textContent=d("Quitar todas las cartas"),ae.classList.toggle("hidden",!Z),ae.onclick=()=>ga(d("Quitar todas las cartas"),d(Z===1?"Se va a quitar 1 carta del equipo que llevas puesto. Vuelve a tu álbum.":"Se van a quitar {n} cartas de todo el equipo que llevas puesto. Vuelven a tu álbum.",{n:Z}),d("Quitar cartas"),()=>{let Ce=0;for(const wt of X)Ce+=fy(t,wt);Ce&&(H.ui("ef_coin",.4),n(),Ja())});const pe=hl(t);Se("cp-gs").innerHTML=`<span>${d("Gearscore")}</span><b>${pe}</b>`;const de=t.inventory.some(Ce=>Ce.isNew&&Lo(t,Ce));document.querySelectorAll('#charpanel .tab-btn[data-tab="equip"], #charpanel .tab-btn[data-tab="inv"]').forEach(Ce=>Ce.classList.toggle("has-new",de)),Wh(),D(),R();const le=L(),Ge=T1(t),Pe=le.pierceChance+_E(Ge),Je=[["HP",`${Math.round(le.maxHp)}`],["Daño",`+${ma(le.damageMult-1)}`],["Celeridad",`${Math.round(le.haste*100)} (-${ma(1-Hr(le.haste))} ${d("de enfriamiento")})`],["Velocidad",`+${ma(le.speedMult-1)}`],["DEF",`${Qe(le.def,1)} (-${ma(Jr(le.def))} ${d("de daño")})`],["Armadura",`${Math.round(le.armor*10)/10}`],["Daño recibido",`-${ma(Math.min(.6,le.damageReduction))}`],["Crítico",ma(le.critChance)],...Pe>0||Xv.has(Ge??"")?[["Perforación",ma(Pe)]]:[],["Flee",ma(Math.min(.5,le.flee))],["Área",`+${ma(le.areaMult-1)}`],["EXP",`+${ma(le.expMult-1)}`],["Zeny",`+${ma(le.zenyMult-1)}`],["Descubrimiento",`+${ma(le.discovery)}`]],Ye=[["Daño crítico",le.critMult-1.6,`×${Qe(le.critMult,2)}`],["Doble casteo",le.doubleChance,ma(le.doubleChance)],["Daño a jefes y élites",le.bossEliteMult-1,`+${ma(le.bossEliteMult-1)}`],["Daño a jefes y no-muertos",le.bossUndeadMult-1,`+${ma(le.bossUndeadMult-1)}`],["Alcance cuerpo a cuerpo",le.reachMult-1,`+${ma(le.reachMult-1)}`],["Daño con poca vida",le.lowHpDamage,`+${ma(le.lowHpDamage)}`],["Regeneración",le.regen,`${Qe(le.regen,2)} HP/s`],["Aturdir al golpear",le.stunChance,ma(le.stunChance)],["Robo de vida",le.lifesteal,ma(le.lifesteal)],["Rapidez de casteo",le.castHaste||le.ext.darkIllusion||0,`${Math.round(le.castHaste*100)} (-${ma(1-Hr(le.castHaste)*variableCastFactor(le.ext))})`]];for(const[Ce,wt,ha]of Ye)Math.abs(wt)>1e-6&&Je.push([Ce,ha]);le.revives&&Je.push(["Revivir",`${le.revives}×`]);const $t=bb(t);Se("cp-stats").innerHTML=Je.map(([Ce,wt])=>`<div class="stat-chip"><span>${d(Ce)}</span><b>${wt}</b></div>`).join("")+($t?`<div class="error stat-missing">${d("¡Sin {what} no puedes atacar!",{what:d($t)})}</div>`:"")};let Y="",G=0;const O=I=>{const P=h(I);!P||!P.cards.length||(Y=I,G=Math.max(0,P.cards.indexOf(null)),A(!1),gt("cp-sock"))},A=(I=!0)=>{var $t;const P=h(Y),X=P&&Ae[P.itemId];if(!P||!X)return ve("cp-sock");
     const batch=gmCardBatchAvailable(P),empty=batch&&P.cards.every(card=>card==null);
     const quantity=(id,count)=>{
       const qty=`<span class="qty-tag">×${count}</span>`;
@@ -5462,58 +5483,51 @@ const r=b=>{
   ...e.partyEggs?.needed.length?{needEggs:e.partyEggs.needed}:{},
   ...e.standaloneParty&&!e.pvp&&e.stats.ext.stemWormChance?{sw:Math.round(e.stats.ext.stemWormChance*100)}:{},
   busy:this.sentBusy,...t.dead?{down:!0,rv:Math.round(this.revive/L0*100)/100}:{},dmg:Math.round(this.myDamage()),...mirrorPayload$(t)?{dc:mirrorPayload$(t)}:{}})}myDamage(){let e=0;for(const t of this.game.dmgLog.values())for(const s of t.values())e+=s;return e}skillRows(){return vR(this.game)}skillTable(){const e=[{mid:this.me,name:this.myName,me:!0,skills:this.skillRows()}];for(const[t,s]of this.dmgOf)e.push({mid:t,name:s.name,me:!1,skills:this.skillsOf.get(t)??[]});return e}damageTable(){const e=[{mid:this.me,name:this.myName,total:this.myDamage(),me:!0}];for(const[t,s]of this.dmgOf)e.push({mid:t,name:s.name,total:s.total,me:!1});return e}syncPause(){const e=this.game;if(e.state==="over"||e.state==="cutscene")return this.waitEl.classList.add("hidden");e.banking?e.bankWanted&&(e.state==="playing"||e.state==="partywait")&&e.openBank():e.partyChests.length&&(e.state==="playing"||e.state==="partywait")?e.openPartyChest(e.partyChests.shift()):e.pendingLevelUps>0&&e.state!=="levelup"&&e.openLevelUp(),(this.choosing.size||this.viewing.size)&&(e.state==="playing"||e.state==="partywait")&&(e.state="reveal");const t=this.busy,s=e.standaloneParty?[]:[...this.mates.values()].filter(o=>o.busy&&o.avatar.player);t||(s.length&&e.state==="playing"?e.state="partywait":!s.length&&e.state==="partywait"&&(e.state="playing")),this.waitEl.classList.toggle("hidden",!s.length),this.waitEl.classList.toggle("big",!t);const n=s.map(o=>o.avatar.name).join(", ");if(s.length&&this.waitEl.dataset.names!==n){this.waitEl.dataset.names=n;const o=document.createElement("small");o.textContent=d("Eligiendo carta");const i=document.createElement("b");i.textContent=n,this.waitEl.replaceChildren(o,i)}}holdStart(e){const t=this.game;if(this.alone||!this.expected.length||t.state==="over")return this.begin();t.state==="playing"&&(t.state="partywait"),this.holding+=e;const s=l=>l===this.me||this.mates.has(l);if(this.isHost&&this.startIn<0&&(this.expected.every(l=>s(l.mid))||this.holding>=qU)&&(this.game.partyRareRoll(),this.link.send(this.goPacket(M$)),this.countFrom(M$)),this.startIn>=0&&(this.startIn-=e)<=0)return this.begin();const n=this.waitEl;n.classList.remove("hidden"),n.classList.add("big","start"),delete n.dataset.names;const o=document.createElement("small");o.textContent=this.startIn>=0?d("Empieza en"):d("Esperando al grupo");const i=[o];if(this.startIn>=0){const l=document.createElement("b");l.className="ps-count",l.textContent=String(Math.ceil(this.startIn)),i.push(l)}const r=document.createElement("ul");for(const l of this.expected){const c=document.createElement("li"),u=this.me?s(l.mid):l.name===this.myName;c.className=u?"in":"";const h=document.createElement("span");h.textContent=l.name;const m=document.createElement("em");m.textContent=u?d("En partida"):d("Cargando…"),c.append(h,m),r.append(c)}i.push(r),n.replaceChildren(...i)}countFrom(e){if(e<=0)return this.begin();this.startIn=e}begin(){if(this.started)return;this.started=!0,this.startIn=-1;const e=this.game;e.state==="partywait"&&(e.state="playing"),this.waitEl.classList.add("hidden"),this.waitEl.classList.remove("start"),this.waitEl.replaceChildren()}update(e){const t=this.game;if(t.standaloneParty&&!this.over&&t.state!=="over"&&!this.link.online){t.state="partywait";t.releaseKeys();this.waitEl.classList.remove("hidden");this.waitEl.classList.add("big");const text="正在連接隊伍，請稍候…";if(this.waitEl.textContent!==text)this.waitEl.textContent=text;return}if(!this.me&&!this.alone&&(this.waited+=e)>PU&&(this.alone=!0,t.events.onLoot(d("No se puede conectar con el grupo: juegas solo."))),this.hostGone>0&&(this.hostGone-=e,!this.hostWarned&&this.hostGone<=S$-jU&&(this.hostWarned=!0,t.events.onAnnounce(d("El líder se ha desconectado: si no vuelve en {n} s, la partida termina.",{n:Math.ceil(this.hostGone)}))),this.hostGone<=0&&(this.leaderLeft=!0,this.end(!1,d("El líder ha dejado la partida.")))),this.isHost)for(const[s,n]of this.rolls)this.rollReady(n)&&this.resolveRoll(s);if(this.rollUi?.update(),this.me&&(this.mobsIn-=e)<=0){if(this.mobsIn=1/v$,this.acts.length&&(this.link.send({k:"acts",a:this.acts}),this.acts=[]),this.takes.length){const[s,...n]=this.takes;this.link.send({k:"take",nid:s,...n.length?{more:n}:{}}),this.takes=[]}this.isHost?this.sendMobs():this.sendHits()}if((this.skillsIn-=e)<=0){this.skillsIn=OU;const s=this.skillRows().slice(0,C$);s.length&&this.link.send({k:"skills",s})}((this.sendIn-=e)<=0||this.busy!==this.sentBusy)&&(this.sendIn=1/oq,this.sendMe()),this.started?this.me&&(this.syncPause(),this.updateDown(e)):this.holdStart(e),this.bubbles.size&&this.placeBubbles();for(const s of this.mates.values()){s.avatar.update(e),this.place(s.avatar.label,s.avatar.x,s.avatar.y,s.down),s.avatar.label.hidden=!s.avatar.player,s.avatar.label.classList.toggle("down",s.down),s.name.textContent=s.down?d("{name} (caído)",{name:s.avatar.name}):s.avatar.name;const n=`${Math.max(0,Math.min(100,(s.down?s.rv:s.hp/Math.max(1,s.mhp))*100))}%`;s.bar.firstElementChild.style.width=n,this.updateRow(s,n)}}updateRow(e,t){if(this.game.raid?.compactRoster)return this.game.raid.updateRow(e,t);var c;const s=e.row;s.hidden=!e.avatar.player;const n=((c=e.avatar.player)==null?void 0:c.sprite.sheets)??null;n&&n!==e.portrait&&(e.portrait=n,jC(s.querySelector("canvas"),n)),s.classList.toggle("down",e.down),s.classList.toggle("busy",e.busy&&!e.down);const o=e.down?d("Caído"):e.busy?d("Eligiendo…"):"",i=s.querySelector(".rp-name em");i.textContent!==o&&(i.textContent=o);const r=s.querySelector(".bar");r.firstElementChild.style.width=t,r.classList.toggle("low",!e.down&&e.hp<e.mhp*.3);const l=e.down?d("Levantándose {p}%",{p:Math.round(e.rv*100)}):`${Math.max(0,Math.round(e.hp))} / ${Math.round(e.mhp)}`;r.lastElementChild.textContent!==l&&(r.lastElementChild.textContent=l)}bubble(e,t){let s=this.bubbles.get(e);if(!s){const n=document.createElement("div");n.className="chat-bubble party run-bubble",this.labels.append(n),this.bubbles.set(e,s={el:n,until:0})}s.el.textContent=t,s.until=performance.now()+5e3+t.length*60}placeBubbles(){const e=performance.now(),t=this.game;for(const[s,n]of this.bubbles){let o=null;if(s===this.myName)o=t.player;else for(const r of this.mates.values())r.avatar.name===s&&r.avatar.player&&(o=r.avatar);if(!o||e>n.until){n.el.remove(),this.bubbles.delete(s);continue}const i=t.world3d.project(o.x,o.y,t.world3d.spriteLift($$));n.el.style.transform=`translate(${Math.round(i.x)}px, ${Math.round(i.y)-BU}px) translate(-50%, -100%)`}}place(e,t,s,n=!1){const o=this.game,i=o.world3d.project(t,s,o.world3d.spriteLift($$));let r=i.x,l=i.y;if(n){const c=window.innerWidth,u=window.innerHeight,h=Math.min(c*(1-E$),Math.max(c*E$,r)),m=Math.min(u*(1-NU),Math.max(u*DU,l)),f=h!==r||m!==l;f&&e.style.setProperty("--a",`${Math.atan2(l-m,r-h).toFixed(2)}rad`),e.classList.toggle("edge",f),r=h,l=m}else e.classList.remove("edge");e.style.transform=`translate(${Math.round(r)}px, ${Math.round(l)}px) translate(-50%, -100%)`}updateDown(e){const t=this.game,s=t.player;if(s.dead){const n=[...this.mates.values()].some(o=>o.avatar.player&&!o.down&&o.hp>0&&Math.hypot(o.avatar.x-s.x,o.avatar.y-s.y)<_U);this.revive=n?this.revive+e*qc:0,this.revive>=L0&&(this.revive=0,t.revivePlayer(IU))}else this.revive=0;if(s.dead&&t.state!=="over"){if(!this.selfLabel){const n=document.createElement("div");n.className="run-mate down";const o=document.createElement("b");o.textContent=d("Caído: un compañero puede levantarte");const i=document.createElement("i");i.append(document.createElement("span")),n.append(o,i),this.labels.append(n),this.selfLabel=n}this.place(this.selfLabel,s.x,s.y),this.selfLabel.lastElementChild.firstElementChild.style.width=`${Math.min(100,this.revive/L0*100)}%`}else this.selfLabel&&(this.selfLabel.remove(),this.selfLabel=null);if(this.isHost&&t.state!=="over"){const n=s.dead&&[...this.mates.values()].every(o=>o.down||!o.avatar.player);this.allDown=n?this.allDown+e:0,this.allDown>=RU&&this.end(!1,d("Ha caído todo el grupo"))}}clear(){for(const e of this.mates.values())e.avatar.destroy();this.mates.clear(),this.frame.replaceChildren()}destroy(){this.sharedLoot.close(),this.game.coop=null,this.link.close(),this.clear(),this.labels.innerHTML="",this.bubbles.clear(),this.frame.remove(),this.selfLabel=null,this.waitEl.classList.add("hidden"),this.rollUi?.destroy(),this.choosing.clear(),this.viewing.clear(),this.chat.destroy()}}function zU(a){var t,s;const e=(t=Zt[a])==null?void 0:t.monster;return e?(s=Xe[e])==null?void 0:s.boss:void 0}function HU(a){var e;return((e=Zt[a])==null?void 0:e.tier)??1}function GU(a){return A_(zU(a),HU(a))}const Xt=a=>document.getElementById(a),Fn=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),fs=a=>a.toLocaleString(d("es-ES"));function Kd(a){return $_(M_(Ae[a.itemId]),a,R5(Ae[a.itemId])??"weapon")}const UU=[Ut.phracon,Ut.emveretarcon,Ut.oridecon,Ut.elunium];function Vd(a){return GU(a)}const T$=[{id:"all",name:"Todo",slots:null},{id:"weapon",name:"Armas",slots:["weapon"]},{id:"head",name:"Cabeza",slots:["head_top","head_mid","head_low"]},{id:"armor",name:"Armadura",slots:["armor"]},{id:"shield",name:"Escudo",slots:["shield"]},{id:"garment",name:"Capa",slots:["garment"]},{id:"shoes",name:"Calzado",slots:["shoes"]},{id:"acc",name:"Accesorios",slots:["acc"]},{id:"cards",name:"Cartas",slots:[]}];const trainerCardCopiesToKeep=20;
-// Judge the item itself. Temporary scoring inputs must never change the
-// transfer plan, actual sockets, displayed GS or the merchant's payout.
-function trainerBaseGearScore(item,job){
-  return Xo({...item,refine:0,cards:[],jewels:[]},job);
-}
-// Bare GS can reverse after refinement, or when switching between one-
-// and two-handed weapons. Simulate accepting the card transfer prompt.
-// Only the copies change. A weapon and a shield never exchange upgrades.
-function trainerUpgradeBeatsWorn(hero,worn,drop){
-  const current=worn.inst;
-  if(!sameGearType(current,drop))return false;
-  const donor={...current,cards:current.cards.slice()};
-  const next={...drop,cards:drop.cards.slice()};
-  transferGearUpgrades(donor,next);
-  pI({inventory:[donor,next]},donor.uid,next.uid);
-
-  // Use the outgoing position for unique-card priority, even in the off hand.
-  next.uid=current.uid;
-  const score=item=>Xo(item,hero.job,hero);
-  if(score(next)>(worn.upgraded??=score(current)))return true;
-  if(current.refine===GM_REFINE_LIMIT)return false;
-  const maxScore=item=>score({...item,refine:GM_REFINE_LIMIT});
-  return maxScore(next)>(worn.maxed??=maxScore(current));
+// Project the same-slot swap with the card transfer prompt accepted. Only
+// worn items affect GS. The pet stays equipped, so its contribution cancels.
+function trainerGearPreview(character) {
+  const worn = zo(character);
+  const current = new Map(worn.map(({slot, inst}) => [slot, inst]));
+  const before = {...character, inventory:worn.map(entry => entry.inst)};
+  const scores = new Map(worn.map(({slot,inst})=>[slot,Xo(inst,before.job,before)]));
+  const baseline = [...scores.values()].reduce((total,value)=>total+value,0);
+  const unique = id => Zt[id]?.uniquePerCharacter;
+  return (slot, item) => {
+    const from = current.get(slot);
+    const plan = planGearTransfer(from, item);
+    const preview = {...item, ...plan?.incoming, cards:item.cards.slice()};
+    let movedCards = 0;
+    if (sameGearType(from, item) && !from.unid && !item.unid) {
+      const donor = {...from, cards:from.cards.slice()};
+      movedCards = pI({inventory:[donor,preview]}, donor.uid, preview.uid);
+    }
+    // Only unique cards can change the contribution of a different slot.
+    // Avoid recomputing all ten pieces for every ordinary drop.
+    const shared = from?.cards.some(unique) || preview.cards.some(unique);
+    const after = shared ? {...before, inventory:[...before.inventory,preview],
+      equipped:{...before.equipped,[slot]:preview.uid}} : before;
+    const s = Xo(preview,after.job,after);
+    const delta = shared ? equippedGearScore(after)-baseline : s-(scores.get(slot) ?? 0);
+    return {preview, moved:plan?.moved ?? 0, movedCards, s, delta};
+  };
 }
 function trainerSellExpeditionLoot(character,drops){
   const settings=globalThis.roBattleTrainer;
   const sold={gear:0,cards:0,jewels:0,kafra:0};
-  if(settings?.autoSellGear===true){
-    // Resolve each worn piece once. Occupancy follows the physical slot,
-    // including an invisible shield or a weapon in the shield position.
-    const gear=zo(character);
-    const equipped=new Map(gear.map(({slot,inst})=>
-      [slot,{inst,tier:En(inst),score:trainerBaseGearScore(inst,character.job)}]));
-    const dual=trainerUnlimitedPoints();
-    const hero={...character,inventory:gear.map(entry=>entry.inst)};
+  if(settings?.autoSellGear===true && trainerUnlimitedPoints()){
+    const compare = trainerGearPreview(character);
+    const occupied = new Set(zo(character).map(entry => entry.slot));
     const protectedGear=drops.filter(item=>{
       const def=Ae[item.itemId];
       if(!def||def.starter||item.unid||item.safe||item.owner)return true;
-      const hand=def.slot==="weapon"||def.slot==="shield";
-      if(!hand || Ao(character,def)){
-        // A weapon competes for either hand, a shield only for the off hand.
-        // Keep an upgrade for ANY eligible slot, even across weapon/shield types.
-        const slots=def.slot==="acc" ? ["acc1","acc2"] :
-          dual && def.slot==="weapon" ? ["weapon","shield"] : [def.slot];
-        const tier=En(item);
-        let score;
-        for(const slot of slots){
-          const worn=equipped.get(slot);
-          if(!worn || tier>worn.tier || (score??=trainerBaseGearScore(item,character.job))>worn.score)return true;
+      const slots = uI(def, character.job);
+      if (!slots.length) return true;
+      if (Ao(character,def)) {
+        // Compare every possible position against the same pre-sale outfit.
+        // An empty eligible position is protected even for a zero-GS item.
+        for (const slot of slots) {
+          if (!occupied.has(slot) || compare(slot,item).delta > 0) return true;
         }
-        // Only simulate gear that would otherwise be sold.
-        if(dual && slots.some(slot=>trainerUpgradeBeatsWorn(hero,equipped.get(slot),item)))return true;
       }
       sold.gear++;
       sold.kafra+=Kd(item);

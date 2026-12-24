@@ -138,7 +138,7 @@ try {
             gear.jewels=Array(6).fill("g.str.4");
             return gear;
           };
-          const raw=i=>trainerBaseGearScore(i,hero.job);
+          const raw=i=>Xo({...i,refine:0,cards:[],jewels:[]},hero.job);
           const displayed=i=>Xo(i,hero.job);
           guard.quality=3;
           boost(guard,4322);
@@ -148,7 +148,8 @@ try {
           const original=JSON.stringify(hero.inventory);
           if(raw(sword)<=raw(guard)||raw(shield)<=raw(guard)||raw(sword)<=raw(alt)||
             displayed(shield)>=displayed(guard)||displayed(sword)>=displayed(alt))throw Error("Bad base GS fixtures");
-          check(both,[sword,shield,{...shield,quality:3,uid:"tie"}],["sword","shield"]);
+          // A blade cannot inherit a shield's upgrades, even if it beats the bare shield.
+          check(both,[sword,shield,{...shield,quality:3,uid:"tie"}],["shield"]);
           check(dual,[sword,shield,{...sword,quality:3,uid:"equal"}],["sword"]);
           check({weapon:"alt",shield:"main"},[sword],["sword"]);
           if(original!==JSON.stringify(hero.inventory))throw Error("Scoring modified inventory");
@@ -175,7 +176,7 @@ try {
           check(dual,[piece("same",1117,4,99),piece("shield",2103,4,99)],["same"]);
           alt.quality=5;
           check(dual,[sword,shield],[]);
-          check({...one,shield:"low"},[sword,shield],["sword","shield"]);
+          check({...one,shield:"low"},[sword,shield],["shield"]);
           check(dual,[{...sword,safe:true},{...shield,unid:true}],["sword","shield"]);
           options.autoSellGear=false;
           check(both,[sword,shield],["sword","shield"]);
@@ -405,7 +406,7 @@ try {
   console.log("Main and off hand, both equip orders",all);
   assert.ok(all.withShield>0);
   console.log("Main, off hand, merged, ATK, DEF",await page.evaluate(()=>hands.verifyStats()));
-  console.log("Bare GS upgrade kept",await page.evaluate(()=>hands.sales()));
+  console.log("Post-transfer GS upgrade kept",await page.evaluate(()=>hands.sales()));
   console.log("Auto-sale with empty, mixed, dual and tier upgrades passed");
   const looks=await page.evaluate(()=>hands.sampleLooks());
   console.log("Off-hand layers by facing",looks);

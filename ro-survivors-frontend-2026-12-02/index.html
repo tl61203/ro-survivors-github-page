@@ -1341,6 +1341,12 @@
   #trainer-settings .fixed-rates strong {display:block;color:#274e99;background:#e7efff;border-radius:9px 9px 0 0;font-size:15px;padding:5px 10px}
   #trainer-settings [data-scope] {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 9px;padding:6px 9px;align-items:baseline}
   #trainer-settings [data-scope]+[data-scope] {border-top:1px solid #e4ebf8}
+  #charpanel .equip-slot .ico {position:relative}
+  #charpanel .equip-slot .gm-gs-up {
+    position:absolute;z-index:2;right:-5px;top:-5px;padding:0 3px;pointer-events:none;
+    color:white;background:linear-gradient(#16845a,#096341);border:1px solid white;
+    border-radius:5px;box-shadow:0 1px 2px #10375050;font:900 10px/13px system-ui,sans-serif;
+  }
   #trainer-settings .scope-tag {font-size:12px;font-weight:800;white-space:nowrap;line-height:1.6;padding:0 7px;border-radius:6px;background:#e0ebff;color:#1d4fa8}
   #trainer-settings [data-scope="personal"] .scope-tag {background:#d9f5ed;color:#086151}
   #trainer-settings [data-scope="tower"] .scope-tag {background:#eee5ff;color:#64419d}
@@ -1375,7 +1381,7 @@
     </div>
     <div class="fixed-rates">
       <strong>遠征結算 · 自動出售</strong>
-      <div data-scope="solo"><b>保留空位可穿、階級或裸裝 GS 更高的裝備</b><small>同類裝備另比較轉移精煉、卡片、寶石後及雙方 +99 的 GS。任一可穿戴位置提升就保留。</small></div>
+      <div data-scope="solo"><b>保留換裝後總 GS 提升的裝備</b><small>按目前精煉、可轉移的卡片與寶石試算。主副手和兩個飾品位分別比較，可穿的空位也保留。綠色 UP 代表該部位可提升，「新」代表尚未查看。</small></div>
       <div data-scope="solo"><b>每種卡片留 20 張，多的出售</b></div>
       <div data-scope="solo" class="sale-note"><b>出售所有未鑲嵌寶石</b><small>包含共用袋內的舊寶石和製作品。每顆換 20～160 卡普拉點數，已鑲嵌的寶石會保留。</small></div>
     </div>

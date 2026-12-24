@@ -180,7 +180,7 @@ try {
           a.equipped.shield=second.uid;
           check(!trainerSellExpeditionLoot(a,[weak]).gear,"Sold off-hand tier upgrade");
           second.tier=sword.tier;
-          check(trainerBaseGearScore(upgraded,a.job)>trainerBaseGearScore(sword,a.job),"Test gear has no base score gain");
+          check(Xo({...upgraded,refine:sword.refine},a.job)>Xo(sword,a.job),"Test gear has no post-transfer gain");
           const drops=[weak,upgraded,higherTier,safe];
           const result=trainerSellExpeditionLoot(a,drops);
           check(result.gear===1&&result.kafra===Kd(weak)&&drops.map(i=>i.uid).join()==="better,tier,safe","Gear auto-sale");
