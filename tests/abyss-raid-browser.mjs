@@ -20,7 +20,7 @@ const errors = [], pages = [];
 let browser;
 
 const hook = `
-Be.fpsCap = true; Be.fpsLimit = 24;
+Be.fpsCap = true; Be.fpsLimit = 15;
 window.raidTest = {
   world: () => W,
   dungeons: () => ce.npcs.find(npc => npc.id === "event").onTalk(),
@@ -38,6 +38,9 @@ const each = (fn, value) => Promise.all(pages.map(page => page.evaluate(fn, valu
 
 async function player(url, name, job) {
   const page = await browser.newPage({ locale: "zh-TW", viewport: { width: 1000, height: 760 }, serviceWorkers: "block" });
+  // Four independent software-rendered maps share the same CI runner.
+  await page.addInitScript(() => localStorage.setItem("ro-survivors:settings",
+    JSON.stringify({ lang: "zh-TW", muted: true, resolution: "low" })));
   pages.push(page);
   await page.context().grantPermissions(["local-network-access"]);
   page.on("pageerror", error => { errors.push(error.message); console.error(name, error); });
@@ -112,7 +115,12 @@ try {
     await act(page, "ready").click();
   }
   await act(leader, "start").click({ timeout: 15000 });
-  await all(() => window.raidTest.world()?.raid && window.raidTest.world().coop?.started);
+  // Initial loading includes assets and the party countdown. Keep the
+  // shorter deadlines for the in-fight assertions below.
+  await Promise.all(pages.map(page => page.waitForFunction(() => {
+    const g = window.raidTest.world();
+    return !!g?.raid && g.coop?.started;
+  }, null, { polling: 200, timeout: 120000 })));
   console.log("Four players entered together");
 
   await each(() => {
