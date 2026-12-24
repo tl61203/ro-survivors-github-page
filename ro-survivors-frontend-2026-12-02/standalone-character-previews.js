@@ -88,7 +88,7 @@ export async function renderCharacterSlot(canvas, selected, previews, job, look,
     if (action !== "idle") animate(canvas,frame);
   }
   canvas.setAttribute("aria-busy","true");
-  const stance = parts => parts.weapon || parts.shield ? "ready" : "walk";
+  const stance = parts => parts.invisibleShield ? "idle" : parts.weapon || parts.shield ? "ready" : "walk";
   if (previews) {
     try {
       const idle = await compose(job,look,standing,previews.idle);

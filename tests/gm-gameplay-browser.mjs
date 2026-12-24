@@ -167,6 +167,12 @@ try {
           a.equipped={};
           check(!trainerSellExpeditionLoot(a,[weak]).gear,"Sold into empty slot");
           a.equipped.weapon=sword.uid;
+          check(!trainerSellExpeditionLoot(a,[weak]).gear,"Sold into empty off hand");
+          const second={...sword,uid:"second",tier:1};
+          a.inventory.push(second);
+          a.equipped.shield=second.uid;
+          check(!trainerSellExpeditionLoot(a,[weak]).gear,"Sold off-hand tier upgrade");
+          second.tier=sword.tier;
           check(Xo(upgraded,a.job)>Xo(sword,a.job),"Test gear has no score gain");
           const drops=[weak,upgraded,higherTier,safe];
           const result=trainerSellExpeditionLoot(a,drops);
