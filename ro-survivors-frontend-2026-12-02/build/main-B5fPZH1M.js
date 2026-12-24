@@ -5406,15 +5406,36 @@ const r=b=>{
 function trainerBaseGearScore(item,job){
   return Xo({...item,refine:0,cards:[],jewels:[]},job);
 }
+// Bare GS can reverse after refinement, or when switching between one-
+// and two-handed weapons. Simulate accepting the card transfer prompt.
+// Only the copies change. A weapon and a shield never exchange upgrades.
+function trainerUpgradeBeatsWorn(hero,worn,drop){
+  const current=worn.inst;
+  if(!sameGearType(current,drop))return false;
+  const donor={...current,cards:current.cards.slice()};
+  const next={...drop,cards:drop.cards.slice()};
+  transferGearUpgrades(donor,next);
+  pI({inventory:[donor,next]},donor.uid,next.uid);
+
+  // Use the outgoing position for unique-card priority, even in the off hand.
+  next.uid=current.uid;
+  const score=item=>Xo(item,hero.job,hero);
+  if(score(next)>(worn.upgraded??=score(current)))return true;
+  if(current.refine===GM_REFINE_LIMIT)return false;
+  const maxScore=item=>score({...item,refine:GM_REFINE_LIMIT});
+  return maxScore(next)>(worn.maxed??=maxScore(current));
+}
 function trainerSellExpeditionLoot(character,drops){
   const settings=globalThis.roBattleTrainer;
   const sold={gear:0,cards:0,jewels:0,kafra:0};
   if(settings?.autoSellGear===true){
     // Resolve each worn piece once. Occupancy follows the physical slot,
     // including an invisible shield or a weapon in the shield position.
-    const equipped=new Map(zo(character).map(({slot,inst})=>
-      [slot,{tier:En(inst),score:trainerBaseGearScore(inst,character.job)}]));
+    const gear=zo(character);
+    const equipped=new Map(gear.map(({slot,inst})=>
+      [slot,{inst,tier:En(inst),score:trainerBaseGearScore(inst,character.job)}]));
     const dual=trainerUnlimitedPoints();
+    const hero={...character,inventory:gear.map(entry=>entry.inst)};
     const protectedGear=drops.filter(item=>{
       const def=Ae[item.itemId];
       if(!def||def.starter||item.unid||item.safe||item.owner)return true;
@@ -5430,6 +5451,8 @@ function trainerSellExpeditionLoot(character,drops){
           const worn=equipped.get(slot);
           if(!worn || tier>worn.tier || (score??=trainerBaseGearScore(item,character.job))>worn.score)return true;
         }
+        // Only simulate gear that would otherwise be sold.
+        if(dual && slots.some(slot=>trainerUpgradeBeatsWorn(hero,equipped.get(slot),item)))return true;
       }
       sold.gear++;
       sold.kafra+=Kd(item);
