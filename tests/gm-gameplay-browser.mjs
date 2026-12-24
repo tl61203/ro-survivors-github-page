@@ -66,20 +66,27 @@ try {
         },
         checkRun(){
           const r=W, upgrades=r.endlessUps;
-          check(Rf.every(({id})=>upgrades[id]===yv(id)),"Tower bonuses incomplete");
           const hp=r.stats.maxHp;
-          r.endlessUps={};
-          r.recomputeStats();
-          check(r.stats.maxHp<hp,"Tower HP bonus missing");
+          if(r.endless){
+            check(Rf.every(({id})=>upgrades[id]===yv(id)),"Tower bonuses incomplete");
+            r.endlessUps=null;
+            r.recomputeStats();
+            check(r.stats.maxHp<hp,"Tower HP bonus missing");
+          }else{
+            check(upgrades==null,"Tower upgrades outside the tower");
+            r.endlessUps=maxTowerUpgrades();
+            r.recomputeStats();
+            check(r.stats.maxHp>hp,"Expedition was already buffed");
+          }
           r.endlessUps=upgrades;
           r.recomputeStats();
-          check(r.stats.maxHp===hp,"Tower HP changed on recompute");
+          check(r.stats.maxHp===hp,"HP changed on recompute");
           const name=document.querySelector("#hud-name .trainer-gm-name");
           check(name&&getComputedStyle(name,":after").content.includes("GM")&&getComputedStyle(name).color==="rgb(255, 220, 53)","GM name");
           check(r.maxSkills===8,"Wrong skill limit");
           if(!r.endless){
             check(!r.slots.length,"Pre-filled expedition skills");
-            return {hp,upgrades:Rf.length};
+            return {hp,upgrades:0};
           }
           const tower=r.endless;
           check(Xn(hero()).skills.join()===r.slots.join()&&r.slots.length===8&&Lp(Xn(hero()))===Infinity,"Tower skill loadout or budget");

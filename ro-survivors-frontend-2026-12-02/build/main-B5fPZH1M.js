@@ -11322,6 +11322,8 @@ let AbyssBattle;
 // Only this expedition needs its rules, so the title screen never downloads them.
 const loadAbyssBattle = async () => AbyssBattle ??= (await import("../standalone-abyss-raid.js")).abyssBattle(Is, game=>({
   ...raidEffects(game, boss=>boss ? d(boss.def.name) : uiText("大型遠征")),
+  assistHydrolancer:()=>globalThis.roBattleTrainer?.autoHydroShield===true &&
+    trainerLocalWeapons(game) && trainerUnlimitedPoints(),
   cell: dt/2,
   arrive(player){ Kn(game,player,120,0x8ecbff,500); H.play("ef_teleportation",.5); },
 }));
@@ -12408,7 +12410,6 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
       bossDmg: { ...m.bossDmg, dark_lord: (m.bossDmg?.dark_lord ?? 1) * GLAST_STORY_DUEL_SCALE },
     };
   }
-  if(!n&&!i&&trainerUnlimitedPoints()&&trainerSolo(W))W.endlessUps=maxTowerUpgrades();
   W.charExp=new Iw(a,{jobCap:m.jobCap,jobRank:stageJobRank(s),jobExp:m.jobExp,count:m.story?1:t.count,charExp:m.charExp}),W.look={look:characterSpriteLook(a),equip:Qs(a),promotion:a.promotion,awakened:awakened$(a)},W.recomputeStats();
     if (raid) W.prepareRaid(a.promotion??a.job,raidTanks);
     if (glastExpedition && hasGlastAdvancement(a)) W.charExp.jobCap = Wi(a);}if(OR(s,a.job),W.perksLeft=c?{reroll:0,reroll_card:0,banish:0,banish_up:0,focus:0,revive:0}:_I(),W.perksMax={...W.perksLeft},W.jobLabel=Ju(a),yt=new J6(W,a.name,M),n?Ot=createStandaloneCoop(W,a,n):!c&&!a.dev&&a.id!=="dev"&&Uc()&&(mu=new HG(Ac(),()=>({name:a.name,look:Yf(a),stage:s,secs:(W==null?void 0:W.time)??0}))),c||W.setDifficulty(showBiolabStory?{...An,easy:1}:m.story?An:t),!c&&!m.story?oW(e?.difficulty?.pace??W.difficulty.pace??1):W1(),W.storyRewards=()=>R3(a,s),e?W.restore(e):W.openingDue=!c&&!m.story&&!W.script.arena,

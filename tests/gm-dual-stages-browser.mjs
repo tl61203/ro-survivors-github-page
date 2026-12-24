@@ -50,6 +50,8 @@ try {
       Es.ticker.stop();
       check(trainerDualWield(w)&&w.loadout.trainerOffhand?.itemId===1105,"offhand missing");
       const tower=w.endless;
+      check(tower?Rf.every(({id})=>w.endlessUps?.[id]===yv(id)):w.endlessUps==null,
+        "tower upgrades applied in wrong mode");
       const choose=()=>{
         for(let k=0;tower.offer&&k<100;k++){rf();tower.choose(0)}
         rf();

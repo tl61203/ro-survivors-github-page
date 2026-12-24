@@ -59,6 +59,15 @@ try {
         run.time+=1/60;
         run.updateRunWeapons(1/60);
       }};
+      // Outside the tower, a low-DEX character may still be casting at
+      // the end of a cooldown test. Finish only the already-started cast.
+      const finishCast=w=>{
+        if(!w.casts&&w.casting){
+          const remaining=w.casting.left;
+          if(!(remaining>0&&remaining<=12))throw Error("Invalid cast time "+w.id);
+          tick(Math.ceil(remaining*60)+2);
+        }
+      };
       const check=(ok,message)=>{if(!ok)throw Error(message)};
       if (killCheck) {
         // Test damage attribution through real ticks. Magnum's first impact
@@ -104,6 +113,7 @@ try {
       for(const id of ["magnum","meteor_storm","fire_wall","sight","shield_bash","storm_gust"]){
         const [basic,skill]=equip("atk_sword",id);
         tick(240);
+        finishCast(skill);
         check(basic.casts===0,id+" allowed "+basic.casts+" basic attacks between casts");
         check(skill.casts>0,id+" did not attack");
         casts[id]=skill.casts;
@@ -111,7 +121,9 @@ try {
       for(const id of ["bash","firebolt","advanced_spiral","call_homunculus"]){
         const [basic,skill]=equip("atk_infused_melee",id);
         tick(240);
-        check(basic.casts===4 && skill.casts>0,id+" prevented normal fallback");
+        check(basic.casts===4,id+" prevented normal fallback");
+        finishCast(skill);
+        check(skill.casts>0,id+" did not finish casting");
         casts[id]=skill.casts;
       }
       // Record successful attacks, not just the arrangement of HUD slots.
@@ -151,7 +163,10 @@ try {
       run.skillMod=originalMod;
       check(order("atk_infused_melee","bash")()==="atk_infused_melee,bash","Natural cone attack lost priority");
       ext.towerTargets=targets;ext.towerProj=proj;
-      check(order("atk_bow","bash")()==="atk_bow,bash","Multi-target bow lost priority");
+      const shoot=order("atk_bow","bash");
+      check(shoot()==="bash,atk_bow","Single-arrow bow inherited tower priority");
+      run.weapons[0].up.count++;
+      check(shoot()==="atk_bow,bash","Multi-target bow lost priority");
       const rotation=order("atk_infused_melee","bash","magnum");
       check(rotation()==="magnum,bash","Area skill did not get first use of its targets");
       // A skill waiting for a target must get the first try before a
@@ -198,6 +213,7 @@ try {
       run.buffs.clear();
       muted.timer=0;
       tick(120);
+      finishCast(spell);
       check(muted.casts===1 && spell.casts>0,"Normal attack after the silence ended");
       const [frozen]=equip("atk_sword");
       run.timeStopUntil=run.time+2;
@@ -247,6 +263,7 @@ try {
           w.onPlayerHit(run,enemy);
         }
         tick(120);
+        finishCast(w);
         check(w.casts>0||w.activeLeft>0,"Attack inactive: "+id);
         if(w.trainerAttackPhase()===0&&!long&&id!=="auto_counter")
           check(!normal.casts,"Basic attack during "+id);
