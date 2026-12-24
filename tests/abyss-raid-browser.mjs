@@ -83,7 +83,9 @@ try {
   await act(leader, "create").click();
   await leader.locator(".party-members").waitFor();
   const code = await leader.locator("#party-current-code").inputValue();
-  await leader.keyboard.press("Escape");
+  // Do not open the dungeon picker over a still-busy party dialog.
+  await act(leader, "close").click();
+  await leader.locator("#npc-dialog").waitFor({ state: "hidden" });
   await leader.evaluate(() => window.raidTest.dungeons());
   await leader.locator('#sd-list [data-stage="abyss_03"]').click();
   await leader.locator("#sd-detail").filter({ hasText: "五人強度" }).waitFor();
