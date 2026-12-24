@@ -131,7 +131,13 @@ try {
           check({},[sword,shield,bow],["sword","shield"]);
           check(one,[sword,shield,bow],["sword","shield"]);
           check({shield:"guard"},[sword,shield],["sword"]);
-          check(both,[sword,shield,piece("better",2103,4,99)],["better"]);
+          const guard=hero.inventory.find(i=>i.uid==="guard");
+          if(Xo(sword,hero.job)<=Xo(guard,hero.job))throw Error("Test weapon must score above the shield");
+          check(both,[sword,shield,piece("better",2103,4,99)],["sword","better"]);
+          const unusable={...bow,tier:4,refine:99};
+          check(both,[unusable],[]);
+          check({...one,shield:"low"},[unusable],[]);
+          check(dual,[piece("highShield",2103,4,99)],Xo(piece("highShield",2103,4,99),hero.job)>Xo(hero.inventory.find(i=>i.uid==="alt"),hero.job)?["highShield"]:[]);
           check(dual,[sword,shield,piece("upgrade",1117,4,99)],["upgrade"]);
           check({...one,shield:"low"},[sword,shield],["sword","shield"]);
           check(dual,[{...sword,safe:true},{...shield,unid:true}],["sword","shield"]);
@@ -201,6 +207,85 @@ try {
         player.castLock=0;player.update(.05,0,0);
         return [player.idleAction,!!player.sprite.sheets.secondWeapon,W.loadout.shield,W.loadout.weapon.itemId,W.stats.atk];
       },
+      dualCombat(){
+        const run=W,base=handsHero(),obs=[];
+        const check=(ok,message)=>{if(!ok)throw Error(message+" "+JSON.stringify(obs.slice(-10)))};
+        const log=run.logDamage;
+        run.logDamage=function(id,part,d,...rest){
+          obs.push([id,part,d]);return log.call(this,id,part,d,...rest);
+        };
+        run.state="playing";run.time=3;run.walk=null;run.spawnHold=true;run.openingDue=false;
+        run.stats.doubleChance=run.stats.critChance=run.stats.fireMirror=run.stats.burnCrit=0;
+        run.stats.ext.towerTargets=run.stats.ext.towerProj=0;
+        const enemy=run.spawnEnemy("poring",1,false,{x:run.player.x+35,y:run.player.y});
+        enemy.hp=enemy.maxHp=1e10;
+        const report=[];
+        for(const [right,left] of [[1105,1105],[1117,1105],[1105,1117],[1117,1117],[1117,2103],[1117,0]]){
+          const hero={...base,inventory:[{...Lh(right,0),uid:"r"},{...Lh(left,0),uid:"s"}],equipped:{weapon:"r",...left?{shield:"s"}:{}}};
+          run.loadout=yg(hero);
+          const dual=left!==0 && left!==2103;
+          check(!!run.loadout.trainerOffhand===dual,"wrong secondary");
+          run.weapons=[];run.slots=[];run.hitElem.clear();
+          run.basicAttack=run.weaponBasic=bj(Ae[right].wtype);
+          run.addWeapon(run.basicAttack,false);
+          const basic=run.weapons[0];
+          enemy.x=run.player.x+35;enemy.y=run.player.y;run.rebuildGrid();
+          obs.length=0;basic.timer=0;run.updateRunWeapons(.016);
+          const attacks=obs.filter(([id])=>id?.startsWith("atk_")).map(([id])=>id);
+          const expected=[run.weaponBasic,...dual?[bj(Ae[left].wtype)]:[]];
+          check(attacks.join()===expected.join(),"swings "+right+"/"+left+" expected "+expected);
+          check(basic.casts===1 && basic.cdTotal===1 && !run.slots.length,"extra cast, slot or cooldown");
+          run.updateRunWeapons(.016);
+          check(obs.filter(([id])=>id?.startsWith("atk_")).length===expected.length,"early off-hand");
+          obs.length=0;
+          const hp=enemy.hp;
+          let effects=0;
+          run.damageEnemy(enemy,31,{src:"bash",final:true,afterHit:()=>effects++});
+          check(effects===1&&hp-enemy.hp===(dual?62:31),"bash damage or proc");
+          check(obs.length===(dual?2:1),"bash hit count");
+          report.push([right,left,attacks.join("+"),hp-enemy.hp]);
+        }
+        run.loadout=yg(base);
+        check(trainerDualWield(run),"missing dual");
+        const second=run.spawnEnemy("poring",1,false,{x:run.player.x+42,y:run.player.y});
+        second.hp=second.maxHp=1e10;
+        enemy.x=run.player.x+35;enemy.y=run.player.y;run.rebuildGrid();
+        run.weapons=[];run.slots=[];run.addWeapon("magnum");
+        const burst=run.weapons[0];burst.timer=0;
+        obs.length=0;
+        const tick=()=>{run.state="playing";run.tick(1/60)};
+        for(let i=0;i<5;i++)tick();
+        const hits=obs.filter(([id])=>id==="magnum");
+        check(burst.casts===1&&hits.length>=4&&hits.filter(([,p])=>p==="副手").length*2===hits.length,"area skill");
+        run.weapons=[];run.slots=[];
+        for(const effect of ["poison","bleed","burn"]){
+          const id=effect==="poison"?"envenom":effect==="burn"?"fire_wall":"bash";
+          if(effect==="poison")run.addPoison(enemy,id,"Poison",100,4);
+          if(effect==="burn")run.ignite(enemy,150,id,false,3);
+          if(effect==="bleed"){enemy.bleedDps=80;enemy.bleedSrc={src:id,part:"Bleed"};enemy.bleedUntil=run.time+2;}
+          for(let i=0;i<2;i++){
+            obs.length=0;enemy[effect+"Tick"]=.499;tick();
+            const dot=obs.filter(([key])=>key===id);
+            check(dot.length===2&&dot[0][2]>0&&dot[0][2]===dot[1][2]&&dot[1][1]==="副手",effect+" "+i);
+          }
+          enemy[effect+"Until"]=0;enemy[effect+"Dps"]=0;enemy.poisons.clear();
+        }
+        for(const src of ["heal","blessing","summon_flora","call_homunculus","atk_sword","pet"]){
+          const hp=enemy.hp;
+          run.damageEnemy(enemy,5,{src,final:true});
+          check(hp-enemy.hp===5,"unexpected secondary "+src);
+        }
+        for(const key of ["coop","standaloneParty","guildWar","replayMoves","wbRun"]){
+          check(!trainerDualWield({loadout:run.loadout,[key]:true}),key+" must be excluded");
+        }
+        const victim=run.spawnEnemy("poring",1,false,{x:run.player.x+30,y:run.player.y});
+        victim.hp=victim.maxHp=19;
+        const kills=run.kills;
+        run.damageEnemy(victim,12,{src:"bash",final:true});
+        check(victim.dead&&run.kills===kills+1,"second strike kill was not settled exactly once");
+        run.logDamage=log;
+        return report;
+      },
       async state(){
         const hero=handsHero(), gear=Qs(hero), look=characterSpriteLook(hero);
         const parts=await Ta(Cn(hero),look,gear);
@@ -243,6 +328,7 @@ try {
     const {a,b,merged:actual}=await page.evaluate(()=>hands.totals());
     assert.equal(actual,merged);
     const sum=page.locator("#cp-eq-current [data-hand-total]");
+    assert.equal(await page.locator("#cp-eq-current [data-dual-attack]").count(),(await state()).canShield?0:1);
     assert.equal(await sum.count(),merged?1:0);
     if(!merged)return;
     const line=await sum.innerText();
@@ -360,6 +446,7 @@ try {
   console.log("Live expedition",battle);
   assert.deepEqual(battle.slice(0,4),["ready",true,false,1117]);
   assert.ok(battle[4]>=pair.atk);
+  console.log("Actual swings, skill hits, area, DOT, kill",await page.evaluate(()=>hands.dualCombat()));
   await load();
   await page.evaluate(p=>hands.restore(p),guardPreset);
   const shieldRun=await page.evaluate(()=>hands.battle());
