@@ -14,7 +14,7 @@ export function isCustomAsset(path){
 }
 
 // Player news and town letters. They change no game code.
-export const ANNOUNCEMENT_FILES=["release.json","mail.json"].map(file=>`${GAME_DIRECTORY}/${file}`);
+export const ANNOUNCEMENT_FILES=["release.json","release-translations.json","mail.json"].map(file=>`${GAME_DIRECTORY}/${file}`);
 const withoutAnnouncements=entries=>entries.filter(entry=>!ANNOUNCEMENT_FILES.includes(entry.path));
 
 // Match the files staged by stage-pages.mjs, including removals and renamed assets.

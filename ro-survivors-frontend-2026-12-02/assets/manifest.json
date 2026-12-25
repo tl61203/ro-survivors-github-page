@@ -2617,7 +2617,8 @@
     "gl_prison1": "maps/gl_prison1/map.json",
     "abyss_lake": "maps/abyss_lake/map.json",
     "in_sphinx5": "maps/in_sphinx5/map.json",
-    "tur_dun01": "maps/tur_dun01/map.json"
+    "tur_dun01": "maps/tur_dun01/map.json",
+    "pvp_2vs2": "maps/pvp_2vs2/map.json"
   },
   "characters": {
     "bodies": {

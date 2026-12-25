@@ -418,11 +418,15 @@ async function verifyLoginOptions(base) {
   const secret = login.locator('input[name="password"]');
   const readEmail = () => page.evaluate(() => Object.entries(localStorage)
     .find(([key]) => key.endsWith(":remembered-email"))?.[1]);
+  // What a service of the game gets as proof of sign-in.
+  const session = () => page.evaluate(async () => (await import("./cloud-save.js")).playerSession()?.token() ?? null);
   await checkPasswordLogin(login);
+  assert.equal(await session(), null);
   assert.ok(!await remember.isChecked());
   assert.equal(await readEmail(), undefined);
   await remember.check();
   const account = await passwordLogin(page, resetPassword, true);
+  assert.equal(await session(), testToken);
   assert.equal(await readEmail(), email);
   assert.ok(await page.evaluate(value => !Object.values(localStorage).some(item => item.includes(value)), resetPassword));
   await account.locator("#cloud-save-close").click();
@@ -444,6 +448,7 @@ async function verifyLoginOptions(base) {
   await page.locator("#sp-login-tab").click();
   await login.getByRole("button", {name: "登出"}).click();
   await checkPasswordLogin(login);
+  assert.equal(await session(), null);
   assert.equal(await address.inputValue(), email);
   assert.equal(await secret.inputValue(), "");
   assert.ok(await remember.isChecked());

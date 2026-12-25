@@ -82,6 +82,16 @@ export function currentSlot(r,at) {
 export function openCommands(file){
   const {DatabaseSync}=createRequire(import.meta.url)("node:sqlite");
   const db=new DatabaseSync(file ? file+".settings.sqlite" : ":memory:");
+  try {
+    return commandJournal(db);
+  } catch (error) {
+    // Initialization can fail on a corrupt database before the caller gets a close handle.
+    db.close();
+    throw error;
+  }
+}
+
+function commandJournal(db){
   db.exec(`CREATE TABLE IF NOT EXISTS changes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, at INTEGER NOT NULL,
     mode TEXT NOT NULL, due INTEGER, target INTEGER, rules TEXT, prior TEXT NOT NULL

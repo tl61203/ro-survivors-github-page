@@ -59,6 +59,7 @@ try {
     assert.ok(!paths.includes("/standalone-town.js"));
     assert.ok(!paths.includes("/standalone-party-chat.js"), "party chat loads when joining a battle");
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
+    assert.ok(!paths.some(path => /\/pk-arena\/(?!index\.js)/.test(path)), "the PK arena loads when its NPC is asked");
     assert.ok(metrics.decodedBytes <= 9_100_000, "decoded title byte budget exceeded");
     // 126: the Snow Festival module (standalone-xmas.js) registers its stage at startup.
     // 127: its cards (standalone-xmas-cards.js) register with the other monster cards.
@@ -74,7 +75,11 @@ try {
     // 133: the per-skill auto-cast switch (standalone-skill-toggle.js) is part of the engine.
     // 134: the costume MOD (extensions/costumes/index.js) registers its hooks at startup.
     // 135: the Turtle Island stage and its cards (standalone-turtle-island.js).
-    assert.ok(metrics.requests <= 135, "title request budget exceeded");
+    // 136: translated release notes (release-translations.json) are kept out of release.json.
+    // 137: the PK arena MOD (extensions/pk-arena/index.js) registers its NPC.
+    // 138: the librarian MOD (extensions/guide/index.js) registers its Wiki page at startup.
+    assert.ok(!paths.some(path => /^\/extensions\/guide\/(?!index\.js)/.test(path)), "the librarian's page loads when it is opened");
+    assert.ok(metrics.requests <= 138, "title request budget exceeded");
     // Worker responses can appear as already decompressed in Resource Timing.
     if (serviceWorkers === "block") assert.ok(metrics.bytes <= 4_000_000, "compressed title byte budget exceeded");
     console.log(metrics);

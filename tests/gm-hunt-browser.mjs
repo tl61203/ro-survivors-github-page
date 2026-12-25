@@ -69,7 +69,7 @@ try {
       }
       check(p.x>origin.x&&run.gmHunt.target===boss,"Did not prioritize MVP");
       const excluded=[{coop:{}},{standaloneParty:{}},{script:{worldRun:true}},{wbRun:{}},
-        {guildWar:{}},{script:{guildWar:true}},{pvp:true},{serverDrops:true},{isStory:true},
+        {guildWar:{}},{script:{guildWar:true}},{modScene:{}},{script:{modScene:true}},{pvp:true},{serverDrops:true},{isStory:true},
         {glastStory:{}},{replayMoves:[0,0],trainerTowerRestore:true},{isSkillTest:true},
         {raid:{remote:true}},{raid:{replica:true}},{state:"paused"}];
       for(const flags of excluded)check(!trainerCanHunt({...run,...flags}),"Excluded "+JSON.stringify(flags));

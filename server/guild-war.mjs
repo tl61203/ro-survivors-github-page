@@ -1,6 +1,7 @@
 // The browser supplies movement and cast intentions. Only the server computes
 // combat results, spends cooldowns, updates HP and settles the standings.
-import {createWarCombat,prepareCombat,combatProgress,gainPersonal,pickLoot,train} from "./guild-war-combat.mjs";
+import {createWarCombat,prepareCombat,combatProgress,gainPersonal,pickLoot,train,walkPace} from "./guild-war-combat.mjs";
+import {WALK_START,slowDown,walkCredit,walkRate} from "./walking.mjs";
 import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {validGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-emblem.js";
 import {createHash,randomInt} from "node:crypto";
@@ -362,6 +363,8 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     // Monster kill credit now drives private progression, even on busy frames.
     if(events.length>=256&&!["capture","kill","revive","slain"].includes(kind))return;
     events.push({kind,...detail});
+    // Only what the browser hears about can slow it down.
+    if(kind==="control")slowDown(players.get(detail.to),now(),detail.slow);
   }
   function rank(){
     const rows=standings(round.rows,round.owner?.id);
@@ -767,7 +770,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.look=look;
     p.skills=warSkillSelection(job,build,clean.look.gender).equipped;
     p.offline=0;p.ready=false;p.seq=0;p.lastPacket=at;p.lastMove=at;
-    p.moveCredit=48;
+    p.moveCredit=WALK_START;
     if(p.respawn && at>=p.respawn)beginLife(p,at);
     p.fields??={};p.food??={};p.extraGems??={};
     if(changed)p.fields={};
@@ -1110,7 +1113,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.lastPacket=at;
     if(!living(p))return;
     combat.sustain(p,at);
-    p.moveCredit=Math.min(220,p.moveCredit+clamp(at-p.lastMove,0,500)*.55);p.lastMove=at;
+    walkCredit(p,at,walkRate(walkPace(p),p.skills));
     if(Number.isFinite(input.x)&&Number.isFinite(input.y)){
       const delta=Math.hypot(input.x-p.x,input.y-p.y);
       if(moved(p,input.x,input.y,p.moveCredit)){

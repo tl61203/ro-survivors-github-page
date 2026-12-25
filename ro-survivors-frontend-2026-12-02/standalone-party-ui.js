@@ -3,7 +3,7 @@ import {isDuel,DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {PVP_TRIP,pvpFormat,pvpRules,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED,PVP_MAP_NAME} from "./standalone-pvp-protocol.js";
 import {openParty, partyErrorText, partyServerURL, savedParty, waitingPartyBattle, subscribeBattleCount} from "./standalone-party-client.js";
 import {raidTankOption} from "./standalone-raid-menu.js";
-import {isRaidStage, PARTY_LIMIT, RAID_LIMIT, partyOverTrip, PARTY_DEFAULT_TRIP, PARTY_SHARED_BOSS_TRIP, partyDecider, partyRoomLimit, partyRoomMinimum} from "./standalone-party-protocol.js";
+import {isRaidStage, PARTY_LIMIT, RAID_LIMIT, partyOverTrip, PARTY_DEFAULT_TRIP, PARTY_SHARED_BOSS_TRIP, PARTY_PK_ARENA_STAGE, partyHuntTrip, partyDecider, partyRoomLimit, partyRoomMinimum} from "./standalone-party-protocol.js";
 import {consumePartyInvitation,partyInvitationURL} from "./standalone-party-invite.js";
 import {PVP_CHALLENGE_PENDING} from "./standalone-town-pvp-protocol.js";
 
@@ -22,7 +22,7 @@ export async function waitingStandalonePartyBattle(name,{configLoader=null}={}) 
 }
 
 // Extends the native NPC dialog and town action row; no second window system.
-export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onHunt=null,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,chooseRaid=null,pendingRun=()=>null,abandonRun=null,pvpBuild=null,onChange=()=>{},onChat,onBattleCount,onWarNotice,resume=null,beforeQuickPvp=()=>{}}) {
+export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onHunt=null,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,chooseRaid=null,pendingRun=()=>null,abandonRun=null,pvpBuild=null,power=null,onChange=()=>{},onChat,onBattleCount,onWarNotice,resume=null,beforeQuickPvp=()=>{}}) {
   let config;
   try {config=await loadPartyConfig(configLoader);}
   catch{resume?.close();return null;}
@@ -142,10 +142,12 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     &&!room.members.find(member=>member.mid===client?.me)?.hunting&&room.members.some(member=>member.hunting&&member.online);
   const canRejoin=()=>{
     if(!matesHunting()||challengeLocked||connection!=="online"||busy||starting||destroyed)return false;
-    try{return !canStart(PARTY_SHARED_BOSS_TRIP,"coop");}catch{return false;}
+    try{return !canStart(partyHuntTrip(huntingStage())??PARTY_SHARED_BOSS_TRIP,"coop");}catch{return false;}
   };
+  // Where the teammates who are still out are.
+  const huntingStage=()=>room?.members.find(member=>member.hunting&&member.online)?.where;
   // Back to their map with a new ticket; the answer arrives through onHunt.
-  function rejoin(){error="";return canRejoin()&&client.rejoinHunt();}
+  function rejoin(){error="";return canRejoin()&&client.rejoinHunt(pkPower(huntingStage()));}
   // Removing an offline member takes two taps, like leaving: the first arms it.
   let armedRemoval=0,armedTimer=0;
   function removeOffline(mid){
@@ -156,9 +158,11 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   }
   const changed=()=>{try{onChange({room:destroyed||starting?null:room,me:client?.me??null,connection,canReady:!readyBlocked(),canRejoin:canRejoin(),proposedTrip:proposal?.trip??null,challenging:challengeLocked});}catch{}};
   let raidTank=false;
+  // The PK arena sorts its public rooms by gear score.
+  const pkPower=stage=>stage===PARTY_PK_ARENA_STAGE?power?.()??null:null;
   function sendReady(value){
     client.setProfile(profile(queueMode(),queueRules()));
-    return client.ready(value,isRaidStage(queueTrip()?.stage) && raidTank)!==false;
+    return client.ready(value,isRaidStage(queueTrip()?.stage) && raidTank,pkPower(queueTrip()?.stage))!==false;
   }
   // Shared by the dialog's 準備 button and the south-gate party window.
   function toggleReady(){
@@ -183,11 +187,11 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       if(blocked){error=blocked;client?.close();client=null;room=null;updateButton();render();return;}
       pvpEditor?.close();starting=true;opened=false;hideDialog();changed();onStart(client,value);
     },
-    // The shared world boss runs outside this room, which stays in the lobby. The
+    // These fights run outside this room, which stays in the lobby. The
     // connection waits for the return to the south gate, like for the guild war.
     onHunt:hunt=>{
       if(destroyed||starting||!client||!room)return;
-      const blocked=onHunt?canStart(PARTY_SHARED_BOSS_TRIP,"coop"):uiText("請更新遊戲後再參加世界王。");
+      const blocked=onHunt?canStart(partyHuntTrip(hunt.stage)??PARTY_SHARED_BOSS_TRIP,"coop"):uiText("請更新遊戲後再參加世界王。");
       if(blocked){error=blocked;client.huntOver();render();return;}
       const party=client;
       pvpEditor?.close();starting=true;opened=false;hideDialog();changed();
@@ -360,7 +364,8 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     const focus=optionsRoot()?.querySelector(":focus")?.dataset.partyAction;
     const removeFocus=dialogRoot()?.querySelector("[data-party-remove]:focus")?.dataset.partyRemove;
     const ruleFocus=dialogRoot()?.querySelector('[name="party-pvp-rules"]:focus')?.value;
-    const run=room?.mode==="pvp"?null:pending();
+    // The PK arena never touches a saved run.
+    const run=room?.mode==="pvp"||room?.trip?.stage===PARTY_PK_ARENA_STAGE?null:pending();
     let html,buttons;
     if(quickPending){
       html=`<div class="standalone-party"><p role="status">${uiText("正在加入快速對戰…")}</p></div>`;
@@ -389,7 +394,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         const member=room.members[index];
         if(!member)return `<li class="party-empty"><span>${uiText("等待隊員加入")}</span></li>`;
         const captain=pvp?room.members.find(m=>m.team===member.team)?.mid:room.leader;
-        const status=!member.online?uiText("重新連線中"):member.hunting?uiText("討伐世界王中"):!member.ready?uiText("尚未準備"):raid&&member.raidTank?uiText("坦克 · 已準備"):uiText("已準備");
+        const status=!member.online?uiText("重新連線中"):member.hunting?member.where===PARTY_PK_ARENA_STAGE?uiText("在 PK 場中"):uiText("討伐世界王中"):!member.ready?uiText("尚未準備"):raid&&member.raidTank?uiText("坦克 · 已準備"):member.power!==undefined?uiText("已準備 · 戰力 {0}",member.power):uiText("已準備");
         const team=pvp?uiText("[{0} 隊] ", member.team===0?"A":"B"):"";
         return `<li><strong>${team}${escape(member.name)}${member.mid===captain?` <small>${uiText("隊長")}</small>`:""}</strong><span>${status}${decides&&!member.online?` <button type="button" class="ro-btn small party-remove${armedRemoval===member.mid?" armed":""}" data-party-remove="${member.mid}" aria-label="${armedRemoval===member.mid?uiText("再按一次"):""}${uiText("將 ")}${escape(member.name)}${uiText(" 移出隊伍")}">${armedRemoval===member.mid?uiText("確定移出？"):uiText("移出隊伍")}</button>`:""}</span></li>`;
       }).join("");
@@ -397,7 +402,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       const members=`<ul class="party-members">${rows}</ul>`;
       const roster=raid?`<div class="raid-roster"><div class="raid-roster-title">${uiText("隊伍成員")} ${room.members.length} / ${limit}<span>${uiText("已準備")} ${room.members.filter(m=>m.ready&&m.online).length} / ${room.members.length}</span></div>${members}</div>`:members;
       const readyHint=raid&&!full?uiText("可獨自出發，也可繼續邀請隊友。全員準備後即可出發。"):uiText("全員準備後，由隊長出發。");
-      const message=crowded&&room.phase==="lobby"&&connection==="online"?uiText("超過三人只能前往大型遠征。請由隊長改選大型遠征，或減至三人。"):away&&(!notice||notice===uiText(HOME_NOTICE))?uiText("隊友還在世界王戰場。你可以回到他們身邊再打一場，或等全員回來後一起出發。"):
+      const message=crowded&&room.phase==="lobby"&&connection==="online"?uiText("超過三人只能前往大型遠征。請由隊長改選大型遠征，或減至三人。"):away&&(!notice||notice===uiText(HOME_NOTICE))?huntingStage()===PARTY_PK_ARENA_STAGE?uiText("隊友還在 PK 場。你可以回到他們身邊，或等全員回來後一起出發。"):uiText("隊友還在世界王戰場。你可以回到他們身邊再打一場，或等全員回來後一起出發。"):
         raid&&ready&&connection==="online"?uiText("全員已準備，可由隊長出發。"):notice||
         (connection!=="online"?uiText("戰鬥連線中斷，正在重連…"):room.phase==="lobby"?readyHint:uiText("隊伍正在戰鬥中，結束後可以一起再出發。"));
       html=`<div class="standalone-party${raid?" raid-lobby":""}">${full||raid?"":`<p class="party-note">${uiText("點南門玩家即可邀請入隊。")}</p>`}<div class="party-trip"><div class="party-trip-text">${duel?`<strong>${uiText("1v1 決鬥 · ")}${uiText(PVP_MAP_NAME)}</strong><p class="party-note">${uiText("兩個角色在同一張地圖直接對打。各自先選 20 次技能卡、20 次本場寶箱卡，再按準備；雙方完成後倒數三秒開戰。沿用目前角色配置與技能欄限制；不刷怪、不在場升級。倒下即結束，三分鐘逾時比較剩餘血量比例，斷線超過 25 秒判負；本場選卡不寫回存檔。")}</p>`:pvp?`<strong>${pvpFormat(room)} ${uiText(pvpRulesName(room))} · ${uiText(PVP_MAP_NAME)}${uiText(" · 十分鐘生存戰")}</strong><p class="party-note">${uiText("各隊在獸人村獨立清怪；擊殺後三秒，怪物按當下數值增加血量 10%、攻擊 5% 後出現在對手場上；每次往返都會繼續累乘，轉送不增加移速與雙防。正式開戰後每十秒每隊額外掉落一個本場寶箱，沿用原本金幣開箱費用，同隊共享抽取；擊殺掉箱照常。自然怪前兩分鐘血攻照舊，之後時間加成逐步提高，十分鐘達血量 ×2.5、攻擊 ×1.75。怪物前三分鐘原速，之後逐步加速，十分鐘最高 +50%；轉送不額外加速。自然怪經驗前兩分鐘照舊，之後放緩至開場最高 2 倍；轉送怪給同時段自然怪 50% 經驗。陣亡無法復活；一方全滅會提前結算，否則十分鐘後比生還人數，再比擊殺數。")}${character?uiText("帶入目前角色的等級、裝備、精煉、卡片、寶石、技能、寵物及帳號加成；出發時鎖定配置，重新連線也不會改變本場能力。"):uiText("不帶入裝備與原角色配點，統一提供 Lv 99 屬性點與滿額技能點。")}${uiText("這場不計遠征進度與獎勵。換隊會與對方最後一位成員互換，並取消全員準備。")}</p>`:tripSummary(trip)}</div>${!pvp&&!raid&&chooseTrip&&!leader?`<p class="party-note">${uiText("由隊長選擇地圖與難度。")}</p>`:""}</div>${stance}${roster}${pvp&&!character&&pvpBuild?`<p class="party-note">${escape(pvpBuild.summary())}</p>`:character?`<p class="party-note">${uiText("準備前可從「人物」調整原角色；出發後，本場配置固定。")}</p>`:""}<p class="party-note" role="status">${message}</p>${run?pendingBox(run):blocked?`<p class="error">${escape(blocked)}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}<details class="party-more"${more?" open":""}><summary>${uiText("其他加入方式")}</summary><div class="party-more-body"><label for="party-invite-link">${uiText("邀請連結")}</label><input id="party-invite-link" class="ro-input" value="${escape(partyInvitationURL(document.baseURI,room.code))}" readonly><p class="party-note">${uiText("不在南門的朋友開啟連結，選好自己的角色後就會加入。")}</p><label for="party-current-code">${uiText("房號")}</label><input id="party-current-code" class="ro-input" value="${escape(room.code)}" readonly></div></details></div>`;

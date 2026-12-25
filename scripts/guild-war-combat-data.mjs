@@ -1,3 +1,4 @@
+import {battleSpeed} from "../server/walking.mjs";
 // Compile native skill definitions into plain server data. Custom callbacks
 // (e.g. a trap or a charge) need an explicit siege profile, never a value
 // supplied by the player. Multiple strikes are resolved as one volley.
@@ -80,7 +81,11 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
     if(stats||per&&Object.keys(per).length)modifiers[id]={stats,skill:t.mod?.skill,per,
       shield:t.needsShield||undefined,weapons:t.weapons&&weapons.filter(w=>t.weapons.includes(items[w.id].wtype)).map(w=>w.id)};
   }
-  const jobs=Object.fromEntries([...first,...second].map(j=>[j.id,{armor:j.armor,hp:j.hp,rank:j.rank??1}]));
+  for(const found of [.1,.75,3]){
+    const s=registry.bK(first[0]);s.speedMult+=.2;registry.bW(s);s.speedMult+=found;registry.bY(s);
+    if(Math.abs(s.speedMult-1.2-battleSpeed(found))>1e-9)throw Error("Review battleSpeed in server/walking.mjs");
+  }
+  const jobs=Object.fromEntries([...first,...second].map(j=>[j.id,{armor:j.armor,hp:j.hp,rank:j.rank??1,pace:round(j.speed*registry.f7)}]));
   const drops={};
   for(const item of Object.values(registry.dj)){
     const {slot,range,unit,stack}=item;

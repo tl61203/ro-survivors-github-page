@@ -3,6 +3,7 @@
 import {profiles,modifiers,classes} from "./guild-war-data.mjs";
 import {WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
+import {battleSpeed} from "./walking.mjs";
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -40,9 +41,12 @@ function rebuild(p){
     sum(s,t.stats?.[rank-1]);
     if(t.skill)sum(mods[t.skill]??={},t.per,rank);
   }
+  // Only the PK arena has these: jewels and gear that improve one skill.
+  for(const [id,values] of Object.entries(p.skillMods??{}))sum(mods[id]??={},values);
   const items=lootStats(p.loot);
+  const job={...classes[p.look.job],...p.body};
+  const pace=job.pace*(1+(s.speedMult??0)+battleSpeed(items.speedMult??0));
   sum(s,items);
-  const job=classes[p.look.job];
   const str=attr(30+(s.str??0)),dex=attr(30+(s.dex??0)),int=attr(30+(s.int??0));
   const agi=30+(s.agi??0),luk=30+(s.luk??0),vit=30+(s.vit??0);
   const atk=p.stats.attack,matk=(100+(s.matk??0)+3*int)*(1+(s.timeholderMatk??0));
@@ -59,8 +63,10 @@ function rebuild(p){
   s.doubleChance=(s.doubleChance??0)+dex*.001+luk*.0005;
   s.potion=1+vit*.02+(s.potionMult??0);
   s.hpScale=(1+(items.hpRatio??0)+(items.flatHp??0)/job.hp)*(1+.02*vit)/(1+.02*(vit-(items.vit??0)));
-  stats.set(p,{s,mods,powers,matk,dex});
+  stats.set(p,{s,mods,powers,matk,dex,pace});
 }
+// How fast this player really walks, in map pixels per second.
+export const walkPace=p=>stats.get(p).pace;
 export function prepareCombat(p,at,changed){
   p.cooldowns??={};
   p.effects??={};

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { localizedAdminGift } from "../ro-survivors-frontend-2026-12-02/standalone-support-mail.js";
 import { uiText } from "../ro-survivors-frontend-2026-12-02/standalone-pt-br.js";
 import { partyErrorText } from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
 import { extensions } from "../ro-survivors-frontend-2026-12-02/extensions/index.js";
+import { translatedRelease } from "./fixtures/release-notes.mjs";
 
 const root = new URL("../ro-survivors-frontend-2026-12-02/", import.meta.url);
-const release = JSON.parse(readFileSync(new URL("release.json", root)));
+const release = translatedRelease();
 
 test("Brazilian release notes retain the original order, badges and item counts", async t => {
   const news = await import(new URL("standalone-news.js?localized", root));
@@ -36,7 +36,8 @@ test("Brazilian release notes retain the original order, badges and item counts"
   assert.match(pt, /- Original/);
   assert.equal(news.standaloneTodayReleases().length, 2);
   assert.equal(news.standaloneReleaseNotes("zh-TW"), original);
-  assert.equal(news.standaloneReleaseNotes("en"), original);
+  // No English lines yet: the heading and date follow the language, the notes stay in Chinese.
+  assert.match(news.standaloneReleaseNotes("en"), /^## 2\.6\.0 — 22 December 2026\n\n### What's new\n\n- \[新增\]/);
 });
 
 test("only the published admin gift is translated and its links and reward are unchanged", () => {

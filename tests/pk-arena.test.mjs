@@ -1,0 +1,792 @@
+// The PK arena MOD: its rules, the rooms in the battle service and the target lock.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { WebSocket } from "ws";
+import * as P from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
+import { aimAtLocked, playerAt } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/targets.js";
+import { bestUpgrade, ordered, savedChoice, saveChoice, savedRoom, saveRoom, skillPlan, stillFits, upgradeHands } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/picks.js";
+import { PARTY_LIMIT, PARTY_PK_ARENA_TRIP, partyHuntTrip, partyTripLimit, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import { openParty } from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
+import { pkArena as mod } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/index.js";
+import { WAR_JOBS, WAR_TALENTS, targetNid } from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import { createPkArena, pkNetwork, pkWalkable } from "../server/pk-arena.mjs";
+import { pkKit } from "../server/pk-arena-kit.mjs";
+import { AFFIXES, CARDS, ITEMS, PETS } from "../server/pk-arena-data.mjs";
+import { defaults as WAR } from "../server/guild-war-settings.mjs";
+import { createGuildWar } from "../server/guild-war.mjs";
+import { createPartyServer } from "../server/party-server.mjs";
+
+const look = { job: "knight", gender: "m", hair: 1, hairColor: 0, cloth: 0, equip: { weapon: 1101 }, pet: "poring" };
+const TOKEN = name => (name + "-token-for-testing").slice(0, 40).replace(/[^A-Za-z0-9_-]/g, "_");
+const POINTS = { str: 60, agi: 30, vit: 50, int: 1, dex: 40, luk: 1 };
+// [slot, item, tier, quality, refine, affixes, cards, jewels]
+const SWORD = ["weapon", 1105, 3, 3, 5, [["str", 3], ["crit", .03]], [4035, 4035], ["r.basic-swordsman.2"]];
+const ARMOR = ["armor", 2303, 3, 3, 5, [["vit", 3], ["hp", 15]], [4003], ["b.hp.2"]];
+const plain = (over = {}) => ({ level: 80, stats: POINTS, talents: {}, spec: null, awakened: false, gear: [SWORD, ARMOR], pet: null, ...over });
+const kitFor = (over, who = look) => pkKit(who, plain(over));
+const PICKS = Array(P.PK_PICKS).fill(0);
+
+function setup({ cap = 16, random = () => .5, file = null } = {}) {
+  const clock = { at: 1e6 }, arena = createPkArena({ now: () => clock.at, random, cap, file });
+  // power and mhp replace what the gear is worth, for tests about rooms.
+  function enter(name, { code = null, ticket = null, power, mhp, who = look, gear = {}, skills, picks = PICKS, stay = false, token = TOKEN(name), address = null } = {}) {
+    const client = { name, ticket, out: [], closed: null }, kit = kitFor(gear, who);
+    assert.equal(kit.error, undefined);
+    if (power !== undefined) kit.power = power;
+    if (mhp !== undefined) kit.stats = { ...kit.stats, mhp };
+    const result = arena.join({ token, address, code, ticket, kit, profile: { name, look: who }, send: data => client.out.push(JSON.parse(data)), close: reason => { client.closed = reason; } });
+    client.error = result.error; client.p = result.player;
+    client.of = type => client.out.filter(m => m.t === type);
+    client.say = message => arena.handle(client.p, message);
+    client.move = (x, y, actions) => client.say({ t: "move", x, y, f: 0, life: client.p.life, ...actions ? { a: actions } : {} });
+    // Every skill this player has, aimed at somebody or at nobody.
+    client.fight = (other, list = [client.p.kit.basic, ...client.p.skills]) => client.move(client.p.x, client.p.y, list.slice(0, P.PK_MAX_ACTIONS).map(skill => [skill, other?.p.id ?? null, other?.p.life ?? null]));
+    if (client.p && !client.p.ready && !stay) { const { pool, max } = client.of("welcome").at(-1).kit; client.say({ t: "enter", skills: skills ?? pool.slice(0, max), picks }); }
+    return client;
+  }
+  // One player per letter, all in one party: its places are reserved together.
+  function party(names, { owner = "p", code, power, ...rest } = {}) {
+    const { tickets, error } = arena.reserve(owner, names.length, code, power);
+    assert.equal(error, undefined);
+    return [...names].map((name, i) => enter(name, { ticket: tickets[i], power, ...rest }));
+  }
+  const run = (ms, each) => { for (let t = 0; t < ms; t += P.PK_TICK_MS) { clock.at += P.PK_TICK_MS; each?.(); arena.tick(); } };
+  // Everyone in one spot, past the protection after entering.
+  const gather = (...clients) => { run(P.PK_PROTECT_MS + 100); clients.forEach((c, i) => Object.assign(c.p, { x: 1200 + i * 12, y: 560 })); };
+  return { clock, arena, enter, party, run, gather };
+}
+
+test("spawn points are open cells of the arena map and reach each other", () => {
+  const root = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
+  const map = JSON.parse(readFileSync(new URL(`maps/${P.PK_MAP.map}/map.json`, root))), walk = readFileSync(new URL(`maps/${P.PK_MAP.map}/walk.bin`, root));
+  assert.deepEqual([map.collision.w, map.collision.h], [P.PK_SIZE, P.PK_SIZE]);
+  assert.equal(JSON.parse(readFileSync(new URL("manifest.json", root))).maps[P.PK_MAP.map], `maps/${P.PK_MAP.map}/map.json`);
+  const cell = ([x, y]) => Math.floor(y / P.PK_CELL) * P.PK_SIZE + Math.floor(x / P.PK_CELL);
+  const seen = new Set([cell(P.PK_SPAWNS[0])]), queue = [...seen];
+  while (queue.length) {
+    const at = queue.pop();
+    for (const next of [at - 1, at + 1, at - P.PK_SIZE, at + P.PK_SIZE]) if (walk[next] === 1 && !seen.has(next)) { seen.add(next); queue.push(next); }
+  }
+  for (const spawn of P.PK_SPAWNS) assert.ok(seen.has(cell(spawn)), String(spawn));
+  // Nobody can walk to the spectators' ring.
+  assert.equal(seen.has(5 * P.PK_SIZE + 5), false);
+});
+
+test("room codes ignore case and spaces, and refuse markup", () => {
+  assert.equal(P.pkTag("  red  team "), "RED TEAM");
+  assert.equal(P.pkTag("紅隊"), "紅隊");
+  assert.equal(P.pkTag(""), null);
+  assert.equal(P.pkTag(undefined), null);
+  for (const bad of ["<b>", "1234567890123", 5, {}]) assert.equal(P.pkTag(bad), undefined);
+});
+
+test("the item rules of the service are the game's current ones", () => {
+  execFileSync(process.execPath, ["scripts/build-pk-arena-data.mjs", "--check"]);
+  for (const id of [1, 5, 16]) assert.equal(P.pkNid(id), targetNid(id));
+});
+
+test("the service works out stats and power from the gear, whatever else the browser claims", () => {
+  const kit = kitFor(), bare = kitFor({ gear: [["weapon", 1105, 1, 0, 0, [], [], []]] });
+  assert.equal(kit.dropped, 0); assert.equal(kit.basic, "atk_sword");
+  assert.ok(kit.stats.mhp > bare.stats.mhp && kit.stats.attack > bare.stats.attack && kit.power > bare.power);
+  assert.equal(JSON.stringify(kitFor({ mhp: 1e9, power: 1e6, attack: 1e9, skillMods: { bash: { dmg: 99 } } })), JSON.stringify(kit), "made-up totals are not even read");
+  // Cards, jewels, refining and pets all count.
+  const change = (piece, at, value) => { const next = [...piece]; next[at] = value; return next; };
+  const cardless = kitFor({ gear: [change(SWORD, 6, []), ARMOR] }); assert.ok(cardless.power < kit.power && cardless.stats.damageMult === undefined);
+  assert.ok(kitFor({ gear: [change(SWORD, 4, 0), ARMOR] }).stats.power < kit.stats.power);
+  assert.equal(kit.skillMods.atk_sword.dmg > 0, true);
+  const [pet] = Object.keys(PETS), [low, high] = [100, 1000].map(bond => kitFor({ pet: [pet, bond, false] }).power);
+  assert.ok(high > low && low > kit.power);
+});
+
+test("forged gear is cut back to what the game can produce, or does not count", () => {
+  const kit = kitFor(), swap = (piece, at, value) => { const next = [...piece]; next[at] = value; return next; };
+  const sword = (at, value) => kitFor({ gear: [swap(SWORD, at, value), ARMOR] });
+  // Rolls above the maximum count as the maximum.
+  assert.deepEqual(sword(5, [["str", 1e9], ["crit", 50]]).stats, kit.stats);
+  assert.ok(Number.isFinite(sword(5, [["str", Infinity], ["crit", NaN]]).stats.attack));
+  // Too many rolls, the same one twice, a skill roll on ordinary gear, a refine that does not exist.
+  assert.equal(sword(5, [["str", 3], ["str", 3]]).dropped, 1);
+  assert.equal(sword(5, [["str", 3], ["dex", 3], ["crit", .03], ["hp", 15], ["armor", 1]]).dropped, 1);
+  assert.equal(sword(5, [["skill", 5, "bash"]]).skillMods.bash, undefined);
+  assert.equal(kitFor({ gear: [["weapon", 1105, 4, 5, 10, [["skill", 99, "bash"]], [], []]] }).skillMods.bash.dmg.toFixed(3), (.2 * 1.7).toFixed(3));
+  assert.equal(sword(4, 99).stats.power, sword(4, 0).stats.power); assert.equal(sword(4, -5).stats.power, sword(4, 0).stats.power);
+  // Cards: no more than the sockets, in the right kind of gear, unique ones once.
+  assert.equal(sword(6, Array(8).fill(4035)).dropped, 8 - ITEMS[1105].sockets[3]);
+  assert.equal(sword(6, [4003]).dropped, 1); assert.equal(sword(6, [123456]).dropped, 1);
+  const unique = Object.keys(CARDS).find(id => CARDS[id].unique && CARDS[id].stats && CARDS[id].slot === "weapon");
+  if (unique) assert.deepEqual(sword(6, [Number(unique), Number(unique)]).stats, sword(6, [Number(unique)]).stats);
+  // Jewels: the right colour, quality and number of holes, and only for one's own skills.
+  for (const bad of ["b.hp.4", "r.basic-swordsman.9", "r.nothing.4", "x.hp.1", "g.hp.4"]) assert.equal(sword(7, [bad]).dropped, 1, bad);
+  assert.equal(sword(7, Array(5).fill("g.str.4")).dropped, 3);
+  // The bag is shared by all characters: a jewel for another class is no cheating, and no use either.
+  const foreign = sword(7, ["r.storm_gust.4"]), none = sword(7, []); assert.deepEqual([foreign.dropped, foreign.power, foreign.skillMods], [0, none.power, none.skillMods]);
+  // Items of another class, slot or sex, or none at all; a second weapon; names from every object.
+  const bow = Object.keys(ITEMS).find(id => ITEMS[id].war?.hunter !== undefined && !ITEMS[id].jobs.includes("knight"));
+  for (const [slot, id] of [["armor", Number(bow)], ["acc1", 2303], ["head_top", 999999], ["shield", 1105], ["belt", 2303], ["shoes", "constructor"], ["__proto__", 2404]])
+    assert.equal(kitFor({ gear: [SWORD, [slot, id, 4, 5, 10, [], [], []]] }).dropped, 1, slot + id);
+  assert.equal(kitFor({ gear: [["weapon", Number(bow), 4, 5, 10, [], [], []], ARMOR] }).error, "weapon");
+  assert.equal(kitFor({ gear: [ARMOR] }).error, "weapon");
+  assert.equal(kitFor({ pet: ["dragon_god", 1000, true] }).dropped, 1); assert.equal(kitFor({ pet: [Object.keys(PETS)[0], 1e9, true] }).dropped, 1);
+  // Two-handed weapons leave no hand for a shield.
+  const big = Number(Object.keys(ITEMS).find(id => ITEMS[id].two && ITEMS[id].war?.knight !== undefined)), shield = Number(Object.keys(ITEMS).find(id => ITEMS[id].slot === "shield" && !ITEMS[id].jobs && !ITEMS[id].gender));
+  assert.equal(kitFor({ gear: [["weapon", big, 1, 0, 0, [], [], []], ["shield", shield, 1, 0, 0, [], [], []]] }).build.gear.shield, undefined);
+});
+
+test("forged levels, stat points and talents gain nothing", () => {
+  const all = n => Object.fromEntries(Object.keys(POINTS).map(key => [key, n]));
+  const most = kitFor({ level: 99, stats: all(99) }), forged = kitFor({ level: 9999, stats: all(9999) });
+  assert.deepEqual(forged.stats, most.stats); assert.ok(most.stats.str + 30 < 99, "not everything at 99");
+  assert.ok(kitFor({ level: 1, stats: all(99) }).stats.vit < kitFor({ level: 99, stats: all(99) }).stats.vit);
+  assert.equal(kitFor({ talents: { nothing: 5 } }).error, "talents"); assert.equal(kitFor({ advancedJob: "high_wizard" }).error, "talents");
+  const [id, talent] = Object.entries(WAR_TALENTS).find(([, t]) => t.job === "swordsman" && !t.req && !(t.row > 0));
+  assert.equal(kitFor({ talents: { [id]: talent.max } }).error, undefined); assert.equal(kitFor({ talents: { [id]: talent.max + 1 } }).error, "talents");
+  assert.equal(kitFor({ awakened: true }).body, null, "only the classes that can awaken do");
+  for (const bad of [null, 5, [], {}, plain({ gear: {} }), plain({ gear: Array(11).fill(SWORD) }), plain({ gear: [["weapon", 1105]] }), plain({ level: "80" }), plain({ stats: { ...POINTS, str: 1.5 } }), plain({ stats: null }), plain({ talents: [] }) && plain({ talents: null })])
+    assert.equal(pkKit(look, bad).error, "bad_request", JSON.stringify(bad)?.slice(0, 60));
+});
+
+test("no combination of nonsense passes for more than perfect gear", () => {
+  let seed = 11; const roll = n => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 | 0; return ((seed ^ seed >>> 13) >>> 0) % n; }, any = list => list[roll(list.length)];
+  const slots = ["weapon", "armor", "shield", "garment", "shoes", "head_top", "head_mid", "head_low", "acc1", "acc2"], ids = Object.keys(ITEMS), cards = Object.keys(CARDS), affixes = [...Object.keys(AFFIXES), "skill", "basic", "toString"], numbers = [1e9, -1e9, .5, 3, NaN, Infinity, "9", null];
+  let strongest = 0;
+  for (let i = 0; i < 3000; i++) {
+    const gear = slots.map(slot => [slot, any([Number(any(ids)), Number(any(ids.filter(id => ITEMS[id].slot === slot.replace(/\d$/, "")))), 1105]), any([4, 99, -1]), any([5, 99]), any([10, 1e6]), Array.from({ length: 8 }, () => [any(affixes), any(numbers), any(["bash", "__proto__", 5])]), Array.from({ length: 8 }, () => Number(any(cards))), Array.from({ length: 8 }, () => any(["g.str.4", "r.basic-swordsman.4", "o.crit.4", "b.dr.4", "y.bash.cd.4", 7, "r.constructor.4"]))]);
+    const kit = kitFor({ level: 1e4, stats: Object.fromEntries(Object.keys(POINTS).map(key => [key, 1e4])), gear, pet: [any(Object.keys(PETS)), 1000, true] });
+    if (kit.error) { assert.equal(kit.error, "weapon"); continue; }
+    for (const n of [...Object.values(kit.stats), kit.power, ...Object.values(kit.skillMods).flatMap(Object.values)]) assert.ok(Number.isFinite(n));
+    strongest = Math.max(strongest, kit.power);
+    assert.ok(kit.stats.mhp < 7000, String(kit.stats.mhp));
+  }
+  assert.ok(strongest > 300 && strongest < 5000, String(strongest));
+});
+
+test("many players share one room, and a full room opens another", () => {
+  const { arena, enter } = setup({ cap: 4 });
+  const crowd = Array.from({ length: 5 }, (_, i) => enter("P" + i, { power: 0 }));
+  assert.deepEqual(crowd.map(c => c.p.room.id), [1, 1, 1, 1, 2]);
+  assert.deepEqual(arena.status(), { cap: 4, rooms: 2, players: 5, levels: [5, 0, 0], respawn: [7, 3, 30] });
+  assert.equal(crowd[3].of("welcome")[0].players.length, 4);
+  assert.equal(crowd[0].of("join").length, 3);
+  assert.deepEqual(crowd[0].of("welcome")[0].players[0][2], look, "gear and pet are part of the look");
+});
+
+test("a room code opens a private room and brings nobody together", () => {
+  const { enter } = setup({ cap: 6 });
+  const a = enter("A"), b = enter("B", { code: "ROOM" }), c = enter("C", { code: "ROOM" }), d = enter("D");
+  assert.equal(b.p.room, c.p.room); assert.notEqual(a.p.room, b.p.room); assert.equal(d.p.room, a.p.room);
+  assert.deepEqual([a, b, c, d].map(m => m.p.team), [null, null, null, null], "players on their own have no team");
+  const many = Array.from({ length: 6 }, (_, i) => enter("X" + i, { code: "ROOM" }));
+  assert.deepEqual(many.map(m => m.error ?? null), [null, null, null, null, "full", "full"]);
+});
+
+test("public rooms are split by power, room codes are not", () => {
+  assert.equal(P.PK_LEVEL_NAMES.length, P.PK_LEVELS.length + 1);
+  assert.deepEqual([0, 1999, 2000, 2499, 2500, 9000].map(P.pkLevel), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual([2143.4, 0, -1, "2100", NaN, null, undefined].map(P.pkPower), [2143, 0, null, null, null, null, null]);
+  const { arena, enter, run } = setup({ cap: 4 });
+  const crowd = [1999, 2000, 2500, 0, 2499, 3100].map((power, i) => enter("P" + i, { power }));
+  assert.deepEqual(crowd.map(c => c.p.room.level), [0, 1, 2, 0, 1, 2]);
+  assert.equal(new Set(crowd.map(c => c.p.room)).size, 3); assert.equal(crowd[0].p.room, crowd[3].p.room);
+  assert.deepEqual(crowd[4].of("welcome")[0].room, { id: 2, code: null, level: 1 });
+  assert.deepEqual(arena.status(), { cap: 4, rooms: 3, players: 6, levels: [2, 2, 2], respawn: [7, 3, 30] });
+  // A full level opens another room of the same level, however empty the others are.
+  const more = [2100, 2200, 2300].map((power, i) => enter("M" + i, { power }));
+  assert.deepEqual(more.map(c => [c.p.room.id, c.p.room.level]), [[2, 1], [2, 1], [4, 1]]);
+  // Friends with a code meet whatever they wear, and do not count for a level.
+  const friends = [100, 2300, 3000].map((power, i) => enter("F" + i, { power, code: "ROOM" }));
+  assert.ok(friends.every(c => c.p.room === friends[0].p.room)); assert.equal(friends[0].p.room.level, null);
+  assert.deepEqual(arena.status().levels, [2, 5, 2]); run(200);
+});
+
+test("the strongest member decides the level of a party", () => {
+  const { arena, enter, party, run } = setup();
+  const low = enter("Low", { power: 1500 }), high = enter("High", { power: 2600 });
+  const [a, b, c] = party("ABC", { power: 2600 });
+  for (const mate of [a, b, c]) assert.equal(mate.p.room, high.p.room);
+  assert.notEqual(low.p.room, high.p.room);
+  // Another party stays below. A stronger member cannot follow it, and its room is not touched.
+  const [d, e] = party("DE", { owner: "q", power: 1900 }); assert.equal(d.p.room, low.p.room);
+  arena.leave(e.p, true);
+  assert.deepEqual(arena.renew("q", e.ticket, 2000), { error: "level" });
+  assert.ok(arena.renew("q", null, 1999).ticket);
+  // Going down is fine: the party's level stays what it was.
+  arena.leave(c.p, true); const back = enter("C", { power: 10, ticket: arena.renew("p", c.ticket, 10).ticket, token: TOKEN("C-again") });
+  assert.equal(back.p.room, high.p.room); assert.equal(back.p.team, a.p.team);
+  // What a browser told the party does not matter at the door: the service knows the gear.
+  const [x] = party("XY", { owner: "liar", power: 100 }); arena.leave(x.p, true);
+  assert.equal(enter("X", { power: 2600, ticket: arena.renew("liar", x.ticket, 100).ticket, token: TOKEN("X-again") }).error, "level");
+  // With a code nobody is turned away.
+  const [f, g] = party("FG", { owner: "r", code: "MIX", power: 100 }); arena.leave(g.p, true);
+  assert.ok(arena.renew("r", g.ticket, 3000).ticket); assert.equal(f.p.room.level, null);
+  // A party whose room is gone keeps its level.
+  const solo = setup(), [h, i] = solo.party("HI", { power: 2200 }); solo.arena.leave(h.p); solo.arena.leave(i.p); solo.run(P.PK_OFFLINE_MS + 500);
+  assert.equal(solo.enter("H", { ticket: h.ticket, token: TOKEN("H-new") }).p.room.level, 1); run(200);
+});
+
+test("a party of up to three gets places in one room and is one team there", () => {
+  assert.equal(P.PK_TEAM_CAP, PARTY_LIMIT, "a team is a south gate party");
+  for (const cap of [P.PK_TEAM_CAP, P.PK_CAP + 1]) assert.throws(() => createPkArena({ cap }), RangeError, "one party never fills a room");
+  const { arena, enter, party, run } = setup({ cap: 6 });
+  assert.deepEqual(arena.reserve("four", 4), { error: "team_full" });
+  // Four players are here already: the three do not fit, so they open another room.
+  for (let i = 0; i < 4; i++) enter("S" + i);
+  const reds = party("ABC"), blues = party("DE", { owner: "blue" });
+  assert.deepEqual([...reds, ...blues].map(m => m.p.room.id), [2, 2, 2, 1, 1]);
+  assert.deepEqual([...reds, ...blues].map(m => m.p.team), ["A", "A", "A", "A", "A"], "the names are per room");
+  assert.deepEqual(reds[2].of("welcome")[0].players.map(row => row[3]), ["A", "A", "A"]);
+  assert.equal(reds[2].of("welcome")[0].team, "A");
+  // Two parties with the same code meet, on different sides.
+  const west = party("GH", { owner: "west", code: "duel" }), east = party("IJ", { owner: "east", code: "DUEL" });
+  assert.equal(west[0].p.room, east[1].p.room); assert.equal(west[0].p.room.code, "DUEL");
+  assert.deepEqual([...west, ...east].map(m => m.p.team), ["A", "A", "B", "B"]);
+  // Four of six are taken. Three more would be split up, so nobody goes.
+  assert.deepEqual(arena.reserve("late", 3, "DUEL"), { error: "full" });
+  assert.equal(arena.reserve("late", 2, "DUEL").tickets.length, 2);
+  run(200); assert.equal(arena.rooms.size, 3);
+});
+
+test("places of a party that is still loading are held, but not forever", () => {
+  const { arena, clock, enter, run } = setup({ cap: 4 });
+  const { tickets } = arena.reserve("p", 3); run(1000);
+  assert.equal(arena.rooms.size, 1, "the empty room waits for them");
+  assert.ok(tickets.every(arena.unused)); assert.ok(!tickets.some(arena.playing));
+  const first = enter("S1"), second = enter("S2");
+  assert.deepEqual([first.p.room.id, second.p.room.id], [1, 2], "strangers cannot take the held places");
+  const a = enter("A", { ticket: tickets[0] });
+  assert.equal(a.p.room.id, 1); assert.equal(arena.playing(tickets[0]), true); assert.equal(arena.unused(tickets[0]), false);
+  clock.at += 121000; a.p.seenAt = first.p.seenAt = second.p.seenAt = clock.at; arena.tick();
+  assert.equal(enter("S3").p.room.id, 1, "after two minutes the places are free");
+  // Late, but there is still room beside the team.
+  assert.equal(enter("B", { ticket: tickets[1] }).p.team, a.p.team);
+  assert.equal(enter("C", { ticket: tickets[2] }).error, "full");
+});
+
+test("a party member never enters as an enemy of the party", () => {
+  const { arena, enter, party, run } = setup();
+  // The service was restarted, or the ticket is made up.
+  assert.equal(enter("X", { ticket: "Z".repeat(32) }).error, "no_party");
+  const [a, b] = party("AB");
+  // Lost connection, longer than the body stays on the map: same room, same team, same score.
+  b.p.kills = 4; arena.leave(b.p); assert.equal(arena.playing(b.ticket), false);
+  run(P.PK_OFFLINE_MS + 200); assert.equal(a.of("leave").length, 1);
+  const back = enter("B", { ticket: b.ticket });
+  assert.deepEqual([back.p.room, back.p.team, back.p.kills], [a.p.room, a.p.team, 4]);
+  // Going home ends the ticket.
+  arena.leave(back.p, true); assert.equal(enter("B", { ticket: b.ticket }).error, "no_party");
+  // Everyone dropped: the room waits for them.
+  const [c, d] = party("CD", { owner: "two", code: "GONE" }), old = c.p.room;
+  arena.leave(c.p); arena.leave(d.p); run(P.PK_OFFLINE_MS + 200);
+  const [c2, d2] = [enter("C", { ticket: c.ticket }), enter("D", { ticket: d.ticket })];
+  assert.equal(c2.p.room, d2.p.room); assert.equal(c2.p.room.code, "GONE"); assert.equal(c2.p.team, d2.p.team); assert.equal(c2.p.room, old);
+  // The last one there opens a second window, which empties the room for a moment.
+  arena.leave(d2.p, true); const c3 = enter("C", { ticket: c.ticket, token: TOKEN("C-second") });
+  assert.equal(c2.closed, "replaced"); assert.equal(c3.p.room.code, "GONE"); assert.equal(c3.p.team, "A");
+});
+
+test("a member goes back to the team with a new ticket, and never as a fourth", () => {
+  const { arena, enter, party, run } = setup();
+  const [a, b, c] = party("ABC");
+  // Home on purpose, then back.
+  arena.leave(b.p, true);
+  const again = arena.renew("p", b.ticket); assert.ok(again.ticket);
+  assert.deepEqual(arena.renew("p"), { error: "team_full" }, "the place is taken by the new ticket");
+  const b2 = enter("B", { ticket: again.ticket }); assert.equal(b2.p.team, a.p.team);
+  // A reloaded page: the old body is still on the map and gives way at once.
+  arena.leave(c.p); const c2 = enter("C", { ticket: arena.renew("p", c.ticket).ticket, token: TOKEN("C-reloaded") });
+  assert.equal(c2.p.team, a.p.team); assert.equal([...a.p.room.players.values()].length, 3);
+  // The same ticket in a second window replaces the first one.
+  const c3 = enter("C", { ticket: c2.ticket, token: TOKEN("C-second") });
+  assert.equal(c2.closed, "replaced"); assert.equal(c3.error, undefined); assert.equal(a.p.room.players.size, 3);
+  // Someone who left the party can finish the fight, but the ticket of nobody is dropped.
+  arena.release(c2.ticket); assert.equal(arena.playing(c2.ticket), true);
+  for (const m of [a, b2, c3]) arena.leave(m.p, true);
+  assert.deepEqual(arena.renew("p"), { error: "mates_gone" }); run(200);
+  assert.equal(arena.rooms.size, 0); assert.equal(enter("A", { ticket: a.ticket }).error, "no_party");
+});
+
+const { pool: POOL } = kitFor().select([]);
+test("skills and upgrades come from the service's own lists", () => {
+  const { enter, arena } = setup(), a = enter("A", { stay: true }), { kit } = a.of("welcome")[0];
+  assert.deepEqual(kit.pool, POOL); assert.ok(kit.max === WAR_JOBS.knight.limit && kit.pool.length >= kit.max);
+  // Not in before choosing: neither moving nor casting.
+  assert.equal(a.say({ t: "move", x: 1, y: 1, f: 0, life: 0 }), false);
+  for (const bad of [{}, { skills: "bash", picks: PICKS }, { skills: [], picks: [0] }, { skills: [], picks: Array(15).fill(3) }, { skills: [5], picks: PICKS }]) assert.equal(a.say({ t: "enter", ...bad }), false);
+  // Skills of another class and more than fit do not come along.
+  a.say({ t: "enter", skills: ["storm_gust", "constructor", ...kit.pool], picks: PICKS });
+  assert.ok(a.p.ready); assert.equal(a.p.skills.length, kit.max); assert.ok(a.p.skills.every(id => kit.pool.includes(id)));
+  // The order of the skills does not reroll the upgrades, and the browser sees the same ones.
+  const picked = kit.pool.slice(0, kit.max), b = enter("B", { skills: [...picked].reverse() }), c = enter("C", { skills: picked });
+  assert.deepEqual(b.p.levels, c.p.levels); assert.deepEqual(b.p.skills, picked);
+  const hands = upgradeHands(kit.basic, ordered(kit, [...picked].reverse()), PICKS); assert.deepEqual(hands.taken, PICKS); assert.ok(hands.done);
+  assert.equal(b.p.training.length, P.PK_PICKS);
+  // Choosing twice changes nothing.
+  assert.equal(b.say({ t: "enter", skills: [], picks: Array(15).fill(1) }), true); assert.deepEqual(b.p.skills, picked); arena.tick();
+});
+
+const lost = c => c.p.mhp - c.p.hp;
+test("the service works out hits; allies, protected and distant players stay unhurt", () => {
+  const { enter, party, run, gather, arena } = setup();
+  const [a, c] = party("AC"), b = enter("B");
+  a.p.x = b.p.x; a.p.y = b.p.y; a.fight(b); assert.equal(lost(b), 0, "protected after entering");
+  gather(a, b, c);
+  a.fight(c); assert.equal(lost(c), 0, "team mates cannot hurt each other"); assert.equal(lost(a), 0);
+  run(5000); const before = b.p.hp; a.fight(b);
+  assert.ok(b.p.hp < before); arena.tick();
+  const frame = c.of("f").findLast(m => m.e?.some(([, , , kind]) => kind === P.PK_HIT));
+  assert.equal(frame.p.find(row => row[0] === b.p.id)[4], Math.ceil(b.p.hp));
+  assert.ok(frame.e.some(([from, to, amount]) => from === a.p.id && to === b.p.id && amount > 0));
+  assert.ok(c.of("f").some(m => m.c?.some(([from, , shot]) => from === a.p.id && (shot?.e?.includes(P.pkNid(b.p.id)) || shot?.r))));
+  // The answer to a browser that fires too early: its real cooldowns.
+  assert.ok(Object.values(a.of("wait").at(-1).cooldowns).every(ms => ms > 0));
+  Object.assign(b.p, { x: 1200 + 1000 }); b.p.hp = b.p.mhp; run(8000); a.fight(b); assert.equal(lost(b), 0, "out of range");
+});
+
+test("firing faster, inventing skills or aiming at an old life does nothing", () => {
+  const { enter, run, gather, clock } = setup(); const a = enter("A"), b = enter("B"); gather(a, b);
+  a.fight(b); const once = lost(b); assert.ok(once > 0);
+  for (let i = 0; i < 50; i++) a.fight(b);
+  assert.equal(lost(b), once, "still cooling down");
+  run(9000); b.p.hp = b.p.mhp; const { cooldowns } = a.p, frozen = JSON.stringify(cooldowns);
+  a.fight(b, ["storm_gust", "advanced_gravity", "__proto__", "constructor", "atk_bow"]); assert.equal(lost(b), 0); assert.equal(JSON.stringify(a.p.cooldowns), frozen);
+  // Defeated players do not fight, and messages from before a revival do not count.
+  a.p.hp = 0; a.p.respawn = clock.at + 1e6; a.fight(b); assert.equal(lost(b), 0); a.p.hp = a.p.mhp;
+  a.say({ t: "move", x: a.p.x, y: a.p.y, f: 0, life: a.p.life - 1, a: [["atk_sword", b.p.id, b.p.life]] }); assert.equal(lost(b), 0);
+});
+
+test("the locked player is hit first; out of reach, a skill takes somebody near", () => {
+  const { enter, run, gather } = setup(); const a = enter("A"), near = enter("N"), locked = enter("L"); gather(a, near, locked);
+  a.p.levels = {}; // no upgrades that hit several at once
+  a.fight(locked, ["atk_sword"]); assert.ok(lost(locked) > 0); assert.equal(lost(near), 0);
+  run(3000); for (const c of [near, locked]) c.p.hp = c.p.mhp;
+  locked.p.x = 2000; a.fight(locked, ["atk_sword"]); assert.ok(lost(near) > 0); assert.equal(lost(locked), 0);
+});
+
+test("nobody takes more than the guild war's limit from one attacker", () => {
+  const strong = { level: 99, stats: { str: 99, agi: 1, vit: 60, int: 1, dex: 60, luk: 1 }, gear: [["weapon", 1105, 4, 5, 10, [["str", 4], ["dex", 4], ["crit", .04], ["area", .04], ["basic", .2]], [4035, 4035, 4035, 4035], ["r.basic-swordsman.4", "g.str.4"]]] };
+  const { enter, run, gather } = setup(), a = enter("A", { gear: strong }), b = enter("B", { mhp: 1e6 }); gather(a, b);
+  let last = b.p.hp, most = 0; const window = [];
+  run(60000, () => { b.p.protect = 0; a.fight(b); const now = last - b.p.hp; last = b.p.hp; window.push(now); most = Math.max(most, now); });
+  assert.ok(most <= WAR.pvpBurst + 1e-6, String(most));
+  for (let i = 10; i <= window.length; i++) assert.ok(window.slice(i - 10, i).reduce((x, y) => x + y, 0) <= WAR.pvpBurst + WAR.pvpRefill + 1, "in any second");
+  assert.ok(lost(b) <= WAR.pvpBurst + 60 * WAR.pvpRefill + 1);
+});
+
+test("a fight takes a while, better gear wins it, and a crowd is faster", () => {
+  const weak = { level: 50, gear: [["weapon", 1105, 1, 1, 0, [], [], []]] }, good = { level: 99, stats: { str: 99, agi: 1, vit: 70, int: 1, dex: 50, luk: 1 }, gear: [["weapon", 1105, 4, 5, 10, [["str", 4], ["crit", .04]], [4035, 4035, 4035, 4035], ["r.basic-swordsman.4", "g.str.4"]], ["armor", 2303, 4, 5, 10, [["vit", 4], ["hp", 20]], [4003, 4003], ["b.hp.4", "b.dr.4"]]] };
+  const duel = (x, y, fighters = 1) => { const { enter, run, gather } = setup(), left = Array.from({ length: fighters }, (_, i) => enter("X" + i, { gear: x })), b = enter("Y", { gear: y }); gather(...left, b); let ms = 0; while (!b.p.deaths && !left[0].p.deaths && ms < 180000) { run(100, () => { for (const a of left) a.fight(b); b.fight(left[0]); }); ms += 100; } return { ms, won: b.p.deaths > 0 }; };
+  const even = duel(good, good), better = duel(good, weak), worse = duel(weak, good), crowd = duel(good, good, 4);
+  assert.ok(even.ms > 6000 && even.ms < 90000, String(even.ms)); assert.ok(better.won && better.ms > 2500, String(better.ms)); assert.equal(worse.won, false);
+  assert.ok(crowd.won && crowd.ms < even.ms && crowd.ms > 1500, String(crowd.ms));
+});
+
+test("walking follows the map: no walls, no leaps, no running ahead", () => {
+  const { enter, run, clock } = setup(); const a = enter("A"); run(1000);
+  const at = () => [a.p.x, a.p.y], step = (dx, dy) => { clock.at += 85; a.move(a.p.x + dx, a.p.y + dy); };
+  Object.assign(a.p, { x: 1200, y: 560, moveCredit: 48, lastMove: clock.at });
+  step(20, 0); assert.deepEqual(at(), [1220, 560]);
+  const start = a.p.x; for (let i = 0; i < 40; i++) step(60, 0);
+  assert.ok(a.p.x - start <= 220 + 40 * 85 * .55, "no faster than the guild war allows"); assert.ok(pkWalkable(a.p.x, a.p.y));
+  // A leap is refused and the browser is told where it really is.
+  Object.assign(a.p, { x: 1200, y: 560 }); clock.at += 1000; a.move(2000, 1300); assert.deepEqual(at(), [1200, 560]); assert.deepEqual(a.of("put").at(-1), { t: "put", x: 1200, y: 560 });
+  // From every spawn point outwards: never into a wall, whatever is asked for.
+  for (const [x, y] of P.PK_SPAWNS) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) {
+    Object.assign(a.p, { x, y }); for (let i = 0; i < 60; i++) { clock.at += 400; a.move(a.p.x + dx * 150, a.p.y + dy * 150); assert.ok(pkWalkable(a.p.x, a.p.y)); }
+  }
+  for (const [x, y] of [[0, 0], [2559, 2559], [-5, 5], [1e9, 5]]) { a.move(x, y); assert.ok(pkWalkable(a.p.x, a.p.y)); }
+});
+
+test("a defeat gives a point, and the guild war's wait grows with every one", () => {
+  const { enter, run, gather } = setup(); const a = enter("A"), b = enter("B"), waits = []; gather(a, b);
+  for (let i = 0; i < 3; i++) {
+    b.p.protect = 0; b.p.hp = 1; Object.assign(b.p, { x: a.p.x + 10, y: a.p.y }); run(3000, () => { if (!b.p.respawn) { b.p.hp = Math.min(b.p.hp, 1); a.fight(b); } });
+    assert.equal(b.p.deaths, i + 1); waits.push(b.of("kill").at(-1).wait);
+    b.fight(a); assert.equal(lost(a), 0, "the fallen do not fight");
+    const { life } = b.p; run(waits[i]); assert.ok(b.p.hp > 0 && b.p.life === life + 1); assert.ok(Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y) > 400, "not next to the attacker");
+    const { x } = b.p; b.say({ t: "move", x: x + 5, y: b.p.y, f: 0, life }); assert.equal(b.p.x, x, "a position from before the revival");
+  }
+  assert.deepEqual(waits, [7000, 10000, 13000]); assert.deepEqual([a.p.kills, a.p.streak], [3, 3]);
+  const kill = a.of("kill").at(-1); assert.deepEqual([kill.by, kill.to, kill.streak], [a.p.id, b.p.id, 3]);
+});
+
+test("an Osiris card helps once, however many are worn", () => {
+  const osiris = 4144, acc = Number(Object.keys(ITEMS).find(id => ITEMS[id].slot === "acc" && !ITEMS[id].jobs && !ITEMS[id].gender && ITEMS[id].sockets[5] === 2));
+  const { enter, gather, run } = setup(), a = enter("A"), b = enter("B", { gear: { gear: [SWORD, ["acc1", acc, 4, 5, 0, [], [osiris, osiris], []], ["acc2", acc, 4, 5, 0, [], [osiris, osiris], []]] } }); gather(a, b);
+  const { life } = b.p; b.p.hp = 1; a.fight(b); assert.equal(b.p.deaths, 0); assert.ok(b.p.hp > 1); assert.equal(b.p.life, life + 1); assert.deepEqual(b.of("life"), [{ t: "life", life: life + 1 }]);
+  run(3000); Object.assign(b.p, { hp: 1 }); run(2000, () => a.fight(b)); assert.equal(b.p.deaths, 1);
+});
+
+test("healing is the service's too, and reaches the team only", () => {
+  const priest = { ...look, job: "acolyte", promotion: "priest", equip: { weapon: 1504 } }, { enter, party, gather, run } = setup();
+  const gear = { gear: [["weapon", 1504, 3, 3, 5, [], [], []]] }, [a, b] = party("AB", { who: priest, gear }), c = enter("C"); gather(a, b, c);
+  assert.ok(a.p.skills.includes("heal"));
+  for (const m of [b, c]) m.p.hp = 100;
+  a.fight(null, ["heal"]); assert.ok(b.p.hp > 110, String(b.p.hp)); assert.ok(c.p.hp <= 100, "it burns the others, if anything");
+  const hp = b.p.hp; for (let i = 0; i < 20; i++) a.fight(null, ["heal"]); assert.equal(b.p.hp, hp, "not without its cooldown");
+  // There is no message for healing, hits or stats any more.
+  for (const old of [{ t: "heal", n: 1e9 }, { t: "hits", a: [[c.p.id, 1e9, 0, 0, 0, 0, 0]] }, { t: "build", mhp: 1e9 }, { t: "frame", x: 1, y: 1 }, { t: "help", a: [] }]) assert.equal(a.say(old), false);
+  run(20000); assert.ok(b.p.hp <= b.p.mhp);
+});
+
+test("a dropped player keeps HP, gear and score; leaving a fight counts as a defeat", () => {
+  const { arena, enter, run, gather } = setup();
+  const a = enter("A"), b = enter("B"), c = enter("C"); gather(a, b); Object.assign(c.p, { x: 1950, y: 1300 });
+  a.fight(b); const mhp = b.p.mhp;
+  arena.leave(b.p); run(1000);
+  assert.ok(b.p.room.players.has(b.p.id), "still on the map"); assert.ok(a.of("f").at(-1));
+  const hp = b.p.hp; a.fight(b); assert.ok(b.p.hp <= hp, "and still a target");
+  // Coming back with other gear does not swap it in the middle of a fight.
+  const again = enter("B", { gear: { gear: [SWORD] } }); assert.equal(again.p, b.p); assert.equal(again.p.mhp, mhp); assert.equal(again.of("welcome")[0].entered, true);
+  arena.leave(again.p, true);
+  assert.deepEqual([a.p.kills, a.of("leave").length], [1, 1]);
+  // Nobody hit this one, so leaving is free.
+  arena.leave(c.p, true); assert.equal(a.p.kills, 1); assert.equal(a.of("leave").length, 2);
+  const d = enter("D"); d.p.kills = 7; arena.leave(d.p); run(P.PK_OFFLINE_MS + 200);
+  assert.equal(a.of("leave").length, 3);
+  assert.equal(enter("D").p.kills, 7, "the score is kept for a minute");
+});
+
+test("players who do nothing make room for others", () => {
+  const { arena, clock, enter } = setup();
+  const idle = enter("A"), picking = enter("B", { stay: true });
+  clock.at += 299000; arena.tick(); assert.equal(idle.closed, null);
+  clock.at += 2000; arena.tick(); assert.equal(idle.closed, "idle"); assert.equal(picking.closed, null, "picking skills may take longer");
+  // Their body does not stay behind as a target.
+  clock.at += P.PK_OFFLINE_MS + 200; arena.tick(); assert.deepEqual([...picking.p.room.players.values()], [picking.p]);
+  clock.at += 300000; arena.tick(); assert.equal(picking.closed, "idle");
+});
+
+test("a class that does not go with the promotion is refused", () => {
+  // The first job of a knight weighs the gear like a knight. A mage would count a
+  // sword for next to nothing and enter a weaker public room at full strength.
+  const as = job => kitFor({}, { ...look, job, promotion: "knight" });
+  assert.equal(as("swordsman").power, as("knight").power);
+  for (const job of Object.keys(WAR_JOBS)) if (!["swordsman", "knight"].includes(job)) assert.equal(as(job).error, "bad_request", job);
+});
+
+// How far one player gets in ten seconds by asking for much more than the game walks.
+function dash(a, clock, each = () => {}) {
+  let far = 0; const from = clock.at; a.p.moveCredit = 0; a.p.lastMove = from;
+  while (clock.at - from < 10000) {
+    clock.at += P.PK_SEND_MS; each();
+    for (const step of [80, 60, 40, 30, 20, 10, 5]) { const { x, y } = a.p, dx = x > 1200 ? -step : step; a.move(x + dx, y); if (a.p.x !== x) { far += step; break; } }
+  }
+  return far / 10;
+}
+test("nobody walks faster than the character does in the game", () => {
+  const { clock, enter, gather } = setup(), a = enter("A"), fast = enter("F", { gear: { gear: [SWORD, ["shoes", 2403, 3, 3, 0, [], [4123], []]] } }); gather(a, fast);
+  const { pace } = kitFor(); assert.equal(pace, 195, "a knight without a mount");
+  const speed = dash(a, clock); assert.ok(speed > pace * 1.05 && speed < pace * 1.3, `${speed} for ${pace}`);
+  assert.ok(fast.p.kit.pace > pace * 1.05); assert.ok(dash(fast, clock) > speed, "gear that quickens still does");
+  // An honest player on a connection that stalls for most of a second is not held up.
+  const b = enter("B"); gather(b); let x = b.p.x;
+  for (let i = 0; i < 8; i++) { clock.at += 800; for (let n = 0; n < 9; n++) { x += (i % 2 ? -1 : 1) * pace * .8 / 9; b.move(x, b.p.y); } assert.ok(Math.abs(b.p.x - x) < 1, `${b.p.x} for ${x}`); }
+});
+
+test("a player whose step was refused is put right after a second", () => {
+  const { clock, enter, gather } = setup(), a = enter("A"); gather(a); Object.assign(a.p, { x: 1294, y: 640 });
+  // Behind the obstacle at 1321–1390, nearer than the distance that corrects at once.
+  const step = () => { clock.at += P.PK_SEND_MS; a.move(1425, 640); };
+  for (let i = 0; i < 8; i++) step(); assert.equal(a.p.x, 1294); assert.equal(a.of("put").length, 0);
+  for (let i = 0; i < 8; i++) step(); assert.deepEqual(a.of("put"), [{ t: "put", x: 1294, y: 640 }]);
+});
+
+test("a browser that ignores a slow is held to it; a stun stops skills, not walking", () => {
+  const { clock, enter, gather } = setup(), a = enter("A"); gather(a);
+  const free = dash(a, clock), at = clock.at;
+  a.p.slowed = { from: at, until: at + 1e5 }; const slowed = dash(a, clock); assert.ok(slowed < free * .6, `${slowed} of ${free}`);
+  a.p.slowed = null; a.p.effects.stun = { silence: 1, from: clock.at, until: clock.at + 1e5 }; assert.equal(dash(a, clock), free);
+  // The service sets both itself, a moment later than the message leaves.
+  const { enter: join, gather: meet, run, clock: time } = setup(), mage = { ...look, job: "mage", promotion: "wizard", equip: { weapon: 1601 } };
+  const b = join("B", { who: mage, skills: ["coldbolt"], gear: { gear: [["weapon", 1601, 3, 3, 5, [], [], []]] } }), c = join("C"); meet(b, c);
+  run(4000, () => { if (!c.of("hold").length) b.fight(c, ["coldbolt"]); });
+  assert.ok(c.of("hold").length); assert.ok(c.p.slowed.until > 0); assert.ok(c.p.slowed.from > 0 && c.p.slowed.until <= time.at + 1000);
+});
+
+test("leaving and coming back does not shorten the wait, heal or bring back a revival", () => {
+  const { arena, enter, gather, run } = setup(), home = "203.0.113.7", a = enter("A"), b = enter("B", { address: home }); gather(a, b);
+  for (const [token, name] of [["again-1".repeat(5), "B"], ["again-2".repeat(5), "Somebody else"]]) {
+    const old = arena.rooms.get(1).players.get(b.p.id) ?? [...arena.rooms.get(1).players.values()].find(p => p.address === home);
+    gather({ p: old }, a); old.hp = 1; run(3000, () => { if (old.hp > 0) { old.protect = 0; old.hp = 1; a.fight({ p: old }); } });
+    const { deaths, respawn } = old; assert.ok(old.hp === 0 && deaths > 0);
+    arena.leave(old, true); run(500);
+    const back = enter(name, { token, address: home });
+    assert.deepEqual([back.p.hp, back.p.deaths, back.p.respawn], [0, deaths, respawn]); assert.equal(back.of("spawn").length, 0);
+    assert.ok(back.of("welcome").at(-1).entered && back.of("welcome").at(-1).dead > 0, "the browser hears how long");
+    assert.equal(back.p.kills, 0, "but another token has no claim to the points");
+    run(40000); assert.ok(back.p.hp > 0); assert.equal(back.of("spawn").length, 1);
+  }
+  const c = enter("C", { address: "203.0.113.9" }); c.p.hp = c.p.mhp / 4; arena.leave(c.p, true);
+  const hurt = enter("C2", { address: "203.0.113.9" }); assert.ok(Math.abs(hurt.p.hp / hurt.p.mhp - .25) < .01);
+  c.p.revive = 0; assert.equal(enter("D", { address: "203.0.113.10" }).p.hp, hurt.p.mhp, "other networks start afresh");
+  arena.leave(hurt.p, true); run(P.PK_SEAT_MS + 500); assert.equal(enter("C3", { address: "203.0.113.9" }).p.hp, hurt.p.mhp, "and so does everybody after a minute");
+});
+
+test("one network cannot take all the places", () => {
+  const { arena, enter } = setup(), home = "198.51.100.4", all = Array.from({ length: 8 }, (_, i) => enter("P" + i, { address: home }));
+  assert.ok(all.every(c => c.p)); assert.equal(enter("P8", { address: home }).error, "address");
+  assert.ok(enter("Q", { address: "198.51.100.5" }).p); assert.equal(enter("P0", { address: home }).p, all[0].p, "reconnecting is not another player");
+  arena.leave(all[1].p, true); assert.ok(enter("P8", { address: home }).p);
+  assert.equal(pkNetwork("198.51.100.4"), "198.51.100.4"); assert.equal(pkNetwork(null), null);
+  assert.equal(pkNetwork("2001:db8:1:2:3:4:5:6"), pkNetwork("2001:db8:1:2::9")); assert.notEqual(pkNetwork("2001:db8:1:2::9"), pkNetwork("2001:db8:1:3::9"));
+  assert.equal(pkNetwork("2001:db8::1"), "2001:db8:0:0::/64");
+});
+
+test("administrators change the limits while the arena is running", () => {
+  const { arena, enter, gather, run } = setup(), read = arena.manage("gm", { mode: "read" });
+  assert.deepEqual([read.rules.pvp, read.rules.pvpBurst, read.rules.pvpRefill, read.rules.respawn], [WAR.pvp, WAR.pvpBurst, WAR.pvpRefill, WAR.respawn]);
+  const save = (rules, version = arena.manage("gm", { mode: "read" }).version) => arena.manage("gm", { mode: "now", version, rules: { ...read.rules, ...rules } });
+  assert.equal(arena.manage("", { mode: "read" }).error, "denied");
+  for (const bad of [{ pvpBurst: 0 }, { pvpBurst: 10001 }, { pvpRefill: 1.5 }, { pvp: "3" }, { pvp: 0 }, { respawn: 31 }, { perAddress: 0 }, { extra: 1 }]) assert.equal(save(bad).error, "invalid", JSON.stringify(bad));
+  for (const mode of [undefined, "next", "cancel"]) assert.equal(arena.manage("gm", { mode, version: read.version, rules: read.rules }).error, "invalid");
+  // Two players of the same strength: the only difference is the rule.
+  const taken = () => { const a = enter("A" + Math.random()), b = enter("B" + Math.random(), { mhp: 1e6 }); gather(a, b); a.p.stats.attack = 1e6; const hp = b.p.hp; a.fight(b); const lost = hp - b.p.hp; arena.leave(a.p, true); arena.leave(b.p, true); return lost; };
+  assert.equal(Math.round(taken()), 400);
+  const a = enter("X"), b = enter("Y", { mhp: 1e6 }); gather(a, b); a.p.stats.attack = 1e6; a.fight(b); let { hp } = b.p; a.fight(b); assert.ok(hp - b.p.hp < 1);
+  const next = save({ pvpBurst: 50, pvpRefill: 10, respawn: 2, respawnStep: 0, respawnMax: 2 });
+  assert.deepEqual([next.error, next.version, next.history.length, next.history[0].actor, next.history[0].prior.pvpBurst, next.history[0].rules.pvpBurst], [undefined, 1, 1, "gm", 400, 50]);
+  assert.equal(Math.round(taken()), 50, "from the next hit on"); assert.deepEqual(arena.status().respawn, [2, 0, 2]);
+  b.p.hp = 1; b.p.protect = 0; run(12000, () => { if (b.p.hp > 0 && !b.p.deaths) { b.p.hp = 1; a.fight(b); } }); assert.equal(b.of("kill").at(-1).wait, 2000);
+  assert.equal(save({ pvpBurst: 60 }, 0).error, "changed", "somebody else was faster"); assert.equal(save({ pvpBurst: 50, pvpRefill: 10, respawn: 2, respawnStep: 0, respawnMax: 2 }).version, 1, "nothing to write down");
+});
+
+test("the changed limits are still there after a restart, and an unreadable file changes nothing", () => {
+  const folder = mkdtempSync(join(tmpdir(), "ro-pk-settings-")), file = join(folder, "pk-arena");
+  try {
+    const first = setup({ file }).arena, { rules } = first.manage("gm", { mode: "read" });
+    first.manage("gm", { mode: "now", version: 0, rules: { ...rules, pvpBurst: 777 } }); first.close();
+    const again = setup({ file }).arena, saved = again.manage("gm", { mode: "read" }); assert.deepEqual([saved.rules.pvpBurst, saved.version, saved.history.length], [777, 1, 1]); again.close();
+    // A rule added later starts with its usual value.
+    const db = new DatabaseSync(file + ".settings.sqlite"); db.exec(`UPDATE changes SET rules = json_remove(rules, '$.perAddress')`); db.close();
+    const newer = setup({ file }).arena; assert.deepEqual(newer.manage("gm", { mode: "read" }).rules, { ...rules, pvpBurst: 777 }); newer.close();
+    writeFileSync(file + ".settings.sqlite", "not a database");
+    const broken = setup({ file });
+    try {
+      assert.ok(broken.enter("A").p);
+      assert.equal(broken.arena.manage("gm", { mode: "read" }).error, "unavailable");
+    } finally { broken.arena.close(); }
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("malformed messages are refused", () => {
+  const { enter } = setup(); const a = enter("A"), at = { t: "move", x: 1, y: 1, f: 0, life: 1 };
+  for (const bad of [{ ...at, x: "1" }, { ...at, y: null }, { ...at, x: Infinity }, { ...at, f: 9 }, { ...at, life: 1.5 }, { ...at, a: {} }, { ...at, a: [[5, null, null]] }, { ...at, a: [["bash", null]] }, { ...at, a: Array(P.PK_MAX_ACTIONS + 1).fill(["bash", null, null]) }, { t: "nothing" }, {}])
+    assert.equal(a.say(bad), false, JSON.stringify(bad));
+  for (const target of ["x", -1, 0, 1.5, 99, {}]) assert.equal(a.move(a.p.x, a.p.y, [["bash", target, 1]]), true);
+});
+
+const until = async (check, ms = 4000) => { const end = Date.now() + ms; while (!check()) { if (Date.now() > end) throw Error("Timed out: " + check); await new Promise(resolve => setTimeout(resolve, 10)); } };
+
+test("the battle service runs the arena on its own address", async t => {
+  const pkArena = createPkArena({}), app = createPartyServer({ pkArena }), url = await app.listen();
+  t.after(() => app.close());
+  assert.deepEqual(await (await fetch(url + "/pk-arena")).json(), { cap: 16, rooms: 0, players: 0, levels: [0, 0, 0], respawn: [7, 3, 30] });
+  assert.deepEqual((await (await fetch(url + "/health")).json()).pkArena, { cap: 16, rooms: 0, players: 0, levels: [0, 0, 0], respawn: [7, 3, 30] });
+  const open = (hello, name) => {
+    const ws = new WebSocket(url.replace("http", "ws") + "/pk-arena/socket", { headers: { origin: "http://127.0.0.1:8080" } }), c = { ws, out: [], reason: null };
+    ws.on("open", () => ws.send(JSON.stringify({ t: "hello", v: P.PK_PROTOCOL, token: TOKEN(name ?? "x"), kit: plain(), profile: { name: name ?? "xx", look }, ...hello })));
+    ws.on("message", data => c.out.push(JSON.parse(data))); ws.on("close", (code, reason) => { c.reason = String(reason) || code; });
+    c.of = type => c.out.filter(m => m.t === type); c.say = m => ws.send(JSON.stringify(m)); return c;
+  };
+  const old = open({ v: 0 }), bad = open({ code: "<b>" }), forged = open({ ticket: "short" }), lost = open({ ticket: "Z".repeat(32) }, "Lost"), naked = open({ kit: plain({ gear: [] }) }), forgedKit = open({ kit: { power: 9000, mhp: 1e9 } }), talented = open({ kit: plain({ talents: { nothing: 1 } }) });
+  const refused = [old, bad, forged, forgedKit, naked, talented, lost];
+  await until(() => refused.every(c => c.reason)); assert.deepEqual(refused.map(c => c.reason), ["version", "bad_request", "bad_request", "bad_request", "weapon", "talents", "no_party"]);
+  const crowd = ["Ann", "Bob", "Cid"].map(name => open({ code: "abc" }, name));
+  await until(() => crowd.every(c => c.of("welcome").length));
+  for (const c of crowd) c.say({ t: "enter", skills: c.of("welcome")[0].kit.pool, picks: PICKS });
+  await until(() => crowd.every(c => c.of("spawn").length && c.of("f").some(m => m.p?.length === 3)));
+  assert.equal(pkArena.status().players, 3); assert.equal([...pkArena.rooms.values()][0].code, "ABC");
+  crowd[2].ws.close(1000); await until(() => crowd[0].of("leave").length === 1);
+  crowd[0].say({ t: "nothing" }); await until(() => crowd[0].reason); assert.equal(crowd[0].reason, "bad_request");
+  assert.equal((await fetch(url + "/pk-arena", { headers: { origin: "https://elsewhere.example" } })).status, 403);
+  const off = createPartyServer({}), none = await off.listen(); assert.equal((await fetch(none + "/pk-arena")).status, 404); await off.close();
+});
+
+test("only an administrator reaches the settings, and players notice a change at once", async t => {
+  const origin = "https://admin.example.test", passes = new Set(), pass = () => { const id = randomUUID(); passes.add(id); return id; };
+  const pkArena = createPkArena({}), app = createPartyServer({ pkArena, guildWar: { arena: createGuildWar({}), adminOrigin: origin, redeemAdmin: id => passes.delete(id) ? "operator" : null } });
+  t.after(() => app.close()); const url = await app.listen();
+  const post = (data, from = origin) => fetch(url + "/pk-arena/control", { method: "POST", headers: { origin: from, "content-type": "application/json" }, body: JSON.stringify(data) });
+  assert.equal((await post({ mode: "read", pass: pass() }, "https://elsewhere.invalid")).status, 403);
+  for (const wrong of [undefined, "", randomUUID()]) assert.equal((await post({ mode: "read", pass: wrong })).status, 403);
+  assert.equal((await fetch(url + "/pk-arena/control", { headers: { origin } })).status, 405);
+  const once = pass(), state = await (await post({ mode: "read", pass: once })).json(); assert.equal((await post({ mode: "read", pass: once })).status, 403, "a pass works once");
+  const rules = { ...state.rules, respawn: 5, respawnStep: 1, respawnMax: 9, perAddress: 1 };
+  assert.equal((await post({ mode: "now", version: state.version, rules: { ...rules, pvpBurst: -1 }, pass: pass() })).status, 422);
+  assert.equal((await post({ mode: "now", version: state.version, rules, pass: pass() })).status, 200);
+  assert.equal((await post({ mode: "now", version: state.version, rules: state.rules, pass: pass() })).status, 409);
+  const seen = await (await fetch(url + "/pk-arena")).json(); assert.deepEqual(seen.respawn, [5, 1, 9]); assert.ok(!JSON.stringify(seen).includes("operator"));
+  // One place per network now: the socket passes on where a player comes from.
+  const open = name => { const ws = new WebSocket(url.replace("http", "ws") + "/pk-arena/socket", { headers: { origin: "http://127.0.0.1:8080" } }), c = { ws, seat: false, reason: null };
+    ws.on("open", () => ws.send(JSON.stringify({ t: "hello", v: P.PK_PROTOCOL, token: TOKEN(name), kit: plain(), profile: { name, look } }))); ws.on("message", () => { c.seat = true; }); ws.on("close", (_, reason) => { c.reason = String(reason); }); return c; };
+  const one = open("Ann"); await until(() => one.seat); const two = open("Bob"); await until(() => two.reason); assert.equal(two.reason, "address"); assert.equal(one.reason, null);
+});
+
+test("the arena is a destination for a south gate party", () => {
+  assert.deepEqual(validatePartyTrip({ stage: "pk_arena", diff: { hp: 9 } }), { stage: "pk_arena", diff: { count: 1, damage: 1, hp: 1, speed: 1, events: 1, pace: 1 } });
+  assert.equal(validatePartyTrip({ stage: "pk_arena", code: P.pkTag(" 紅隊 vs 藍隊 ") }).code, "紅隊 VS 藍隊");
+  for (const code of ["", " A", "A ", "<b>", "X".repeat(13), 5, null]) assert.equal(validatePartyTrip({ stage: "pk_arena", code }), null, JSON.stringify(code));
+  assert.equal(partyHuntTrip("pk_arena"), PARTY_PK_ARENA_TRIP); assert.equal(partyHuntTrip("prontera"), null);
+  assert.equal(partyTripLimit(PARTY_PK_ARENA_TRIP), P.PK_TEAM_CAP);
+  const [trip] = mod.partyTrips; assert.match(trip.summary({ code: "ABC" }), /不分戰力/); assert.match(trip.summary({}), /最高戰力/);
+  assert.equal(trip.stage, PARTY_PK_ARENA_TRIP.stage);
+  assert.match(trip.summary({ code: "ABC" }), /房號 ABC/); assert.match(trip.summary({}), /公開場/);
+});
+
+test("the leader takes the party in, and everyone keeps the party", async t => {
+  class LocalSocket extends WebSocket { constructor(address) { super(address, { origin: "http://127.0.0.1" }); } }
+  const pkArena = createPkArena({ cap: 4 }), app = createPartyServer({ pkArena }), url = await app.listen(); t.after(() => app.close());
+  const hunts = [[], [], [], []], errors = [[], [], [], []], names = ["甲甲", "乙乙", "丙丙", "丁丁"], clients = [];
+  const make = async (i, code) => {
+    const client = await openParty({ serverUrl: url, profile: { name: names[i], look }, code, seats: code ? 0 : 5, storage: null, WebSocketImpl: LocalSocket, onHunt: hunt => hunts[i].push(hunt), onError: reason => errors[i].push(reason) });
+    clients[i] = client; t.after(() => client.close()); await until(() => client.online); return client;
+  };
+  const lead = await make(0, null), code = lead.room.code;
+  for (const i of [1, 2]) await make(i, code);
+  const powers = [1500, 2600, 1900], ready = async list => { list.forEach((client, i) => client.ready(true, false, powers[i])); await until(() => list[0].room.members.every(m => m.ready)); };
+  const enter = (i, ticket) => pkArena.join({ token: TOKEN("member" + i + ticket), ticket, kit: kitFor(), profile: { name: names[i], look }, send() {}, close() {} }).player;
+  // A fourth member fits into the lobby, but not into the arena.
+  const fourth = await make(3, code), trip = validatePartyTrip({ stage: "pk_arena", code: "TEST" });
+  lead.setTrip(trip); await until(() => errors[0].length); assert.deepEqual(errors[0], ["party_too_large"]);
+  fourth.close(); await until(() => lead.room.members.length === 3);
+  lead.setTrip(trip); await until(() => clients[2].room.trip.code === "TEST");
+  // Two strangers in that room: three more do not fit, so nobody leaves.
+  const strangers = [1, 2].map(i => pkArena.join({ token: TOKEN("stranger" + i), code: "TEST", kit: kitFor(), profile: { name: "路人" + i, look }, send() {}, close() {} }).player);
+  await ready(clients.slice(0, 3)); lead.start(); await until(() => errors[0].length === 2);
+  assert.equal(errors[0][1], "pk_arena_full"); assert.ok(lead.room.members.every(m => m.ready));
+  pkArena.leave(strangers[0], true); pkArena.leave(strangers[1], true);
+  lead.start(); await until(() => hunts.slice(0, 3).every(list => list.length === 1));
+  assert.ok(hunts.flat().every(hunt => hunt.stage === "pk_arena")); assert.equal(lead.room.phase, "lobby");
+  assert.deepEqual(lead.room.members.map(m => [m.hunting, m.where]), Array(3).fill([true, "pk_arena"]));
+  const players = [0, 1, 2].map(i => enter(i, hunts[i][0].ticket));
+  assert.ok(players.every(p => p.room === players[0].room && p.team === "A")); assert.equal(players[0].room.code, "TEST");
+  // One goes home. The party cannot leave without the others, but the member can go back to them.
+  pkArena.leave(players[1], true); clients[1].huntOver(); await until(() => !lead.room.members[1].hunting);
+  clients[1].rejoinHunt(); await until(() => hunts[1].length === 2);
+  assert.equal(hunts[1][1].stage, "pk_arena"); assert.equal(enter(1, hunts[1][1].ticket).team, "A");
+  // Still fighting: their party connection may drop without anyone removing them.
+  clients[1].close(); await until(() => lead.room.members.length === 2);
+  // Everyone home: the party is ready for the next destination.
+  for (const i of [0, 2]) { pkArena.leave(players[i], true); clients[i].huntOver(); }
+  await until(() => lead.room.members.every(m => !m.hunting));
+  clients[2].rejoinHunt(); await until(() => errors[2].length); assert.deepEqual(errors[2], ["nobody_hunting"]);
+  // Without a code: the members see each other's power, and the strongest one decides the level.
+  lead.setTrip(validatePartyTrip({ stage: "pk_arena" })); await until(() => clients[2].room.trip.code === undefined);
+  lead.ready(true); clients[2].ready(true, false, 2450); await until(() => lead.room.members[1].ready);
+  assert.deepEqual(lead.room.members.map(m => [m.ready, m.power]), [[false, undefined], [true, 2450]], "ready needs the power");
+  lead.ready(true, false, 1700); await until(() => lead.room.members[0].ready); lead.start(); await until(() => hunts[0].length === 2 && hunts[2].length === 2);
+  assert.equal(lead.room.members[0].power, undefined);
+  const pair = [0, 2].map(i => enter(i, hunts[i][1].ticket)); assert.deepEqual(pair.map(p => [p.room.level, p.team]), [[1, "A"], [1, "A"]]);
+  // Better gear since then: the lower room is closed to them until the party leaves together.
+  pkArena.leave(pair[1], true); clients[2].huntOver(); await until(() => !lead.room.members[1].hunting);
+  clients[2].rejoinHunt(2500); await until(() => errors[2].length === 2); assert.equal(errors[2][1], "pk_arena_level");
+  clients[2].rejoinHunt(2450); await until(() => hunts[2].length === 3);
+});
+
+test("a battle service without the arena keeps the party at the gate", async t => {
+  class LocalSocket extends WebSocket { constructor(address) { super(address, { origin: "http://127.0.0.1" }); } }
+  const app = createPartyServer({}), url = await app.listen(); t.after(() => app.close());
+  const errors = [], open = (name, code) => openParty({ serverUrl: url, profile: { name, look }, code, storage: null, WebSocketImpl: LocalSocket, onError: reason => errors.push(reason) });
+  const a = await open("甲甲", null), b = await open("乙乙", a.room.code); t.after(() => { a.close(); b.close(); });
+  await until(() => a.online && b.online);
+  a.setTrip(PARTY_PK_ARENA_TRIP); await until(() => b.room.trip.stage === "pk_arena");
+  a.ready(true, false, 10); b.ready(true, false, 10); await until(() => a.room.members.every(m => m.ready));
+  a.start(); await until(() => errors.length); assert.deepEqual(errors, ["pk_arena_closed"]);
+});
+
+// --- The target lock and the skill cards in the browser
+
+function battlefield() {
+  const spot = (id, x, y) => ({ id, x, y, dead: false, removed: false });
+  const near = spot("near", 50, 0), middle = spot("middle", 100, 0), far = spot("far", 300, 0), away = spot("away", 5000, 0);
+  const enemies = [near, middle, far, away], at = (x, y) => (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y);
+  const within = (range, x = 0, y = 0) => enemies.filter(e => !e.dead && Math.hypot(e.x - x, e.y - y) < range).sort(at(x, y));
+  const g = {
+    player: { x: 0, y: 0 }, inView: x => x < 1000,
+    nearestEnemies: (n, range) => within(range).slice(0, n), priorityEnemies: (n, range) => within(range).slice(0, n),
+    priorityEnemiesOrVisible: (n, range) => within(range).slice(0, n), randomEnemiesOrVisible: (n, range) => within(range).slice(0, n),
+    randomVisibleEnemies: n => within(1000).slice(0, n), clusterTargets: n => within(1000).slice(0, n), strongestVisibleEnemies: n => within(1000).slice(0, n),
+    clusterSpot: () => ({ x: 75, y: 0, e: near }),
+    nearestEnemyTo: (x, y, range, except) => within(range, x, y).find(e => e !== except) ?? null,
+  };
+  const lock = { target: null };
+  aimAtLocked(g, () => lock.target);
+  return { g, lock, near, middle, far, away };
+}
+const LISTS = ["nearestEnemies", "priorityEnemies", "priorityEnemiesOrVisible", "randomEnemiesOrVisible", "randomVisibleEnemies", "clusterTargets", "strongestVisibleEnemies"];
+
+test("every way a skill picks a target puts the locked player first", () => {
+  const { g, lock, near, middle, far } = battlefield();
+  for (const name of LISTS) assert.deepEqual(g[name](2, 600), [near, middle], name + " without a lock");
+  lock.target = far;
+  for (const name of LISTS) {
+    assert.deepEqual(g[name](1, 600), [far], name);
+    assert.deepEqual(g[name](3, 600), [far, near, middle], name + " lists nobody twice and keeps the count");
+  }
+  assert.deepEqual(g.clusterSpot(90), { x: 300, y: 0, e: far });
+  assert.equal(g.nearestEnemyTo(60, 0, 400), far, "a chain jumps to the locked player");
+  assert.equal(g.nearestEnemyTo(300, 0, 400, far), middle, "but not from the locked player to the same one");
+});
+
+test("a locked player who is out of reach, out of view or down does not stop the skills", () => {
+  const { g, lock, near, middle, far, away } = battlefield();
+  lock.target = far;
+  assert.deepEqual(g.nearestEnemies(2, 200), [near, middle], "short skills hit whoever stands close");
+  assert.deepEqual(g.priorityEnemies(2, 200), [near, middle]);
+  assert.equal(g.priorityEnemiesOrVisible(2, 200)[0], far, "these skills reach the whole screen");
+  assert.equal(g.nearestEnemyTo(0, 0, 100), near);
+  lock.target = away;
+  for (const name of LISTS) assert.equal(g[name](1, 600)[0], near, name);
+  assert.equal(g.clusterSpot(90).e, near);
+  lock.target = far; far.dead = true;
+  for (const name of LISTS) assert.equal(g[name](1, 600)[0], near, name);
+  far.dead = false; far.removed = true;
+  assert.equal(g.nearestEnemies(1, 600)[0], near);
+});
+
+test("a click finds the player under it, a finger a little more", () => {
+  const people = [{ person: "left", at: { x: 100, y: 200 } }, { person: "right", at: { x: 150, y: 200 } }];
+  assert.equal(playerAt(people, 100, 160), "left");
+  assert.equal(playerAt(people, 140, 160), "right", "the closer one of two");
+  assert.equal(playerAt(people, 100, 260), null, "ground below the feet");
+  assert.equal(playerAt(people, 58, 160), null);
+  assert.equal(playerAt(people, 58, 160, true), "left");
+  assert.equal(playerAt([], 0, 0), null);
+});
+
+test("the last choice is kept for each character while it still fits", () => {
+  const store = new Map(), native = globalThis.localStorage;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) } });
+  try {
+    assert.equal(savedChoice("a"), null); assert.equal(savedRoom(), "");
+    const choice = { skills: POOL.slice(0, 5), picks: PICKS };
+    saveChoice("a", choice); saveRoom("TEST");
+    assert.deepEqual(savedChoice("a"), choice); assert.equal(savedRoom(), "TEST");
+    for (let i = 0; i < 12; i++) saveChoice("n" + i, choice);
+    assert.equal(savedChoice("a"), null, "only the latest characters are kept"); assert.ok(savedChoice("n11"));
+    saveChoice("bad", { skills: ["bash"], picks: [9] }); assert.equal(savedChoice("bad"), null);
+    store.forEach((_, key) => store.set(key, "{broken")); assert.equal(savedChoice("n11"), null);
+  } finally { if (native === undefined) delete globalThis.localStorage; else Object.defineProperty(globalThis, "localStorage", { configurable: true, value: native }); }
+  const kit = { basic: "atk_sword", pool: ["x", "a", "b", "c", "d"], fixed: ["x"], max: 3 };
+  assert.deepEqual(skillPlan(kit, ["b", "x", "gone", "b", "a", "c"]), { pool: kit.pool, fixed: kit.fixed, max: 3, chosen: ["b", "a"], equipped: ["x", "b", "a"] });
+  assert.deepEqual(ordered(kit, ["b", "a"]), ["x", "a", "b"]);
+  assert.equal(stillFits(kit, { skills: ["x", "a", "b"], picks: PICKS }), true);
+  // A lost skill, a new free place or another fixed skill means choosing again.
+  for (const skills of [["x", "a", "gone"], ["a", "b", "c"], ["x", "a"]]) assert.equal(stillFits(kit, { skills, picks: PICKS }), false);
+  assert.equal(stillFits(kit, null), false);
+});
+
+test("the upgrade hands are the service's, card for card", () => {
+  const { enter } = setup(), { kit } = enter("A", { stay: true }).of("welcome")[0], skills = ordered(kit, POOL.slice(0, kit.max)), hands = upgradeHands(kit.basic, skills);
+  while (!hands.done) { const offer = hands.hand(); assert.ok(offer.length); assert.ok(hands.take(bestUpgrade(offer, kit.basic))); }
+  assert.equal(hands.taken.length, P.PK_PICKS); assert.deepEqual(hands.hand(), []); assert.equal(hands.take(0), null);
+  const b = enter("B", { skills, picks: hands.taken }); assert.ok(b.p.ready); assert.deepEqual(b.p.training, hands.taken);
+  assert.equal(bestUpgrade([{ id: "atk", rarity: 1 }, { id: "bash", rarity: 1 }, { id: "bash", rarity: 0 }], "atk"), 1);
+  assert.equal(bestUpgrade([{ id: "atk", rarity: 3 }, { id: "bash", rarity: 2 }], "atk"), 0);
+});

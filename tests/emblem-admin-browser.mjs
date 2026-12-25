@@ -10,6 +10,7 @@ import {tmpdir} from "node:os";
 import {chromium} from "playwright";
 import {createWorldBoss} from "../server/world-boss.mjs";
 import {createGuildWar} from "../server/guild-war.mjs";
+import {createPkArena} from "../server/pk-arena.mjs";
 import {guildDatabase} from "./fixtures/guild-db.mjs";
 import {buildEmblemAdmin} from "../scripts/build-emblem-admin.mjs";
 import {loadGuildEncoder,encodeGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-emblem-editor.js";
@@ -25,6 +26,7 @@ let db,browser,server;
 const war=createGuildWar({owner:{id:'initial',name:'原城主',emblem:1}});
 const boss=createWorldBoss({now:()=>Date.parse("2026-12-18T12:05:00+08:00"),firstPool:360000});
 const sharedBoss=createWorldBoss({mode:"world",now:()=>Date.parse("2026-12-18T12:35:00+08:00"),firstPool:360000});
+const pkArena=createPkArena();
 const errors=[],calls=[];
 const list=(view="pending")=>db.rpc("ro_emblem_admin_list",admin,{p_view:view,p_search:"",p_page:1});
 const act=(actor,action,data)=>assert.equal(db.rpc("ro_guild_action",actor,{p_action:action,p_data:data}),"ok");
@@ -70,7 +72,7 @@ try {
     const url=new URL(req.url,"http://127.0.0.1");
     const send=(data,status=200)=>res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(data));
     try {
-      if(url.pathname==="/config.json")return send({supabaseUrl:"http://"+req.headers.host,publishableKey:"sb_publishable_fixture",warUrl:"http://"+req.headers.host+"/guild-war/control",sharedBossUrl:"http://"+req.headers.host+"/shared-boss/control",bossUrl:"http://"+req.headers.host+"/world-boss/control"});
+      if(url.pathname==="/config.json")return send({supabaseUrl:"http://"+req.headers.host,publishableKey:"sb_publishable_fixture",warUrl:"http://"+req.headers.host+"/guild-war/control",sharedBossUrl:"http://"+req.headers.host+"/shared-boss/control",bossUrl:"http://"+req.headers.host+"/world-boss/control",pkUrl:"http://"+req.headers.host+"/pk-arena/control"});
       if(url.pathname==="/auth/v1/token"){
         let raw="";for await(const part of req)raw+=part;
         const body=JSON.parse(raw);
@@ -82,11 +84,11 @@ try {
         assert.equal(url.searchParams.get("scope"),"local");
         return res.writeHead(204).end();
       }
-      if(["/guild-war/control","/world-boss/control","/shared-boss/control"].includes(url.pathname)){
+      if(["/guild-war/control","/world-boss/control","/shared-boss/control","/pk-arena/control"].includes(url.pathname)){
         let raw="";for await(const part of req)raw+=part;
         const dto=JSON.parse(raw);
         assert.ok(!req.headers.authorization);
-        const result=(url.pathname==="/world-boss/control"?boss:url.pathname==="/shared-boss/control"?sharedBoss:war).manage(db.redeemAdmin(dto.pass),dto);
+        const result=(url.pathname==="/world-boss/control"?boss:url.pathname==="/shared-boss/control"?sharedBoss:url.pathname==="/pk-arena/control"?pkArena:war).manage(db.redeemAdmin(dto.pass),dto);
         return send(result,result.error?422:200);
       }
       if(url.pathname.startsWith("/rest/v1/rpc/")){
@@ -326,8 +328,61 @@ try {
   await page.getByText("設定已生效。").waitFor();
   assert.equal(war.status().rules.startMinute,1230);
   assert.equal(war.status().rules.rightDuration,35);
+  // The PK arena: no rounds, so a change applies at once and stays in the log.
+  await click("pk-page");
+  await loc("pk-form").waitFor();
+  assert.ok(await loc("war").isHidden());
+  const pkField=name=>page.locator('#pk-form [name="'+name+'"]');
+  const pkRules=()=>pkArena.manage("test",{mode:"read"}).rules;
+  const pkSaved=()=>page.waitForFunction(()=>!document.getElementById("pk-form").inert);
+  assert.deepEqual(await Promise.all(["pvp","pvpBurst","pvpRefill","respawn","perAddress"].map(n=>pkField(n).inputValue())),["3","400","200","7","8"]);
+  await loc("pk-example").getByText("瞬間最多 400，5 秒內最多 1,400，10 秒內最多 2,400").waitFor();
+  await shot("pk-settings");
+  await click("pk-save");
+  await page.getByText("設定沒有變更。").waitFor();
+  await pkField("respawnMax").fill("3");await click("pk-save");
+  assert.ok(!await loc("pk-confirm").isVisible(),"the maximum cannot be below the first wait");
+  await pkField("respawnMax").fill("30");
+  await pkField("pvpBurst").fill("600");await pkField("pvpRefill").fill("150");
+  await click("pk-save");
+  await loc("pk-changes").getByText("瞬間傷害上限　400 → 600").waitFor();
+  await shot("pk-confirm");
+  await click("pk-back");assert.equal(pkRules().pvpBurst,400);
+  await click("pk-save");await click("pk-commit");
+  await page.getByText("設定已生效。").waitFor();
+  assert.deepEqual([pkRules().pvpBurst,pkRules().pvpRefill,pkRules().respawnMax],[600,150,30]);
+  assert.equal(pkArena.manage("test",{mode:"read"}).history[0].actor,"reviewer");
+  // Another administrator changes something behind this page.
+  const {version,rules}=pkArena.manage("other",{mode:"read"});
+  pkArena.manage("other",{mode:"now",version,rules:{...rules,respawn:10}});
+  await pkField("pvpBurst").fill("650");await click("pk-save");await click("pk-commit");
+  await page.getByText(/已由其他管理員變更/).waitFor();
+  assert.equal(pkRules().pvpBurst,600);
+  page.once("dialog",d=>d.accept());await click("pk-refresh");
+  await loc("pk-history").getByText("基礎復活（秒）　7 → 10").waitFor();
+  assert.equal(await pkField("pvpBurst").inputValue(),"600");
+  await loc("pk-history").getByText("還原變更前設定").nth(1).click();
+  assert.equal(await pkField("pvpBurst").inputValue(),"400");
+  await click("pk-reset");
+  assert.equal(await pkField("pvpBurst").inputValue(),"600");
+  await click("pk-defaults");await click("pk-save");await click("pk-commit");
+  await page.getByText("設定已生效。").waitFor();await pkSaved();
+  assert.deepEqual([pkRules().pvpBurst,pkRules().pvpRefill,pkRules().respawn],[400,200,7]);
+  await shot("pk-history");
+  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,0));
+  await shot("pk-mobile");
+  await page.setViewportSize({width:360,height:740});await shot("pk-mobile-small");
+  await page.setViewportSize({width:1366,height:900});
+  // A battle service without the arena: the page says so and nobody is logged out.
+  await page.route("**/pk-arena/control",route=>route.abort());
+  await click("war-page");await click("pk-page");
+  await page.getByText(/戰鬥服務可能尚未更新/).waitFor();
+  assert.ok(await loc("pk-form").isHidden());
+  await page.unroute("**/pk-arena/control");
   await click("logout");
   await loc("signin").waitFor();
+  assert.ok(await loc("pk").isHidden());
+  assert.equal(await loc("pk-history").innerHTML(),"");
   assert.equal(await loc("items").innerHTML(),"");
   assert.equal(await loc("g-items").innerHTML(),"");
   assert.equal(await loc("g-members").innerHTML(),"");
@@ -344,5 +399,6 @@ try {
   server?.close();
   db?.close();
   war.close();
+  pkArena.close();
   await rm(out,{force:true,recursive:true});
 }

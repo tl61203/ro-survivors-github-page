@@ -95,15 +95,15 @@ test("changed game content and rollbacks to older content remain publishable",as
 });
 
 test("only a change limited to news and town letters counts as an announcement",async()=>{
-  const news=blob(`${GAME_DIRECTORY}/release.json`),mail=blob(`${GAME_DIRECTORY}/mail.json`);
-  const live=[...base,news,mail];
+  const news=blob(`${GAME_DIRECTORY}/release.json`),mail=blob(`${GAME_DIRECTORY}/mail.json`),translations=blob(`${GAME_DIRECTORY}/release-translations.json`);
+  const live=[...base,news,translations,mail];
   const plan=async entries=>{
     const {changed,announcementOnly}=await contentPlan({get:publishedTreeGet(live),repository,entries});
     return [changed,announcementOnly];
   };
   assert.deepEqual(await plan(live),[false,false]);
-  assert.deepEqual(await plan([...base,{...news,sha:c},{...mail,sha:c}]),[true,true]);
-  assert.deepEqual(await plan([blob(base[0].path,c),...base.slice(1),{...news,sha:c},mail]),[true,false]);
+  assert.deepEqual(await plan([...base,{...news,sha:c},{...translations,sha:c},{...mail,sha:c}]),[true,true]);
+  assert.deepEqual(await plan([blob(base[0].path,c),...base.slice(1),{...news,sha:c},translations,mail]),[true,false]);
 });
 
 test("the first publication is allowed when the repository has no successful deployment",async()=>{

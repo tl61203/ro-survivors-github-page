@@ -12,6 +12,7 @@ const gameRoot = path.join(repo, "ro-survivors-frontend-2026-12-02");
 const output = path.join(repo, "test-results/splash");
 await mkdir(output, { recursive: true });
 const release = JSON.parse(await readFile(path.join(gameRoot, "release.json"), "utf8"));
+const translations = JSON.parse(await readFile(path.join(gameRoot, "release-translations.json"), "utf8"))[release.version];
 // 今日更新 lists the current release plus the archived ones from the same day.
 const today = [release];
 for (const entry of release.history ?? []) {
@@ -172,13 +173,39 @@ try {
   assert.equal(await page.locator("#sp-today").getAttribute("lang"), "pt-BR");
   assert.equal(await page.locator("#sp-today-title").innerText(), "Novidades de hoje");
   assert.equal(await page.locator("#sp-town").textContent(), "Portão Sul");
-  if (release.translations?.["pt-BR"]) {
+  if (translations?.["pt-BR"]) {
     assert.doesNotMatch(await page.locator("#sp-today").innerText(), /\p{Script=Han}/u);
     await page.locator("#sp-today-more").click();
     assert.equal(await page.locator("#news-body h3").innerText(), "Novidades");
     assert.doesNotMatch(await page.locator("#news-body").innerText(), /\p{Script=Han}/u);
     assert.equal(await page.locator("#news-body li").count(), release.changes.length);
     await page.keyboard.press("Escape");
+  }
+  for (const [name, language, title, heading] of [["English", "en", "Today's updates", "What's new"],
+    ["Español", "es", "Novedades de hoy", "Novedades"], ["日本語", "ja", "本日の更新", "更新内容"]]) {
+    await chooseLanguage(name);
+    assert.equal(await page.locator("#sp-today").getAttribute("lang"), language);
+    assert.equal(await page.locator("#sp-today-title").innerText(), title);
+    assert.equal(await page.locator("#sp-town").getAttribute("lang"), "zh-Hant", "untranslated controls keep their own language");
+    const lines = translations?.[language];
+    if (lines) {
+      const shown = await page.locator(".sp-today-list li").allInnerTexts();
+      assert.deepEqual(shown.slice(0, lines.length), lines.map(line => line.replace(/^\[[^\]]+\]\s*/, "")));
+      await page.locator("#sp-today-more").click();
+      assert.equal(await page.locator("#news-body h3").innerText(), heading);
+      assert.equal(await page.locator("#news-body li").count(), lines.length);
+      assert.equal(await page.locator("#news-body .news-tag.tag-other").count(), 0, `${language}: every badge has its color`);
+      await page.keyboard.press("Escape");
+    }
+    for (const [width, height] of [[1440, 1000], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      const fit = await page.locator("#sp-today").evaluate(node => [...node.querySelectorAll(".sp-today-heading, .sp-today-body, .sp-today-actions")]
+        .every(part => part.scrollWidth <= part.clientWidth + 1));
+      assert.ok(fit, `${language} ${width}: the update window overflows`);
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: path.join(output, `after-${language}.png`) });
   }
   await chooseLanguage("繁體中文");
   assert.equal(await page.locator("#sp-today-title").innerText(), "今日更新");

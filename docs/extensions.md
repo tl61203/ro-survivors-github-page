@@ -11,10 +11,10 @@
 
 ```js
 import { fieldStudy } from "./examples/field-study.js";
-const mods = [p2p, fullarea, costumes, fieldStudy];
+const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 ```
 
-完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p`、`fullarea` 與 `costumes`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
+完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p`、`fullarea`、`costumes`、`guide` 與 `pk-arena`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
 
 建議每個 MOD 使用自己的 `extensions/<id>/` 目錄，入口只需匯出含有 `id`、`apiVersion` 與 `hooks` 的物件。重型功能可等玩家操作後再以相對路徑動態匯入。離線清單會自動包含目錄中的 JS、CSS、JSON。請避免從查詢參數讀取模組路徑或執行遠端程式碼。
 
@@ -25,6 +25,10 @@ const mods = [p2p, fullarea, costumes, fieldStudy];
 ### 時裝
 
 `costumes` 在普隆德拉噴泉廣場的造型師右邊及南門左下角加入時裝設計師，角色可以換上全身時裝，其他玩家也看得到。新增自己的時裝只需要圖片，做法見[新增自己的時裝](costumes.md)。網址加上 `?nomod=costumes` 即可停用。
+
+### 問圖書館員
+
+`guide` 在 Wiki 加入「問圖書館員」一頁，只在繁體中文介面顯示。Wiki 首頁與搜尋結果也有入口。AI 依 Wiki 與目前角色進度回答，每段附上按鈕，直接翻到對應條目，按「返回」回到對話。只有登入的註冊玩家可以發問，頁面會顯示當天剩餘題數。回答來自獨立的問答服務，架設與更新方式見 [server/GAME-GUIDE.md](../server/GAME-GUIDE.md)。網址加上 `?nomod=guide` 即可停用。
 
 ### 單人倍速戰鬥的省效能更新
 
@@ -43,6 +47,8 @@ const mods = [p2p, fullarea, costumes, fieldStudy];
 | `gearExtras` | 以怪物 ID 對應額外的 `[{ id, rate }]`，追加至 `gearSources` 複製的裝備清單。來源怪物的掉落維持不變。 |
 | `gearDrops` | 以自己的怪物 ID 對應 `[{ id, rate }]`，使用遊戲既有裝備 ID 與掉落率單位。同一怪物只能選擇一種裝備來源。明列和複製的掉落都會核對遊戲的裝備定義，僅有物品圖示的 ID 無法註冊。 |
 | `soloWaves` | 每筆含 `stage`、從 0 起算的 `wave` 與自己的普通怪物 `monster`。只為這次一般單人遠征複製並擴充怪物池。組隊、回放、無盡之塔、競技場、季節活動及劇情專用關卡沿用原有波次。古城首次救援與劇情續玩也沿用原波次，通關後的一般遠征才會套用 MOD。 |
+| `townNpcs` | 南門的 NPC，每筆含唯一的 `id`、圖集 `sheet`、`name`、`action`（交談提示）、`southGate`（`{ x, y, dir }`）及 `open(context)`。座標以城門中線與出生列為原點，單位為格。`context` 見[自訂戰鬥場景](#自訂戰鬥場景)。 |
+| `partyTrips` | 南門隊伍的目的地，每筆含 `stage`、`name`、回傳純文字說明的 `summary(trip)` 與 `enter(context)`。`stage` 也要加入 `standalone-party-protocol.js` 的 `validatePartyTrip`、`partyHuntTrip` 與戰鬥服務的 `grounds`，由服務替全隊保留位置並發票券。`context` 另含這位隊員的 `ticket`，見[自訂戰鬥場景](#自訂戰鬥場景)。 |
 | `composeLook` | 選用的非同步函式，讓 MOD 畫出整個角色，見下方「自訂角色外觀」。 |
 | `hooks` | 使用下表的生命週期函式。掛鉤的回傳值可為同步清理函式。 |
 
@@ -52,12 +58,49 @@ const mods = [p2p, fullarea, costumes, fieldStudy];
 | `town` | 地圖就緒後收到 `map`、`language`、`say(es, en, zh, pt, ja)`、`addNpc(npc)` 與 `openStylist(opener, title)`。噴泉廣場為 `prontera_plaza`，南門為 `prt_fild08`。一般角色在噴泉廣場另有選用的 `usePlaza`。 |
 | `battle` | 戰鬥建立後收到 `stage`、`job`、`party`、`resumed`、`language` 與 `stats()`。一般戰鬥讀檔與無盡之塔續玩都會將 `resumed` 設為真。呼叫 `stats()` 取得當下的 `time`、`kills`、`level` 快照。 |
 | `stylist` | 開啟造型師視窗時收到 `opener`（造型師本人為 `stylist`，其他為 `openStylist` 傳入的代號）、`panel`（視窗元素）、`draft`（尚未套用的外觀，可以修改）、`say(es, en, zh, pt, ja)`、`changed()` 與 `useTab(tab)`。修改 `draft` 後呼叫 `changed()`。`tab` 提供 `refresh()`、`note()` 與 `showsCustomLook()`。目前存檔只保留 `costume` 與 `costumeFx` 兩個擴充欄位。關閉視窗時清理。 |
+| `wiki` | 開啟 Wiki 時收到 `language`、`addPage(page)`、`character()` 與 `account()`。關閉 Wiki 時清理。 |
 
 `addNpc({ id, sheet, name, action, x, y, dir, open })` 在目前的廣場加入一位 NPC。`sheet` 為圖集清單中的 ID，`x`、`y` 為碰撞地圖的格數，從左上角算起。位置不能站立時，會改用最近的可站立格。玩家靠近並對話時執行 `open()`，離開廣場時自動移除。`openStylist(opener, title)` 以指定的標題開啟造型師視窗，讓 MOD 沿用預覽、復原與套用按鈕。
+
+`character()` 回傳目前角色的進度快照，每次呼叫都重新讀取存檔。內容包含職業、等級、GS、素質、戰績、裝備、卡片與材料庫存、天賦、寵物及各關卡的解鎖條件，名稱使用目前語言。不含角色名稱、ID、聊天與帳號。沒有角色時為 `null`。
+
+`addPage({ id, icon, name, sub, searchLabel, mount })` 在 Wiki 目錄與首頁加入一頁。`icon` 是一個表情符號，`searchLabel(query)` 為選用，回傳搜尋結果上方的入口文字。翻到該頁時執行 `mount(root, { open, question })`，由 MOD 自行填入 `root`，離開時執行它回傳的清理函式。`open(section, { target, entry })` 翻到指定章節，`target` 是條目的 `data-wk-key`，`entry` 是條目名稱，兩者皆為選用，找不到時停在章節開頭。`question` 是玩家從搜尋帶來的文字。這一頁不列入搜尋索引。
+
+`account()` 回傳登入狀態。訪客為 `null`，其他人架設的分站為 `{ officialSite }`，其餘為 `{ token() }`。`token()` 非同步取得登入憑證，等同帳號本身，只能傳給遊戲自己的伺服器，不可記錄或保存。
 
 除 `stylist` 的 `draft` 外，掛鉤參數與戰鬥快照皆為唯讀。離開場景時依註冊的反向順序執行清理函式，適合移除 DOM、監聽器及計時器。若掛鉤要啟動非同步工作，請同步回傳可取消該工作的清理函式。掛鉤拋出的例外與被拒絕的 Promise 會寫到主控台，其他掛鉤繼續運作。模組載入與註冊階段則會直接回報缺少依賴、循環、版本與名稱衝突等錯誤，發布前需排除。
 
 [內建清單](../ro-survivors-frontend-2026-12-02/extensions/builtins.js) 管理金字塔、獸人村、迷宮森林、吉芬地下密穴及螞蟻地獄的擴充資料。吉芬的掉落依賴迷宮森林，提供跨模組範例。引擎的兩個既有建置檔仍負責串接遊戲狀態與繪圖，不需要為上述擴充點修改它們。
+
+## 自訂戰鬥場景
+
+`townNpcs` 的 `open(context)` 在玩家與 NPC 交談時執行。`context` 提供：
+
+| 欄位 | 內容 |
+| --- | --- |
+| `language`、`character()` | 目前語言，以及目前角色的 `id`、`name`、`look`、`gearScore`（裝備分數）。 |
+| `solo(title, launch)` | 玩家在隊伍中時提示先離隊，否則呼叫 `launch`。 |
+| `party()` | 南門隊伍的 `leader`（自己是不是隊長）、`members`（人數）、`trip` 與 `setTrip(trip)`。沒有隊伍或隊伍是 PVP 房間時為 `null`。`setTrip` 只有隊長能用，無法送出時回傳 `false`。 |
+| `showDialog(title, html, buttons)` | 遊戲的對話視窗。`html` 會直接插入頁面，請勿放入玩家輸入的文字。 |
+| `launchScene({ map, bgm, target, loading, title, mount })` | 以目前角色的裝備、卡片、天賦與寵物開啟一場戰鬥。`map` 為 `assets/manifest.json` 中的地圖，`target` 為替身敵人的怪物 ID。內建的 `mod_player` 是中型、無屬性的人形。無法開啟時回傳 `false`。 |
+
+這種戰鬥沒有波次、經驗、掉落與中途存檔，角色存檔不會改變。`mount(game, native)` 在戰鬥建立後執行，回傳的場景物件會成為 `game.modScene`，引擎依下列名稱呼叫，`quit` 以外皆可省略：
+
+| 場景成員 | 時機 |
+| --- | --- |
+| `start()` | 地圖載入完成後一次。 |
+| `update(dt)` | 每張畫面一次，`dt` 為秒。選卡片時也會執行。 |
+| `follow(enemy, dt, ms)` | 每次模擬更新時，對每個敵人執行一次。回傳真值代表位置由場景決定，略過怪物行動。 |
+| `pick(clientX, clientY)` | 滑鼠點擊或輕觸。回傳真值時，這次點擊不會讓角色走路。 |
+| `drawMinimap(context, project, scale)` | 繪製小地圖標記。`project(x, y)` 將地圖座標換成畫布座標。 |
+| `quit()`、`quitLabel` | 暫停選單的離開按鈕。 |
+| `destroy()` | 離開戰鬥時。移除自己的 DOM、監聽器與連線。 |
+
+`native` 是引擎能力的轉接：建立與移動其他玩家的角色（`avatar`、`place`）、傷害數字（`number`、`healed`、`miss`）、施法演出（`cast`、`react`）、技能卡（`skill`、`close`）、隨行隊伍的聊天（`partyChat`，沒有隊伍時為 `null`）、音效與公告，角色的裝備、能力值、天賦與寵物清單（`kit`，供服務端驗證）、技能選擇格（`skillTiles`），以及結束戰鬥回到南門的 `exit(message)`。`launchScene` 的 `startSkills: false` 會略過天賦贈送的起始技能，由模組自己給。完整用法見 [arena.js](../ro-survivors-frontend-2026-12-02/extensions/pk-arena/arena.js)。
+
+### PK 場
+
+[pk-arena](../ro-survivors-frontend-2026-12-02/extensions/pk-arena/index.js) 使用上述介面提供多人混戰，規則、數值與連線架構見 [PK 場設計](pk-arena-design.md)。它需要戰鬥服務的 `/pk-arena`，服務未提供時報名視窗會顯示尚未開放。`?nomod=pk-arena` 可暫時停用。執行 `npm run test:pk-arena` 驗證。
 
 ### 自訂角色外觀
 

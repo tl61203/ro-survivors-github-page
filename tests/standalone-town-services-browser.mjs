@@ -223,7 +223,7 @@ try{
   }
   await page.evaluate(()=>window.__servicesTest.arrive(0,0));await page.waitForTimeout(300);
   report.npcs=await page.evaluate(()=>window.__servicesTest.npcs());
-  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','costume-designer','event','festival','jeweler','librarian','petkeeper','postman','presets','smith','stylist','vendor','xmas']);
+  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','costume-designer','event','festival','jeweler','librarian','petkeeper','pk-arena','postman','presets','smith','stylist','vendor','xmas']);
   // East and west arcs mirror each other across the gate path.
   const at=Object.fromEntries(report.npcs.map(npc=>[npc.id,npc])),axis=(at.chronicle.x+at.captain.x)/2;
   for(const [west,east]of [['chronicle','captain'],['petkeeper','smith'],['stylist','jeweler'],['presets','vendor'],['librarian','armory']]){
@@ -301,10 +301,12 @@ try{
     await page.locator(`[data-town-service="${id}"]`).click();await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
     await page.locator(go).click();
     // Louyang asks for a difficulty first; the arena starts straight away.
-    const started=page.waitForFunction(()=>window.__servicesTest.world()?.southGateReturn,null,{timeout:60000});
-    const dialog=page.locator('#npc-dialog:not(.hidden) #npc-options button.primary');
-    await Promise.race([started,dialog.waitFor({timeout:60000}).then(()=>dialog.click())]);
-    await started;report[`${id}Stage`]=await page.evaluate(()=>window.__servicesTest.world().stage?.id??window.__servicesTest.world().stageId??null);
+    // No pending click may survive a direct launch and confirm the next mail action.
+    const dialog='#npc-dialog:not(.hidden) #npc-options button.primary';
+    await page.waitForFunction(selector=>window.__servicesTest.world()?.southGateReturn||document.querySelector(selector),dialog,{timeout:60000});
+    if(await page.locator(dialog).isVisible())await page.locator(dialog).click();
+    await page.waitForFunction(()=>window.__servicesTest.world()?.southGateReturn,null,{timeout:60000});
+    report[`${id}Stage`]=await page.evaluate(()=>window.__servicesTest.world().stage?.id??window.__servicesTest.world().stageId??null);
     if(id==='festival')assert.equal(report.festivalStage,'louyang','GS 300 can enter at level 1');
     await page.evaluate(()=>window.__servicesTest.freeze());await page.evaluate(()=>window.__servicesTest.end(false));
     await page.locator('#gameover:not(.hidden)').waitFor();assert.equal(await page.locator('#btn-restart').textContent(),'返回南門');

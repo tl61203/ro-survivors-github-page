@@ -8,9 +8,15 @@ const messages = {
   shared_boss_closed:"世界王目前未開放，請到特殊副本查看下次討伐時間。",
   shared_boss_full:"世界王的地圖目前坐不下整隊，隊伍尚未進場，請稍後再出發。",
   shared_boss_mates_full:"隊友所在的地圖目前滿了，請稍後再試。",
+  pk_arena_closed:"PK 場目前未開放。",
+  pk_arena_full:"這個 PK 場房間坐不下整隊，隊伍尚未進場。請換一個房號，或稍後再出發。",
+  pk_arena_team_full:"PK 場一隊最多 3 人。",
+  pk_arena_level:"你的戰力高於隊友這一場的級別，請等他們回來後再一起出發。",
+  pk_arena_mates_full:"隊友所在的 PK 場目前滿了，請稍後再試。",
+  pk_arena_mates_gone:"隊友都已離開 PK 場，等全員回來並準備後再一起出發。",
   nobody_hunting:"隊友都已經回來了，全員準備後可以一起出發。",
   member_online:"這位隊友還在線上，無法移出隊伍。", member_gone:"這位隊友已經不在隊伍中。",
-  hunting:"還有隊友在世界王戰場，等所有人回來並準備後再出發。",
+  hunting:"還有隊友在戰場上，等所有人回來並準備後再出發。",
   full:"房間已滿。", team_full:"這一隊已有兩人，請選擇另一隊。", started:"這個隊伍已經出發，請加入新的房間。", missing:"找不到房間，請確認房號。",
   name_taken:"隊伍中已有同名角色，請換一個角色加入。", capacity:"戰鬥服務目前已滿，請稍後再試。", rate:"操作過於頻繁，請稍後再試。",
   party_too_large:"這個目的地最多 3 人。請改選大型遠征，或先將隊伍減至 3 人。",
@@ -170,7 +176,8 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     room=value;if(room.phase==="lobby")afterRun=false;remember();onRoom(room);
   }
   function started(){if(room.run!==lastRun){lastRun=room.run;onStart(room);}}
-  // The party goes to the shared world boss: a ticket for its map, not a battle room.
+  // The party goes to a map outside its room (the shared world boss, the PK arena):
+  // hunt.stage and a ticket for that map, not a battle room.
   function hunted(hunt){if(typeof hunt?.ticket==="string"&&hunt.id!==lastHunt){lastHunt=hunt.id;onHunt(hunt);}}
   function receive(message){
     if(closed)return;
@@ -281,7 +288,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     queuePvp(teamSize){if(!quickSupport){onError("quick_unsupported");return false;}return online()&&raw({t:"pvpQueue",teamSize});},
     cancelQuick:()=>raw({t:"pvpQueueCancel"}),
     setProfile:value=>raw({t:"profile",profile:value}),
-    ready:(ready,raidTank=false)=>raw({t:"ready",ready,...ready&&raidTank?{raidTank:true}:{}}),
+    ready:(ready,raidTank=false,power=null)=>raw({t:"ready",ready,...ready&&raidTank?{raidTank:true}:{},...ready&&power!==null?{power}:{}}),
     setTrip:trip=>raw({t:"trip",trip}),
     setTeam:team=>raw({t:"team",team}),
     sendPvp:packet=>online()&&runJoined&&raw(packet),
@@ -310,7 +317,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     // Home from the shared world boss: this member can ready up again.
     huntOver:()=>raw({t:"lobby"}),
     // Back to teammates who are still there: the service answers with a new ticket.
-    rejoinHunt:()=>online()&&raw({t:"rejoin"}),
+    rejoinHunt:(power=null)=>online()&&raw({t:"rejoin",...power===null?{}:{power}}),
     removeOffline:mid=>online()&&raw({t:"kick",mid}),
     onPvp(handler){pvpHandler=handler;if(pvpState)handler({t:"pvp",d:pvpState});for(const message of pvpQueue.splice(0))handler(message);return ()=>{pvpHandler=null;};},
     start:()=>raw({t:"start"}),

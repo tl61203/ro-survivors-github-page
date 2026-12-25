@@ -55,12 +55,12 @@ import { createItemPages } from "../standalone-item-pages.js";
 import { createInventorySkills, skillCatalogue, itemBonuses } from "../standalone-inventory-skills.js";
 import { saveKey, sessionSave, isGuestSlot } from "../save-slots.js";
 import { progressSaved } from "../save-storage.js";
-import { canContinueCloudPlay } from "../cloud-save.js";
+import { canContinueCloudPlay, playerSession } from "../cloud-save.js";
 import { installSaveTransfer } from "../save-transfer.js";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-raid-menu.js";
-import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, PARTY_LIMIT, PARTY_STAGES, PARTY_SHARED_BOSS_STAGE, costumeFields, withoutCostume, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
+import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, PARTY_LIMIT, PARTY_STAGES, PARTY_SHARED_BOSS_STAGE, costumeFields, withoutCostume, partyHuntTrip, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
 import { quickPartyTrip, QUICK_PARTY_STAGES } from "../standalone-town-quick-party.js";
 import { partySpawnExtras, partyBossTimers, restorePartyWaveStats, mayaReplicaHp, capturePendingPartyDamage, takePendingPartyDamage, createSharedPartyLoot, createPartyEggs, partyExtraGemChance, partyBossRewards, syncPartyBossRewards, recordPartyJewel, partyAwayHostText } from "../standalone-party-combat.js";
 import { showPartyLootDrop, clearPartyLootDrops } from "../standalone-party-loot-feed.js";
@@ -1108,7 +1108,7 @@ const ux=a=>a==="endless"?Th(a):d(zL[a]??a),hx=[1,2,4],yy=new Map;function iR(a)
     p.imageSmoothingEnabled=k===1;
     p.clearRect(0,0,b,b);
     p.drawImage(this.img,left+T*sx,top+q*sy,$*sx,C*sy,0,0,b,b);
-    u&&(p.save(),p.beginPath(),p.rect(0,0,b,b),p.rect((h.x0-T)/$*b,(h.y0-q)/C*b,M/$*b,E/C*b),p.fillStyle="#000",p.fill("evenodd"),p.restore());const R=(F,V)=>[(F-T)/$*b,(V-q)/C*b];t.story?.drawMinimapTarget?.(p,R,i,b);t.guildWar?.drawMinimap(p,R,i,b);t.wbRun?.arena?.drawMinimap(p,R,i);this.blink+=e,p.lineWidth=i;for(const F of t.pickups){if(F.dead||F.kind!=="chest")continue;const[V,J]=R(F.x,F.y),ne=6.5*i,oe=5*i;p.fillStyle="#ffc83c",p.strokeStyle="#5a3a12",p.beginPath(),p.rect(V-ne/2,J-oe/2,ne,oe),p.fill(),p.stroke(),p.beginPath(),p.moveTo(V-ne/2,J-oe/6),p.lineTo(V+ne/2,J-oe/6),p.stroke()}p.lineCap="butt";for(const F of t.pickups){if(F.dead||F.kind!=="magnet")continue;const[V,J]=R(F.x,F.y),ne=2.6*i,oe=ne*.9;for(let Ie=0;Ie<2;Ie++)p.beginPath(),p.moveTo(V-ne,J-oe),p.lineTo(V-ne,J),p.arc(V,J,ne,Math.PI,0,!0),p.lineTo(V+ne,J-oe),p.strokeStyle=Ie?"#ff3b4a":"#1d2d57",p.lineWidth=(Ie?1.8:3.4)*i,p.stroke()}const B=1+.25*Math.sin(this.blink*6);p.strokeStyle="#1d2d57",p.lineWidth=1.2*i;for(const F of t.pickups){const V=F.kind;if(F.dead||V!=="loot"&&V!=="card"&&V!=="egg"&&V!=="drop"&&V!=="mystery")continue;const[J,ne]=R(F.x,F.y),oe=5.2*i*B;p.beginPath(),p.moveTo(J,ne-oe),p.lineTo(J+oe,ne),p.lineTo(J,ne+oe),p.lineTo(J-oe,ne),p.closePath(),p.fillStyle=ia(V==="mystery"?Gn:Math.max(0,F.quality)),p.fill(),p.stroke()}const U=t.coop?t.coop.mapMates(op):0;if(U){const F=3.6*i;p.lineWidth=1.5*i,p.strokeStyle="#ffffff";for(let V=0;V<U;V++){const[J,ne]=R(op[V*3],op[V*3+1]);p.fillStyle=op[V*3+2]?"#9aa3ad":"#3fa9ff",p.beginPath(),p.arc(Math.max(F,Math.min(b-F,J)),Math.max(F,Math.min(b-F,ne)),F,0,Math.PI*2),p.fill(),p.stroke()}}const z=Math.floor(this.blink*3)%2===0;p.strokeStyle="#1d2d57",p.lineWidth=1.2*i;for(const F of t.enemies){if(F.dead||!(F.def.boss||F.def.t3))continue;const[V,J]=R(F.x,F.y);if(F.def.t3){const ne=iR(F.def.id),oe=rR*i,Ie=Math.max(oe/2,Math.min(b-oe/2,V)),rt=Math.max(oe/2,Math.min(b-oe/2,J));if(ne){p.globalAlpha=.85,p.fillStyle="#ffffff",p.strokeStyle="#b06bff",p.lineWidth=2*i,p.beginPath(),p.arc(Ie,rt,oe*.48,0,Math.PI*2),p.fill(),p.globalAlpha=1,p.stroke(),p.strokeStyle="#1d2d57",p.lineWidth=1.2*i;const[ht,Me,fe,De]=ne.f,he=fe/De*oe;p.drawImage(ne.img,ht,Me,fe,De,Ie-he/2,rt-oe/2,he,oe);continue}p.globalAlpha=1,p.fillStyle="#b06bff",p.beginPath(),p.arc(Ie,rt,6*i,0,Math.PI*2),p.fill(),p.stroke();continue}p.fillStyle=F.def.boss==="mvp"?"#ff2a2a":"#ff9a2e",p.globalAlpha=z?1:.45,p.beginPath(),p.arc(V,J,4*i,0,Math.PI*2),p.fill(),p.stroke()}p.globalAlpha=1;const[Y,G]=R(n.x,n.y),O=Math.atan2(n.facingY,n.facingX),A=6*i;p.save(),p.translate(Y,G),p.rotate(O),p.beginPath(),p.moveTo(A,0),p.lineTo(-A*.7,-A*.65),p.lineTo(-A*.35,0),p.lineTo(-A*.7,A*.65),p.closePath(),p.fillStyle="#ffffff",p.strokeStyle="#c0182a",p.lineWidth=1.5*i,p.fill(),p.stroke(),p.restore()}}const px="ro-survivors.dps-open",mx="ro-survivors.dps-mode",fx=[222,145,330,190],cR=a=>`hsl(${fx[a%fx.length]}, 62%, 74%)`,dR='<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="2" y="8" width="3" height="6" rx="1"/><rect x="6.5" y="3" width="3" height="11" rx="1"/><rect x="11" y="6" width="3" height="8" rx="1"/></svg>',ef="",uR=new Set(["Golpe"]),hR="Cono",pR="Quemadura (talento)",Bw="*burn",Zu="*poison",mR=a=>a==="Veneno"||a.startsWith("Veneno (");function Eb(a){const e=d(a),t=e===a?/^(.+) \((.+)\)$/.exec(a):null;return t?`${d(t[1])} (${d(t[2])})`:e}const fR=500;function Ha(a){return a>=1e6?`${Qe(a/1e6,1)}M`:a>=1e4?`${Qe(a/1e3,0)}k`:a>=1e3?`${Qe(a/1e3,1)}k`:String(Math.round(a))}class gR{constructor(e){w(this,"btn",document.createElement("button"));w(this,"panel",document.createElement("div"));w(this,"list",document.createElement("div"));w(this,"open",!1);w(this,"mode","players");w(this,"modeBtn",document.createElement("button"));w(this,"next",0);w(this,"hover",null);w(this,"onKey",e=>{var t;((t=e.target)==null?void 0:t.tagName)==="INPUT"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.key.toLowerCase()==="k"&&this.toggle()});this.game=e,this.btn.id="dps-toggle",this.btn.className="ro-btn small",this.btn.innerHTML=dR,this.btn.title=`${d("Daño de la partida")} (K)`,this.btn.setAttribute("aria-label",d("Daño de la partida")),this.btn.onclick=()=>this.toggle(),this.panel.id="dps",this.panel.className="ro-window",this.panel.innerHTML=`<div class="ro-title">${d("Daño de la partida")}</div>`,this.list.className="dps-list",this.modeBtn.className="dps-mode hidden",this.modeBtn.onclick=()=>{this.mode=this.mode==="players"?"skills":"players";try{localStorage.setItem(mx,this.mode)}catch{}this.apply()},this.panel.querySelector(".ro-title").append(this.modeBtn),this.panel.append(this.list),this.list.onmouseover=t=>{var s;this.hover=((s=t.target.closest("[data-key]"))==null?void 0:s.dataset.key)??null,this.showTip()},this.list.onmouseleave=()=>{this.hover=null,this.showTip()},document.getElementById("minimap").append(this.btn),document.getElementById("hud").append(this.panel);try{this.open=localStorage.getItem(px)==="1",this.mode=localStorage.getItem(mx)==="skills"?"skills":"players"}catch{this.open=!1}this.apply(),window.addEventListener("keydown",this.onKey)}toggle(){this.open=!this.open;try{localStorage.setItem(px,this.open?"1":"0")}catch{}this.apply()}apply(){this.panel.classList.toggle("hidden",!this.open),this.btn.classList.toggle("on",this.open),this.panel.classList.toggle("skills",this.skillsMode),this.modeBtn.textContent=`${this.mode==="players"?d("Jugadores"):d("Skills")} ⇄`,this.modeBtn.title=this.mode==="players"?d("Ver el daño por habilidad"):d("Ver el daño por jugador"),this.next=0,this.open||(this.hover=null),this.showTip()}get skillsMode(){return!!this.game.coop&&this.mode==="skills"}showTip(){const e=document.getElementById("skill-tip"),t=this.hover?[...this.list.querySelectorAll("[data-key]")].find(u=>u.dataset.key===this.hover):void 0,s=t&&(this.skillsMode?kR(this.game,this.hover):this.game.coop?bR(this.game,this.hover):SR(this.game,this.hover));if(!t||!s){e.dataset.from==="dps"&&e.classList.add("hidden");return}e.innerHTML=s,e.dataset.from="dps",e.classList.add("st-short"),e.classList.remove("hidden");const n=Xi(),o=t.getBoundingClientRect(),i=this.panel.getBoundingClientRect(),{width:r,height:l}=e.getBoundingClientRect(),c=i.left-r-8>=8?i.left-r-8:Math.min(window.innerWidth-r-8,i.right+8);e.style.left=`${c/n}px`,e.style.top=`${Math.max(8,Math.min(window.innerHeight-l-8,o.top+o.height/2-l/2))/n}px`}update(){if(!this.open)return;const e=performance.now();e<this.next||(this.next=e+fR,this.modeBtn.classList.contains("hidden")===!!this.game.coop&&(this.modeBtn.classList.toggle("hidden",!this.game.coop),this.panel.classList.toggle("skills",this.skillsMode)),this.list.innerHTML=this.skillsMode?wR(this.game):this.game.coop?yR(this.game):fC(this.game),this.hover&&this.showTip())}destroy(){window.removeEventListener("keydown",this.onKey),this.hover=null,this.showTip(),this.btn.remove(),this.panel.remove()}}function pC(a,e){const t=Math.round(82-46*Math.min(1,a/60));return{light:t,cls:t<60?e>80?" dark full":" dark":""}}function yR(a){const e=a.coop.damageTable().sort((i,r)=>r.total-i.total),t=e.reduce((i,r)=>i+r.total,0);if(!t)return`<div class="dps-empty">${d("Aún nadie del grupo ha hecho daño.")}</div>`;const s=Math.max(1,a.time),n=e[0].total,o=i=>i.replace(/[&<>"]/g,"");return e.map((i,r)=>{const l=i.total/t*100,c=n?i.total/n*100:0,{light:u,cls:h}=pC(l,c);return`<div class="dps-row${h}${i.me?" me":""}" data-key="p:${i.mid}">
+    u&&(p.save(),p.beginPath(),p.rect(0,0,b,b),p.rect((h.x0-T)/$*b,(h.y0-q)/C*b,M/$*b,E/C*b),p.fillStyle="#000",p.fill("evenodd"),p.restore());const R=(F,V)=>[(F-T)/$*b,(V-q)/C*b];t.story?.drawMinimapTarget?.(p,R,i,b);t.guildWar?.drawMinimap(p,R,i,b);t.modScene?.drawMinimap?.(p,R,i,b);t.wbRun?.arena?.drawMinimap(p,R,i);this.blink+=e,p.lineWidth=i;for(const F of t.pickups){if(F.dead||F.kind!=="chest")continue;const[V,J]=R(F.x,F.y),ne=6.5*i,oe=5*i;p.fillStyle="#ffc83c",p.strokeStyle="#5a3a12",p.beginPath(),p.rect(V-ne/2,J-oe/2,ne,oe),p.fill(),p.stroke(),p.beginPath(),p.moveTo(V-ne/2,J-oe/6),p.lineTo(V+ne/2,J-oe/6),p.stroke()}p.lineCap="butt";for(const F of t.pickups){if(F.dead||F.kind!=="magnet")continue;const[V,J]=R(F.x,F.y),ne=2.6*i,oe=ne*.9;for(let Ie=0;Ie<2;Ie++)p.beginPath(),p.moveTo(V-ne,J-oe),p.lineTo(V-ne,J),p.arc(V,J,ne,Math.PI,0,!0),p.lineTo(V+ne,J-oe),p.strokeStyle=Ie?"#ff3b4a":"#1d2d57",p.lineWidth=(Ie?1.8:3.4)*i,p.stroke()}const B=1+.25*Math.sin(this.blink*6);p.strokeStyle="#1d2d57",p.lineWidth=1.2*i;for(const F of t.pickups){const V=F.kind;if(F.dead||V!=="loot"&&V!=="card"&&V!=="egg"&&V!=="drop"&&V!=="mystery")continue;const[J,ne]=R(F.x,F.y),oe=5.2*i*B;p.beginPath(),p.moveTo(J,ne-oe),p.lineTo(J+oe,ne),p.lineTo(J,ne+oe),p.lineTo(J-oe,ne),p.closePath(),p.fillStyle=ia(V==="mystery"?Gn:Math.max(0,F.quality)),p.fill(),p.stroke()}const U=t.coop?t.coop.mapMates(op):0;if(U){const F=3.6*i;p.lineWidth=1.5*i,p.strokeStyle="#ffffff";for(let V=0;V<U;V++){const[J,ne]=R(op[V*3],op[V*3+1]);p.fillStyle=op[V*3+2]?"#9aa3ad":"#3fa9ff",p.beginPath(),p.arc(Math.max(F,Math.min(b-F,J)),Math.max(F,Math.min(b-F,ne)),F,0,Math.PI*2),p.fill(),p.stroke()}}const z=Math.floor(this.blink*3)%2===0;p.strokeStyle="#1d2d57",p.lineWidth=1.2*i;for(const F of t.enemies){if(F.dead||!(F.def.boss||F.def.t3))continue;const[V,J]=R(F.x,F.y);if(F.def.t3){const ne=iR(F.def.id),oe=rR*i,Ie=Math.max(oe/2,Math.min(b-oe/2,V)),rt=Math.max(oe/2,Math.min(b-oe/2,J));if(ne){p.globalAlpha=.85,p.fillStyle="#ffffff",p.strokeStyle="#b06bff",p.lineWidth=2*i,p.beginPath(),p.arc(Ie,rt,oe*.48,0,Math.PI*2),p.fill(),p.globalAlpha=1,p.stroke(),p.strokeStyle="#1d2d57",p.lineWidth=1.2*i;const[ht,Me,fe,De]=ne.f,he=fe/De*oe;p.drawImage(ne.img,ht,Me,fe,De,Ie-he/2,rt-oe/2,he,oe);continue}p.globalAlpha=1,p.fillStyle="#b06bff",p.beginPath(),p.arc(Ie,rt,6*i,0,Math.PI*2),p.fill(),p.stroke();continue}p.fillStyle=F.def.boss==="mvp"?"#ff2a2a":"#ff9a2e",p.globalAlpha=z?1:.45,p.beginPath(),p.arc(V,J,4*i,0,Math.PI*2),p.fill(),p.stroke()}p.globalAlpha=1;const[Y,G]=R(n.x,n.y),O=Math.atan2(n.facingY,n.facingX),A=6*i;p.save(),p.translate(Y,G),p.rotate(O),p.beginPath(),p.moveTo(A,0),p.lineTo(-A*.7,-A*.65),p.lineTo(-A*.35,0),p.lineTo(-A*.7,A*.65),p.closePath(),p.fillStyle="#ffffff",p.strokeStyle="#c0182a",p.lineWidth=1.5*i,p.fill(),p.stroke(),p.restore()}}const px="ro-survivors.dps-open",mx="ro-survivors.dps-mode",fx=[222,145,330,190],cR=a=>`hsl(${fx[a%fx.length]}, 62%, 74%)`,dR='<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="2" y="8" width="3" height="6" rx="1"/><rect x="6.5" y="3" width="3" height="11" rx="1"/><rect x="11" y="6" width="3" height="8" rx="1"/></svg>',ef="",uR=new Set(["Golpe"]),hR="Cono",pR="Quemadura (talento)",Bw="*burn",Zu="*poison",mR=a=>a==="Veneno"||a.startsWith("Veneno (");function Eb(a){const e=d(a),t=e===a?/^(.+) \((.+)\)$/.exec(a):null;return t?`${d(t[1])} (${d(t[2])})`:e}const fR=500;function Ha(a){return a>=1e6?`${Qe(a/1e6,1)}M`:a>=1e4?`${Qe(a/1e3,0)}k`:a>=1e3?`${Qe(a/1e3,1)}k`:String(Math.round(a))}class gR{constructor(e){w(this,"btn",document.createElement("button"));w(this,"panel",document.createElement("div"));w(this,"list",document.createElement("div"));w(this,"open",!1);w(this,"mode","players");w(this,"modeBtn",document.createElement("button"));w(this,"next",0);w(this,"hover",null);w(this,"onKey",e=>{var t;((t=e.target)==null?void 0:t.tagName)==="INPUT"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.key.toLowerCase()==="k"&&this.toggle()});this.game=e,this.btn.id="dps-toggle",this.btn.className="ro-btn small",this.btn.innerHTML=dR,this.btn.title=`${d("Daño de la partida")} (K)`,this.btn.setAttribute("aria-label",d("Daño de la partida")),this.btn.onclick=()=>this.toggle(),this.panel.id="dps",this.panel.className="ro-window",this.panel.innerHTML=`<div class="ro-title">${d("Daño de la partida")}</div>`,this.list.className="dps-list",this.modeBtn.className="dps-mode hidden",this.modeBtn.onclick=()=>{this.mode=this.mode==="players"?"skills":"players";try{localStorage.setItem(mx,this.mode)}catch{}this.apply()},this.panel.querySelector(".ro-title").append(this.modeBtn),this.panel.append(this.list),this.list.onmouseover=t=>{var s;this.hover=((s=t.target.closest("[data-key]"))==null?void 0:s.dataset.key)??null,this.showTip()},this.list.onmouseleave=()=>{this.hover=null,this.showTip()},document.getElementById("minimap").append(this.btn),document.getElementById("hud").append(this.panel);try{this.open=localStorage.getItem(px)==="1",this.mode=localStorage.getItem(mx)==="skills"?"skills":"players"}catch{this.open=!1}this.apply(),window.addEventListener("keydown",this.onKey)}toggle(){this.open=!this.open;try{localStorage.setItem(px,this.open?"1":"0")}catch{}this.apply()}apply(){this.panel.classList.toggle("hidden",!this.open),this.btn.classList.toggle("on",this.open),this.panel.classList.toggle("skills",this.skillsMode),this.modeBtn.textContent=`${this.mode==="players"?d("Jugadores"):d("Skills")} ⇄`,this.modeBtn.title=this.mode==="players"?d("Ver el daño por habilidad"):d("Ver el daño por jugador"),this.next=0,this.open||(this.hover=null),this.showTip()}get skillsMode(){return!!this.game.coop&&this.mode==="skills"}showTip(){const e=document.getElementById("skill-tip"),t=this.hover?[...this.list.querySelectorAll("[data-key]")].find(u=>u.dataset.key===this.hover):void 0,s=t&&(this.skillsMode?kR(this.game,this.hover):this.game.coop?bR(this.game,this.hover):SR(this.game,this.hover));if(!t||!s){e.dataset.from==="dps"&&e.classList.add("hidden");return}e.innerHTML=s,e.dataset.from="dps",e.classList.add("st-short"),e.classList.remove("hidden");const n=Xi(),o=t.getBoundingClientRect(),i=this.panel.getBoundingClientRect(),{width:r,height:l}=e.getBoundingClientRect(),c=i.left-r-8>=8?i.left-r-8:Math.min(window.innerWidth-r-8,i.right+8);e.style.left=`${c/n}px`,e.style.top=`${Math.max(8,Math.min(window.innerHeight-l-8,o.top+o.height/2-l/2))/n}px`}update(){if(!this.open)return;const e=performance.now();e<this.next||(this.next=e+fR,this.modeBtn.classList.contains("hidden")===!!this.game.coop&&(this.modeBtn.classList.toggle("hidden",!this.game.coop),this.panel.classList.toggle("skills",this.skillsMode)),this.list.innerHTML=this.skillsMode?wR(this.game):this.game.coop?yR(this.game):fC(this.game),this.hover&&this.showTip())}destroy(){window.removeEventListener("keydown",this.onKey),this.hover=null,this.showTip(),this.btn.remove(),this.panel.remove()}}function pC(a,e){const t=Math.round(82-46*Math.min(1,a/60));return{light:t,cls:t<60?e>80?" dark full":" dark":""}}function yR(a){const e=a.coop.damageTable().sort((i,r)=>r.total-i.total),t=e.reduce((i,r)=>i+r.total,0);if(!t)return`<div class="dps-empty">${d("Aún nadie del grupo ha hecho daño.")}</div>`;const s=Math.max(1,a.time),n=e[0].total,o=i=>i.replace(/[&<>"]/g,"");return e.map((i,r)=>{const l=i.total/t*100,c=n?i.total/n*100:0,{light:u,cls:h}=pC(l,c);return`<div class="dps-row${h}${i.me?" me":""}" data-key="p:${i.mid}">
           <div class="dps-fill" style="width:${c}%;background:hsl(222, 62%, ${u}%)"></div>
           <span class="dps-name">${r+1}. ${o(i.name)}</span>
           <span class="dps-val">${Ha(i.total)} (${Ha(i.total/s)}, ${Qe(l,l<10?1:0)}%)</span>
@@ -1159,7 +1159,7 @@ function gmFrameLimit(run, town) {
 function trainerSolo(run){
   // South Gate hunts share progress even when a player joins without a party.
   return !!run&&!run.coop&&!run.standaloneParty&&!run.script?.worldRun&&!run.wbRun&&
-    !run.script?.guildWar&&!run.guildWar&&!en();
+    !run.script?.guildWar&&!run.guildWar&&!run.script?.modScene&&!run.modScene&&!en();
 }
 // Local tower checkpoints replay the player's own input. Use the same
 // combat rules while rebuilding the floor as during the original run.
@@ -1363,7 +1363,7 @@ void main() {
   this.gmHudDeferred=false;
   this.gmHudTick=e.ticks;
   this.gmHudState=e.state;
-  this.battleControls?.update();this.minimap.update(Math.min(.1,(t-this.lastFrame)/1e3)),this.dps.update(),this.runStats.update(),this.lastFrame=t;const s=this.last,n=Math.ceil(e.hp);if(n!==s.hp||e.stats.maxHp!==s.max){s.hp=n,s.max=e.stats.maxHp;const k=n/e.stats.maxHp*100;Te("hp-fill").style.width=`${k}%`,Te("hp-fill").style.setProperty("--hp-l",`${Math.round(22+.4*k)}%`),Te("hp-fill").parentElement.classList.toggle("low",k<25),Te("hp-text").textContent=`${n} / ${e.stats.maxHp}`}const o=Math.floor(e.exp/e.expNext*1e3);(e.level!==s.lv||o!==s.exp)&&(s.lv=e.level,s.exp=o,Te("lv").textContent=String(e.level),Te("exp-fill").style.width=`${o/10}%`,Te("exp-text").textContent=`${(o/10).toFixed(1)}%`);const i=e.lootUntil>=0,r=!i&&e.mvpTimed,l=e.pvp?-Math.max(0,Math.ceil(e.pvp.remaining())):i?-Math.max(0,Math.ceil(e.lootUntil-e.time)):r?-Math.max(0,Math.ceil(e.mvpUntil-e.time)):Math.floor(e.time);if(l!==s.sec){s.sec=l;const k=Math.abs(l);Te("timer").textContent=`${String(Math.floor(k/60)).padStart(2,"0")}:${String(k%60).padStart(2,"0")}`,Te("timer").classList.toggle("loot",i||r&&-l<=30),Te("timer").classList.toggle("mvp",r),Te("timer").title=i?d("Tiempo para recoger el botín"):r?d("Tiempo para vencer al MVP"):""}const c=i&&!e.coop&&e.state!=="over";if(c!==this.finishOn){this.finishOn=c;const k=Te("finish-btn");k.textContent=d("Acabar partida"),k.onclick=c?()=>{k.classList.add("hidden"),e.finishLoot()}:null,k.classList.toggle("hidden",!c)}const u=((b=e.atmosphere)==null?void 0:b.label())??"";u!==this.weatherText&&(this.weatherText=u,Te("weather").textContent=u),e.kills!==s.kills&&(s.kills=e.kills,Te("kills").textContent=`☠ ${e.kills}`),e.zeny!==s.zeny&&(s.zeny=e.zeny,Te("zeny-text").textContent=`${e.zeny} z`,Te("chest-cost").textContent=d("cofre {n} z",{n:e.chestCost()}));const h=e.banking;if(h!==this.bankOn&&(this.bankOn=h,s.bank=-2,Te("bank-btn").classList.toggle("hidden",!h),Te("bank-label").textContent=d("Subidas"),Te("bank-btn").onclick=h?()=>e.pressBank():null,h?window.addEventListener("keydown",this.bankKey):window.removeEventListener("keydown",this.bankKey)),h){const k=e.bankCount,M=!((v=e.coop)!=null&&v.replica),E=(e.pendingLevelUps*1e3+e.bankedChests.length)*2+(M?1:0);if(E!==s.bank){s.bank=E;const $=Te("bank-btn");Te("bank-n").textContent=String(k),$.disabled=!M||k===0,$.classList.toggle("has",k>0);const C=d("{lv} niveles y {ch} cofres guardados",{lv:e.pendingLevelUps,ch:e.bankedChests.length});$.title=M?C:`${C} · ${d("Las abre el líder del grupo")}`}}const m=[...e.runItems.slots].map(([k,M])=>`${k}:${M.item}+${M.vals.length}`).join()+(e.skillDeityOpen?`!${e.weapons.length}`:e.level>=Hu.level?"o":"");m!==s.items&&(s.items=m,Te("runitems").innerHTML=df(e)+ER(),this.runStats.syncBtn());const f=[e.basicAttack,...e.slots].map(k=>k+e.skillLevel(k)).join();(f!==this.capLv||e.stats!==this.capStats)&&(this.capLv=f,this.capStats=e.stats,this.capSig=Z6(e));const g=f+"|"+this.capSig;g!==s.skills&&(s.skills=g,Te("skillbar").innerHTML=_C(e),this.cdEls=[...Te("skillbar").querySelectorAll("[data-skill]")].flatMap(k=>{const M=e.weapons.find(E=>E.id===k.dataset.skill);return M?[{el:k,w:M,cd:k.querySelector(".cd"),txt:k.querySelector(".cdt"),casts:M.casts}]:[]}));const y=e.activeBuffs(),p=y.map(k=>k.key).join("|");p!==this.buffSig&&(this.buffSig=p,Te("buffs").innerHTML=y.map(k=>`<div class="buff" data-buff="${k.key}" style="--c:#${k.color.toString(16).padStart(6,"0")}"><img src="${PC(e,k.skill)}"><div class="cd"></div><span class="bs"></span><span class="bt"></span></div>`).join(""));for(const k of y){const M=Te("buffs").querySelector(`[data-buff="${k.key}"]`);if(!M)continue;M.querySelector(".cd").style.setProperty("--p",(k.left===Infinity?0:1-k.left/Math.max(.01,k.total)).toFixed(3));const E=k.charges&&k.stacks>0;M.querySelector(".bt").textContent=E?"":k.left===Infinity?"∞":String(Math.ceil(k.left)),M.querySelector(".bs").textContent=k.stacks>1||E?`×${k.stacks}`:"",M.classList.toggle("ending",k.left<2)}for(const k of this.cdEls){const M=(x=e.loadout)!=null&&x.missingWeapon||!e.canUseRunWeapon(k.w)?1:k.w.cdFraction();k.cd.style.setProperty("--p",M.toFixed(3));const E=k.w.timer;k.txt.textContent=M>0&&E>=.95?String(Math.ceil(E)):"",k.el.classList.toggle("ready",M===0),k.w.casts!==k.casts&&(k.casts=k.w.casts,k.el.classList.remove("cast"),k.el.offsetWidth,k.el.classList.add("cast"))}}bosses(e){const t=Te("boss-bar");if(!e.length||matchMedia(W6).matches){if(!this.bossList.length&&!t.innerHTML)return;ve("boss-bar"),t.innerHTML="",this.bossList=[],this.bossFills=[];return}if(gt("boss-bar"),e.length!==this.bossList.length||e.some((n,o)=>n!==this.bossList[o])){this.bossList=[...e];const n=e.length>jx?e.slice(0,jx-1):e,o=e.length-n.length;t.innerHTML=n.map(i=>{const r=i.def.boss==="mvp";return`<div class="boss-row${r?"":" mini"}"><div class="boss-name"><span class="mvp-tag">${r?"MVP":d("Jefe")}</span><span>${d(i.def.name)}</span>${i.def.id==="doppelganger"?'<span class="boss-frenzy" hidden></span>':""}</div><div class="boss-segs"><div class="bar boss"><div></div></div></div></div>`}).join("")+(o?`<div class="boss-row mini boss-more">${d("+{n} jefes más",{n:o})}</div>`:""),this.bossFills=n.map((i,r)=>{var l;return((l=t.children[r])==null?void 0:l.querySelector(".bar > div"))??null})}const s=this.bossFills;
+  this.battleControls?.update();this.minimap.update(Math.min(.1,(t-this.lastFrame)/1e3)),this.dps.update(),this.runStats.update(),this.lastFrame=t;const s=this.last,n=Math.ceil(e.hp);if(n!==s.hp||e.stats.maxHp!==s.max){s.hp=n,s.max=e.stats.maxHp;const k=n/e.stats.maxHp*100;Te("hp-fill").style.width=`${k}%`,Te("hp-fill").style.setProperty("--hp-l",`${Math.round(22+.4*k)}%`),Te("hp-fill").parentElement.classList.toggle("low",k<25),Te("hp-text").textContent=`${n} / ${e.stats.maxHp}`}const o=Math.floor(e.exp/e.expNext*1e3);(e.level!==s.lv||o!==s.exp)&&(s.lv=e.level,s.exp=o,Te("lv").textContent=String(e.level),Te("exp-fill").style.width=`${o/10}%`,Te("exp-text").textContent=`${(o/10).toFixed(1)}%`);const i=e.lootUntil>=0,r=!i&&e.mvpTimed,l=e.pvp?.remaining?-Math.max(0,Math.ceil(e.pvp.remaining())):i?-Math.max(0,Math.ceil(e.lootUntil-e.time)):r?-Math.max(0,Math.ceil(e.mvpUntil-e.time)):Math.floor(e.time);if(l!==s.sec){s.sec=l;const k=Math.abs(l);Te("timer").textContent=`${String(Math.floor(k/60)).padStart(2,"0")}:${String(k%60).padStart(2,"0")}`,Te("timer").classList.toggle("loot",i||r&&-l<=30),Te("timer").classList.toggle("mvp",r),Te("timer").title=i?d("Tiempo para recoger el botín"):r?d("Tiempo para vencer al MVP"):""}const c=i&&!e.coop&&e.state!=="over";if(c!==this.finishOn){this.finishOn=c;const k=Te("finish-btn");k.textContent=d("Acabar partida"),k.onclick=c?()=>{k.classList.add("hidden"),e.finishLoot()}:null,k.classList.toggle("hidden",!c)}const u=((b=e.atmosphere)==null?void 0:b.label())??"";u!==this.weatherText&&(this.weatherText=u,Te("weather").textContent=u),e.kills!==s.kills&&(s.kills=e.kills,Te("kills").textContent=`☠ ${e.kills}`),e.zeny!==s.zeny&&(s.zeny=e.zeny,Te("zeny-text").textContent=`${e.zeny} z`,Te("chest-cost").textContent=d("cofre {n} z",{n:e.chestCost()}));const h=e.banking;if(h!==this.bankOn&&(this.bankOn=h,s.bank=-2,Te("bank-btn").classList.toggle("hidden",!h),Te("bank-label").textContent=d("Subidas"),Te("bank-btn").onclick=h?()=>e.pressBank():null,h?window.addEventListener("keydown",this.bankKey):window.removeEventListener("keydown",this.bankKey)),h){const k=e.bankCount,M=!((v=e.coop)!=null&&v.replica),E=(e.pendingLevelUps*1e3+e.bankedChests.length)*2+(M?1:0);if(E!==s.bank){s.bank=E;const $=Te("bank-btn");Te("bank-n").textContent=String(k),$.disabled=!M||k===0,$.classList.toggle("has",k>0);const C=d("{lv} niveles y {ch} cofres guardados",{lv:e.pendingLevelUps,ch:e.bankedChests.length});$.title=M?C:`${C} · ${d("Las abre el líder del grupo")}`}}const m=[...e.runItems.slots].map(([k,M])=>`${k}:${M.item}+${M.vals.length}`).join()+(e.skillDeityOpen?`!${e.weapons.length}`:e.level>=Hu.level?"o":"");m!==s.items&&(s.items=m,Te("runitems").innerHTML=df(e)+ER(),this.runStats.syncBtn());const f=[e.basicAttack,...e.slots].map(k=>k+e.skillLevel(k)).join();(f!==this.capLv||e.stats!==this.capStats)&&(this.capLv=f,this.capStats=e.stats,this.capSig=Z6(e));const g=f+"|"+this.capSig;g!==s.skills&&(s.skills=g,Te("skillbar").innerHTML=_C(e),this.cdEls=[...Te("skillbar").querySelectorAll("[data-skill]")].flatMap(k=>{const M=e.weapons.find(E=>E.id===k.dataset.skill);return M?[{el:k,w:M,cd:k.querySelector(".cd"),txt:k.querySelector(".cdt"),casts:M.casts}]:[]}));const y=e.activeBuffs(),p=y.map(k=>k.key).join("|");p!==this.buffSig&&(this.buffSig=p,Te("buffs").innerHTML=y.map(k=>`<div class="buff" data-buff="${k.key}" style="--c:#${k.color.toString(16).padStart(6,"0")}"><img src="${PC(e,k.skill)}"><div class="cd"></div><span class="bs"></span><span class="bt"></span></div>`).join(""));for(const k of y){const M=Te("buffs").querySelector(`[data-buff="${k.key}"]`);if(!M)continue;M.querySelector(".cd").style.setProperty("--p",(k.left===Infinity?0:1-k.left/Math.max(.01,k.total)).toFixed(3));const E=k.charges&&k.stacks>0;M.querySelector(".bt").textContent=E?"":k.left===Infinity?"∞":String(Math.ceil(k.left)),M.querySelector(".bs").textContent=k.stacks>1||E?`×${k.stacks}`:"",M.classList.toggle("ending",k.left<2)}for(const k of this.cdEls){const M=(x=e.loadout)!=null&&x.missingWeapon||!e.canUseRunWeapon(k.w)?1:k.w.cdFraction();k.cd.style.setProperty("--p",M.toFixed(3));const E=k.w.timer;k.txt.textContent=M>0&&E>=.95?String(Math.ceil(E)):"",k.el.classList.toggle("ready",M===0),k.w.casts!==k.casts&&(k.casts=k.w.casts,k.el.classList.remove("cast"),k.el.offsetWidth,k.el.classList.add("cast"))}}bosses(e){const t=Te("boss-bar");if(!e.length||matchMedia(W6).matches){if(!this.bossList.length&&!t.innerHTML)return;ve("boss-bar"),t.innerHTML="",this.bossList=[],this.bossFills=[];return}if(gt("boss-bar"),e.length!==this.bossList.length||e.some((n,o)=>n!==this.bossList[o])){this.bossList=[...e];const n=e.length>jx?e.slice(0,jx-1):e,o=e.length-n.length;t.innerHTML=n.map(i=>{const r=i.def.boss==="mvp";return`<div class="boss-row${r?"":" mini"}"><div class="boss-name"><span class="mvp-tag">${r?"MVP":d("Jefe")}</span><span>${d(i.def.name)}</span>${i.def.id==="doppelganger"?'<span class="boss-frenzy" hidden></span>':""}</div><div class="boss-segs"><div class="bar boss"><div></div></div></div></div>`}).join("")+(o?`<div class="boss-row mini boss-more">${d("+{n} jefes más",{n:o})}</div>`:""),this.bossFills=n.map((i,r)=>{var l;return((l=t.children[r])==null?void 0:l.querySelector(".bar > div"))??null})}const s=this.bossFills;
   for (let n=0; n<s.length; n++) {
     const boss=e[n];
     if (!s[n] || !boss) continue;
@@ -3616,7 +3616,7 @@ advancedWard:{color:0xffeab0,text:value=>glastText(`-${ca(value)} damage taken`,
   w(this,"serverLoot",!1);w(this,"serverDrops",!1);w(this,"dropCap",null);w(this,"onDrop",null);w(this,"dropsBy",new Map);w(this,"mysteryCards",0);w(this,"easyCards",0);w(this,"bossDrops",new Map);w(this,"dropSeed",null);w(this,"dropsIdx",new Map);w(this,"dropTaken",new Set);w(this,"gearOdds",new Map);w(this,"discSum",0);w(this,"discKills",0);w(this,"mobLoot",0);w(this,"runCards",[]);w(this,"runEggs",[]);w(this,"pet",null);w(this,"petTalk",null);w(this,"noEgg",new Set(U_()));w(this,"revivesUsed",0);w(this,"chestMsgCd",0);w(this,"nextEliteAt",l0);w(this,"difficulty",{...An});w(this,"mobHp",1);w(this,"mobDmg",1);w(this,"t3n",0);w(this,"t3Loot",!1);w(this,"t3Boss",!1);w(this,"t3Revenge",!1);w(this,"t3Totem",!1);w(this,"t3Caster",!1);w(this,"t3",null);w(this,"eliteEvery",l0);w(this,"hordeEvery",r0);w(this,"nextHordeAt",r0);w(this,"bossArena",!1);w(this,"openingChest",null);w(this,"openingCost",0);w(this,"hand",null);w(this,"levelsAfterChest",!1);w(this,"bankedChests",[]);w(this,"bankOpen",!1);w(this,"bankWanted",!1);w(this,"partyChests",[]);w(this,"dieSounds",new Map);w(this,"cleanup",[]);w(this,"nextEnvCheck",US);w(this,"hitElem",new Map);w(this,"stepAcc",0);w(this,"ticks",0);w(this,"runCtx",Sk());w(this,"netLeft",null);w(this,"netAt",0);w(this,"shakeLeft",0);w(this,"shakeAmp",0);w(this,"levelUpQueued",!1);w(this,"wings",null);w(this,"lastFrame",performance.now());w(this,"hpBars",new Map);w(this,"playerBar",null);w(this,"deterministic",!1);w(this,"moves",[]);w(this,"replayMoves",null);w(this,"moveTicks",0);w(this,"seed",0);w(this,"checks",[]);w(this,"netDead",new Set);w(this,"netZenyOut",[]);w(this,"swordLineCache");w(this,"lastSiege",-1);w(this,"looseSiege",new Map);w(this,"looseColdBolt",null);w(this,"freeCasters",new Map);w(this,"regen5Left",mM);w(this,"healShown",0);w(this,"healFlush",fM);w(this,"bleedHealLeft",0);w(this,"bleedHealReset",0);w(this,"critFxCount",0);var N,D,R,B,U,z,Y,G;this.app=e,this.loadout=n,this.classDef=t,this.events=o,this.stageId=i,this.script=i===ANT_NEST_STAGE&&worldBossRunArmed()?{...pt[i],...ANT_NEST_WORLD_LAYOUT,bosses:ANT_NEST_WORLD_LAYOUT.bosses.map(b=>({...b}))}:stageScript,!this.script.story&&i!=="endless"&&this.script.waves.length>1&&(this.mixPool=[...new Set(this.script.waves.flatMap(O=>O.pool))].filter(O=>Xe[O]&&!Xe[O].boss),this.waveRef=this.script.waves.map(O=>{const A=O.pool.map(F=>Xe[F]).filter(F=>F&&!F.boss),_=F=>A.reduce((V,J)=>V+J[F],0)/Math.max(1,A.length);return{hp:_("hp"),damage:_("damage"),exp:_("exp")}})),this.map=re.maps.get(this.script.map);const r=this.map.width*dt,l=this.map.height*dt;this.bounds=this.stageId==="pyramid"?{x0:0,y0:0,x1:r,y1:l}:{x0:Up*dt,y0:Up*dt,x1:r-Up*dt,y1:l-Up*dt},this.world3d=new UE(this.map,document.getElementById("stage")),this.world3d.scene.addEventListener("childadded",event=>{
   if(this.trainerAttackFx)this.world3d.fadeTrainerAttackMesh(event.child,this.trainerAttackFx);
 }),this.world3d.runTrainerAttackFx=(callback,opacity)=>withTrainerAttackFx(this,callback,opacity),this.ambient=new _T(this.map),this.mapEffects=new yN(this.map);const c=this.map.walk;this.walk=c?new IT(c.w,c.h,c.mask):null,this.walk&&(this.walk.pyramidCorners=usesSweptMovement(this)||this.stageId===GEFFEN_DUNGEON_ID||this.stageId===CLOCK_TOWER_ID),(N=this.walk)==null||N.setWarps(this.map.warps),this.warpFx=this.map.warps.map(O=>({x:(O.from[0]+.5)*(dt/2),y:(O.from[1]+.5)*(dt/2)}));const u=this.script.gate;if(u&&this.walk){const O=A=>this.map.warps.findIndex(_=>_.name===A);this.gate={down:O(u.down),up:O(u.up),open:!1,crossed:!1},this.walk.setWarpOpen(this.gate.down,!1),this.walk.setWarpOpen(this.gate.up,!1)}this.atmosphere=uS(this.map.name)?applyXmasWeather(new dS(this.world3d,this.map.lights),this.map.name,c=>new ja(Mn.from(c))):null;const h=this.script.mood;this.gloom=h==="gloom"?new Pp(this.world3d):h==="cave"||h==="sewer"||h==="sea"?new Pp(this.world3d,h==="cave"?hS:h==="sewer"?pS:mS,this.map.fires):null,h==="sea"&&this.world3d.useRswGroundLight(),this.hall=h==="hall"?new gH(this.world3d,hH):null,this.mapFires=this.map.fires.map(O=>({...O,fx:null})),this.entityLayer.sortableChildren=!0,this.world.addChild(this.fxLayer,this.warnLayer,this.numberLayer),e.stage.addChild(this.world),this.atmosphere&&e.stage.addChild(this.atmosphere.view),this.gloom&&e.stage.addChild(this.gloom.view),this.hall&&e.stage.addChild(this.hall.view),this.gemTextures={gem_blue:re.iconTextures.get("gem_blue"),gem_yellow:re.iconTextures.get("gem_yellow"),gem_red:re.iconTextures.get("gem_red"),meat:re.iconTextures.get("meat"),zeny:re.sheet("fx_coin").action("a0").dirs[0][0],chest:re.sheet("chest_wood").action("a0").dirs[0][0],magnet:re.itemTextures.get(g7)};for(const[O,A]of Object.entries(Xe)){const _=A.sprite??O;if(!re.manifest.sprites[_])continue;const F=re.sheetInfo(_).action("die").sounds,V=Object.values(F)[0];V&&this.dieSounds.set(O,V)}this.player=new fc(t,s);const m=this.script.start??(n.pvpMapStart||this.script.story||this.stageId==="pyramid"?this.map.start:null),f=m?[(m[0]+.5)*(dt/2),(m[1]+.5)*(dt/2)]:[r/2,l/2];[this.player.x,this.player.y]=this.walk?this.walk.nearestWalkable(f[0],f[1]):[f[0],f[1]],this.entityLayer.addChild(this.player.view);const g=(D=this.script.arena)==null?void 0:D.theme;if(g&&!zm){const O=(B=(R=this.map.themes)==null?void 0:R.find(A=>A.id===g))==null?void 0:B.cells;O&&this.world3d.setGroundTheme(O,this.player.x,this.player.y,.5),this.world3d.setArenaTheme(g),this.setStageMood(g)}n.pet&&(this.pet=new M1(n.petLook??oo(n.pet),this.player.x,this.player.y),this.entityLayer.addChild(this.pet.view),this.petTalk=new JH(this,this.pet,n.petLook??oo(n.pet)),this.schedule(1.2,()=>{var O;return(O=this.petTalk)==null?void 0:O.start()})),this.recomputeStats(),this.hp=this.stats.maxHp;const y=this.weaponBasic=bj((U=n.weapon)==null?void 0:U.wtype),p=(Y=(z=we[y])==null?void 0:z.tags)==null?void 0:Y.includes("melee");this.basicAttack=this.stats.infuse?p?vj:wj:y,this.addWeapon(this.basicAttack,!1);const b=this.weapons.find(O=>O.id===this.basicAttack);b&&kj(b,y);for(const O of n.starts){let A=this.weapons.find(_=>_.id===O.skill);if(!A&&((G=we[O.skill])!=null&&G.create)&&this.slots.length<this.maxSkills&&(this.addWeapon(O.skill),A=this.weapons[this.weapons.length-1]),!!A)for(;A.rank<O.level;){const _=A.rollUpgrade(this);if(!_)break;A.applyUpgrade(_)}}for(const O of ns.start)O(this);xy(this);const v=O=>{const A=O.target;if((A==null?void 0:A.tagName)==="INPUT"&&A.type!=="checkbox"&&A.type!=="range")return;const _=O.key.toLowerCase();this.keys.add(_)},x=O=>this.keys.delete(O.key.toLowerCase()),k=()=>this.keys.clear();window.addEventListener("keydown",v),window.addEventListener("keyup",x),window.addEventListener("blur",k);const M=e.canvas;let E=null;this.isRotating=()=>E!==null;const resetCamera=middleCameraReset(.2,()=>this.state==="playing"&&!ut.rig);
-const $=O=>{resetCamera(O);O.button===2&&(E=O.clientX)},C=O=>{E!==null&&(ut.targetYaw-=(O.clientX-E)*.005,E=O.clientX)},L=O=>{O.button===2&&(E=null)},T=O=>{var A,_,F;if(O.target===M)return O.preventDefault();(_=(A=O.target)==null?void 0:A.closest)!=null&&_.call(A,"#picker")&&(O.preventDefault(),E=null,(F=this.mouse)==null||F.release())},q=O=>{O.preventDefault(),this.zoomBy(qk(-O.deltaY*.001))};M.addEventListener("pointerdown",$),window.addEventListener("pointermove",C),window.addEventListener("pointerup",L),document.addEventListener("contextmenu",T),M.addEventListener("wheel",q,{passive:!1}),this.mouse=tt?null:new qT(M,this.world3d,e.stage,{moveTo:(O,A)=>this.moveTo(O,A),rotating:()=>this.isRotating()});const j=tt?new KE(M,{move:this.touchMove,rotateBy:O=>ut.targetYaw+=O,zoomBy:O=>this.zoomBy(O),holdKey:(O,A)=>A?this.keys.add(O):this.keys.delete(O),tap:(O,A)=>{const _=M.getBoundingClientRect(),F=this.world3d.pickGround(O-_.left,A-_.top);F&&this.moveTo(F.x,F.y)}}):null;this.cleanup.push(()=>{window.removeEventListener("keydown",v),window.removeEventListener("keyup",x),window.removeEventListener("blur",k),M.removeEventListener("pointerdown",$),window.removeEventListener("pointermove",C),window.removeEventListener("pointerup",L),document.removeEventListener("contextmenu",T),M.removeEventListener("wheel",q),j==null||j.destroy()}),H.music(this.script.bgm),this.script.story==="sunken"?this.story=new C8(this):this.script.story==="castle"&&(this.story=new I8(this)),n.missingWeapon&&setTimeout(()=>o.onAnnounce(d("¡Sin {what} no puedes atacar!",{what:d(n.missingWeapon)})),300)}get waveTime(){return Math.max(0,this.time-this.waveStart-this.hostLag)}get maxSkills(){return trainerSkillSlotLimit(awakenRank$(this.classDef.rank,this.look),trainerSolo(this))}releaseKeys(){this.keys.clear()}ignite(e,t,s,n=!1,o=H8){if(t<=0)return;this.dotSeen=!0,t*=1+this.stats.dotDmg,this.burnRamp.until>this.time&&(t*=1+this.burnRamp.n*yj.per);const i=e.burnUntil>this.time?e.burnDps*(e.burnUntil-this.time):0;e.burnDps=(i+t)/o,e.burnUntil=this.time+o,e.burnSrc=s,e.burnNoChain=n}logDamage(e,t,s,n,o=s){const i=s;if(i<=0)return;const r=e??"otros";this.dmgSince.has(r)||this.dmgSince.set(r,this.time);let l=this.dmgLog.get(r);l||this.dmgLog.set(r,l=new Map),l.set(t,(l.get(t)??0)+i);const c=`${r}|${t}`;o>(this.dmgMax.get(c)??0)&&this.dmgMax.set(c,o)}snapshot(){
+const $=O=>{resetCamera(O);O.button===2&&(E=O.clientX)},C=O=>{E!==null&&(ut.targetYaw-=(O.clientX-E)*.005,E=O.clientX)},L=O=>{O.button===2&&(E=null)},T=O=>{var A,_,F;if(O.target===M)return O.preventDefault();(_=(A=O.target)==null?void 0:A.closest)!=null&&_.call(A,"#picker")&&(O.preventDefault(),E=null,(F=this.mouse)==null||F.release())},q=O=>{O.preventDefault(),this.zoomBy(qk(-O.deltaY*.001))};M.addEventListener("pointerdown",$),window.addEventListener("pointermove",C),window.addEventListener("pointerup",L),document.addEventListener("contextmenu",T),M.addEventListener("wheel",q,{passive:!1}),this.mouse=tt?null:new qT(M,this.world3d,e.stage,{moveTo:(O,A)=>this.moveTo(O,A),pick:(O,A)=>!!this.modScene?.pick?.(O,A),rotating:()=>this.isRotating()});const j=tt?new KE(M,{move:this.touchMove,rotateBy:O=>ut.targetYaw+=O,zoomBy:O=>this.zoomBy(O),holdKey:(O,A)=>A?this.keys.add(O):this.keys.delete(O),tap:(O,A)=>{if(this.modScene?.pick?.(O,A))return;const _=M.getBoundingClientRect(),F=this.world3d.pickGround(O-_.left,A-_.top);F&&this.moveTo(F.x,F.y)}}):null;this.cleanup.push(()=>{window.removeEventListener("keydown",v),window.removeEventListener("keyup",x),window.removeEventListener("blur",k),M.removeEventListener("pointerdown",$),window.removeEventListener("pointermove",C),window.removeEventListener("pointerup",L),document.removeEventListener("contextmenu",T),M.removeEventListener("wheel",q),j==null||j.destroy()}),H.music(this.script.bgm),this.script.story==="sunken"?this.story=new C8(this):this.script.story==="castle"&&(this.story=new I8(this)),n.missingWeapon&&setTimeout(()=>o.onAnnounce(d("¡Sin {what} no puedes atacar!",{what:d(n.missingWeapon)})),300)}get waveTime(){return Math.max(0,this.time-this.waveStart-this.hostLag)}get maxSkills(){return trainerSkillSlotLimit(awakenRank$(this.classDef.rank,this.look),trainerSolo(this))}releaseKeys(){this.keys.clear()}ignite(e,t,s,n=!1,o=H8){if(t<=0)return;this.dotSeen=!0,t*=1+this.stats.dotDmg,this.burnRamp.until>this.time&&(t*=1+this.burnRamp.n*yj.per);const i=e.burnUntil>this.time?e.burnDps*(e.burnUntil-this.time):0;e.burnDps=(i+t)/o,e.burnUntil=this.time+o,e.burnSrc=s,e.burnNoChain=n}logDamage(e,t,s,n,o=s){const i=s;if(i<=0)return;const r=e??"otros";this.dmgSince.has(r)||this.dmgSince.set(r,this.time);let l=this.dmgLog.get(r);l||this.dmgLog.set(r,l=new Map),l.set(t,(l.get(t)??0)+i);const c=`${r}|${t}`;o>(this.dmgMax.get(c)??0)&&this.dmgMax.set(c,o)}snapshot(){
     if (this.glastStory?.checkpoint) return this.glastStory.checkpoint;
     const glastRoute = this.glastStory?.snapshotRoute();
     const marionetteLeft = Math.max(0, (this.marionetteReadyAt ?? 0) - this.time);
@@ -3722,7 +3722,7 @@ advance(seconds, pace = 1) {
 }
 tick(e){var t;hm(this.runCtx);const pyramidX=this.player.x,pyramidY=this.player.y;try{(t=this.endless)==null||t.beforeTick(),this.step(e)}finally{keepPyramidPlayerOnSide(this,pyramidX,pyramidY,ta)}}step(e){var M,E,$,C,L,T,q,j,N,D,R,B,U,z,Y,G,O;e=Math.min(e,.05);const t=e*1e3;battlePace.batching||this.updateCamera();const s=this.camFocus??this.player;if((M=this.hall)==null||M.update(e,this.app.screen.width,this.app.screen.height,s.x,s.y),this.state==="cutscene"){(E=this.gloom)==null||E.update(e,this.app.screen.width,this.app.screen.height,this.player.x,this.player.y),this.player.update(e,0,0),($=this.pet)==null||$.update(e,this.player.x,this.player.y);for(const A of this.enemies)A.updateView(t,this.time);(C=this.story??this.glastStory)==null||C.update(e),this.updateFxList(t);return}// In a guild war, death disables the local character but the shared battle keeps running.
     if(this.guildWar?.waiting)return;
-    const n=this.player.dead,o=n&&!this.coop&&!this.guildWar;if(o?this.state==="paused":this.state==="over"||this.state==="paused"||this.state==="levelup"&&!this.livePicks||this.state==="reveal"||this.state==="partywait"){this.state==="over"&&this.player.update(e,0,0);return}
+    const n=this.player.dead,o=n&&!this.coop&&!this.guildWar&&!this.modScene;if(o?this.state==="paused":this.state==="over"||this.state==="paused"||this.state==="levelup"&&!this.livePicks||this.state==="reveal"||this.state==="partywait"){this.state==="over"&&this.player.update(e,0,0);return}
     if (this.glastStory?.checkVictory()) return;
     if(o&&this.state!=="over"&&(this.deathTimer-=e,this.deathTimer<=0&&(this.state="over",this.events.onGameOver(!1))),o||(this.time+=e),this.incenseNote!==null&&this.time>=B8&&(this.events.onLoot(d("{name} ha usado incienso.",{name:this.incenseNote})),(L=this.coop)==null||L.incenseUsed(),this.incenseNote=null),this.trapShotAt>=0&&this.time>=this.trapShotAt&&(this.trapShotAt=-1,this.world3d?this.world3d.requestShot(d6):u6()),this.trapAt>=0&&this.time>=this.trapAt&&(this.trapAt=-2,!this.player.dead&&!trainerAbsoluteEvade(this))){this.revivesUsed=this.stats.revives,this.hp=0,this.player.die(),this.deathTimer=1.4,H.play("player_clothes",.6);const A=xt("str_devil",this.player.x,this.player.y);A&&this.addFx(A)}this.ticks++,this.deterministic&&this.ticks%$1===0&&this.checks.push(this.stateHash());const i=this.scheduled,r=this.dueNow;let l=0;for(let A=0;A<i.length;A++){const _=i[A];_.t-=e,_.t<=0?r.push(_.fn):i[l++]=_}i.length=l;for(let A=0;A<r.length;A++)r[A]();r.length=0;
     if (this.timeStopUntil && releaseTimeStop(this)) Fe(this,"dust",this.player.x,this.player.y,48,true);
@@ -3868,6 +3868,7 @@ placePlayerBar(motion){this.playerBar||(this.playerBar={g:new no,frac:-1},this.p
         continue;
       }
       if (this.guildWar?.follow(p,e,t)) continue;
+      if (this.modScene?.follow?.(p,e,t)) continue;
       if (this.wbRun?.arena?.follow(p,e,t)) continue;
       const cooldownStep = e * bossAttackRate(p);
       p.attackCd -= cooldownStep;
@@ -7313,7 +7314,7 @@ function wikiLibrary(createWikiLibrary) {
     },
   });
 }
-let Ei=null,nm="home";
+let Ei=null,nm="home",townCharacterId=null;
 function o3(){Ei?.()}
 async function i3(){
   o3();
@@ -7338,10 +7339,12 @@ async function i3(){
     ]);
     if(signal.aborted)return;
     const library=wikiLibrary(createWikiLibrary);
-    const dispose=openWiki({...library,initial:nm,close:o3});
+    const added=[];
+    const leaveExtensions=extensions.mount("wiki",{language:Be.lang,addPage:page=>added.push(page),character:()=>characterSummary(st(townCharacterId)),account:()=>playerSession()});
+    const dispose=openWiki({...library,added,initial:nm,close:o3});
     pending.abort();
     Te("wk-search").disabled=Te("wk-select").disabled=false;
-    Ei=()=>{Ei=null;nm=dispose();ve("wiki")};
+    Ei=()=>{Ei=null;nm=dispose();leaveExtensions();ve("wiki")};
   } catch(error) {
     if(signal.aborted)return;
     console.error("Wiki",error);
@@ -11123,7 +11126,7 @@ iPhone 與隊伍遊戲的修補。
 ### 其他
 - 西班牙文與英文介面，手機有觸控操作，可以安裝成 App。
 - 免費且沒有廣告。
-`,y3="ro-survivors.news-seen",Vf=a=>a.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),fh=a=>Vf(a).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>"),mV=a=>/^(sin publicar|unreleased|para el siguiente push|for the next push|未發布|下次推送)$/i.test(a),fV=[[/^(nuevo|nueva|new|novo|新增)$/i,"new"],[/^(cambio|equilibrio|change|balance|ajuste|調整)$/i,"change"],[/^(mejora|improvement|improved|melhoria|改善)$/i,"better"],[/^(arreglo|fix|fixed|correção|修正)$/i,"fix"]];function gV(a){var s;const e=/^\[([^\]]+)\]\s*/.exec(a);return e?`<li><span class="news-tag tag-${((s=fV.find(([n])=>n.test(e[1].trim())))==null?void 0:s[1])??"other"}">${Vf(e[1].trim())}</span> ${fh(a.slice(e[0].length))}</li>`:`<li>${fh(a)}</li>`}function b3(a){const e=[];let t=null,s=null,n=!1;const o=()=>{s!==null&&(t==null||t.parts.push(gV(s))),s=null},i=()=>{o(),n&&(t==null||t.parts.push("</ul>")),n=!1},r=()=>{i(),t&&!mV(t.title)&&e.push({title:t.title,tab:t.title.split(/\s+[—–-]\s+/)[0],html:t.parts.join("")}),t=null};for(const l of a.split(/\r?\n/)){const c=l.trimEnd();if(c.startsWith("## "))r(),t={title:c.slice(3).trim(),parts:[]};else if(t)c.startsWith("### ")?(i(),t.parts.push(`<h3>${fh(c.slice(4).trim())}</h3>`)):c.startsWith("- ")?(o(),n||t.parts.push("<ul>"),n=!0,s=c.slice(2).trim()):s!==null&&/^\s+\S/.test(l)?s+=` ${c.trim()}`:c.trim()?n||t.parts.push(`<p>${fh(c.trim())}</p>`):o();else continue}return r(),e}function v3(){const a=b3((isStandaloneGame()?standaloneReleaseNotes():"")+g3).map(t=>t.title+t.html).join("|");let e=0;for(let t=0;t<a.length;t++)e=e*31+a.charCodeAt(t)|0;return String(e)}function yV(){try{return localStorage.getItem(y3)===v3()}catch{return!0}}function bV() {
+`,y3="ro-survivors.news-seen",Vf=a=>a.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),fh=a=>Vf(a).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>"),mV=a=>/^(sin publicar|unreleased|para el siguiente push|for the next push|未發布|下次推送)$/i.test(a),fV=[[/^(nuevo|nueva|new|novo|新增|新規)$/i,"new"],[/^(cambio|equilibrio|change|balance|ajuste|調整)$/i,"change"],[/^(mejora|improvement|improved|melhoria|改善)$/i,"better"],[/^(arreglo|fix|fixed|correção|修正)$/i,"fix"]];function gV(a){var s;const e=/^\[([^\]]+)\]\s*/.exec(a);return e?`<li><span class="news-tag tag-${((s=fV.find(([n])=>n.test(e[1].trim())))==null?void 0:s[1])??"other"}">${Vf(e[1].trim())}</span> ${fh(a.slice(e[0].length))}</li>`:`<li>${fh(a)}</li>`}function b3(a){const e=[];let t=null,s=null,n=!1;const o=()=>{s!==null&&(t==null||t.parts.push(gV(s))),s=null},i=()=>{o(),n&&(t==null||t.parts.push("</ul>")),n=!1},r=()=>{i(),t&&!mV(t.title)&&e.push({title:t.title,tab:t.title.split(/\s+[—–-]\s+/)[0],html:t.parts.join("")}),t=null};for(const l of a.split(/\r?\n/)){const c=l.trimEnd();if(c.startsWith("## "))r(),t={title:c.slice(3).trim(),parts:[]};else if(t)c.startsWith("### ")?(i(),t.parts.push(`<h3>${fh(c.slice(4).trim())}</h3>`)):c.startsWith("- ")?(o(),n||t.parts.push("<ul>"),n=!0,s=c.slice(2).trim()):s!==null&&/^\s+\S/.test(l)?s+=` ${c.trim()}`:c.trim()?n||t.parts.push(`<p>${fh(c.trim())}</p>`):o();else continue}return r(),e}function v3(){const a=b3((isStandaloneGame()?standaloneReleaseNotes():"")+g3).map(t=>t.title+t.html).join("|");let e=0;for(let t=0;t<a.length;t++)e=e*31+a.charCodeAt(t)|0;return String(e)}function yV(){try{return localStorage.getItem(y3)===v3()}catch{return!0}}function bV() {
   const element = id => document.getElementById(id);
   const button = element("news-btn"), popup = element("news-popup");
   const tabs = element("news-tabs"), body = element("news-body");
@@ -11179,7 +11182,7 @@ iPhone 與隊伍遊戲的修補。
   // also have their own language attributes for screen readers.
   const standaloneLabels = document.querySelectorAll('body [lang="zh-Hant"]');
   const refreshLanguage = () => {
-    for (const label of standaloneLabels) label.lang = Be.lang === "pt-BR" ? "pt-BR" : "zh-Hant";
+    for (const label of standaloneLabels) label.lang = Be.lang === "pt-BR" || (label === preview && Be.lang !== "zh-TW") ? Be.lang : "zh-Hant";
   };
   refreshLanguage();
   window.addEventListener("ro-lang", refreshLanguage);
@@ -11393,6 +11396,8 @@ function chooseStandaloneQuickTrip(characterId, done, cancel) {
 }
 const worldBossRunMinutes = WORLD_BOSS_RUN_SECS / 60;
 function standalonePartyTripSummary(characterId, trip) {
+  const modTrip = extensions.partyTrip(trip?.stage);
+  if (modTrip) return `<strong>${Hs(modTrip.name)}</strong><br><small>${Hs(modTrip.summary(trip))}</small>`;
   if (trip?.stage === PARTY_SHARED_BOSS_STAGE) return `<strong>${worldBossTripName(trip.stage)}</strong><br><small>${S(`Todo el grupo entra en el mismo mapa compartido · velocidad ×2 · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`The whole party enters the same shared map · 2× speed · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`整隊進入同一張多人地圖 · 固定 2 倍速 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`O grupo inteiro entra no mesmo mapa compartilhado · velocidade 2× · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`パーティ全員が同じ共有マップに入場 · 2倍速固定 · 1回${worldBossRunMinutes}分 · ポイントは各自で加算`)}</small>`;
   if (trip?.stage === DARK_LORD_RAID) return `<strong>${RAID_NAME}</strong><br><small>固定五人難度 · 1 倍速 · 選 ${RAID_CARDS} 張卡 · 無掉落與進度</small><br><small>${raidJobHint(st(characterId))}</small>`;
   if (trip?.stage === ABYSS_RAID) return `<strong>${uiText(ABYSS_RAID_NAME)}</strong><br><small>${uiText("{0}（{1}） · {2} 倍速 · {3} 層樓 · 會掉寶，陣亡也能保留",uiText(abyssLevel(trip.diff).name),uiText(abyssLevel(trip.diff).note),trip.diff.pace,ABYSS_FLOORS.length)}</small><br><small>${raidJobHint(st(characterId))}</small>`;
@@ -11409,7 +11414,7 @@ function mayaLastHitHint() {
     "全体HPをゼロにした人だけに追加報酬。マヤーカード10%、ティアラ・王冠・セイフティリング各30%。装備は必ずレリック品質。"
   );
 }
-function worldBossTripName(stage) { return bossTitle(stage===PARTY_SHARED_BOSS_STAGE?"world":"dungeon",S); }
+function worldBossTripName(stage) { return extensions.partyTrip(stage)?.name ?? bossTitle(stage===PARTY_SHARED_BOSS_STAGE?"world":"dungeon",S); }
 function standalonePartyPendingRun(characterId) {
   const saved = Ah(characterId);
   return saved ? { stage: Th(saved.stage ?? "prontera"), time: Math.max(0, Math.floor(saved.time ?? 0)), level: saved.level ?? 1 } : null;
@@ -11427,8 +11432,11 @@ function abandonStandalonePartyPendingRun(characterId) {
 function canStartStandaloneParty(characterId, trip, mode="coop", rules="fair") {
   const character = st(characterId);
   if (!character || character.dev || characterId === "dev") return uiText("請使用一般角色加入隊伍。");
-  if (!validatePartyTrip(trip)) return uiText("這個地圖或難度目前不開放組隊。");
+  // Also a MOD's destination while that MOD is switched off.
+  if (!validatePartyTrip(trip) || partyHuntTrip(trip.stage) && trip.stage !== PARTY_SHARED_BOSS_STAGE && !extensions.partyTrip(trip.stage)) return uiText("這個地圖或難度目前不開放組隊。");
   if(mode==="pvp"&&["character","duel"].includes(rules))return null;
+  // A MOD's own battle never touches a saved run.
+  if(mode!=="pvp"&&extensions.partyTrip(trip.stage))return null;
   if(mode==="pvp")return standalonePvpBuilds.normalize(standalonePvpBuilds.current(pvpJob(character)))?null:uiText("請先完成 PVP 配點。");
   if (Ah(characterId)) return uiText("這個角色有未完成的單人戰鬥，請先完成或放棄後再組隊。");
   return L3(characterId, trip);
@@ -11468,6 +11476,19 @@ function openSouthGateExpedition(characterId,onBack,canLaunch){
   });
   townLobby?.setNpcAlert("captain",false);
 }
+// What a player-against-player scene needs from the engine: the 1v1 duel and MOD
+// scenes (launchModScene) use the same feedback, reactions and cast descriptions.
+function pvpNative(game) {
+  return {
+    close:()=>{rf();ve("skill-tip");},facing:()=>Ev(game.player.facingX,game.player.facingY)&7,
+    healed:(actor,amount)=>game.addNumber(Math.ceil(amount),actor.x,actor.y,100,pM,1.8),
+    magic:src=>!!we[src]?.tags?.includes("magic"),
+    fire:src=>!!src&&game.isFire(game.weapons.find(weapon=>weapon.id===src)??{id:src}),warded:actor=>magicWardFx(game,actor),
+    miss:actor=>{game.addFx(hd(ze("fx_miss",actor.x,actor.y-95,{add:!1,ms:600}),95));if(actor===game.player){const value=game.stats.ext.dodgeDmg;if(value)game.addBuff("dodgeDmg",value,CP,"g_trickery");castMarionetteOnDodge(game);}},
+    react:(enemy,amount)=>{game.castDarkLordMeteor(enemy);game.applyNightmareCurse(enemy);game.applyKillerMantisBleed(enemy);for(const weapon of game.weapons)if(game.canUseRunWeapon(weapon))weapon.onPlayerHit(game,enemy);game.reflectHighOrcHit(enemy,amount);xmasIceTitanGuard(game,enemy);const buff=game.buffs.get("reduction");if(game.stats.endureReflect>0&&buff?.skill==="endure"&&buff.until>game.time)subtractEnemyHp(game,enemy,Math.max(1,Math.round(amount*game.stats.endureReflect)));},
+    cast:weapon=>{const id=nc(weapon.id)&&game.weaponBasic?game.weaponBasic:game.coldClone(weapon.id)?"coldbolt":weapon.id;return ["firedBow"in weapon&&weapon.firedBow?id+Tv:id,weapon.level,bU(weapon.shot)];},
+  };
+}
 function createStandaloneCoop(game, character, members) {
   if(game.standaloneParty && game.localStageLoot && game.standaloneParty.room.mode!=="pvp" && !game.script.worldRun)
     game.partyEggs=createPartyEggs(game,$n);
@@ -11479,13 +11500,7 @@ function createStandaloneCoop(game, character, members) {
     (isDuel(launch.room)?mountDuelBattle:mountPvpBattle)({game,coop,native:{
       skill:(cards,done)=>{game.pendingLevelUps=1;game.state="levelup";Gw(game,cards,pick=>{game.choose(pick);done();});},
       chest:(cards,done)=>{game.openingCost=0;game.state="levelup";_b(game,cards,0,pick=>{if(!pick)return;game.chooseChest(pick);done();});},
-      close:()=>{rf();ve("skill-tip");},facing:()=>Ev(game.player.facingX,game.player.facingY)&7,
-      healed:(actor,amount)=>game.addNumber(Math.ceil(amount),actor.x,actor.y,100,pM,1.8),
-      magic:src=>!!we[src]?.tags?.includes("magic"),
-      fire:src=>!!src&&game.isFire(game.weapons.find(weapon=>weapon.id===src)??{id:src}),warded:actor=>magicWardFx(game,actor),
-      miss:actor=>{game.addFx(hd(ze("fx_miss",actor.x,actor.y-95,{add:!1,ms:600}),95));if(actor===game.player){const value=game.stats.ext.dodgeDmg;if(value)game.addBuff("dodgeDmg",value,CP,"g_trickery");castMarionetteOnDodge(game);}},
-      react:(enemy,amount)=>{game.castDarkLordMeteor(enemy);game.applyNightmareCurse(enemy);game.applyKillerMantisBleed(enemy);for(const weapon of game.weapons)if(game.canUseRunWeapon(weapon))weapon.onPlayerHit(game,enemy);game.reflectHighOrcHit(enemy,amount);xmasIceTitanGuard(game,enemy);const buff=game.buffs.get("reduction");if(game.stats.endureReflect>0&&buff?.skill==="endure"&&buff.until>game.time)subtractEnemyHp(game,enemy,Math.max(1,Math.round(amount*game.stats.endureReflect)));},
-      cast:weapon=>{const id=nc(weapon.id)&&game.weaponBasic?game.weaponBasic:game.coldClone(weapon.id)?"coldbolt":weapon.id;return ["firedBow"in weapon&&weapon.firedBow?id+Tv:id,weapon.level,bU(weapon.shot)];},
+      ...pvpNative(game),
       opponent:member=>{const label=document.createElement("span");label.hidden=true;coop.labels.append(label);const avatar=new KA({id:member.mid,name:member.name,look:member.look,x:game.player.x+(member.team===0?-180:180),y:game.player.y,f:0},game.entityLayer,label,60),ghost=new wU(game,()=>avatar.player);avatar.cast=row=>{const enemy=game.enemies[0];if(!enemy)return;const self=new Proxy(enemy,{get:(target,key)=>key==="x"||key==="y"?game.player[key]:key==="dead"?game.player.dead:Reflect.get(target,key)});ghost.play(row,new Map((row[2]?.e??[]).map(id=>[id,self])));};return avatar;},
     },openingCurve:_j(game.script,0),client:launch.client,room:launch.room,onConfigure:()=>openStandalonePvpBuild(launch.characterId),onStarted:()=>{launch.started=true;document.body.classList.remove("pvp-preparing");try{if(!pvpCharacterBattle(launch.room))standalonePvpBuilds.remember(launch.build);}catch(error){game.events.onLoot(error.message);}},jobName:look=>La(_e(look.promotion??look.job),look.gender),
       onAbort:message=>{launch.cancelled=true;document.body.classList.remove("pvp-preparing");rf();ve("pause");qe(uiText("PVP 連線中斷"),message,[{label:uiText("返回南門"),primary:true,run:leave}]);},
@@ -11536,9 +11551,22 @@ async function startStandaloneParty(characterId, client, room, onBack, fromPlaza
 async function startStandalonePartyHunt(characterId, client, hunt, onBack) {
   if (standalonePartyResume?.client !== client) standalonePartyResume?.client.close();
   standalonePartyResume = {characterId, client};
-  const gate = ce, title = bossTitle("world",S);
+  const gate = ce, modTrip = extensions.partyTrip(hunt.stage), title = modTrip?.name ?? bossTitle("world",S);
   // Without its chat the hunt still works.
   createNativePartyChat ??= (await import("../standalone-party-chat.js").catch(()=>null))?.createNativePartyChat;
+  // A MOD's destination works the same way, with its own scene and its own service.
+  if (modTrip) {
+    const back = () => enterStandaloneSouthGate(characterId, onBack);
+    let failed = false;
+    try {
+      await loadWorldBossArena();
+      await modTrip.enter(Object.freeze({...modNpcContext(characterId, back), ticket:hunt.ticket}));
+    } catch (error) { failed = true; console.warn(`[MOD trip] ${hunt.stage}`, error); }
+    // Not on the way anywhere: back to the gate, where the party is still waiting.
+    if (ce === gate && !W) await back();
+    if (failed) qe(title, uiText("無法載入多人戰場，請檢查網路後再試。"), [{label:uiText("確定"),primary:true}]);
+    return;
+  }
   let endpoint;
   try { await loadWorldBossArena(); endpoint = await worldBossServer(undefined,"world"); }
   catch {
@@ -11603,6 +11631,9 @@ function southGateServices(characterId, onBack, specialDungeonParts, postman) {
       open:({ solo }) => x9(xmasFestivalControls, () => solo(d(XMAS_NPC.name), guard => launchSouthGateStage(characterId, onBack, guard, XMAS_STAGE, d(XMAS_NPC.name))), "gacha", XMAS_PANEL) },
     { id:"event", avatar:{ classDef:_e(tV), parts:specialDungeonParts }, name:specialDungeonNpcName(), action:d("Hablar con {name}",{name:specialDungeonNpcName()}),
       open:({ solo, getParty }) => openSpecialDungeons(characterId, (_, stage = Ou) => solo(specialDungeonNpcName(), guard => launchSouthGateStage(characterId, onBack, guard, stage, specialDungeonNpcName())), getParty) },
+    // MODs bring their own NPCs (townNpcs in extensions/registry.js).
+    ...(st(characterId)?.dev ? [] : extensions.townNpcs).map(npc => ({ id:npc.id, sheet:npc.sheet, name:npc.name, action:npc.action, position:npc.southGate,
+      open:({ solo, getParty }) => npc.open(modNpcContext(characterId, () => enterStandaloneSouthGate(characterId, onBack), solo, getParty)) })),
   ];
 }
 let townModule, townImportFailures = 0;
@@ -11640,7 +11671,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     const pet = Zn(character);
     const [source, parts, , specialDungeonParts, { prepareSouthGateMap, mountSouthGateTown, townArrivalPoint, createPostman }] = await Promise.all([
       re.loadMap("prt_fild08"), Ta(Cn(character), characterSpriteLook(character), Qs(character)),
-      re.loadSheets(["npc_knight",...SOUTH_GATE_SERVICE_SHEETS,...(pet ? [Wo(oo(pet))] : [])]),
+      re.loadSheets(["npc_knight",...SOUTH_GATE_SERVICE_SHEETS,...extensions.townNpcs.map(npc=>npc.sheet),...(pet ? [Wo(oo(pet))] : [])]),
       Ta(eV,aV,sV).catch(() => null),
       loadSouthGateModule(),
     ]);
@@ -11691,6 +11722,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
       },
       party: {
         profile: (mode,rules="fair") => { const saved=st(characterId),current=mode==="pvp"&&!["character","duel"].includes(rules)?standalonePvpBuilds.character(saved,standalonePvpBuilds.current(pvpJob(saved))):saved.job==="novice"&&!(mode==="pvp"&&["character","duel"].includes(rules))?{...saved,job:"swordsman"}:saved; return {name:current.name,look:Yf(current)}; },
+        power: () => Math.round(hl(st(characterId))),
         pvpBuild:{open:callbacks=>openStandalonePvpBuild(characterId,callbacks),summary:()=>{const saved=st(characterId),build=standalonePvpBuilds.current(pvpJob(saved));return `${uiText("屬性剩餘 ")}${_r(99,build.stats)} / ${$o(99)}${uiText(" 點；")}${ao(build.job).map(job=>uiText("{0}技能剩餘 {1} 點", La(_e(job),"m"), UP(build.job,Wi(build.job),build.talents,job))).join("、")}`;}},
         showDialog: qe, hideDialog: () => ve("npc-dialog"),
         dialogRoot: () => document.getElementById("npc-text"), optionsRoot: () => document.getElementById("npc-options"),
@@ -11698,7 +11730,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         describeTrip: trip => standalonePartyTripSummary(characterId,trip),
         pendingRun: () => standalonePartyPendingRun(characterId),
         abandonRun: () => abandonStandalonePartyPendingRun(characterId),
-        stageName: stage => stage === ANT_NEST_STAGE || stage === PARTY_SHARED_BOSS_STAGE ? worldBossTripName(stage) : Th(stage),
+        stageName: stage => stage === ANT_NEST_STAGE || stage === PARTY_SHARED_BOSS_STAGE || extensions.partyTrip(stage) ? worldBossTripName(stage) : Th(stage),
         jobName: look => La(_e(look.promotion ?? look.job), look.gender),
         chooseTrip: (done,cancel) => chooseStandalonePartyTrip(characterId,done,cancel),
         chooseRaid: getParty => openSpecialDungeons(characterId,()=>qe(uiText("組隊"),uiText("這個目的地最多 3 人。請改選大型遠征，或先將隊伍減至 3 人。"),[{label:uiText("確定"),primary:true}]),getParty),
@@ -11788,7 +11820,34 @@ function mountTownExtensions(map, characterId) {
     if (npc) enableNpcLabel(plaza, npc);
   };
   const openStylist = (opener, title) => { if (ce === plaza && !W) b9(characterId, () => void tc(characterId), opener, title); };
-  leaveTownExtensions = extensions.mount("town", { map, language: Be.lang, say: S, usePlaza, addNpc, openStylist });
+  const leaveExtensions = extensions.mount("town", { map, language: Be.lang, say: S, usePlaza, addNpc, openStylist });
+  townCharacterId = characterId;
+  leaveTownExtensions = () => { townCharacterId = null; leaveExtensions(); };
+}
+// What a MOD may read about the character in play: progress with localized names.
+// The character's name, ids, chat and account stay out of it.
+function characterSummary(saved) {
+  if (!saved) return null;
+  const account = Pt(), gearScore = hl(saved);
+  const owned = (kind, counts) => Object.entries(counts ?? {}).filter(([, count]) => count > 0)
+    .map(([id, count]) => ({ kind, name: kt(Number(id)), count }));
+  return {
+    job: Ju(saved), level: saved.level, jobLevel: saved.jobLevel, gearScore: Math.round(gearScore),
+    stats: { ...saved.stats }, record: { ...saved.record },
+    kafra: account.kafra, dust: account.dust ?? 0, inventoryCount: account.inventory.length,
+    equipment: zo(saved).map(({ slot, inst }) => ({ slot, name: kt(inst.itemId), refine: inst.refine ?? 0,
+      cards: (inst.cards ?? []).filter(Boolean).map(id => kt(id)) })),
+    resources: [...owned("card", account.cards), ...owned("material", account.materials)],
+    talents: Object.entries(saved.talents ?? {}).filter(([id, rank]) => rank > 0 && It[id])
+      .map(([id, rank]) => ({ name: d(It[id].name), rank })),
+    pets: Object.entries(Ln().pets).map(([id, pet]) => ({ name: Aa(id), intimacy: pet.intimacy, accessory: !!pet.acc, active: saved.pet === id })),
+    stages: [...stageMenu, ...We.filter(stage => isRaidStage(stage.id))].map(stage => {
+      const need = expeditionStageRequirements(saved, We.indexOf(stage), gearScore);
+      return { id: stage.id, name: stage.name, gsMin: need.gsMin, jobLvMin: need.jobLvMin ?? 0,
+        unlocked: need.unlocked && !need.closed, cleared: need.cleared, mvpOk: need.mvpOk, storyOk: need.storyOk,
+        needMvp: need.needMvp ? uu(need.needMvp.mvp.id) : "" };
+    }),
+  };
 }
 
 function isStandaloneGame() {
@@ -12132,6 +12191,137 @@ async function startPractice(characterId, config) {
   }
 }
 
+// A target that stands for another player: medium, neutral, demihuman.
+jr.mod_player = {race:"demihuman", element:"neutral", size:"medium"};
+
+// What a character fights with, as plain data and without any totals: a battle service
+// can check it and work out the stats itself. Talents of another path do not count.
+function characterKit(hero) {
+  const jobs=ao(hero.job), advanced=activeAdvancedTalents(hero), pet=Zn(hero), bond=pet && mg(pet, hero.pvpPets??Ln());
+  const counts=([id, rank]) => {const talent=It[id];return rank>0 && !!talent && jobs.includes(talent.job) && (!talent.advanced || advanced.has(talent));};
+  return {
+    level:hero.level, stats:Object.fromEntries(da.map(({id}) => [id, hero.stats[id]])), talents:Object.fromEntries(Object.entries(hero.talents).filter(counts)),
+    spec:hero.spec??null, awakened:!!awakened$(hero),
+    ...isStandaloneGame() && hasGlastAdvancement(hero) ? {advancedJob:glastAdvancement(hero).id, ...hero.secondarySpec==null ? {} : {secondarySpec:hero.secondarySpec}} : {},
+    // [slot, item, tier, quality, refine, affixes, cards, jewels]
+    gear:zo(hero).map(({slot, inst}) => [slot, inst.itemId, En(inst), inst.quality??0, inst.refine??0,
+      (inst.affixes??[]).map(({stat, value, skill}) => skill===undefined ? [stat, value] : [stat, value, skill]), (inst.cards??[]).map(id => id??null), (inst.jewels??[]).map(id => id??null)]),
+    pet:bond ? [pet, bond.intimacy, !!bond.acc] : null,
+  };
+}
+
+// What a MOD's town NPC may do. solo() asks to leave the party first.
+function modNpcContext(characterId, back, solo, getParty) {
+  return Object.freeze({
+    language:Be.lang, solo,
+    // The south gate party, or null. A PvP room is not one: it has no destination.
+    party:() => {
+      const party=getParty?.(), room=party?.room;
+      return room && room.mode!=="pvp" ? Object.freeze({leader:room.leader===party.me, members:room.members.length, trip:room.trip, setTrip:trip => party.setTrip(trip)}) : null;
+    },
+    character:() => {const hero=st(characterId);return hero && Object.freeze({id:hero.id, name:hero.name, look:Yf(hero), gearScore:Math.round(hl(hero))});},
+    showDialog:qe,
+    launchScene:options => launchModScene(characterId, back, options),
+  });
+}
+
+// A MOD's own battle map: the ordinary battle runtime with the saved character,
+// their gear, cards, talents and pet. Nothing is written back to the save.
+// startSkills: false leaves out the skills that talents grant at the start of a run.
+// mount(game, native) returns the running scene; see docs/extensions.md.
+async function launchModScene(characterId, back, {map, bgm, target, loading, title, startSkills=true, mount}) {
+  if (!isStandaloneGame() || W || X0 || towerDefense || standalonePartyLaunch || cloudPlayBlocked) return false;
+  const saved=st(characterId);
+  if (!saved || saved.dev || !re.manifest.maps[map]) return false;
+  const hero=structuredClone(saved.job==="novice" ? {...saved, job:"swordsman"} : saved);
+  const stage={map, bgm, modScene:true, runLength:1e9, bosses:[], jobExp:0, charExp:0, mobExp:0,
+    waves:[{from:0, to:1e9, pool:[target], perSecond:0, maxAlive:0}]};
+  X0=true;
+  let game;
+  const exit=async message => {
+    if (!game || W!==game) return;
+    cl();
+    await back();
+    if (message) qe(title, message, [{label:uiText("確定"), primary:true}]);
+  };
+  try {
+    H.unlock();
+    Ws();
+    Gt.hide();
+    r5();
+    W1();
+    document.querySelector("#loading .loading-text").textContent=loading;
+    gt("loading");
+    re.releaseScene([map, Hf]);
+    re.parkMap(Hf);
+    void collisionLoader.preload();
+    const look=characterSpriteLook(hero), equip=Qs(hero), loadout=yg(hero), sheets=eW(stage);
+    if (!startSkills) loadout.starts=[];
+    if (loadout.pet) sheets.add(Wo(loadout.petLook ?? oo(loadout.pet)));
+    const [parts]=await Promise.all([
+      Ta(Cn(hero), look, equip), re.loadMap(map), re.loadBattle(),
+      requireSheets(re, [...sheets, "fx_angelwing", "fx_angelfeather", "fx_angel"]),
+    ]);
+    const ignore=() => {};
+    const events={onLevelUp:ignore, onChest:ignore, onDrop:ignore, onBosses:ignore, onBanhammer:ignore, onGameOver:ignore,
+      onLoot:(message, value) => yt?.toast(message, value), onAnnounce:message => yt?.announce(message)};
+    sw(Gk());
+    game=W=new Is(Es, Oc(hero), parts, loadout, events, "mod_scene", stage);
+    game.serverLoot=game.serverDrops=game.localStageLoot=false;
+    game.autoPick=game.autoChest=game.autoDeity=false;
+    Ht=hero;
+    Js=false;
+    game.look={look, equip, promotion:hero.promotion, awakened:awakened$(hero)};
+    game.charExp=new Iw(hero, {charExp:0, jobExp:0});
+    game.jobLabel=Ju(hero);
+    game.setDifficulty({...An, pace:1});
+    game.recomputeStats();
+    game.hp=game.stats.maxHp;
+    game.perksLeft={..._I(), revive:0};
+    game.perksMax={...game.perksLeft};
+    yt=new J6(game, hero.name, parts);
+    game.modScene=mount(game, {
+      ...pvpNative(game), exit, touch:tt, name:hero.name, look:Yf(hero), kit:characterKit(hero),
+      // The tower's skill selection. plan: {pool, chosen, fixed, max, equipped}; change gets the new choice.
+      skillTiles:(root, plan, change, options) => renderTowerSkills(root, plan, change, options),
+      skill:(cards, done, auto) => {game.pendingLevelUps=1;game.state="levelup";Gw(game, cards, pick => {game.choose(pick);done(pick);}, undefined, auto);},
+      announce:message => yt?.announce(message),
+      number:(amount, x, y, color, scale) => game.addNumber(Math.ceil(amount), x, y, 90, color, scale),
+      ring:(x, y, radius, color, ms) => Kn(game, {x, y}, radius, color, ms),
+      sound:(name, volume=.5) => H.play(name, volume, 2),
+      avatar:(row, label, delay) => {
+        const peer=new KA(row, game.entityLayer, label, delay), ghost=new wU(game, () => peer.player);
+        peer.cast=(cast, targets) => ghost.play(cast, targets);
+        return peer;
+      },
+      place:avatar => FU.prototype.place.call({game}, avatar.label, avatar.x, avatar.y),
+      room:() => game.fxRoom(true),
+      // The chat of the party that came along, or null. mates: slot -> {name, avatar}.
+      partyChat:mates => {
+        const client=standalonePartyResume?.client, chat=client && mountHuntPartyChat(game, {name:hero.name, arena:{team:{mates}}}, client);
+        if (chat) document.body.classList.add("in-standalone-party-battle", "in-shared-hunt");
+        return chat || null;
+      },
+      releaseKeys:() => {game.releaseKeys();game.movePath=null;game.mouse?.release?.();},
+      jobName:look => d(La(_e(look.promotion ?? look.job), look.gender)),
+    });
+    await game.world3d.whenReady();
+    if (W!==game) return false;
+    ve("loading");
+    game.modScene.start?.();
+    return true;
+  } catch (error) {
+    console.error(`[MOD scene] ${map}`, error);
+    if (game && W===game) cl();
+    ve("loading");
+    await back();
+    qe(title, uiText("地圖暫時無法載入，請稍後再試。"), [{label:uiText("確定"), primary:true}]);
+    return false;
+  } finally {
+    X0=false;
+  }
+}
+
 // Use the ordinary expedition runtime, stage, world renderer, local input
 // and HUD. Only the loadout, network rules and lifecycle differ for a siege.
 function launchGuildWar({session,build,create,quit,active,takeParty}) {
@@ -12354,7 +12544,7 @@ window.addEventListener("ro-perf-toggle",()=>{
              W.endless?.state === "pick" || (Ot && gi("pause"))) battleEffects.suspend();
     else battleEffects.frame(u.elapsedMS);
   }
-  Ko?Ko.frame(u.deltaMS/1e3):!er&&!W.wbRun?.arena?.holding()&&!(trainerWorker&&document.hidden&&trainerBackground(W))&&(Ot||!W.world3d.loading)&&(tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)),NV(W),Ot==null||Ot.update(u.deltaMS/1e3);W.guildWar?.update(u.deltaMS/1e3);W.wbRun?.arena?.update(u.deltaMS/1e3);const f=performance.now();W.renderWorld();const g=performance.now();GR(u.deltaMS,f-h,g-f,W),yt==null||yt.update(),r==null||r.frame(u.deltaMS,f-h+(performance.now()-g),g-f,W)}catch(f){pE("partida",f)}}),Sq(d1),pN(),window.addEventListener("keydown",u=>{if(Y7()){u.key==="Escape"&&mh();return}const h=u.target;if(!((h==null?void 0:h.tagName)==="INPUT"&&h.type!=="checkbox"&&h.type!=="range")){if(u.key==="Escape")return RV(u);if(u.key===" "||u.code==="Space")return expeditionSpace(u);u.ctrlKey||u.metaKey||u.altKey||(u.key.toLowerCase()==="c"&&ce&&pc&&!document.querySelector(".overlay:not(.hidden)")&&A3(pc),u.key.toLowerCase()==="x"&&ce&&!document.querySelector(".overlay:not(.hidden)")&&document.getElementById("lobby-switch").click(),u.key.toLowerCase()==="m"&&H.toggleMute())}}),window.addEventListener("ro-pause",()=>_c()),window.addEventListener("ro-lang",()=>{pc&&os(pc)}),document.addEventListener("visibilitychange",()=>{W&&(W.gmMotion=null,W.gmFastFrames=0),trainerSyncBackground(),Fg(),document.hidden&&Be.autoPause&&!trainerBackground(W)&&(W==null?void 0:W.state)==="playing"&&!Ot&&!Ko&&_c()}),document.getElementById("btn-resume").onclick=()=>_c(),document.getElementById("btn-pause-options").onclick=()=>Df(),document.getElementById("lobby-options").onclick=()=>Df(),document.getElementById("btn-endrun").onclick=()=>{ve("pause"),Pc(!1,!0)},document.getElementById("btn-quit").onclick=()=>{if(W?.isSkillTest)return W.exitPractice();if(ve("pause"),W!=null&&W.endless&&Qt&&!W.player.dead)return yh||W.endless.floors?Pc(!1,!0):void QV();if(!Ts())return Pc(!1,!0);const u=Ht.id,returnTo=W?.southGateReturn;cl(),returnTo?returnTo():os(u)},window.addEventListener("pagehide",()=>{ah("closed"),Ts();if(W?.endless&&Qt){if(Qt.local&&(W.player.dead||yh||W.endless.floors))Qt.finish(Gg(W.endless));else if(!W.player.dead&&!yh)Qt.suspendNow(Gg(W.endless),W.endless.resumeTick())}}),DV(),ec)return void sW(ec);document.addEventListener("visibilitychange",()=>{document.hidden?ah("hidden"):VR(),document.hidden&&Ts()}),new URLSearchParams(location.search).has("diag")&&a.then(()=>tW()),IV();const l=qR();l&&(window.addEventListener("pointerdown",()=>{H.unlock(),ce&&H.music("prontera")},{once:!0}),$d().then(()=>Ov(()=>void os(l))));
+  Ko?Ko.frame(u.deltaMS/1e3):!er&&!W.wbRun?.arena?.holding()&&!(trainerWorker&&document.hidden&&trainerBackground(W))&&(Ot||!W.world3d.loading)&&(tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)),NV(W),Ot==null||Ot.update(u.deltaMS/1e3);W.guildWar?.update(u.deltaMS/1e3);W.modScene?.update?.(u.deltaMS/1e3);W.wbRun?.arena?.update(u.deltaMS/1e3);const f=performance.now();W.renderWorld();const g=performance.now();GR(u.deltaMS,f-h,g-f,W),yt==null||yt.update(),r==null||r.frame(u.deltaMS,f-h+(performance.now()-g),g-f,W)}catch(f){pE("partida",f)}}),Sq(d1),pN(),window.addEventListener("keydown",u=>{if(Y7()){u.key==="Escape"&&mh();return}const h=u.target;if(!((h==null?void 0:h.tagName)==="INPUT"&&h.type!=="checkbox"&&h.type!=="range")){if(u.key==="Escape")return RV(u);if(u.key===" "||u.code==="Space")return expeditionSpace(u);u.ctrlKey||u.metaKey||u.altKey||(u.key.toLowerCase()==="c"&&ce&&pc&&!document.querySelector(".overlay:not(.hidden)")&&A3(pc),u.key.toLowerCase()==="x"&&ce&&!document.querySelector(".overlay:not(.hidden)")&&document.getElementById("lobby-switch").click(),u.key.toLowerCase()==="m"&&H.toggleMute())}}),window.addEventListener("ro-pause",()=>_c()),window.addEventListener("ro-lang",()=>{pc&&os(pc)}),document.addEventListener("visibilitychange",()=>{W&&(W.gmMotion=null,W.gmFastFrames=0),trainerSyncBackground(),Fg(),document.hidden&&Be.autoPause&&!trainerBackground(W)&&(W==null?void 0:W.state)==="playing"&&!Ot&&!Ko&&_c()}),document.getElementById("btn-resume").onclick=()=>_c(),document.getElementById("btn-pause-options").onclick=()=>Df(),document.getElementById("lobby-options").onclick=()=>Df(),document.getElementById("btn-endrun").onclick=()=>{ve("pause"),Pc(!1,!0)},document.getElementById("btn-quit").onclick=()=>{if(W?.isSkillTest)return W.exitPractice();if(ve("pause"),W!=null&&W.endless&&Qt&&!W.player.dead)return yh||W.endless.floors?Pc(!1,!0):void QV();if(!Ts())return Pc(!1,!0);const u=Ht.id,returnTo=W?.southGateReturn;cl(),returnTo?returnTo():os(u)},window.addEventListener("pagehide",()=>{ah("closed"),Ts();if(W?.endless&&Qt){if(Qt.local&&(W.player.dead||yh||W.endless.floors))Qt.finish(Gg(W.endless));else if(!W.player.dead&&!yh)Qt.suspendNow(Gg(W.endless),W.endless.resumeTick())}}),DV(),ec)return void sW(ec);document.addEventListener("visibilitychange",()=>{document.hidden?ah("hidden"):VR(),document.hidden&&Ts()}),new URLSearchParams(location.search).has("diag")&&a.then(()=>tW()),IV();const l=qR();l&&(window.addEventListener("pointerdown",()=>{H.unlock(),ce&&H.music("prontera")},{once:!0}),$d().then(()=>Ov(()=>void os(l))));
   const startGuest = town => { H.unlock(); r5(); $d().then(() => Ov(() => jc(town))); };
   Gt.ready(() => startGuest(false));
   // Read only the local roster. Never block the title or load parts for empty saves.
@@ -12485,7 +12675,7 @@ function RV(a){if(towerDefense)return towerDefense.escape();if(gi("npc-dialog"))
   const {hideShield, invisibleShield, dualWield, ...equip} = Qs(a);
   if (hideShield) delete equip.shield;
   return{job:a.job,...a.promotion?{promotion:a.promotion}:{},...cC(a)?{peco:!0}:{},gender,hair,hairColor,cloth,...advancedOutfit?{advancedOutfit:true}:{},...hideShield===true?{hideShield:true}:{},...costumeFields(a.look),equip,...Zn(a)?{pet:oo(Zn(a),a.pvpPets??Ln())}:{}}}
-function Ws(){closePracticeSetup?.();closePracticeSetup=undefined;leaveTownExtensions?.();leaveTownExtensions=undefined;ce&&(ve("npc-dialog"),ve("shop"),ve("chronicle"),ve("petkeeper"),ve("presets"),ve("festival"),ve("mailbox"),t3(),o3()),clearInterval(Dv),Dv=0,ce==null||ce.destroy(),ce=null,pc=null,re.entryMedia?.pauseMenu(),document.body.classList.remove("in-lobby")}const BV=3e3,mE="ro-survivors.gl-reload";function DV(){const a=new Set;let e=0;const t=()=>{clearTimeout(e),a.size&&(document.hidden||(e=window.setTimeout(()=>{for(const n of a)n.isConnected||a.delete(n);if(!a.size)return;let s=0;try{s=Number(sessionStorage.getItem(mE))||0,sessionStorage.setItem(mE,String(Date.now()))}catch{}if(Date.now()-s<3e4){yt==null||yt.toast(d("Se han perdido los gráficos. Recarga la página para recuperarlos."));return}Ts(),ah("webgl"),location.reload()},BV)))};document.addEventListener("webglcontextlost",s=>{var n;Jo(`WebGL perdido (${(n=s.target.classList)!=null&&n.contains("world3d")?"mundo 3D":"capa 2D"})`),a.add(s.target),t()},!0),document.addEventListener("webglcontextrestored",s=>{Jo("WebGL recuperado"),a.delete(s.target),t()},!0),document.addEventListener("visibilitychange",t)}const V0=10;let om=null,W0=0,fE=0;function NV(a){if(a.isSkillTest)return;if(Ot&&!a.standaloneParty&&Ht&&!Js&&a.state!=="over"){const e=performance.now();e>=fE&&(fE=e+V0*1e3,k3(Ht.id))}(om==null?void 0:om.deref())!==a&&(om=new WeakRef(a),W0=a.time+V0),!(a.state!=="playing"||a.time<W0)&&(W0=a.time+V0,Ts())}function Ts(){if(W?.raid||W?.guildWar||W?.isSkillTest)return false;return Ot&&W&&!W.standaloneParty&&Ht&&!Js&&W.state!=="over"&&(W.player.dead?k3(Ht.id):$V(Ht.id,{...W.snapshot(),...Jx()})),Ot||!W||!Ht||Ht.id==="dev"||Js||W.state==="over"||W.player.dead||W.story||W.endless?!1:(kI(Ht.id,{...W.snapshot(),...Jx()}),!0)}function OV(a){const e=st(a);e&&(EG(e,t=>{var n;const s=st(a);if(s){if(ce!=null&&ce.inParty()&&((n=pt[t])!=null&&n.story))return qe(d("Grupo"),d("Las historias se juegan en solitario: sal del grupo para jugarla."),[{label:d("Vale"),primary:!0}]);if(ce!=null&&ce.inParty())return U1(s,t);K1(s,t)}},{canSkip:t=>P3(a,t),onSkip:t=>void aW(a,t)}),ce==null||ce.setNpcAlert("captain",!1))}function FV(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,"louyang");K1(e,"louyang")}}
+function Ws(){closePracticeSetup?.();closePracticeSetup=undefined;leaveTownExtensions?.();leaveTownExtensions=undefined;ce&&(ve("npc-dialog"),ve("shop"),ve("chronicle"),ve("petkeeper"),ve("presets"),ve("festival"),ve("mailbox"),t3(),o3()),clearInterval(Dv),Dv=0,ce==null||ce.destroy(),ce=null,pc=null,re.entryMedia?.pauseMenu(),document.body.classList.remove("in-lobby")}const BV=3e3,mE="ro-survivors.gl-reload";function DV(){const a=new Set;let e=0;const t=()=>{clearTimeout(e),a.size&&(document.hidden||(e=window.setTimeout(()=>{for(const n of a)n.isConnected||a.delete(n);if(!a.size)return;let s=0;try{s=Number(sessionStorage.getItem(mE))||0,sessionStorage.setItem(mE,String(Date.now()))}catch{}if(Date.now()-s<3e4){yt==null||yt.toast(d("Se han perdido los gráficos. Recarga la página para recuperarlos."));return}Ts(),ah("webgl"),location.reload()},BV)))};document.addEventListener("webglcontextlost",s=>{var n;Jo(`WebGL perdido (${(n=s.target.classList)!=null&&n.contains("world3d")?"mundo 3D":"capa 2D"})`),a.add(s.target),t()},!0),document.addEventListener("webglcontextrestored",s=>{Jo("WebGL recuperado"),a.delete(s.target),t()},!0),document.addEventListener("visibilitychange",t)}const V0=10;let om=null,W0=0,fE=0;function NV(a){if(a.isSkillTest)return;if(Ot&&!a.standaloneParty&&Ht&&!Js&&a.state!=="over"){const e=performance.now();e>=fE&&(fE=e+V0*1e3,k3(Ht.id))}(om==null?void 0:om.deref())!==a&&(om=new WeakRef(a),W0=a.time+V0),!(a.state!=="playing"||a.time<W0)&&(W0=a.time+V0,Ts())}function Ts(){if(W?.raid||W?.guildWar||W?.modScene||W?.isSkillTest)return false;return Ot&&W&&!W.standaloneParty&&Ht&&!Js&&W.state!=="over"&&(W.player.dead?k3(Ht.id):$V(Ht.id,{...W.snapshot(),...Jx()})),Ot||!W||!Ht||Ht.id==="dev"||Js||W.state==="over"||W.player.dead||W.story||W.endless?!1:(kI(Ht.id,{...W.snapshot(),...Jx()}),!0)}function OV(a){const e=st(a);e&&(EG(e,t=>{var n;const s=st(a);if(s){if(ce!=null&&ce.inParty()&&((n=pt[t])!=null&&n.story))return qe(d("Grupo"),d("Las historias se juegan en solitario: sal del grupo para jugarla."),[{label:d("Vale"),primary:!0}]);if(ce!=null&&ce.inParty())return U1(s,t);K1(s,t)}},{canSkip:t=>P3(a,t),onSkip:t=>void aW(a,t)}),ce==null||ce.setNpcAlert("captain",!1))}function FV(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,"louyang");K1(e,"louyang")}}
 function xmasPanel(a){x9(isStandaloneGame()?xmasFestivalControls:null,()=>xmasTrip(a),"gacha",XMAS_PANEL)}
 function xmasTrip(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,XMAS_STAGE);K1(e,XMAS_STAGE)}}function specialDungeonNpcName(){return isStandaloneGame()?S("Mazmorra especial","Special Dungeon","特殊副本","Masmorra especial","特殊ダンジョン"):aE}
 function specialDungeonPrizeClaimed(){try{return Pt().unlocks.includes(STANDALONE_ARENA_PRIZE_UNLOCK)}catch{return!1}}
@@ -13115,7 +13305,7 @@ function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneR
       });
     });
   }
-  if(W?.guildWar){if(e)W.guildWar.quit();return;}if(W?.pvp){if(e){const launch=W.standaloneParty;cl();launch?.onReturn();}return;}const t=!e||!(Ot!=null&&Ot.hasMates());e&&(Ot==null||Ot.abandon()),W.state="over";
+  if(W?.guildWar){if(e)W.guildWar.quit();return;}if(W?.modScene){if(e)W.modScene.quit();return;}if(W?.pvp){if(e){const launch=W.standaloneParty;cl();launch?.onReturn();}return;}const t=!e||!(Ot!=null&&Ot.hasMates());e&&(Ot==null||Ot.abandon()),W.state="over";
   // A party can finish while a member is still choosing a level or Deity.
   if (W.standaloneParty && gi("picker")) { rf(); ve("skill-tip"); }
   if(W.raid){if(!W.raid.rewards)Js=true;W.raid.effects.destroy();}
@@ -13230,9 +13420,9 @@ function cW(a){return d({auth:"Tu sesión ha caducado: vuelve a entrar en tu cue
     u=result?Lp(result.progress):null;
     h=!!result&&i&&n.startWave+n.cleared<=Wc(st(o)??s);
     m(Math.max(l,n.startWave),n.cleared,n.points,result?S("Progreso guardado en este navegador.","Progress saved in this browser.","進度已儲存在這個瀏覽器。","Progresso salvo neste navegador.","このブラウザに進行を保存しました。"):localTowerMessage({code:"storage"}));return;
-  }const g=Math.max(l,n.startWave);m(g,n.cleared,n.points,d("Registrando la partida en el servidor…"));const y=Gg(n);f.finish(y).then(p=>{const b=i&&n.startWave+n.cleared>Wc(s);h=i&&!b&&(p==="pending"||p==="empty");const v=b&&(p==="pending"||p==="empty")?d("Has superado todos los pisos abiertos. Supera más stages para abrir los siguientes."):i&&h?d("Sigues en el piso {n} con tu Deity y tus cartas.",{n:n.startWave+n.cleared}):p==="pending"?d("Partida registrada: el servidor la comprobará a lo largo del día. Los puntos y el ladder se apuntan al comprobarla."):p==="cheat"?d("Partida anulada por el servidor"):p==="empty"?d("Partida sin jugar: no cuenta."):f.gone?d("La conexión con el servidor se cortó demasiado rato y cerró la partida: cuenta lo que le llegó antes del corte."):d("El servidor no ha confirmado el final: cuenta lo que le llegó antes de cortarse.");m(g,n.cleared,n.points,v),s1(o).then(x=>{u=Lp(x.progress),m(g,n.cleared,n.points,v)},()=>{})})}function zv(a){return!a.dev&&a.id!=="dev"&&!!ws()}function R3(a,e){const t=pt[e],s=[];if(!t)return s;if(t.reward&&!a.promotion&&!(a.stagesCleared??[]).includes(e)){const n=xn(e);s.push({id:t.reward,quality:Fr,affixes:Sh(Fr,n,t.reward,a.job),ilvl:Ch(e),tier:n})}return t.jobWeapon&&s.push(...lC(a,e)),zv(a)?s.map(n=>({...n,affixes:[],unid:!0})):s}function cl(options){W?.raid?.effects.destroy();leaveBattleExtensions?.();leaveBattleExtensions=undefined;closeWorldBossRun();const preserve=options?.pvpRebuild===true&&!!W?.pvp&&!W.coop?.started;W?.pvp?.destroy();document.body.classList.remove("in-standalone-party-battle","in-shared-hunt");const party=standalonePartyLaunch;if(preserve){party.client.detachRun();if(Ot)Ot.link={...Ot.link,close:()=>{}};}else{standalonePartyLaunch=null;if(party?.room.mode!=="pvp"&&party?.client.backToLobby()){standalonePartyResume?.client.close();standalonePartyResume={client:party.client,characterId:party.characterId};}else party?.client.close();document.body.classList.remove("pvp-preparing");}ah("ok");const a=t=>{try{t()}catch(s){console.error("[endGame]",s)}};a(()=>Qt==null?void 0:Qt.close()),Qt=null,a(J1),a(W1),a(()=>Ot==null?void 0:Ot.destroy()),Ot=null,a(()=>mu==null?void 0:mu.close()),mu=null,a(()=>yt==null?void 0:yt.destroy()),yt=null;const e=W;W=null,Ht=null,e&&!Ko&&!preserve&&jR(),a(()=>e==null?void 0:e.destroy()),gi("picker")&&a(()=>rf()),ve("pause")}function _c(){var a;if(W){
-  if(W.guildWar){
-    document.getElementById("btn-quit").textContent=uiText("離開公會戰");
+  }const g=Math.max(l,n.startWave);m(g,n.cleared,n.points,d("Registrando la partida en el servidor…"));const y=Gg(n);f.finish(y).then(p=>{const b=i&&n.startWave+n.cleared>Wc(s);h=i&&!b&&(p==="pending"||p==="empty");const v=b&&(p==="pending"||p==="empty")?d("Has superado todos los pisos abiertos. Supera más stages para abrir los siguientes."):i&&h?d("Sigues en el piso {n} con tu Deity y tus cartas.",{n:n.startWave+n.cleared}):p==="pending"?d("Partida registrada: el servidor la comprobará a lo largo del día. Los puntos y el ladder se apuntan al comprobarla."):p==="cheat"?d("Partida anulada por el servidor"):p==="empty"?d("Partida sin jugar: no cuenta."):f.gone?d("La conexión con el servidor se cortó demasiado rato y cerró la partida: cuenta lo que le llegó antes del corte."):d("El servidor no ha confirmado el final: cuenta lo que le llegó antes de cortarse.");m(g,n.cleared,n.points,v),s1(o).then(x=>{u=Lp(x.progress),m(g,n.cleared,n.points,v)},()=>{})})}function zv(a){return!a.dev&&a.id!=="dev"&&!!ws()}function R3(a,e){const t=pt[e],s=[];if(!t)return s;if(t.reward&&!a.promotion&&!(a.stagesCleared??[]).includes(e)){const n=xn(e);s.push({id:t.reward,quality:Fr,affixes:Sh(Fr,n,t.reward,a.job),ilvl:Ch(e),tier:n})}return t.jobWeapon&&s.push(...lC(a,e)),zv(a)?s.map(n=>({...n,affixes:[],unid:!0})):s}function cl(options){W?.raid?.effects.destroy();leaveBattleExtensions?.();leaveBattleExtensions=undefined;closeWorldBossRun();const preserve=options?.pvpRebuild===true&&!!W?.pvp&&!W.coop?.started;W?.pvp?.destroy?.();const modScene=W?.modScene;document.body.classList.remove("in-standalone-party-battle","in-shared-hunt");const party=standalonePartyLaunch;if(preserve){party.client.detachRun();if(Ot)Ot.link={...Ot.link,close:()=>{}};}else{standalonePartyLaunch=null;if(party?.room.mode!=="pvp"&&party?.client.backToLobby()){standalonePartyResume?.client.close();standalonePartyResume={client:party.client,characterId:party.characterId};}else party?.client.close();document.body.classList.remove("pvp-preparing");}ah("ok");const a=t=>{try{t()}catch(s){console.error("[endGame]",s)}};a(()=>modScene?.destroy?.());a(()=>Qt==null?void 0:Qt.close()),Qt=null,a(J1),a(W1),a(()=>Ot==null?void 0:Ot.destroy()),Ot=null,a(()=>mu==null?void 0:mu.close()),mu=null,a(()=>yt==null?void 0:yt.destroy()),yt=null;const e=W;W=null,Ht=null,e&&!Ko&&!preserve&&jR(),a(()=>e==null?void 0:e.destroy()),gi("picker")&&a(()=>rf()),ve("pause")}function _c(){var a;if(W){
+  if(W.guildWar||W.modScene){
+    document.getElementById("btn-quit").textContent=W.modScene?.quitLabel??uiText("離開公會戰");
     ve("btn-endrun");
     W.releaseKeys();
     gi("pause")?ve("pause"):gt("pause");

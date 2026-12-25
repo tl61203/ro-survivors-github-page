@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync,spawnSync} from "node:child_process";
-import {mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {readFileSync} from "node:fs";
+import { temporaryPostgres } from "./fixtures/temporary-postgres.mjs";
 import {fileURLToPath} from "node:url";
 import {DATABASE_FILES,expectedVersions,liveVersions,outdatedFiles,requireDatabase,sqlFingerprint,sqlVersion,updateVersion} from "../scripts/database-schema.mjs";
 
@@ -80,17 +81,13 @@ test("a brief outage is retried",async()=>{
 // Real migrations on a disposable Unix socket. Skipped where PostgreSQL is absent.
 const absent=["initdb","pg_ctl","psql"].some(name=>spawnSync(name,["--version"]).status!==0);
 test("the database reports applied versions to the public key and nothing else",{skip:absent && "PostgreSQL is not installed"},()=>{
-  const folder=mkdtempSync("/tmp/ro-schema-test-");
   const env={...process.env,LC_ALL:process.platform==="darwin"?"en_US.UTF-8":"C"};
+  const { folder, close } = temporaryPostgres("ro-schema-test-", env);
   const run=(name,args)=>execFileSync(name,args,{cwd:root,env,encoding:"utf8",stdio:"pipe"});
   const psql=(...args)=>run("psql",["-XqAt","-v","ON_ERROR_STOP=1","-h",folder,"-U","postgres","-d","postgres",...args]).trim();
   const apply=file=>psql("-f",`server/${file}`);
   const live=()=>JSON.parse(psql("-c","set role anon; select public.ro_schema_versions()"));
-  let started=false;
-  try{
-    run("initdb",["-D",`${folder}/pg`,"-U","postgres","-E","UTF8","--no-locale","--auth-local=trust","--auth-host=reject"]);
-    run("pg_ctl",["-D",`${folder}/pg`,"-o",`-k ${folder} -h ''`,"-l",`${folder}/pg.log`,"start"]);
-    started=true;
+  try {
     psql("-f","tests/fixtures/guild-auth.sql");
     for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff"])apply(`${name}.sql`);
     const [security,rejections]=DATABASE_FILES;
@@ -109,7 +106,6 @@ test("the database reports applied versions to the public key and nothing else",
     }
     for(const file of ["save-rejections.sql","game-security.sql"])psql("-f",`tests/${file}`);
   }finally{
-    if(started)run("pg_ctl",["-D",`${folder}/pg`,"-m","fast","stop"]);
-    rmSync(folder,{recursive:true,force:true});
+    close();
   }
 });

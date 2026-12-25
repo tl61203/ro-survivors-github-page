@@ -1,7 +1,7 @@
 import { addGearDrops } from "./gear.js";
 
 export const API_VERSION = 1;
-const events = ["ready", "town", "battle", "stylist"];
+const events = ["ready", "town", "battle", "stylist", "wiki"];
 const validId = id => typeof id === "string" && /^[a-z][a-z0-9_-]*$/.test(id) && !(id in Object.prototype);
 
 function ordered(modules) {
@@ -32,6 +32,7 @@ export function createRegistry(modules, report = console.error) {
   const list = ordered(modules);
   const monsters = new Map(), translations = new Map(), additions = new Map();
   const groundCoverage = new Map();
+  const townNpcs = new Map(), partyTrips = new Map();
   const looks = [];
   const listeners = new Map(events.map(name => [name, []]));
   for (const mod of list) {
@@ -75,6 +76,18 @@ export function createRegistry(modules, report = console.error) {
       if (!additions.has(stage)) additions.set(stage, []);
       additions.get(stage).push({ wave, monster });
     }
+    for (const npc of mod.townNpcs ?? []) {
+      const placed = at => Number.isFinite(at?.x) && Number.isFinite(at.y) && Number.isInteger(at.dir) && at.dir >= 0 && at.dir < 8;
+      if (!validId(npc?.id) || townNpcs.has(npc.id) || !validId(npc.sheet) || !npc.name || !npc.action ||
+          !placed(npc.southGate) || typeof npc.open !== "function") throw Error(`Invalid town NPC: ${npc?.id} (${mod.id})`);
+      // A broken NPC reports itself like any hook and leaves the town running.
+      townNpcs.set(npc.id, Object.freeze({ ...npc, open: context => void invoke(mod.id, "townNpc", npc.open, context) }));
+    }
+    for (const trip of mod.partyTrips ?? []) {
+      if (!validId(trip?.stage) || partyTrips.has(trip.stage) || !trip.name ||
+          typeof trip.summary !== "function" || typeof trip.enter !== "function") throw Error(`Invalid party trip: ${trip?.stage} (${mod.id})`);
+      partyTrips.set(trip.stage, Object.freeze({ ...trip }));
+    }
     for (const [lang, table] of Object.entries(mod.translations ?? {})) {
       if (!translations.has(lang)) translations.set(lang, new Map());
       const dest = translations.get(lang);
@@ -99,6 +112,8 @@ export function createRegistry(modules, report = console.error) {
 
   const registry = {
     ids: Object.freeze(list.map(mod => mod.id)),
+    townNpcs: Object.freeze([...townNpcs.values()]),
+    partyTrip: stage => partyTrips.get(stage),
     translate: (lang, key) => translations.get(lang)?.get(key),
     // Zero keeps the original hit circle at the random impact point.
     groundHitRadius(skill, area, tickRadius) {

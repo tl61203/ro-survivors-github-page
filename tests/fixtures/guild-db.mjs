@@ -2,20 +2,27 @@
 // The browser fixture only replaces the Supabase transport and email login.
 import {promisify} from "node:util";
 import {execFile,execFileSync} from "node:child_process";
-import {mkdtempSync,rmSync} from "node:fs";
+import { temporaryPostgres } from "./temporary-postgres.mjs";
 import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 
 export function guildDatabase(accounts,channels,reviewer,warAdmin) {
-  const folder = mkdtempSync("/tmp/ro-guild-test-");
+  const { folder, close } = temporaryPostgres("ro-guild-test-");
   const run = (name,args,input) => execFileSync(name,args,{encoding:"utf8",input,stdio:"pipe"});
   const options = ["-XqAt","-v","ON_ERROR_STOP=1","-h",folder,"-U","postgres","-d","postgres"];
-  const pg = (input,...args) => run("psql",[...options,...args],input).trim();
-  const ctl = (...args)=>run("pg_ctl",["-D",folder+"/pg",...args]);
-  let started=false;
-  const close=()=>{
-    if (started) ctl("-m","fast","stop");
-    rmSync(folder,{recursive:true,force:true});
+  const pg = (input,...args) => {
+    // Windows psql decodes argv using the system code page. Send UTF-8 via
+    // stdin instead for non-ASCII variables, retaining psql's literal quoting.
+    if (process.platform === "win32") {
+      for (let i=args.length-2; i>=0; i--) {
+        if (args[i]!=="-v" || !/[^\x00-\x7f]/.test(args[i+1])) continue;
+        const [,key,value] = /^(\w+)=([\s\S]*)$/.exec(args[i+1]);
+        const hex = Buffer.from(value).toString("hex");
+        input = `select convert_from(decode('${hex}','hex'),'UTF8') as "${key}" \\gset\n` + input;
+        args.splice(i,2);
+      }
+    }
+    return run("psql",[...options,...args],input).trim();
   };
   const sessions=new Map();
   function setHandle(account,handle) {
@@ -23,9 +30,6 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
       "-v","id="+account.id,"-v","handle="+handle,"-v","name="+(account.display_name??""));
   }
   try {
-    run("initdb",["-D",folder+"/pg","-U","postgres","-E","UTF8","--no-locale","--auth-local=trust","--auth-host=reject"]);
-    ctl("-o","-k "+folder+" -h ''","-l",folder+"/pg.log","start");
-    started=true;
     pg("", "-f","tests/fixtures/guild-auth.sql");
     for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","friend-presence","guilds","guild-war","guild-emblems","guild-emblems-webp","guild-emblem-admin","guild-war-admin","guild-levels","guild-members","guild-war-merit","chat-history"]) {
       pg("","-f","server/"+name+".sql");
@@ -156,10 +160,14 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     // Keep the 12-seat fixture full regardless of which upgrade won the race.
     pg("update ro_guard.guilds set research=array_replace(research,'expand','recall') where id=:'id';","-v","id="+guild);
     // Only one of two simultaneous submissions may start the guild's cooldown.
-    const rename=()=>promisify(execFile)("psql",[...options,"-c",
-      "begin;set local role authenticated;set local request.jwt.claims='"+claims+"';"+
-      "select ro_guild_action('rename',jsonb_build_object('member_id','"+member+"','value','南門先鋒隊'));"+
-      "select pg_sleep(0.2);commit;"]);
+    const rename=()=>{
+      const query=promisify(execFile)("psql",options);
+      query.child.stdin.end(
+        "begin;set local role authenticated;set local request.jwt.claims='"+claims+"';"+
+        "select ro_guild_action('rename',jsonb_build_object('member_id','"+member+"','value','南門先鋒隊'));"+
+        "select pg_sleep(0.2);commit;");
+      return query;
+    };
     const renames=await Promise.all([rename(),rename()]);
     assert.deepEqual(renames.map(r=>r.stdout.trim()).sort(),["ok","rename_cooldown"]);
     console.log("SQL authorization, chat history, concurrent seat, research, crystal upgrade and rename checks passed.");

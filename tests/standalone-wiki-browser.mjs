@@ -59,6 +59,8 @@ try {
   const back = () => page.click("#wk-back");
   const chapter = id => page.click(`#wk-nav [data-sec="${id}"]`);
   const ids = await page.locator("#wk-nav [data-sec]").evaluateAll(nodes=>nodes.map(el=>el.dataset.sec));
+  // The librarian's page comes from a MOD and has its own test.
+  assert.deepEqual(ids.splice(1,1),["guide"]);
   assert.equal(new Set(ids).size,34);
   assert.ok(!ids.includes("knights"));
   assert.equal(await page.locator('#wk-select option[value="knights"]').count(),0);

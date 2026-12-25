@@ -1,6 +1,6 @@
 import { uiText } from "./standalone-pt-br.js";
 import {pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
-import {isRaidStage, partyOverTrip, partyRoomLimit} from "./standalone-party-protocol.js";
+import {isRaidStage, PARTY_PK_ARENA_STAGE, partyOverTrip, partyRoomLimit} from "./standalone-party-protocol.js";
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
 
@@ -77,7 +77,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     const mine = member.mid === state.me && member.online && typeof onReady === "function";
     const status = document.createElement(mine ? "button" : "span"); status.className = "pw-state";
     status.dataset.state = key;
-    status.textContent = {offline:uiText("重新連線中"), hunting:uiText("討伐中"), ready:uiText("已準備"), waiting:uiText("未準備")}[key];
+    status.textContent = {offline:uiText("重新連線中"), hunting:member.where===PARTY_PK_ARENA_STAGE?uiText("PK 場中"):uiText("討伐中"), ready:uiText("已準備"), waiting:uiText("未準備")}[key];
     if (mine) {
       status.type = "button"; status.classList.add("pw-ready"); status.dataset.partyWindow = "ready";
       status.textContent = member.ready ? uiText("已準備 ✓") : uiText("準備");

@@ -251,6 +251,9 @@ async function writeBackup(client, owner, revision, save) {
 // Guest saves remain available offline, including on sites without cloud saves.
 export let canContinueCloudPlay = () => true;
 export let playerMailbox = () => null;
+// Proof of sign-in for a service of the game. Null for guests. A fork never
+// holds it: its account stays on the official site.
+export let playerSession = () => null;
 
 export async function installCloudSave({translate, canManage, canRestore, readLocal, readGuest, refresh, snapshot, hasLocal, validate, summarize, restore, setPlayBlocked, checkpointRun, pauseProgressSync = () => false, friendGame}) {
   const dialog = document.getElementById("cloud-save");
@@ -346,6 +349,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   canContinueCloudPlay = () => !user || (navigator.onLine &&
     (!play || (play.valid() && !play.blocked() && !play.transferring())) &&
     (!syncState || syncState.key === "synced" || syncState.key === "syncBusy"));
+  playerSession = () => {
+    if (!user || guestMode) return null;
+    if (config.delegated) return {officialSite};
+    return {token: async () => check(await client.auth.getSession()).session?.access_token ?? null};
+  };
   playerMailbox = () => {
     if (!user || guestMode || !play) return null;
     // A fork cannot read or send private messages through the login bridge.

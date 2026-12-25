@@ -233,7 +233,7 @@ try {
       tick(120);
       run.endless=null;
       check(!tower.casts && towerSkill.casts>0,"Basic leaked in tower");
-      for(const mode of ["replayMoves","standaloneParty","wbRun","guildWar"]){
+      for(const mode of ["replayMoves","standaloneParty","wbRun","guildWar","modScene"]){
         const [basic,skill]=equip("atk_sword","magnum");
         const old=run[mode];
         run[mode]={};

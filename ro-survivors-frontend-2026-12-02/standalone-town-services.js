@@ -37,7 +37,10 @@ export const TOWN_SERVICE_LAYOUT = Object.freeze(Object.fromEntries(
 
 export function townPlazaPosition(area, id) {
   const slot = TOWN_PLAZA_LAYOUT[id];
-  if (!slot) return null;
+  return slot ? townSlotPosition(area, slot) : null;
+}
+// slot: cells from the gate path and the spawn row, like the layout above.
+export function townSlotPosition(area, slot) {
   return area.nearest(area.spawn.x + area.cellSize * (TOWN_GATE_DX + slot.x), area.spawn.y + area.cellSize * slot.y);
 }
 
@@ -93,10 +96,11 @@ export function mountTownServices({ lobby, area, services, context = {} }) {
   const mounted = [];
   const stop = () => { lobby.keys.clear(); lobby.movePath = null; lobby.talkTo = null; lobby.closeMenu(); };
   for (const service of services ?? []) {
-    const position = townServicePosition(area, service.id);
+    // A MOD's NPC brings its own place (docs/extensions.md).
+    const position = service.position ? townSlotPosition(area, service.position) : townServicePosition(area, service.id);
     if (!position || lobby.npcs.some(npc => npc.id === service.id)) continue;
     const talk = () => { if (!destroyed) { stop(); service.open(context); } };
-    const x = position.x - lobby.center.x, y = position.y - lobby.center.y, dir = TOWN_SERVICE_LAYOUT[service.id].dir;
+    const x = position.x - lobby.center.x, y = position.y - lobby.center.y, dir = (service.position ?? TOWN_SERVICE_LAYOUT[service.id]).dir;
     // An NPC dressed as a player character (Ms008) comes with its loaded parts.
     if (service.avatar) {
       if (service.avatar.parts) lobby.addAvatarNpc(service.id, service.avatar.classDef, service.avatar.parts, service.name, service.action, x, y, dir, talk);
