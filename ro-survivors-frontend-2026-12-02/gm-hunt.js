@@ -32,8 +32,82 @@ export class GmHunt {
   checkAt = 0;
 
   reset() {
-    this.target = this.path = null;
+    this.target = this.path = this.route = null;
     this.nextScan = this.checkAt = 0;
+  }
+
+  // Use the story clock: battle time freezes during a cutscene. Only an
+  // outstanding line is advanced, never a choice, cut, wait or reward panel.
+  dialogue(story) {
+    if (story.typing || !story.sayDone || story.disposed) return;
+    if (this.line !== story.sayDone) {
+      this.line = story.sayDone;
+      this.readUntil = story.clock + .85;
+    } else if (story.clock >= this.readUntil) {
+      this.line = null;
+      story.advance();
+    }
+  }
+
+  // Follow the same guide legs as the floor arrows. Each leg ends at a
+  // portal or the objective. The game itself handles warps and quest triggers.
+  follow(run, story) {
+    const {player, walk, time} = run;
+    const goal = story.phase === "descend" && run.gate?.open
+      ? run.warpFx[run.gate.down] : story.target;
+    const marker = story.target;
+    const key = marker.x + "," + marker.y + "|" + (walk?.warpsKey ?? "");
+    let route = this.route;
+    if (!route || route.key !== key || route.phase !== story.phase || Math.hypot(player.x-route.x,player.y-route.y)>96) {
+      this.reset();
+      route = this.route = {key, phase:story.phase, points:null, retry:0};
+    }
+    route.x = player.x;
+    route.y = player.y;
+    const distance = p => Math.hypot(p.x-player.x,p.y-player.y);
+    // Stay inside charge rings and wait for escorted NPCs to enter.
+    if (distance(goal) < 6) return null;
+    if (time < route.retry) return null;
+    const stuck = route.points && time >= route.check && distance(route.origin)<3;
+    if (!route.points || stuck) {
+      const end = route.points?.at(-1) ?? goal;
+      let points;
+      if (!walk) points = [goal];
+      else {
+        // Share the route with the arrow renderer, including the special
+        // path for the princess escort. Replan from the new side after warping.
+        if (!stuck && story.planRoute(key)) {
+          const legs = story.route.legs;
+          points = legs[0].pts;
+          // The marker is beside the stairs. Only enter the portal on the last leg.
+          if (goal !== marker && legs.length === 1) points = [...points,goal];
+        }
+        // Rounded arrows may clip a corner. Retry that same leg using the
+        // map's collision-aware click path, without skipping a portal.
+        if (!points?.length) {
+          const [x,y] = walk.nearestWalkable(end.x,end.y);
+          points = walk.pathTo(player.x,player.y,x,y);
+        }
+      }
+      route.points = points;
+      route.index = 0;
+      route.check = 0;
+    }
+    if (time >= route.check) {
+      route.origin = {x:player.x,y:player.y};
+      route.check = time + .65;
+    }
+    let point = route.points?.[route.index];
+    while (point && distance(point)<6) point = route.points[++route.index];
+    if (!point) {
+      route.points = null;
+      route.retry = time + .45;
+      return null;
+    }
+    const length = distance(point);
+    this.x = (point.x-player.x)/length;
+    this.y = (point.y-player.y)/length;
+    return this;
   }
 
   pick(run) {
@@ -69,6 +143,9 @@ export class GmHunt {
       return null;
     }
     if (!this.active) return null;
+    const story = run.story ?? run.glastStory;
+    if (story?.target) return this.follow(run,story);
+    if (this.route) this.reset();
     if (time >= this.nextScan || (this.target && !alive(this.target,time))) {
       const enemy = this.pick(run);
       if (enemy !== this.target) this.reset();
@@ -81,7 +158,8 @@ export class GmHunt {
 
     const dx = target.x-player.x, dy = target.y-player.y;
     const dist = Math.hypot(dx,dy);
-    if (dist <= this.stop) {
+    // An enemy just behind a lab wall is still out of reach.
+    if (dist <= this.stop && (!story || !walk || walk.lineClear(player.x,player.y,target.x,target.y))) {
       this.path = null;
       this.checkAt = 0;
       return null;

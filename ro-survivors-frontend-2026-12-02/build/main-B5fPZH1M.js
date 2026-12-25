@@ -1170,11 +1170,18 @@ function trainerLocalWeapons(run){
   return trainerLiveCombat(run) && !run.pvp &&
     (!run.raid || (isRaidStage(run.stageId) && !run.raid.remote && !run.raid.replica));
 }
-function trainerCanHunt(run) {
-  return globalThis.roBattleTrainer?.autoHunt === true && run.state === "playing" &&
-    !run.replayMoves && !run.serverDrops && !run.isSkillTest && !run.isStory &&
-    !run.glastStory && !run.camFocus && !run.loadout?.missingWeapon &&
+function trainerHuntEnabled(run) {
+  return globalThis.roBattleTrainer?.autoHunt === true && !run.replayMoves &&
+    !run.serverDrops && !run.isSkillTest && !run.player.dead &&
     trainerLocalWeapons(run) && isStandaloneGame() && isGuestSlot();
+}
+function trainerStoryHunt(run) {
+  return (run.story ?? run.glastStory) instanceof kA && trainerHuntEnabled(run);
+}
+function trainerCanHunt(run) {
+  if (run.state !== "playing" || run.camFocus) return false;
+  if (run.isStory || run.story || run.glastStory) return trainerStoryHunt(run);
+  return !run.loadout?.missingWeapon && trainerHuntEnabled(run);
 }
 function trainerDualWield(run){
   return !!run.loadout?.trainerOffhand && !!globalThis.roBattleTrainer && trainerLocalWeapons(run);
@@ -1231,19 +1238,22 @@ function trainerAutoTower(run){
     (globalThis.roBattleTrainer?.autoTower===true||document.hidden&&trainerBackground(run));
 }
 function trainerBackground(run){
-  return globalThis.roBattleTrainer?.background===true&&trainerSolo(run)&&!run.story&&(!run.endless||Qt?.local&&!run.replayMoves)&&!Ot&&!Ko;
+  return globalThis.roBattleTrainer?.background===true&&trainerSolo(run)&&(!run.story||trainerStoryHunt(run))&&(!run.endless||Qt?.local&&!run.replayMoves)&&!Ot&&!Ko;
 }
 function trainerLoot(run, kind){
   return trainerBackground(run)||(kind!=="egg"&&globalThis.roBattleTrainer?.autoLoot===true&&trainerSolo(run));
 }
 let trainerWorker=null,trainerLast=0,trainerLastSave=0;
+function trainerBackgroundRunning(run) {
+  return run.state === "playing" || (run.state === "cutscene" && trainerStoryHunt(run));
+}
 function trainerBackgroundTick(){
   const now=performance.now(), elapsed=Math.min(.15,Math.max(0,(now-trainerLast)/1000));
   trainerLast=now;
-  if(!document.hidden||!trainerBackground(W)||er||W.world3d.loading||W.state!=="playing")return;
+  if(!document.hidden||!trainerBackground(W)||er||W.world3d.loading||!trainerBackgroundRunning(W))return;
   try{
     const run=W;
-    for(let left=elapsed;left>0&&W===run&&run.state==="playing";left-=.025)run.advance(Math.min(.025,left),tr>0&&run.endless?lW(run):qc);
+    for(let left=elapsed;left>0&&W===run&&trainerBackgroundRunning(run);left-=.025)run.advance(Math.min(.025,left),tr>0&&run.endless?lW(run):qc);
     if(W===run&&now-trainerLastSave>=15000){trainerLastSave=now;if(run.endless)Qt?.checkpoint();else Ts()}
   }catch(error){pE("partida",error)}
 }
@@ -3720,7 +3730,10 @@ advance(seconds, pace = 1) {
     if (batch) battlePace.flush(this);
   }
 }
-tick(e){var t;hm(this.runCtx);const pyramidX=this.player.x,pyramidY=this.player.y;try{(t=this.endless)==null||t.beforeTick(),this.step(e)}finally{keepPyramidPlayerOnSide(this,pyramidX,pyramidY,ta)}}step(e){var M,E,$,C,L,T,q,j,N,D,R,B,U,z,Y,G,O;e=Math.min(e,.05);const t=e*1e3;battlePace.batching||this.updateCamera();const s=this.camFocus??this.player;if((M=this.hall)==null||M.update(e,this.app.screen.width,this.app.screen.height,s.x,s.y),this.state==="cutscene"){(E=this.gloom)==null||E.update(e,this.app.screen.width,this.app.screen.height,this.player.x,this.player.y),this.player.update(e,0,0),($=this.pet)==null||$.update(e,this.player.x,this.player.y);for(const A of this.enemies)A.updateView(t,this.time);(C=this.story??this.glastStory)==null||C.update(e),this.updateFxList(t);return}// In a guild war, death disables the local character but the shared battle keeps running.
+tick(e){var t;hm(this.runCtx);const pyramidX=this.player.x,pyramidY=this.player.y;try{(t=this.endless)==null||t.beforeTick(),this.step(e)}finally{keepPyramidPlayerOnSide(this,pyramidX,pyramidY,ta)}}step(e){var M,E,$,C,L,T,q,j,N,D,R,B,U,z,Y,G,O;e=Math.min(e,.05);const t=e*1e3;battlePace.batching||this.updateCamera();const s=this.camFocus??this.player;if((M=this.hall)==null||M.update(e,this.app.screen.width,this.app.screen.height,s.x,s.y),this.state==="cutscene"){(E=this.gloom)==null||E.update(e,this.app.screen.width,this.app.screen.height,this.player.x,this.player.y),this.player.update(e,0,0),($=this.pet)==null||$.update(e,this.player.x,this.player.y);for(const A of this.enemies)A.updateView(t,this.time);(C=this.story??this.glastStory)==null||C.update(e);
+      if (C?.sayDone && this.state === "cutscene" && trainerStoryHunt(this))
+        (this.gmHunt ??= new GmHunt()).dialogue(C);
+      this.updateFxList(t);return}// In a guild war, death disables the local character but the shared battle keeps running.
     if(this.guildWar?.waiting)return;
     const n=this.player.dead,o=n&&!this.coop&&!this.guildWar&&!this.modScene;if(o?this.state==="paused":this.state==="over"||this.state==="paused"||this.state==="levelup"&&!this.livePicks||this.state==="reveal"||this.state==="partywait"){this.state==="over"&&this.player.update(e,0,0);return}
     if (this.glastStory?.checkVictory()) return;
@@ -11957,7 +11970,11 @@ function expeditionProgressionEvents() {
       rf(), ve("skill-tip"), j.chooseChest(uE(j, U)), j.state !== "levelup" && Ts();
     };
     _b(j, T, q, D, void 0, j.autoChest ? void 0 : R), Ts();
-  }, onRoulette: (T, q) => m4(W, T, q) };
+  }, onRoulette: (T, q) => {
+    // storyLevels already granted every item. This spinner only waits for OK.
+    if (trainerStoryHunt(W)) return q();
+    m4(W, T, q);
+  } };
 }
 
 function warCharacter({name,look},build) {
