@@ -227,7 +227,9 @@
 @media (max-height: 450px) {
   .in-south-gate-town .town-minimap { display: none; }
 }
+.in-lobby [data-town-service="costume-designer"],
 .in-south-gate-town .town-service-name { cursor: pointer; pointer-events: auto; }
+.in-lobby [data-town-service="costume-designer"]:focus-visible,
 .in-south-gate-town .town-service-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* The list and letter scroll separately, including on short phones. */

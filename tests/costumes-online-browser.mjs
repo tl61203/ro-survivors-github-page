@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { COSTUMES } from "../ro-survivors-frontend-2026-12-02/extensions/costumes/catalog.js";
 import { createPartyServer } from "../server/party-server.mjs";
 import { townRealtimeFixture } from "./fixtures/town-realtime.mjs";
 
@@ -85,6 +86,8 @@ try {
   // Walk the whole way, as a player would.
   await a.evaluate(() => { const { x, y } = costumeTest.designer(); costumeTest.plaza().moveTo(x, y); });
   await a.locator(".costume-list").waitFor({ timeout: 60000 });
+  assert.deepEqual(await a.locator(".costume-option").evaluateAll(nodes => nodes.map(n => n.dataset.costume)),
+    ["", ...Object.keys(COSTUMES)], "south gate offers the full costume catalog");
   await a.locator('.costume-option[data-costume="mint"]').click();
   await a.waitForTimeout(700);
   await a.screenshot({ path: `${results}online-designer-window.png` });

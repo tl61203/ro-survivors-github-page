@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { COSTUMES } from "../ro-survivors-frontend-2026-12-02/extensions/costumes/catalog.js";
 
 const repo = new URL("../", import.meta.url);
 const results = fileURLToPath(new URL("test-results/costumes/", repo));
@@ -33,8 +34,7 @@ try {
       },
       look:id=>st(id).look, character:id=>st(id), save:c=>io(c), plaza:()=>ce, world:()=>W, sent:id=>Yf(st(id)),
       stylist:()=>ce.npcs.find(n=>n.id==="stylist").onTalk(),
-      // Her window without the walk; costumes-online-browser.mjs finds her at the south gate.
-      designer:id=>b9(id,()=>void tc(id),"costume-designer","時裝設計師"),
+      designer:()=>ce.npcs.find(n=>n.id==="costume-designer"),
       town:id=>os(id),
       async fight(id) { Gt.hide(); Ws(); await Zi(st(id),undefined,{...An},"prontera"); await W.world3d.whenReady(); W.god=true; },
       roles(sprite) { return [...sprite.sprites].filter(([,s])=>s.visible).map(([role])=>role); },
@@ -71,17 +71,25 @@ try {
     await town();
     assert.deepEqual(costumeFiles, [], "nothing is downloaded before a costume is shown");
 
-    // The stylist gives no hint of the costumes.
-    await page.evaluate(() => costumeTest.stylist());
-    await page.waitForTimeout(400);
+    // Walk to the original stylist, then click the neighbouring designer's label.
+    await page.waitForFunction(() => costumeTest.designer());
+    const placement = await page.evaluate(() => {
+      const plaza = costumeTest.plaza(), stylist = plaza.npcs.find(n => n.id === "stylist");
+      const designer = costumeTest.designer();
+      plaza.moveTo(stylist.x, stylist.y);
+      return [designer.x - stylist.x, designer.y - stylist.y];
+    });
+    assert.ok(placement[0] > 0 && placement[0] < 240 && Math.abs(placement[1]) < 48, "designer beside stylist");
+    await page.locator("#st-hair").waitFor();
     assert.ok(await page.locator("#st-hair").isVisible());
     assert.ok(!/時裝/.test(await page.locator("#stylist").innerText()));
     assert.equal(await page.locator("#stylist .ro-title").innerText(), "造型師");
     await shot("stylist");
     await page.locator("#st-close").click();
-    assert.ok(!await page.evaluate(() => costumeTest.plaza().npcs.some(npc => npc.id === "costume-designer")), "she is only at the south gate");
-    await page.evaluate(() => costumeTest.designer("mint-f"));
+    await page.locator('[data-town-service="costume-designer"]').click();
     await page.locator(".costume-list").waitFor();
+    assert.deepEqual(await page.locator(".costume-option").evaluateAll(nodes => nodes.map(n => n.dataset.costume)),
+      ["", ...Object.keys(COSTUMES)], "plaza offers the full costume catalog");
     assert.equal(await page.locator("#stylist .ro-title").innerText(), "時裝設計師");
     assert.ok(!await page.locator("#st-hair").isVisible());
     assert.ok(await page.locator("#st-ok").isDisabled());
@@ -137,12 +145,12 @@ try {
     await title();
     await page.locator("#btn-play").click();
     await town();
-    await page.evaluate(() => costumeTest.designer("mint-f"));
+    await page.locator('[data-town-service="costume-designer"]').click();
     await page.locator(".costume-effects input").uncheck();
     await page.locator("#st-ok").click();
     await page.locator("#st-close").click();
     await page.waitForFunction(() => costumeTest.plaza().player.sprite.sheets.custom?.pose("idle", 0, 0, 0).layers.length === 2);
-    await page.evaluate(() => costumeTest.designer("mint-f"));
+    await page.locator('[data-town-service="costume-designer"]').click();
     await page.locator('.costume-option[data-costume=""]').click();
     await page.locator("#st-ok").click();
     await page.locator("#st-close").click();
@@ -155,6 +163,7 @@ try {
     await title("?nomod=costumes");
     await page.locator("#btn-play").click();
     await town();
+    assert.equal(await page.locator('[data-town-service="costume-designer"]').count(), 0);
     assert.ok(await page.evaluate(() => { const s = costumeTest.plaza().player.sprite.sheets; return !s.custom && !!s.head; }));
     await page.evaluate(() => costumeTest.stylist());
     await page.locator("#st-hair").waitFor();
@@ -173,14 +182,16 @@ try {
     await page.evaluate(() => costumeTest.make("phone", 0, "swordsman", "m"));
     await page.locator("#btn-play").click();
     await town();
-    await page.evaluate(() => costumeTest.designer("phone"));
+    await page.waitForFunction(() => costumeTest.designer());
+    await page.evaluate(() => costumeTest.designer().onTalk());
     assert.ok(await page.locator('.costume-option[data-costume="mint"]').isDisabled());
     await page.locator("#st-close").click();
     await title();
     await page.evaluate(() => costumeTest.make("phone", 0, "acolyte", "f"));
     await page.locator("#btn-play").click();
     await town();
-    await page.evaluate(() => costumeTest.designer("phone"));
+    await page.waitForFunction(() => costumeTest.designer());
+    await page.evaluate(() => costumeTest.designer().onTalk());
     await page.locator('.costume-option[data-costume="mint"]').click();
     await page.waitForTimeout(700);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

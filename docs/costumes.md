@@ -1,6 +1,6 @@
 # 新增自己的時裝
 
-時裝是一個 MOD，放在 [`extensions/costumes/`](../ro-survivors-frontend-2026-12-02/extensions/costumes/index.js)。玩家找南門的時裝設計師更換，其他玩家也看得到。她站在南門活動範圍的左下角，目前沒有任何指引。時裝只換外觀，不改能力值、性別、髮型、染色與裝備。
+時裝是一個 MOD，放在 [`extensions/costumes/`](../ro-survivors-frontend-2026-12-02/extensions/costumes/index.js)。在普隆德拉噴泉廣場，找造型師右邊的「時裝設計師」就能試穿及更換時裝。南門活動範圍的左下角也有同一位設計師。時裝只換外觀，不改能力值、性別、髮型、染色與裝備。
 
 新增一套時裝不需要寫程式，只要畫圖，再執行一個指令。
 

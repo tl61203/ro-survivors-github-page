@@ -24,7 +24,7 @@ const mods = [p2p, fullarea, costumes, fieldStudy];
 
 ### 時裝
 
-`costumes` 在南門左下角加入一位時裝設計師，角色可以換上全身時裝，其他玩家也看得到。新增自己的時裝只需要圖片，做法見[新增自己的時裝](costumes.md)。網址加上 `?nomod=costumes` 即可停用。
+`costumes` 在普隆德拉噴泉廣場的造型師右邊及南門左下角加入時裝設計師，角色可以換上全身時裝，其他玩家也看得到。新增自己的時裝只需要圖片，做法見[新增自己的時裝](costumes.md)。網址加上 `?nomod=costumes` 即可停用。
 
 ### 單人倍速戰鬥的省效能更新
 
