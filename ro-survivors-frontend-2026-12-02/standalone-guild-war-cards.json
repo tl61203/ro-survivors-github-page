@@ -684,7 +684,8 @@
     "4178": {
       "slot": "garment",
       "stats": {
-        "speedMult": 0.04
+        "speedMult": 0.04,
+        "agi": 2
       }
     },
     "4179": {
@@ -793,6 +794,13 @@
         "regen": 1.2
       }
     },
+    "4220": {
+      "slot": "armor",
+      "stats": {
+        "armor": 3,
+        "vit": 1
+      }
+    },
     "4221": {
       "slot": "shoes",
       "stats": {
@@ -857,6 +865,13 @@
       "stats": {
         "vit": 1,
         "alarmHp": 0.05
+      }
+    },
+    "4246": {
+      "slot": "weapon",
+      "stats": {
+        "str": 2,
+        "critChance": 0.06
       }
     },
     "4251": {
@@ -990,10 +1005,23 @@
         "giantWhisper": 1
       }
     },
+    "4305": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "physicalDamage": 0.12
+      }
+    },
     "4306": {
       "slot": "garment",
       "stats": {
         "flee": 0.05
+      }
+    },
+    "4311": {
+      "slot": "headgear",
+      "stats": {
+        "armor": 2
       }
     },
     "4313": {
@@ -1009,12 +1037,25 @@
         "damageReduction": 0.06
       }
     },
+    "4315": {
+      "slot": "armor",
+      "stats": {
+        "int": 2,
+        "maxHp": 40
+      }
+    },
     "4318": {
       "slot": "weapon",
       "mvp": true,
       "stats": {
         "damageMult": 0.1,
         "xmasStormGust": 0.03
+      }
+    },
+    "4319": {
+      "slot": "shoes",
+      "stats": {
+        "maxHp": 100
       }
     },
     "4322": {
@@ -1058,6 +1099,12 @@
       "stats": {
         "int": 3,
         "haste": 0.06
+      }
+    },
+    "4331": {
+      "slot": "accessory",
+      "stats": {
+        "critChance": 0.04
       }
     },
     "4372": {

@@ -59,7 +59,7 @@ try {
     assert.ok(!paths.includes("/standalone-town.js"));
     assert.ok(!paths.includes("/standalone-party-chat.js"), "party chat loads when joining a battle");
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
-    assert.ok(metrics.decodedBytes <= 9_000_000, "decoded title byte budget exceeded");
+    assert.ok(metrics.decodedBytes <= 9_100_000, "decoded title byte budget exceeded");
     // 126: the Snow Festival module (standalone-xmas.js) registers its stage at startup.
     // 127: its cards (standalone-xmas-cards.js) register with the other monster cards.
     // 128: the raid menus (standalone-raid-menu.js) and Brazilian labels
@@ -72,7 +72,9 @@ try {
     // 131: the Sphinx Dungeon B5 stage and its cards (standalone-sphinx.js).
     // 132: the title and character screens pace their own drawing (standalone-idle-ticker.js).
     // 133: the per-skill auto-cast switch (standalone-skill-toggle.js) is part of the engine.
-    assert.ok(metrics.requests <= 133, "title request budget exceeded");
+    // 134: the costume MOD (extensions/costumes/index.js) registers its hooks at startup.
+    // 135: the Turtle Island stage and its cards (standalone-turtle-island.js).
+    assert.ok(metrics.requests <= 135, "title request budget exceeded");
     // Worker responses can appear as already decompressed in Resource Timing.
     if (serviceWorkers === "block") assert.ok(metrics.bytes <= 4_000_000, "compressed title byte budget exceeded");
     console.log(metrics);

@@ -1,7 +1,7 @@
 import { addGearDrops } from "./gear.js";
 
 export const API_VERSION = 1;
-const events = ["ready", "town", "battle"];
+const events = ["ready", "town", "battle", "stylist"];
 const validId = id => typeof id === "string" && /^[a-z][a-z0-9_-]*$/.test(id) && !(id in Object.prototype);
 
 function ordered(modules) {
@@ -32,6 +32,7 @@ export function createRegistry(modules, report = console.error) {
   const list = ordered(modules);
   const monsters = new Map(), translations = new Map(), additions = new Map();
   const groundCoverage = new Map();
+  const looks = [];
   const listeners = new Map(events.map(name => [name, []]));
   for (const mod of list) {
     for (const [skill, cover] of Object.entries(mod.groundCoverage ?? {})) {
@@ -39,6 +40,10 @@ export function createRegistry(modules, report = console.error) {
         throw Error(`Invalid or duplicate ground coverage: ${skill} (${mod.id})`);
       }
       groundCoverage.set(skill, cover);
+    }
+    if (mod.composeLook !== undefined) {
+      if (typeof mod.composeLook !== "function") throw Error(`Invalid custom look: ${mod.id}`);
+      looks.push(mod);
     }
     const own = new Set();
     for (const mob of mod.monsters ?? []) {
@@ -99,6 +104,17 @@ export function createRegistry(modules, report = console.error) {
     groundHitRadius(skill, area, tickRadius) {
       const cover = groundCoverage.get(skill);
       return cover ? Math.max(tickRadius, (area + tickRadius) * cover) : 0;
+    },
+    // The first MOD that knows this look draws it. Null keeps the normal character,
+    // also when the MOD's art cannot be loaded.
+    async composeLook(context) {
+      for (const { id, composeLook } of looks) {
+        try {
+          const parts = await composeLook(Object.freeze({ ...context }));
+          if (parts) return parts;
+        } catch (error) { report(id, "composeLook", error); }
+      }
+      return null;
     },
     validateContent(stages, sprites) {
       for (const [id, mob] of monsters) {

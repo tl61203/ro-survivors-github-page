@@ -166,6 +166,7 @@ export async function auditAdvancedSkills(api, expected) {
         if(skill.radius||spec.line)check('範圍強化會實際命中原本範圍外的敵人',()=>{
           const position=()=>{
             if(spec.line){mobs.secondary.x=origin.x+100;mobs.secondary.y=origin.y+60;}
+            else if(spec.bossFirst){mobs.secondary.x=mobs.boss.x+skill.radius*1.1;mobs.secondary.y=mobs.boss.y;}
             else{mobs.secondary.x=origin.x+(spec.self?0:80)+skill.radius*1.1;mobs.secondary.y=origin.y;}
             game.rebuildGrid();
           };
@@ -179,7 +180,7 @@ export async function auditAdvancedSkills(api, expected) {
           reset(id,0,true);if(spec.tarot)roll(value=>value<1/3);
           require(weapon.fire(game),'Boss cast failed');advance((spec.delay??0)+(spec.count-1)*spec.interval+.08);
           const events=direct(id,mobs.primary);require(events.length===spec.count,'Boss was not hit');
-          let factor=spec.bossFactor??spec.primaryFactor??1;if(spec.acid)factor=1.5;if(spec.tarot)factor=1.35;
+          let factor=spec.bossFactor??spec.primaryFactor??1;if(spec.tarot)factor=1.35;
           close(events[0].raw,base*factor,'Boss damage modifier');
           require(!mobs.primary.stopped(game.time),'Boss was stunned or frozen');
           require(mobs.primary.blindUntil<=game.time,'Boss was blinded');
@@ -473,8 +474,21 @@ export async function auditAdvancedSkills(api, expected) {
       if(spec.acid)check('菁英的首爆增傷不會錯誤套用到後續酸池',()=>{
         reset(id);mobs.primary.elite=true;require(weapon.fire(game),'Elite acid cast failed');advance(1.9);
         const events=direct(id,mobs.primary);require(events.length===4,'Elite acid hit count');
-        close(events[0].raw,78,'Elite initial blast did not gain 50% damage');
-        for(const event of events.slice(1))close(event.raw,16.64,'Elite acid pool used the wrong multiplier');
+        close(events[0].raw,93.6,'Elite initial blast did not gain 50% damage');
+        for(const event of events.slice(1))close(event.raw,19.968,'Elite acid pool used the wrong multiplier');
+      });
+      if(spec.acid)check('首領的首爆與酸池均有增傷',()=>{
+        reset(id,0,true);require(weapon.fire(game),'Boss acid cast failed');advance(1.9);
+        const events=direct(id,mobs.primary);require(events.length===4,'Boss acid hit count');
+        close(events[0].raw,124.8,'Boss initial blast did not double');
+        for(const event of events.slice(1))close(event.raw,29.952,'Boss acid pool used the wrong multiplier');
+      });
+      if(spec.bossFirst)check('優先瞄準首領，其次菁英，最後才是最近的敵人',()=>{
+        const aimed=enemy=>{game.rebuildGrid();const aim=weapon.aim(game);
+          require(aim&&aim.x===enemy.x&&aim.y===enemy.y,'Aimed at the wrong enemy');};
+        reset(id);mobs.boss.x=origin.x+350;mobs.secondary.elite=true;aimed(mobs.boss);
+        mobs.boss.x=origin.x+1000;aimed(mobs.secondary);
+        mobs.secondary.elite=false;aimed(mobs.primary);
       });
       if(spec.tarot)check('三種塔羅牌均有實際傷害與各自效果，首領抗性正確',()=>{
         const seen=new Set();

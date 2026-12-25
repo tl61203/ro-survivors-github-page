@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createWorldBoss } from "../server/world-boss.mjs";
+import { createWorldBoss, removeBossFixture } from "./fixtures/world-boss-temp.mjs";
 import { createGuildWar } from "../server/guild-war.mjs";
 import { createWorldBossArena } from "../server/world-boss-arena.mjs";
 import { createPartyServer } from "../server/party-server.mjs";
@@ -54,7 +54,7 @@ test("one service runs both without mixing points, claims, streams, settings or 
   const sharedBoss = make("world"), worldBoss = make("dungeon"), origin = "https://admin.example.test";
   const app = createPartyServer({ worldBoss, sharedBoss, sharedBossArena: createWorldBossArena({ worldBoss: sharedBoss, now: () => now }),
     guildWar: { arena: createGuildWar({ now: () => now }), adminOrigin: origin, redeemAdmin: () => "operator" } });
-  t.after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
+  t.after(async () => { await app.close(); removeBossFixture(dir); });
   const base = await app.listen();
   const post = (path, body, from = "http://127.0.0.1:8765") => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", origin: from }, body: JSON.stringify(body) }).then(r => r.json());
   const before = await fetch(base + "/world-boss").then(r => r.json());
@@ -149,7 +149,7 @@ test("both events keep their own public record book and accept only honest loot 
   let now = NOON + 40 * MINUTE;
   const make = mode => createWorldBoss({ mode, now: () => now, file: join(dir, mode + ".json"), minutes: 60, firstPool: 1000, random: () => 0.99 });
   const app = createPartyServer({ worldBoss: make("dungeon"), sharedBoss: make("world"), now: () => now });
-  t.after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
+  t.after(async () => { await app.close(); removeBossFixture(dir); });
   const base = await app.listen(), run = "run-history-0001";
   const post = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", origin: "http://127.0.0.1:8765" }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, ...await r.json() }));
   const get = path => fetch(base + path).then(async r => ({ status: r.status, ...await r.json() }));
@@ -190,7 +190,7 @@ test("both events keep their own public record book and accept only honest loot 
 
 test("a finished hunt from a save without a record book is added once, and records survive a restart", t => {
   const dir = mkdtempSync(join(tmpdir(), "boss-upgrade-")), file = join(dir, "world-boss.json");
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => removeBossFixture(dir));
   let now = NOON + MINUTE;
   const start = () => createWorldBoss({ now: () => now, file, firstPool: 1000 });
   let boss = start();

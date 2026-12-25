@@ -1,10 +1,10 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,rmSync,readFileSync,writeFileSync} from "node:fs";
+import {mkdtempSync,readFileSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
-import {createWorldBoss} from "../server/world-boss.mjs";
+import { createWorldBoss, removeBossFixture } from "./fixtures/world-boss-temp.mjs";
 import {createPartyServer} from "../server/party-server.mjs";
 import {bossWindow,initialBossRules,validBossRules} from "../server/world-boss-settings.mjs";
 import {worldBossTickerText,worldBossNoticeText,worldBossPanelHtml} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
@@ -20,7 +20,7 @@ function set(boss,patch,mode="now",due=null){
 }
 function fileFor(t){
   const folder=mkdtempSync(join(tmpdir(),"boss-live-"));
-  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  t.after(()=>removeBossFixture(folder));
   return join(folder,"world-boss.json");
 }
 test("fixed HP scales the live pool but preserves identity, contribution, report timing and receipts",()=>{

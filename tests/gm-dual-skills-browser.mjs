@@ -57,6 +57,16 @@ try {
       check(!nativeTowerSkills(sword,[]).pool.includes(smite),"Foreign class skill");
       const knight={...sword,inventory:[{...Lh(1104),uid:"a"},{...Lh(1117),uid:"b"}]};
       check(matchesLoadout(It["swordsman.0.two_hand"],yg(knight)),"Two-handed offhand talent");
+      // Both lance types count in either hand. A real shield, two swords
+      // or a non-GM loadout must not unlock a spear-gated skill.
+      for(const [left,right,allowed] of [[1104,1402,true],[1117,1477,true],[1402,2103,true],[1104,2103,false],[1104,1117,false]]){
+        const profile={...knight,job:"knight",level:99,inventory:[{...Lh(left),uid:"a"},{...Lh(right),uid:"b"}]};
+        const load=yg(profile);
+        for(const rule of [we.spear_boomerang,we.pierce,It["knight.1.s2af"]]){
+          check(matchesLoadout(rule,load)===allowed,"Spear rule "+[left,right,rule.id]);
+          check(matchesLoadout(rule,yg(profile,false))===(left===1402),"Single-hand rules changed");
+        }
+      }
       await Zi(saved,undefined,{...An},"prontera");
       const run=W;
       await run.world3d.whenReady();Es.ticker.stop();

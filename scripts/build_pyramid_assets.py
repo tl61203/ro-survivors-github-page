@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 from PIL.PngImagePlugin import PngInfo
 
-from ro_client_assets import Client, Reader, read_actions, read_model, read_sprite, read_world
+from ro_client_assets import Client, Reader, read_actions, read_model, read_sprite, read_water, read_world
 from ro_asset_packing import pack_sprite_atlas, save_png, shared_sound_files
 
 ASSETS = Path(__file__).resolve().parents[1] / "ro-survivors-frontend-2026-12-02/assets"
@@ -233,11 +233,25 @@ def minimap_file(name):
     return f"data/texture/유저인터페이스/map/{name}.bmp"
 
 
-def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=(), drop_black=False, plan=None):
+def hides_floor(item, radius, mask, heights, zoom, pitch=56):
+    """Whether a treetop covers more than four walkable cells in the default view, from the south."""
+    gh, gw = mask.shape
+    x, y = gw/2+2*item["pos"][0]/zoom, gh/2-2*item["pos"][2]/zoom
+    floor = heights[min(gh-1,max(0,int(y))), min(gw-1,max(0,int(x)))].mean()
+    north = max(0, floor-item["pos"][1])/math.tan(math.radians(pitch))*2/zoom
+    rows, columns = np.nonzero(mask)
+    return np.count_nonzero(np.hypot(columns-x, rows-(y-north)) < radius*abs(item["scale"][0])*2/zoom) > 4
+
+
+def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=(), hidden_models=(), drop_black=False, plan=None, start=None, water=False, canopy_models=()):
     """light_models: RSM file names whose instances become night lights (map.json "lights").
+    hidden_models: RSM file names left out of the map, such as lamps that hang between the camera and the floor.
     drop_black: leave out ground, walls and model faces painted plain black. They fade rocks into a
     dark ceiling, but from this camera they cover the floor.
-    plan: a FloorPlan that joins several native maps instead of reading `name`."""
+    plan: a FloorPlan that joins several native maps instead of reading `name`.
+    start: the spawn cell of an uncropped map.
+    water: also import the native water plane and its 32 animation frames.
+    canopy_models: RSM file names of treetops. Those that hide walkable floor are left out."""
     target.mkdir(parents=True)
     if plan and (crop or minimap_path):
         raise ValueError("A floor plan can't be cropped")
@@ -327,6 +341,9 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
         start = crop.start[0]-left*2, crop.start[1]-top*2
         if start not in connected:
             raise ValueError("Spawn outside playable crop")
+    elif start:
+        if start not in connected:
+            raise ValueError("Spawn outside the walkable area")
     else:
         start = min(connected,key=lambda p:(p[0]-gw*.5)**2+(p[1]-gh*.8)**2)
     minimap_info = {}
@@ -345,6 +362,16 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
         if crop:
             minimap = crop.minimap(minimap, mask, gw, gh)
         save_png(minimap,target/"minimap.png",source_metadata(minimap_source))
+    instances = [item for item in instances if item["file"].replace("\\","/").split("/")[-1] not in hidden_models]
+    left_out = {}
+    for file in canopy_models:
+        source = next(item["file"] for item in instances if item["file"].replace("\\","/").split("/")[-1] == file)
+        corners = [v for values in read_model(client.read("data/model/"+source)).values() for v in values]
+        # The tips of the leaves are thin: count the inner 85%.
+        radius = max(map(abs, corners[0::5]))*.85
+        kept = [item for item in instances if item["file"] != source or not hides_floor(item, radius, mask, raw["heights"], zoom)]
+        left_out[file] = len(instances)-len(kept)
+        instances = kept
     gh, gw = mask.shape
     model_files = sorted({item["file"] for item in instances})
     model_data,models,texture_ids,images = [],[],{},{}
@@ -364,8 +391,14 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
             model_data.extend(values)
         models.append({"file":file,"meshes":meshes})
     np.asarray(model_data,dtype="<f4").tofile(target/"models.bin")
+    water_info = {}
+    if water:
+        water_info["water"] = {**read_water(client.read(f"data/{name}.rsw")), "frames": 32}
+        (target/"water").mkdir()
+        for i in range(32):
+            (target/f"water/w{i}.jpg").write_bytes(client.read(f"data/texture/워터/water{water_info['water']['type']}{i:02d}.jpg"))
     dump(target/"models.json",{"textures":[f"models/t{i}.png" for i in range(len(texture_ids))],
-         "models":models,"instances":[{"m":model_files.index(item["file"]),**{k:v for k,v in item.items() if k!="file"}} for item in instances],"light":lighting})
+         "models":models,"instances":[{"m":model_files.index(item["file"]),**{k:v for k,v in item.items() if k!="file"}} for item in instances],**water_info,"light":lighting})
     dump(target/"map.json",{"name":map_id,"source":name,"models":"models.json","ambient":None,
          "collision":{"file":"walk.bin","w":gw,"h":gh},"altitude":{"file":"altitude.bin","w":gw,"h":gh},
          "width":width,"height":height,"zoom":zoom,"lightmapCell":6,"atlas":"atlas.png","cells":"cells.bin",
@@ -379,6 +412,7 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
             **({"floors":[{"source":floor,"left":left*2,"top":top*2,"width":part.width*2,"height":part.height*2}
                           for part,(floor,left,top) in zip(parts,plan.floors)]} if plan else {}),
             **({"sourceBoundsGAT":crop.bounds,"playableRoomsGAT":crop.rooms} if crop else {}),
+            **({"treetopsOverFloor":left_out} if canopy_models else {}),
             "discardedDisconnectedCells":discarded,"models":len(models),"instances":len(instances)}
 
 

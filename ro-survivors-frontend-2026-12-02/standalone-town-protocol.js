@@ -1,6 +1,7 @@
 import { validQuickSeek } from "./standalone-town-quick-party.js";
 import { FALCON_JOBS } from "./standalone-falcon.js";
 import {validPvpParty} from "./standalone-town-pvp-protocol.js";
+import { costumeFields } from "./standalone-party-protocol.js";
 export const TOWN_MAP = "prt_fild08";
 export const TOWN_VERSION = 1;
 // Collision-grid coordinates, not screen pixels. This is the connected clearing
@@ -111,6 +112,7 @@ export function validateLook(value, jobs, equipment) {
   if (value.promotion) result.promotion = value.promotion;
   if (value.peco === true) result.peco = true;
   if (value.advancedOutfit === true) result.advancedOutfit = true;
+  Object.assign(result, costumeFields(value));
   if (typeof value.pet === "string" && equipment?.pets?.has(value.pet)) result.pet = value.pet;
   result.equip = {};
   const items = equipment?.items ?? equipment;

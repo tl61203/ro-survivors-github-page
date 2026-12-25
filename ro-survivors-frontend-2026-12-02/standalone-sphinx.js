@@ -101,6 +101,8 @@ export function registerSphinxCards(define, { str, dex, vit, haste, armor, damag
     ))(.20),
   ]);
   define(4064, "zerom", "accessory", [dex(3)]);
+  // The Turtle General Card shares this bonus.
+  return { physicalDamage };
 }
 
 export function sphinxCardDamage(ext, hit, { tags, size }) {

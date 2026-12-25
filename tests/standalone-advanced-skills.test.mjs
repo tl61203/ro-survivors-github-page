@@ -53,7 +53,7 @@ test("advanced attacks use the 1.5 damage scale and their own raise, apart from 
   assert.equal(attacks.size, 41);
   for (const [id, { weapon }] of attacks) {
     assert.equal(weapon.dmgScale, advancedDamageScale(id), id);
-    if (excluded.has(id)) assert.equal(weapon.dmgScale, 1, id);
+    if (excluded.has(id)) assert.equal(weapon.dmgScale, id === "advanced_acid_bomb" ? 1.2 : 1, id);
     else assert.ok(weapon.dmgScale >= 1.5 && weapon.dmgScale <= 3, id);
   }
   for (const [id, scale] of [["spiral", 2.55], ["shield_chain", 2.85], ["pressure", 1.5], ["basilica", 1.95]]) {
@@ -217,7 +217,59 @@ test("all thirteen skills cast their advertised damage, control or protection", 
     assassin.hits.find(hit => hit.enemy === assassin.nearby).damage);
   assert.ok(rogue.hits.every(hit => hit.mark === 0.15));
   assert.ok(smith.hits.every(hit => hit.weaken === 0.2));
-  assert.equal(creator.hits.filter(hit => hit.enemy === creator.target).length, 4);
+  assert.equal(creator.hits.filter(hit => hit.enemy === creator.far).length, 4);
+});
+
+test("GM blast targeting respects Acid Demonstration priority before counting enemies", () => {
+  const { weapon, game, target, nearby, far, flank } = fixture(routes.at(-1));
+  game.trainerAreaAim = () => true;
+  const aim = () => { const {x,y} = weapon.aim(game); return [x,y]; };
+  nearby.elite = true;
+  assert.deepEqual(aim(), [far.x,far.y]);
+  far.x = 401;
+  assert.deepEqual(aim(), [nearby.x,nearby.y]);
+  nearby.elite = false;
+  // A closer isolated target should lose to a cluster at equal priority.
+  target.x = -50;
+  flank.y = 55;
+  assert.deepEqual(aim(), [nearby.x,nearby.y]);
+});
+
+test("Acid Demonstration aims at bosses, then elites, then the nearest enemy", () => {
+  const damage = (f, enemy) => f.hits.filter(hit => hit.enemy === enemy).map(hit => Math.round(hit.damage * 100) / 100);
+  const creator = routes.at(-1);
+  // The fixture's mod() leaves out dmgScale, so these are the values before the 1.2 scale.
+
+  const boss = fixture(creator);
+  boss.nearby.elite = true;
+  boss.run();
+  assert.deepEqual(damage(boss, boss.far), [104, 24.96, 24.96, 24.96]);
+  assert.equal(damage(boss, boss.target).length, 0);
+
+  // A boss behind a wall or out of range gives way to the elite, even with a regular enemy closer.
+  for (const hide of [
+    f => { f.game.walk = { lineClear: (_x, _y, targetX) => targetX < 200 }; },
+    f => { f.far.x = 401; },
+  ]) {
+    const elite = fixture(creator);
+    elite.nearby.elite = true;
+    hide(elite);
+    const aim = elite.weapon.aim(elite.game);
+    assert.deepEqual([aim.x, aim.y], [elite.nearby.x, elite.nearby.y]);
+    elite.run();
+    assert.deepEqual(damage(elite, elite.nearby), [78, 16.64, 16.64, 16.64]);
+    assert.deepEqual(damage(elite, elite.target), [52, 16.64, 16.64, 16.64]);
+  }
+
+  const regular = fixture(creator);
+  regular.far.def.boss = false;
+  const aim = regular.weapon.aim(regular.game);
+  assert.deepEqual([aim.x, aim.y], [regular.target.x, regular.target.y]);
+
+  // Other advanced attacks still take the nearest enemy.
+  const wizard = fixture(routes[2]);
+  const wizardAim = wizard.weapon.aim(wizard.game);
+  assert.deepEqual([wizardAim.x, wizardAim.y], [wizard.target.x, wizard.target.y]);
 });
 
 test("solid walls block a shot and remote visuals cannot apply effects or spend life", () => {

@@ -237,6 +237,24 @@ try {
         if(X5(hero,"bow","shield"))throw Error("Class restriction was lost");
         return {types:types.size,jobs:jobs.size,count,withShield};
       },
+      async costumeSwap(){
+        const look={gender:"f",hair:1,hairColor:0,cloth:0};
+        const equip={weapon:1701,offhand:1701,dualWield:true};
+        const load=costume=>Ta("archer",{...look,costume},equip);
+        const avatar=new fc(_e("archer"),await load());
+        const sprite=avatar.sprite;
+        const visible=()=>{
+          sprite.play("ready",true,true);
+          return [...sprite.sprites].filter(([,s])=>s.visible).map(([role])=>role);
+        };
+        try{
+          const before=visible();
+          sprite.setSheets(await load("mint"));
+          const dressed=visible();
+          sprite.setSheets(await load());
+          return {before,dressed,restored:visible()};
+        }finally{avatar.view.destroy({children:true})}
+      },
       async sampleLooks(){
         const tested=[];
         for(const [job,weapon,offhand] of [["assassin",1207,1207],["archer",1701,1701],["mage",1601,1601],["gunslinger",13101,13150]]){
@@ -408,6 +426,12 @@ try {
   console.log("Main, off hand, merged, ATK, DEF",await page.evaluate(()=>hands.verifyStats()));
   console.log("Post-transfer GS upgrade kept",await page.evaluate(()=>hands.sales()));
   console.log("Auto-sale with empty, mixed, dual and tier upgrades passed");
+  const {before,dressed,restored}=await page.evaluate(()=>hands.costumeSwap());
+  assert.ok(before.some(role=>role.startsWith("offhand")),before.join());
+  assert.ok(dressed.some(role=>role.startsWith("custom")),dressed.join());
+  assert.ok(dressed.every(role=>role==="body"||role.startsWith("custom")),dressed.join());
+  assert.deepEqual(restored,before,"removing a costume must restore both weapon layers");
+  console.log("Dual weapons, costume, restored",before,dressed,restored);
   const looks=await page.evaluate(()=>hands.sampleLooks());
   console.log("Off-hand layers by facing",looks);
   assert.deepEqual(looks[0],["assassin",true,false,0],"native dual sprite must not get a third weapon");

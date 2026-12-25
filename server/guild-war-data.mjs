@@ -666,7 +666,7 @@ export const modifiers = {
   "knight.1.s2a1": {"skill":"spear_boomerang","per":{"count":1}},
   "knight.1.s2a2": {"skill":"spear_boomerang","per":{"speed":0.15,"area":0.1}},
   "knight.1.s2a3": {"skill":"spear_boomerang","per":{"cd":0.06}},
-  "knight.1.s2af": {"stats":[{"fin.auto.spear_boomerang":1}]},
+  "knight.1.s2af": {"stats":[{"fin.auto.spear_boomerang":1}],"weapons":[1402,1452]},
   "knight.1.s2b1": {"skill":"spear_boomerang","per":{"dmg":0.08}},
   "knight.1.s2bf": {"skill":"spear_boomerang","per":{"dmg":1.5,"area":0.5}},
   "knight.2.p0": {"stats":[{"damageMult":0.03},{"damageMult":0.06},{"damageMult":0.09},{"damageMult":0.12},{"damageMult":0.15}],"weapons":[1117]},

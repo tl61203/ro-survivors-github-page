@@ -2,6 +2,7 @@ import { advancedSkillsFor } from "./standalone-advanced-skills.js";
 import { extensions } from "./extensions/index.js";
 import { ALICE_PET, KNIGHTS_ID, KNIGHTS_STAGE, PRISON_ID } from "./standalone-glast-heim.js";
 import { SPHINX_ID } from "./standalone-sphinx.js";
+import { TURTLE_ID } from "./standalone-turtle-island.js";
 import { ABYSS_ID } from "./standalone-abyss-lake.js";
 import { glastAdvancement } from "./standalone-glast-heim-story.js";
 import { AWAKENING, AWAKENING_JOBS } from "./standalone-awakening.js";
@@ -198,6 +199,8 @@ export function createWikiLibrary(data) {
       aliceNote + " " + wikiLink("pets",t("愛麗絲進化","Evolving Alice", "Evolução de Alice"),"alice-guide"),
     [PRISON_ID]:t("須在古城騎士團 1 樓擊敗迷幻之王。艾斯恩魔女揮鞭前先離開扇形警示區；施放鎖鏈之舞時，站到鎖鏈之間的空隙。","Defeat Dark Illusion in Glast Heim Chivalry 1F. Leave the wedge before Zealotus's whip crosses it, and stand between the chains of the Chain Dance.",
       "Derrote a Ilusão das Trevas na Cavalaria de Glast Heim 1F. Saia do cone antes da chicotada de Zealotus e fique entre as correntes da Dança das Correntes."),
+    [TURTLE_ID]:t("須在人面獅身像 地下 5 樓擊敗法老王。烏龜將軍會沿三角形連撞三次，站進三角形內側就能躲開；水球術會瞄準當下的位置，持續橫向移動；武器被破壞時傷害降低 30%。水靈龜會冰凍，風靈龜會瞬移到身邊接音速投擲。掉落多種職業武器，卡片偏向暴擊、HP 與全傷害。","Defeat the Pharaoh in Sphinx Dungeon B5. The Turtle General charges three times along a triangle, so step inside it. Water Ball aims at where you stand, so keep moving sideways; Weapon Break cuts your damage by 30%. The Freezer freezes, and the Assulter snaps beside you for a Sonic Blow. Drops weapons for many classes, and cards for critical hits, HP and damage.",
+      "Derrote o Faraó na Masmorra da Esfinge B5. O General Tartaruga investe três vezes em triângulo: entre no centro dele. A Esfera d'Água mira onde você está: ande para os lados; Quebrar Arma reduz seu dano em 30%. O Freezer congela, e o Assulter surge ao seu lado com Lâminas Destruidoras. Dá armas para várias classes e cartas de crítico, HP e dano."),
     [SPHINX_ID]:t("須在古城監獄 2 樓擊敗艾斯恩魔女。法老王會射出兩波太陽神光，第二波照向第一波的空隙；光線會被牆擋住。魔物與頭目的卡片以物理攻擊與防禦為主。","Defeat Zealotus in the Glast Heim Underprison. The Pharaoh fires two volleys of sun rays, and the second one fills the gaps of the first. Walls stop them. The cards here raise physical attack and defense.",
       "Derrote Zealotus na Prisão Subterrânea de Glast Heim. O Faraó dispara duas rajadas de raios de sol, e a segunda cobre os vãos da primeira. As paredes bloqueiam os raios. As cartas daqui aumentam o ataque físico e a defesa."),
     [ABYSS_ID]:t("從特殊副本出發，沒有入場門檻。每層先清 3 分鐘小怪再打頭目，10 秒內擊破護盾可讓牠暈眩。會掉寶，陣亡也能保留。龍蛋約 8 秒後孵化成諾博斯，先打破。迪塔勒泰晤勒斯噴火時離開扇形，暗黑吐息時往側邊走，龍之恐懼會把靠近的人震退。","Depart from the Special Dungeon. There is no entry requirement. Each floor is 3 minutes of monsters, then a boss. Break its shield within 10 seconds to stun it. Loot is kept even after a defeat. Dragon Eggs hatch into Novus after about 8 seconds, so break them first. Leave the fire wedge, sidestep the dark lane, and keep away from Dragon Fear, which throws you back.",

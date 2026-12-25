@@ -11,16 +11,20 @@
 
 ```js
 import { fieldStudy } from "./examples/field-study.js";
-const mods = [p2p, fullarea, fieldStudy];
+const mods = [p2p, fullarea, costumes, fieldStudy];
 ```
 
-完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p` 與 `fullarea`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
+完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p`、`fullarea` 與 `costumes`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
 
 建議每個 MOD 使用自己的 `extensions/<id>/` 目錄，入口只需匯出含有 `id`、`apiVersion` 與 `hooks` 的物件。重型功能可等玩家操作後再以相對路徑動態匯入。離線清單會自動包含目錄中的 JS、CSS、JSON。請避免從查詢參數讀取模組路徑或執行遠端程式碼。
 
 ### 地面技能全範圍命中
 
 `fullarea` 讓暴風雪、怒雷強擊與隕石術每一擊都命中當下仍在施放範圍內的敵人。特效與擊退來源沿用隨機落點，單次傷害與攻擊次數維持原值。敵人留在範圍內會受到更多次傷害。網址加上 `?nomod=fullarea` 即可恢復原先的落點判定。
+
+### 時裝
+
+`costumes` 在南門左下角加入一位時裝設計師，角色可以換上全身時裝，其他玩家也看得到。新增自己的時裝只需要圖片，做法見[新增自己的時裝](costumes.md)。網址加上 `?nomod=costumes` 即可停用。
 
 ### 單人倍速戰鬥的省效能更新
 
@@ -39,17 +43,37 @@ const mods = [p2p, fullarea, fieldStudy];
 | `gearExtras` | 以怪物 ID 對應額外的 `[{ id, rate }]`，追加至 `gearSources` 複製的裝備清單。來源怪物的掉落維持不變。 |
 | `gearDrops` | 以自己的怪物 ID 對應 `[{ id, rate }]`，使用遊戲既有裝備 ID 與掉落率單位。同一怪物只能選擇一種裝備來源。明列和複製的掉落都會核對遊戲的裝備定義，僅有物品圖示的 ID 無法註冊。 |
 | `soloWaves` | 每筆含 `stage`、從 0 起算的 `wave` 與自己的普通怪物 `monster`。只為這次一般單人遠征複製並擴充怪物池。組隊、回放、無盡之塔、競技場、季節活動及劇情專用關卡沿用原有波次。古城首次救援與劇情續玩也沿用原波次，通關後的一般遠征才會套用 MOD。 |
+| `composeLook` | 選用的非同步函式，讓 MOD 畫出整個角色，見下方「自訂角色外觀」。 |
 | `hooks` | 使用下表的生命週期函式。掛鉤的回傳值可為同步清理函式。 |
 
 | 掛鉤 | 可讀資料與時機 |
 | --- | --- |
 | `ready` | 首頁就緒後收到 `language`，頁面結束時清理。 |
-| `town` | 地圖就緒後收到 `map`、`language`。噴泉廣場為 `prontera_plaza`，南門為 `prt_fild08`。一般角色在噴泉廣場另有選用的 `usePlaza`。 |
+| `town` | 地圖就緒後收到 `map`、`language`、`say(es, en, zh, pt, ja)`、`addNpc(npc)` 與 `openStylist(opener, title)`。噴泉廣場為 `prontera_plaza`，南門為 `prt_fild08`。一般角色在噴泉廣場另有選用的 `usePlaza`。 |
 | `battle` | 戰鬥建立後收到 `stage`、`job`、`party`、`resumed`、`language` 與 `stats()`。一般戰鬥讀檔與無盡之塔續玩都會將 `resumed` 設為真。呼叫 `stats()` 取得當下的 `time`、`kills`、`level` 快照。 |
+| `stylist` | 開啟造型師視窗時收到 `opener`（造型師本人為 `stylist`，其他為 `openStylist` 傳入的代號）、`panel`（視窗元素）、`draft`（尚未套用的外觀，可以修改）、`say(es, en, zh, pt, ja)`、`changed()` 與 `useTab(tab)`。修改 `draft` 後呼叫 `changed()`。`tab` 提供 `refresh()`、`note()` 與 `showsCustomLook()`。目前存檔只保留 `costume` 與 `costumeFx` 兩個擴充欄位。關閉視窗時清理。 |
 
-掛鉤參數與戰鬥快照皆為唯讀。離開場景時依註冊的反向順序執行清理函式，適合移除 DOM、監聽器及計時器。若掛鉤要啟動非同步工作，請同步回傳可取消該工作的清理函式。掛鉤拋出的例外與被拒絕的 Promise 會寫到主控台，其他掛鉤繼續運作。模組載入與註冊階段則會直接回報缺少依賴、循環、版本與名稱衝突等錯誤，發布前需排除。
+`addNpc({ id, sheet, name, action, x, y, dir, open })` 在目前的廣場加入一位 NPC。`sheet` 為圖集清單中的 ID，`x`、`y` 為碰撞地圖的格數，從左上角算起。位置不能站立時，會改用最近的可站立格。玩家靠近並對話時執行 `open()`，離開廣場時自動移除。`openStylist(opener, title)` 以指定的標題開啟造型師視窗，讓 MOD 沿用預覽、復原與套用按鈕。
+
+除 `stylist` 的 `draft` 外，掛鉤參數與戰鬥快照皆為唯讀。離開場景時依註冊的反向順序執行清理函式，適合移除 DOM、監聽器及計時器。若掛鉤要啟動非同步工作，請同步回傳可取消該工作的清理函式。掛鉤拋出的例外與被拒絕的 Promise 會寫到主控台，其他掛鉤繼續運作。模組載入與註冊階段則會直接回報缺少依賴、循環、版本與名稱衝突等錯誤，發布前需排除。
 
 [內建清單](../ro-survivors-frontend-2026-12-02/extensions/builtins.js) 管理金字塔、獸人村、迷宮森林、吉芬地下密穴及螞蟻地獄的擴充資料。吉芬的掉落依賴迷宮森林，提供跨模組範例。引擎的兩個既有建置檔仍負責串接遊戲狀態與繪圖，不需要為上述擴充點修改它們。
+
+### 自訂角色外觀
+
+載入任何玩家角色時，引擎會依序呼叫 `composeLook({ look, Sheet, assets })`，採用第一個有結果的 MOD。回傳 `null`、發生錯誤或下載失敗時，顯示原本的角色。其他玩家的 `look.costume` 只檢查格式，MOD 必須自行確認是否認得該代號。
+
+結果為 `{ body, custom }`。`body` 是 `new Sheet(canvas, { frames, scale, actions })`，`custom` 提供：
+
+| 欄位 | 約定 |
+| --- | --- |
+| `pose(action, dir, index, now)` | 必填。回傳 `{ layers, count, delay }`。每層為 `{ role, sheet, frame, x, y, alpha }`，`role` 可用 `customBack`、`body`、`customFront`。 |
+| `overlay(sprite, now)` | 選用。回傳 `role` 為 `customTop` 的一層，或 `null`。這層不影響角色的點選範圍。 |
+| `cue(sprite, kind, now)` | 選用。角色攻擊時 `kind` 為 `attack`，施法時為 `cast`。圖片由所有角色共用，個別狀態請以 `sprite` 區分。 |
+| `portrait` | 選用。戰鬥頭像的 canvas。 |
+| `ownWalkSpeed` | 選用。設為 `true` 時走路動畫使用圖片自己的速度。 |
+
+圖片放在 `extensions/<id>/art/`，網址加上版本參數。這個目錄的圖片在首次顯示時下載並保留供離線使用，不會列入首次安裝清單。
 
 ## 私人廣場連線
 

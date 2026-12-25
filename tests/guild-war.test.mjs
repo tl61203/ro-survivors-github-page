@@ -234,7 +234,11 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
   assert.deepEqual([4064,4099,4104,4112,4126,4138,4148].map(id=>WAR_CARDS[id].slot),
     ["accessory","armor","weapon","headgear","weapon","shield","headgear"]);
   assert.deepEqual(WAR_CARDS[4148], {slot:"headgear",mvp:true,stats:{dex:3,haste:.06}});
-  assert.equal(Object.keys(WAR_CARDS).length,188);
+  // Seven Turtle Island cards.
+  assert.deepEqual([4220,4246,4305,4311,4315,4319,4331].map(id=>WAR_CARDS[id].slot),
+    ["armor","weapon","weapon","headgear","armor","shoes","accessory"]);
+  assert.deepEqual(WAR_CARDS[4305], {slot:"weapon",mvp:true,stats:{physicalDamage:.12}});
+  assert.equal(Object.keys(WAR_CARDS).length,195);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{

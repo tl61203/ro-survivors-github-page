@@ -1,5 +1,6 @@
 import {knightsHpFactor} from "./standalone-glast-heim.js";
 import {towerSkillSelection} from "./standalone-tower-skills.js";
+import {costumeFields} from "./standalone-party-protocol.js";
 import {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_VISUALS,WAR_WEAPONS,WAR_DEFENSE,WAR_TALENTS} from "./standalone-guild-war-catalog.js";
 export {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_WEAPONS,WAR_TALENTS};
 
@@ -111,6 +112,7 @@ export function warAppearance(job, look, {weapon:weaponIndex,offhand}) {
   if(job==="hunter" && source.falcon===true)equip.falcon=true;
   const result={job,gender,hair,hairColor,cloth,equip};
   if(look.advancedOutfit===true)result.advancedOutfit=true;
+  Object.assign(result,costumeFields(look));
   if((job==="knight" || job==="crusader") && look.peco===true)result.peco=true;
   return result;
 }

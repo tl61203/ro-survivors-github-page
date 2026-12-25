@@ -11,7 +11,7 @@ const release = JSON.parse(readFileSync(new URL("release.json", root)));
 
 test("Brazilian release notes retain the original order, badges and item counts", async t => {
   const news = await import(new URL("standalone-news.js?localized", root));
-  const tags = { 新增: "Novo", 調整: "Ajuste", 改善: "Melhoria", 修正: "Correção" };
+  const tags = { 新增: "Novo", 調整: "Ajuste", 改善: "Melhoria", 修正: "Correção", 預告: "Em breve" };
   for (const entry of [release, ...release.history]) {
     const changes = entry.translations?.["pt-BR"];
     if (!changes) continue; // Later releases may initially ship in one language.
@@ -137,4 +137,15 @@ test("2.8.0 and 2.7.0 keep their own Brazilian notes when shown on the same day"
   assert.doesNotMatch(notes, /\p{Script=Han}/u);
   assert.equal(news.standaloneTodayReleases().length, 2);
   assert.match(notes, /2\.8\.0.*Lago do Abismo.*2\.7\.0.*Defesa do Acampamento Goblin/s);
+});
+
+test("2.9.0 translates all 13 notes and marks both upcoming changes in pt-BR", () => {
+  const entry = [release, ...release.history].find(item => item.version === "2.9.0");
+  const notes = entry.translations["pt-BR"];
+  assert.equal(notes.length, 13);
+  assert.match(notes[0], /Esfinge B5.*76–84.*Zealotus.*650.*Faraó.*7 novas cartas/);
+  assert.match(notes[3], /7 habilidades.*pressione F.*toque e segure/);
+  assert.match(notes[8], /15 para 20/);
+  assert.match(notes[11], /^\[Em breve\].*Maya/);
+  assert.match(notes[12], /^\[Em breve\].*Mérito.*Guerra de Clãs/);
 });

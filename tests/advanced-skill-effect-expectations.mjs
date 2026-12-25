@@ -14,7 +14,7 @@ export const ADVANCED_SKILL_EFFECT_EXPECTATIONS={
  advanced_soul_rend:attack(102,1,0,{splash:.4,cast:.3,cd:7.5}),
  advanced_full_strip:attack(47,1,0,{mark:.15,bossMark:.08,markSeconds:4,cd:9}),
  advanced_shatter:attack(76,1,0,{weaken:.2,weakenSeconds:4,self:true,cd:8}),
- advanced_acid_bomb:attack(52,4,.6,{acid:true,field:true,cast:.45,cd:9}),
+ advanced_acid_bomb:attack(52,4,.6,{acid:true,bossFirst:true,bossFactor:2,field:true,cast:.45,cd:9}),
  advanced_concentration:buff(7,{haste:20,crit:.05},{cd:16}),
  advanced_tension_relax:buff(6,{heal:.15,regen:.005},{lowHp:.6,noEnemy:true,cd:20}),
  advanced_defender:buff(6,{reduction:.2},{cd:17}),

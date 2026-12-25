@@ -213,5 +213,10 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(cacheFirst(req, ASSETS, ASSETS));
     return;
   }
+  // MOD art carries its own version in the address and is kept once it has been seen.
+  if (url.pathname.startsWith(SCOPE.pathname + 'extensions/') && url.pathname.includes('/art/')) {
+    e.respondWith(cacheFirst(req, ASSETS));
+    return;
+  }
   e.respondWith(caches.match(req, { cacheName: SHELL, ignoreSearch: true, ignoreVary: true }).catch(() => undefined).then((r) => r || fetch(req)));
 });

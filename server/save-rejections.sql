@@ -185,5 +185,10 @@ revoke all on function public.ro_cloud_commit(uuid,uuid,jsonb,uuid,boolean),
 grant execute on function public.ro_cloud_commit(uuid,uuid,jsonb,uuid,boolean),
   public.ro_cloud_replace(uuid,uuid,jsonb) to authenticated;
 
+-- After changing this file, run: node scripts/database-schema.mjs update
+insert into ro_guard.schema_versions(file,version)
+  values ('save-rejections.sql',1) -- fingerprint 6b4085408a16
+  on conflict (file) do update set version=excluded.version;
+
 notify pgrst, 'reload schema';
 commit;

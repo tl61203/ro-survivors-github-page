@@ -1159,7 +1159,7 @@ async function verifyProtectedSaves(base) {
           return "waiting";
         }
         assert.equal(p_request, transfer.id);
-        if (p_action === "status") return "waiting";
+        if (p_action === "status") return device === p_device ? "available" : "waiting";
         if (p_action === "check" || p_action === "finish") {
           assert.equal(data.p_lease, lease);
           if (p_action === "check") return "ready";
@@ -1207,21 +1207,27 @@ async function verifyProtectedSaves(base) {
   assert.equal(protection.history.length, 1);
   await second.locator("#sp-login-tab").click();
   const login = second.locator("#sp-login-panel");
+  const watchDialog = page => page.evaluate(() => {
+    window.sawDeviceDialog = false;
+    const dialog = document.getElementById("cloud-device");
+    const look = () => {
+      if (dialog.open && !dialog.classList.contains("quiet")) window.sawDeviceDialog = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await watchDialog(second);
   await login.locator('input[name="email"]').fill(email);
   await login.locator('input[name="password"]').fill(resetPassword);
   await login.locator('input[name="password"]').press("Enter");
   const blocker = second.locator("#cloud-device[open]");
-  await blocker.getByText(/其他裝置或分頁/).waitFor();
-  await second.keyboard.press("Escape");
-  assert.ok(await blocker.isVisible());
-  assert.ok(await second.locator("#options").isHidden());
-  assert.equal(await storedName(second), undefined);
-  assert.ok(await second.locator("#charselect").isHidden());
-  await first.locator("#save-cloud").click();
-  await cloud.getByRole("button", {name: "登出"}).click();
-  await checkPasswordLogin(cloud);
-  await blocker.getByRole("button", {name: "重試"}).click();
+  const movedAway = page => page.locator("#cloud-device").getByText(/已由另一台裝置接管/);
+  await movedAway(first).waitFor({timeout: 8000});
+  await second.locator("#charselect:not(.hidden)").waitFor({timeout: 8000});
   await blocker.waitFor({state: "hidden"});
+  assert.equal(await second.evaluate(() => window.sawDeviceDialog), false, "signing in takes over without asking");
+  await first.locator("#cloud-device").getByRole("button", {name: "登出"}).click();
+  await first.locator("#cloud-device").waitFor({state: "hidden"});
   assert.equal(await storedName(second), "CheckpointHero");
   const history = await openCloudAccount(second);
   await history.getByRole("button", {name: "雲端歷史備份"}).click();
@@ -1240,21 +1246,79 @@ async function verifyProtectedSaves(base) {
   await first.locator("#sp-login-tab").click();
   await first.locator('#sp-login-panel input[name="email"]').fill(email);
   await first.locator('#sp-login-panel input[name="password"]').fill(resetPassword);
-  await first.locator('#sp-login-panel input[name="password"]').press("Enter");
-  await first.locator("#cloud-device-takeover").waitFor();
   await setName(second, "FinalCheckpoint");
-  await first.locator("#cloud-device-takeover").click();
-  await second.locator("#cloud-device").getByText(/已由另一台裝置接管/).waitFor({timeout: 8000});
-  await first.locator("#cloud-device").waitFor({state: "hidden"});
+  await watchDialog(first);
+  await first.locator('#sp-login-panel input[name="password"]').press("Enter");
+  await movedAway(second).waitFor({timeout: 8000});
+  await first.locator("#charselect:not(.hidden)").waitFor({timeout: 8000});
+  await blocker.waitFor({state: "visible"});
+  await first.waitForTimeout(4500); // a full sync cycle: the paused device must not take play back
+  assert.ok(await movedAway(second).isVisible());
+  assert.equal(await first.evaluate(() => window.sawDeviceDialog), false);
   assert.equal(await storedName(first), "FinalCheckpoint");
   assert.equal(row.save.data[charactersKey][0].name, "FinalCheckpoint");
   await first.context().close();
   await second.locator("#cloud-device-takeover").click();
-  await second.getByRole("button", {name: "從雲端接管"}).waitFor({timeout: 9000});
+  await second.keyboard.press("Escape");
   assert.ok(await blocker.isVisible());
-  await second.locator("#cloud-device-takeover").click();
-  await blocker.waitFor({state: "hidden"});
+  await blocker.waitFor({state: "hidden", timeout: 9000}); // the closed device never answers
   assert.equal(await storedName(second), "FinalCheckpoint");
+
+  console.log("Returning from the background without a device dialog");
+  const playDialog = second.locator("#cloud-device");
+  const setHidden = hidden => second.evaluate(value => {
+    Object.defineProperty(document, "visibilityState", {configurable: true, get: () => value ? "hidden" : "visible"});
+    Object.defineProperty(document, "hidden", {configurable: true, get: () => value});
+    if (!value) {
+      const now = Date.now.bind(Date), away = 5 * 60000;
+      Date.now = () => now() + away;
+    }
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+  await setHidden(true);
+  let answer;
+  const held = new Promise(resolve => { answer = resolve; });
+  await second.route("**/rpc/ro_cloud_claim", async route => { await held; await route.fallback(); });
+  await setHidden(false);
+  assert.ok(await playDialog.evaluate(dialog => dialog.matches(":modal")), "the page stays locked until confirmed");
+  assert.ok(await playDialog.isHidden(), "the player sees no dialog");
+  assert.equal(await playDialog.evaluate(dialog => getComputedStyle(dialog, "::backdrop").visibility), "hidden");
+  assert.equal(await second.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("button, #cloud-device") ?? null), null);
+  answer();
+  await second.waitForFunction(() => !document.getElementById("cloud-device").open, null, {timeout: 3500});
+  await second.unroute("**/rpc/ro_cloud_claim");
+  // With no answer at all, the dialog has to explain the pause.
+  await setHidden(true);
+  await second.route("**/rpc/ro_cloud_claim", route => route.abort());
+  await setHidden(false);
+  assert.ok(await playDialog.isHidden());
+  await playDialog.getByText("同步中…").waitFor({timeout: 3000});
+  assert.equal(await playDialog.locator("button:visible, .ro-title:visible").count(), 0, "only a line of text");
+  await blocker.getByText(/請重新連線/).waitFor({timeout: 13000});
+  await second.unroute("**/rpc/ro_cloud_claim");
+  await blocker.getByRole("button", {name: "重試"}).click();
+  await blocker.waitFor({state: "hidden"});
+
+  console.log("Going from the phone to the computer and back during a run");
+  await second.locator("#slots").getByText(original).first().click(); // setName does not redraw the slot
+  await second.locator("#btn-play").click();
+  await second.locator("#charselect.hidden").waitFor({state: "attached"});
+  await watchDialog(second);
+  await second.evaluate(() => addEventListener("pagehide", () => {
+    sessionStorage.setItem("saw-device-dialog", String(window.sawDeviceDialog));
+  }));
+  await setHidden(true);
+  device = randomUUID();
+  lease = randomUUID();
+  row = {...row, revision: randomUUID(), save: structuredClone(row.save)};
+  row.save.data[charactersKey][0].name = "PlayedOnComputer";
+  notify("moved", randomUUID());
+  await setHidden(false);
+  await second.locator("#charselect:not(.hidden) #slots").getByText("PlayedOnComputer").waitFor({timeout: 30000});
+  assert.equal(await storedName(second), "PlayedOnComputer");
+  assert.equal(await second.evaluate(() => sessionStorage.getItem("saw-device-dialog")), "false");
+  await blocker.waitFor({state: "hidden"});
+  await second.context().close();
 }
 
 async function checkPasswordLogin(panel) {

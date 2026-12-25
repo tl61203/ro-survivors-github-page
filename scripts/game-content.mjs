@@ -13,6 +13,10 @@ export function isCustomAsset(path){
   return !path.split("/").some(part=>part.startsWith("."));
 }
 
+// Player news and town letters. They change no game code.
+export const ANNOUNCEMENT_FILES=["release.json","mail.json"].map(file=>`${GAME_DIRECTORY}/${file}`);
+const withoutAnnouncements=entries=>entries.filter(entry=>!ANNOUNCEMENT_FILES.includes(entry.path));
+
 // Match the files staged by stage-pages.mjs, including removals and renamed assets.
 export function gameFingerprint(entries){
   if(!Array.isArray(entries))throw new Error("Missing game tree");
@@ -71,11 +75,12 @@ export async function contentPlan({get,repository,branch="main",entries}){
   if(!/^[\w.-]+\/[\w.-]+$/.test(repository))throw new Error("Invalid repository");
   const fingerprint=gameFingerprint(entries);
   const previous=await lastSuccessfulDeployment(get,repository,branch);
-  if(!previous)return {changed:true,previousSha:null,fingerprint,reason:"first publication"};
+  if(!previous)return {changed:true,announcementOnly:false,previousSha:null,fingerprint,reason:"first publication"};
   const tree=await get(`/repos/${repository}/git/trees/${previous.sha}?recursive=1`);
   if(tree.truncated!==false)throw new Error("Incomplete deployed tree; refusing to deploy");
   const changed=fingerprint!==gameFingerprint(tree.tree);
-  return {changed,previousSha:previous.sha,fingerprint,reason:changed?"published game content changed":"published game content unchanged"};
+  const announcementOnly=changed && gameFingerprint(withoutAnnouncements(entries))===gameFingerprint(withoutAnnouncements(tree.tree));
+  return {changed,announcementOnly,previousSha:previous.sha,fingerprint,reason:changed?"published game content changed":"published game content unchanged"};
 }
 
 export async function githubGet(path){

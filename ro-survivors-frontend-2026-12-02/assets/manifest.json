@@ -353,7 +353,15 @@
     "marduk": "sprites/in_sphinx5/marduk.json",
     "minorous": "sprites/in_sphinx5/minorous.json",
     "anubis": "sprites/in_sphinx5/anubis.json",
-    "pharaoh": "sprites/in_sphinx5/pharaoh.json"
+    "pharaoh": "sprites/in_sphinx5/pharaoh.json",
+    "pest": "sprites/tur_dun01/pest.json",
+    "permeter": "sprites/tur_dun01/permeter.json",
+    "solider": "sprites/tur_dun01/solider.json",
+    "heater": "sprites/tur_dun01/heater.json",
+    "freezer": "sprites/tur_dun01/freezer.json",
+    "assulter": "sprites/tur_dun01/assulter.json",
+    "turtle_general": "sprites/tur_dun01/turtle_general.json",
+    "fx_waterball": "sprites/fx_waterball.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2523,7 +2531,33 @@
     "in_sphinx5_anubis_attack2": "sounds/in_sphinx5/in_sphinx5_anubis_attack2.wav",
     "in_sphinx5_anubis_damage": "sounds/in_sphinx5/in_sphinx5_anubis_damage.wav",
     "in_sphinx5_pharaoh_attack": "sounds/in_sphinx5/in_sphinx5_pharaoh_attack.wav",
-    "in_sphinx5_pharaoh_die": "sounds/in_sphinx5/in_sphinx5_pharaoh_die.wav"
+    "in_sphinx5_pharaoh_die": "sounds/in_sphinx5/in_sphinx5_pharaoh_die.wav",
+    "tur_dun01_pest_move": "sounds/tur_dun01/tur_dun01_pest_move.wav",
+    "tur_dun01_pest_attack": "sounds/tur_dun01/tur_dun01_pest_attack.wav",
+    "tur_dun01_monster_reptiles": "sounds/monster_reptiles.wav",
+    "tur_dun01_pest_die": "sounds/tur_dun01/tur_dun01_pest_die.wav",
+    "tur_dun01_turtle_move1": "sounds/tur_dun01/tur_dun01_turtle_move1.wav",
+    "tur_dun01_turtle_move2": "sounds/tur_dun01/tur_dun01_turtle_move2.wav",
+    "tur_dun01_permeter_attack": "sounds/tur_dun01/tur_dun01_permeter_attack.wav",
+    "tur_dun01_monster_wood": "sounds/tur_dun01/tur_dun01_monster_wood.wav",
+    "tur_dun01_permeter_die": "sounds/tur_dun01/tur_dun01_permeter_die.wav",
+    "tur_dun01_heater_stand": "sounds/tur_dun01/tur_dun01_heater_stand.wav",
+    "tur_dun01_heater_move2": "sounds/tur_dun01/tur_dun01_heater_move2.wav",
+    "tur_dun01_heater_attack": "sounds/tur_dun01/tur_dun01_heater_attack.wav",
+    "tur_dun01_monster_shell": "sounds/monster_shell.wav",
+    "tur_dun01_freezer_move1": "sounds/tur_dun01/tur_dun01_freezer_move1.wav",
+    "tur_dun01_freezer_move2": "sounds/tur_dun01/tur_dun01_freezer_move2.wav",
+    "tur_dun01_freezer_attack": "sounds/tur_dun01/tur_dun01_freezer_attack.wav",
+    "tur_dun01_freezer_die2": "sounds/tur_dun01/tur_dun01_freezer_die2.wav",
+    "tur_dun01_assulter_move": "sounds/tur_dun01/tur_dun01_assulter_move.wav",
+    "tur_dun01_assulter_attack": "sounds/tur_dun01/tur_dun01_assulter_attack.wav",
+    "tur_dun01_assulter_die": "sounds/tur_dun01/tur_dun01_assulter_die.wav",
+    "tur_dun01_turtle_general_move": "sounds/tur_dun01/tur_dun01_turtle_general_move.wav",
+    "tur_dun01_turtle_general_attack": "sounds/tur_dun01/tur_dun01_turtle_general_attack.wav",
+    "tur_dun01_turtle_general_damage": "sounds/tur_dun01/tur_dun01_turtle_general_damage.wav",
+    "tur_dun01_minorous_die": "sounds/in_sphinx5/in_sphinx5_minorous_die.wav",
+    "tur_dun01_turtle_general_die": "sounds/tur_dun01/tur_dun01_turtle_general_die.wav",
+    "wizard_waterball": "sounds/wizard_waterball.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2546,7 +2580,8 @@
     "ant_hell": "bgm/ant_hell.mp3",
     "clock_tower": "bgm/clock_tower.mp3",
     "biolab_b1": "bgm/biolab_b1.mp3",
-    "xmas": "bgm/xmas.mp3"
+    "xmas": "bgm/xmas.mp3",
+    "tur_dun01": "bgm/tur_dun01.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2581,7 +2616,8 @@
     "gl_knt01": "maps/gl_knt01/map.json",
     "gl_prison1": "maps/gl_prison1/map.json",
     "abyss_lake": "maps/abyss_lake/map.json",
-    "in_sphinx5": "maps/in_sphinx5/map.json"
+    "in_sphinx5": "maps/in_sphinx5/map.json",
+    "tur_dun01": "maps/tur_dun01/map.json"
   },
   "characters": {
     "bodies": {
@@ -15678,6 +15714,86 @@
       "image": "cards/4064.png",
       "description": [
         "DEX +3.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4220": {
+      "name": "Solider Card",
+      "image": "cards/4220.png",
+      "description": [
+        "Armor +3.",
+        "VIT +1.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4246": {
+      "name": "Assulter Card",
+      "image": "cards/4246.png",
+      "description": [
+        "STR +2.",
+        "Critical chance +6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4305": {
+      "name": "Turtle General Card",
+      "image": "cards/4305.png",
+      "description": [
+        "Physical damage +12%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4311": {
+      "name": "Permeter Card",
+      "image": "cards/4311.png",
+      "description": [
+        "Armor +2.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4315": {
+      "name": "Pest Card",
+      "image": "cards/4315.png",
+      "description": [
+        "INT +2.",
+        "Max HP +40.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4319": {
+      "name": "Freezer Card",
+      "image": "cards/4319.png",
+      "description": [
+        "Max HP +100.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4331": {
+      "name": "Heater Card",
+      "image": "cards/4331.png",
+      "description": [
+        "Critical chance +4%.",
         "_______________________",
         "Type: Card",
         "Compound on: Accessory",

@@ -43,12 +43,10 @@ const copy = {
   mailDaily: ["Máximo 10 códigos en 24 horas para este correo.", "This address can receive 10 codes in 24 hours.", "此信箱每 24 小時最多可收 10 封驗證信。", "Limite de 10 códigos em 24 horas para este endereço.", "このアドレスへの送信は24時間に10通までです。"],
   mailRetry: ["Reintentar a las {time}", "Retry at {time}", "{time} 後可再試", "Tente às {time}", "{time} 以降に再試行"],
   mailExtra: ["Completa una verificación adicional para esta red.", "Complete one more check for this network.", "此網路的寄信次數較多，請再完成一次驗證。", "Conclua mais uma verificação para esta rede.", "このネットワークでは追加の認証が必要です。"],
-  handoffOffer: ["Otra sesión está activa. Al continuar aquí, se pausará el otro dispositivo para guardar el progreso.", "Another device is playing. Taking over will pause it and request one last save.", "帳號正在其他裝置或分頁遊玩。接管時會先暫停原裝置，請它儲存最新進度。", "Há outra sessão ativa. Ao continuar aqui, o outro aparelho pausará para salvar o progresso.", "他の端末でプレイ中です。引き継ぐと、その端末を一時停止して最新の進行状況を保存します。"],
+  handoffOffer: ["Otra sesión está activa.", "Another device is playing.", "帳號正在其他裝置或分頁遊玩。", "Há outra sessão ativa.", "他の端末でプレイ中です。"],
   takeOver: ["Continuar aquí", "Take over here", "在此裝置接管", "Continuar aqui", "この端末に引き継ぐ"],
   handoffWait: ["Esperando el último guardado…", "Waiting for the other device to save…", "正在等原裝置儲存進度…", "Aguardando o outro dispositivo salvar…", "他の端末の保存を待っています…"],
   handoffSaving: ["Guardando antes de cambiar de dispositivo…", "Saving before switching devices…", "正在儲存進度，準備切換裝置…", "Salvando antes de trocar de dispositivo…", "端末の切り替え前に保存しています…"],
-  handoffFallback: ["No se confirmó el último guardado. Si continúas desde la nube, podría faltar el progreso reciente.", "The last save was not confirmed. Continuing from the cloud may miss recent progress.", "尚未收到原裝置的存檔確認。從雲端接管可能會少掉最後一段尚未同步的進度。", "O último salvamento não foi confirmado. O progresso recente pode faltar ao continuar da nuvem.", "元の端末での保存を確認できません。クラウドから続けると直近の進行状況が反映されない場合があります。"],
-  takeCloud: ["Usar la nube", "Continue from cloud", "從雲端接管", "Usar a nuvem", "クラウドから続ける"],
   handoffBusy: ["Otro cambio está en curso. Inténtalo de nuevo en unos segundos.", "Another transfer is in progress. Retry in a few seconds.", "另一台裝置正在接管，請稍後重試。", "Outra transferência está em andamento. Tente novamente em instantes.", "別の引き継ぎが進行中です。しばらくしてから再試行してください。"],
   deviceMoved: ["El juego se pausó porque otro dispositivo tomó el control.", "Play paused. Another device took over this account.", "帳號已由另一台裝置接管，這裡的遊戲已暫停。", "Jogo pausado. Outro dispositivo assumiu esta conta.", "別の端末で引き継いだため、プレイを一時停止しました。"],
   deviceTitle: ["Sesión de juego", "Play session", "遊玩裝置", "Sessão de jogo", "プレイ端末"],
@@ -1737,7 +1735,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         row = reuseLease && remote !== undefined ? remote : await play.claim();
         if (!current()) return;
         if (row === undefined) {
-          syncState = {key: "deviceLocked", error: true};
+          syncState = play.transferring() ? {key: "syncBusy"} : {key: "deviceLocked", error: true};
           return;
         }
         if (!force && unchanged && row?.revision === remote?.revision &&
