@@ -46,7 +46,7 @@ try {
       const actions=[];
       for(const key of ["focusCard","rerollDeck","banishCard"]){
         const apply=run[key];
-        run[key]=function(...args){actions.push([this.slots.length,key]);return apply.apply(this,args)};
+        run[key]=function(...args){actions.push([this.slots.length,key,args[0]?.id]);return apply.apply(this,args)};
       }
       const attacks=["advanced_ganbantein","advanced_gravity","advanced_napalm_vulcan","advanced_magic_crasher","advanced_soul_drain"];
       const fresh=id=>({id,isNew:true,rank:1,rarity:0,power:1});
@@ -72,6 +72,7 @@ try {
       run.pendingLevelUps=1;run.openLevelUp();await Promise.resolve();
       check(actions[0]?.[1]==="rerollDeck"&&actions[0][0]===0,"did not search for the first attack");
       check(run.slots[5]===buff.id&&actions.find(([,k])=>k==="focusCard")?.[0]===5,"wrong focus timing");
+      check(run.focused.size===1&&attacks.some(id=>run.focused.has(id)),"buff stole first focus "+JSON.stringify(actions));
       const upgrades=run.upgradeChoices().filter(c=>attacks.includes(c.id));
       const selected=dE(run,[low,...upgrades]);
       check(upgrades.includes(selected),"lower job beat a top upgrade");
@@ -109,6 +110,29 @@ try {
       check(calls.join()==="reroll,reroll,banish,banish,focus","perk bounds "+calls);
       const potion=fresh("potion");
       check(dE({...missed,freshChoices:()=>[]},[potion])===potion&&calls.length===5,"empty skill pool");
+      // The newly learned support may be selected while focus goes to an
+      // already known attack. Exhaust the whole tier without ever falling back.
+      const order=[];
+      const paladin=trainerFlexibleSkillLoadout(yg(make("crusader",true)));
+      const upgrade=id=>({...fresh(id),isNew:false});
+      const defense=fresh("advanced_defender");
+      const counter=upgrade("advanced_reflect_shield");
+      const hit=upgrade("advanced_pressure"),chain=upgrade("advanced_shield_chain");
+      const lower=upgrade("bash");
+      const sample={classDef:_e("crusader"),loadout:paladin,focused:new Set(),banished:new Set(),
+        freshChoices:()=>[defense],upgradeChoices:()=>[lower,counter,hit,chain],
+        focusCard(c){order.push(c.id);this.focused.add(c.id)}};
+      for(let i=0;i<5;i++){
+        check(dE(sample,[lower,defense,counter])===defense,"focus changed acquisition");
+      }
+      check(order.join()===[hit.id,chain.id,counter.id,defense.id].join(),"focus order "+order);
+      const single=(job,loadout,card)=>dE({...sample,classDef:_e(job),loadout,focused:new Set(),
+        freshChoices:()=>[],upgradeChoices:()=>[card]},[card]);
+      single("wizard",run.loadout,upgrade("storm_gust"));
+      single("wizard",{},upgrade("firebolt"));
+      check(order.length===4,"focused lower job with no eligible higher cards "+order);
+      single("mage",{},upgrade("firebolt"));
+      check(order.length===5&&order[4]==="firebolt","first job could not focus its own attack");
       const catalog=[];
       for(const job of [...Wt,...za]){
         for(const gender of (job.id==="bard"?["m","f"]:["m"])){
@@ -130,11 +154,23 @@ try {
               check(targets.some(t=>t.id===chosen.id)&&!sim.slots.includes(chosen.id),"wrong job skill "+job.id+" "+chosen.id);
               sim.slots.push(chosen.id);
             }
-            catalog.push([job.id,advanced,highest,sim.slots.length]);
+            // Present upgrades in reverse priority to exercise every job's
+            // focus order. A missing top tier must never unlock a lower one.
+            const tier=loadout.advancedCatalog?.length?100:(job.rank??1);
+            const cards=all.map(c=>upgrade(c.id)).sort((a,b)=>trainerCardDamage(a.id)-trainerCardDamage(b.id));
+            const expected=cards.filter(c=>ranks.get(c.id)===tier);
+            const trace=[];
+            const learned={...sim,freshChoices:()=>[],upgradeChoices:()=>cards,
+              focusCard(c){trace.push(c.id);this.focused.add(c.id)}};
+            if(cards.length)for(let i=0;i<=expected.length;i++)dE(learned,cards);
+            check(trace.length===expected.length&&new Set(trace).size===trace.length&&
+              trace.every((id,i)=>ranks.get(id)===tier&&(!i||trainerCardDamage(trace[i-1])>=trainerCardDamage(id))),
+              "focus priority "+JSON.stringify([job.id,advanced,tier,trace]));
+            catalog.push([job.id,advanced,highest,sim.slots.length,trace.length]);
           }
         }
       }
-      return {learned:run.slots,actions,misses:calls,builds:catalog.length,firstPicks:catalog.reduce((sum,row)=>sum+row[3],0)};
+      return {learned:run.slots,focusOrder:order.slice(0,4),actions,misses:calls,builds:catalog.length,firstPicks:catalog.reduce((sum,row)=>sum+row[3],0),focuses:catalog.reduce((sum,row)=>sum+row[4],0)};
     };
   `}));
   await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded"});

@@ -11248,7 +11248,22 @@ function trainerAutoSkillChoices(choices,rankFor){
   const best=Math.max(...top.map(score));
   return top.filter(choice=>score(choice)===best);
 }
-function trainerPrepareSkillOffers(run,offers,rankFor){
+// Use the character's full job catalog for focus, even when only lower
+// tiers remain in the draw pool. New cards do not outrank learned attacks.
+function trainerFocusSkill(run,available,rankFor,focusRank){
+  let target,priority=-1;
+  for(const card of available){
+    if(rankFor(card)!==focusRank||run.focused.has(card.id)||run.banished.has(card.id))continue;
+    const score=trainerCardDamage(card.id);
+    if(score>priority){
+      target=card;
+      priority=score;
+      if(score===2)break;
+    }
+  }
+  if(target)run.focusCard(target);
+}
+function trainerPrepareSkillOffers(run,offers,rankFor,focusRank){
   const available=[...offers,...run.freshChoices(),...run.upgradeChoices()];
   const best=trainerAutoSkillChoices(available,rankFor);
   if(!best.length||!rankFor(best[0]))return offers;
@@ -11272,8 +11287,8 @@ function trainerPrepareSkillOffers(run,offers,rankFor){
   const candidates=found.length?found:best;
   // Redraw and banish can find a missing attack. Focus only after the last
   // learnable top-tier attack has actually been added to the skill bar.
-  if(!acquiringDamage&&!candidates.some(choice=>run.focused.has(choice.id)))
-    run.focusCard(candidates[0]);
+  if(!acquiringDamage&&highest===focusRank)
+    trainerFocusSkill(run,available,rankFor,focusRank);
   return candidates;
 }
 function dE(a,e){
@@ -11282,7 +11297,7 @@ function dE(a,e){
     const ranks=trainerSkillRanks(a);
     const rankFor=choice=>ranks.get(choice.id)??0;
     // Tower picks are recorded by index and must stay inside the actual hand.
-    choices=trainerUnlimitedPicker(a)?trainerPrepareSkillOffers(a,e,rankFor):trainerAutoSkillChoices(e,rankFor);
+    choices=trainerUnlimitedPicker(a)?trainerPrepareSkillOffers(a,e,rankFor,Math.max(0,...ranks.values())):trainerAutoSkillChoices(e,rankFor);
   }
   for(const choice of choices)if(a.focused.has(choice.id))return choice;
   return choices[Math.floor(Math.random()*choices.length)];

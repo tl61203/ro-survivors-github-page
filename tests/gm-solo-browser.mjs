@@ -181,11 +181,11 @@ try {
           if(!["focus","reroll","banish"].every(k=>g.perksLeft[k]===Infinity)) throw Error("Card actions unavailable");
           const low={id:"low",isNew:true},high={id:"advanced",isNew:true},log=[];
           const ranks=c=>c===high?100:1;
-          const fake={focused:new Set(),freshChoices:()=>[high],upgradeChoices:()=>[],
+          const fake={focused:new Set(),banished:new Set(),freshChoices:()=>[high],upgradeChoices:()=>[],
             focusCard(c){this.focused.add(c.id);log.push("focus")},
             rerollDeck(cards){log.push("reroll");return cards},
             banishCard(){log.push("banish");return high}};
-          const offers=trainerPrepareSkillOffers(fake,[low,{...low,id:"low2"}],ranks);
+          const offers=trainerPrepareSkillOffers(fake,[low,{...low,id:"low2"}],ranks,100);
           if(trainerAutoSkillChoices(offers,ranks)[0]!==high||!log.includes("banish")||!log.includes("reroll")||!fake.focused.has(high.id))
             throw Error("Advanced skill priority failed");
           const blind=xmasSnowBlind(),caster={setState(){}};
