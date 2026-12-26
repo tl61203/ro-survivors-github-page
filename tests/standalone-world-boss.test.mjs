@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createWorldBoss, removeBossFixture } from "./fixtures/world-boss-temp.mjs";
 import { createPartyServer } from "../server/party-server.mjs";
 import {
-  WORLD_BOSS_MIN_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, worldBossWindow, BOSSES, BOSS_MODES, worldBossLastHitItem,
+  WORLD_BOSS_MIN_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, worldBossWindow, BOSSES, BOSS_MODES, defaultLoot, worldBossLastHitItem,
   worldBossPhase, worldBossPoints, worldBossPointsPerSecond, worldBossPointLimit, nextWorldBossPool, validWorldBossRequest,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import {
@@ -923,7 +923,7 @@ test("the south gate ticker and chat lines read the stream", async () => {
   assert.equal(worldBossTickerText(open, at, zh, "world"), "世界王：蟻后出現中！ 65% · 42:00 · 到特殊副本參加");
   assert.equal(worldBossNoticeText({ type: "open" }, zh, "world"), "世界王：蟻后出現了！到特殊副本參加討伐！");
   assert.equal(worldBossNoticeText({ type: "phase", phase: 3 }, zh), "副本王 · 全服皮里恩進入暴食！");
-  for (const [reward, item] of [[4121,"皮里恩卡片"], [2288,"整人面具"], [2248,"牛仔帽"], [2615,"防禦戒指"]]) {
+  for (const [reward, item] of [[4121,"皮里恩卡片"], [2288,"整人面具"], [2248,"牛仔帽"], [2615,"防禦戒指"], [2604,"防禦手套"], [1219,"長柄短劍"]]) {
     const lastHit = { name: "小明", reward }, expected = `副本王 · 全服已擊敗皮里恩！ 最後一擊: 小明，獲得[${item}]`;
     assert.equal(worldBossNoticeText({ type: "defeated", ...lastHit }, zh), expected);
     assert.equal(worldBossTickerText({ event: { result: "defeated", endedAt: at, lastHit } }, at, zh), expected);
@@ -947,7 +947,7 @@ test("the service freezes the final top five, awards each once and exposes no cl
   assert.equal(boss.claimRankReward(claim(6)).status,"ineligible");
   assert.equal(boss.claimRankReward({...claim(1),run:"wrong-run"}).status,"ineligible");
   assert.equal(boss.claimRankReward({...claim(1),eventId:"T202612100400"}).status,"ineligible");
-  for (const [n,value,id] of [[1,0,2288],[2,.399,2288],[3,.4,2248],[4,.699,2248],[5,.7,2615]]) {
+  for (const [n,value,id] of [[1,0,2288],[2,.26,2288],[3,.27,2248],[4,.46,2248],[5,.47,2615]]) {
     roll = value;
     const request = claim(n), award = boss.claimRankReward(request);
     assert.equal(award.status,"granted");
@@ -1012,7 +1012,7 @@ test("rank rewards fail closed on snapshot errors and old completed events", () 
 });
 
 test("concurrent HTTP claims grant once, ignore client-selected prizes and require the private run", async t => {
-  const boss = createWorldBoss({now:()=>NOON+2000,firstPool:200,random:()=>.5});
+  const boss = createWorldBoss({now:()=>NOON+2000,firstPool:200,random:()=>.4});
   const app = createPartyServer({worldBoss:boss}), base = await app.listen();
   t.after(()=>app.close());
   const url = base+"/world-boss/rank-reward";
@@ -1046,7 +1046,7 @@ test("a returning hunter binds a zero-damage run and recovers a lost private ran
     if (storage) Object.defineProperty(globalThis,"localStorage",storage);
     else delete globalThis.localStorage;
   });
-  const boss = createWorldBoss({now:()=>NOON+60000,firstPool:500,random:()=>.5});
+  const boss = createWorldBoss({now:()=>NOON+60000,firstPool:500,random:()=>.4});
   boss.report(report(PID,"previous",1,450));
   const claims = [];
   const run = createWorldBossRun({ endpoint:"local",pid:PID,name:"甲",view:boss.view(KEY),
@@ -1120,7 +1120,7 @@ test("no client roll on network, legacy server or invalid claim replies, and reg
 });
 
 test("the last hit has one card slot and three equal gear slots in ten", () => {
-  const samples = Array.from({ length: 100 }, (_, i) => worldBossLastHitItem(BOSSES.maya, () => i / 100));
+  const samples = Array.from({ length: 100 }, (_, i) => worldBossLastHitItem(BOSSES.maya, defaultLoot("world"), () => i / 100));
   assert.deepEqual([4146,2234,2235,2615].map(id => samples.filter(v => v === id).length), [10,30,30,30]);
 });
 
@@ -1128,7 +1128,7 @@ test("only the winning batch can recover the same reward after a lost response a
   const folder = mkdtempSync(join(tmpdir(), "world-boss-last-")), file = join(folder, "state.json");
   try {
     let draws = 0, lost = true;
-    const opts = { now: () => NOON + 120000, firstPool: 100, file, random: () => { draws++; return .6; } };
+    const opts = { now: () => NOON + 120000, firstPool: 100, file, random: () => { draws++; return .4; } };
     let boss = createWorldBoss(opts);
     const view = boss.view(KEY), eventId = view.event.id;
     const notices = [];

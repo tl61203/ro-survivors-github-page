@@ -169,7 +169,10 @@ try {
     await page.locator(".sp-lang-btn").click();
     await page.locator(".sp-lang-list").getByText(name).click();
   };
+  // The Chinese title screen does not download the translations.
+  assert.equal(await page.evaluate(() => performance.getEntriesByName(new URL("release-translations.json", location.href).href).length), 0);
   await chooseLanguage("Português (BR)");
+  if (translations?.["pt-BR"]) await page.waitForFunction(() => !/\p{Script=Han}/u.test(document.querySelector("#sp-today").innerText));
   assert.equal(await page.locator("#sp-today").getAttribute("lang"), "pt-BR");
   assert.equal(await page.locator("#sp-today-title").innerText(), "Novidades de hoje");
   assert.equal(await page.locator("#sp-town").textContent(), "Portão Sul");
@@ -186,7 +189,7 @@ try {
     await chooseLanguage(name);
     assert.equal(await page.locator("#sp-today").getAttribute("lang"), language);
     assert.equal(await page.locator("#sp-today-title").innerText(), title);
-    assert.equal(await page.locator("#sp-town").getAttribute("lang"), "zh-Hant", "untranslated controls keep their own language");
+    assert.equal(await page.locator("#sp-town").getAttribute("lang"), language, "translated controls carry the language of the page");
     const lines = translations?.[language];
     if (lines) {
       const shown = await page.locator(".sp-today-list li").allInnerTexts();

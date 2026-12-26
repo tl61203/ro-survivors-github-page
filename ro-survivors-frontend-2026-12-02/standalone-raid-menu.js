@@ -1,4 +1,4 @@
-import {uiText} from "./standalone-pt-br.js";
+import {uiText} from "./standalone-ui-text.js";
 import {PARTY_LIMIT} from "./standalone-party-protocol.js";
 
 // What the menus and the party window need. The battle itself, in

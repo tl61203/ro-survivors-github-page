@@ -53,7 +53,7 @@ const shapes = [[/騎[著在]?馬/u, /騎馬/u], [/三頭|三個頭/u, /三個�
   [/史萊姆|果凍/u, /史萊姆/u], [/骷髏|骨頭/u, /骷髏/u], [/殭屍|喪屍|僵屍/u, /殭屍/u], [/木乃伊|繃帶/u, /木乃伊/u], [/幽靈|鬼/u, /幽靈|女鬼|鬼火|小鬼/u], [/惡魔/u, /惡魔/u], [/死神/u, /死神/u], [/盔甲|騎士/u, /盔甲|騎士/u], [/馬/u, /馬/u], [/[山]?羊/u, /羊/u], [/牛/u, /牛/u], [/龜/u, /烏龜/u], [/禿鷹|鳥/u, /鳥/u], [/雞/u, /雞/u], [/豬/u, /豬/u], [/書/u, /書/u], [/時鐘|鐘/u, /鐘/u],
   [/寶箱|箱子/u, /寶箱/u], [/禮物|禮盒/u, /禮物/u], [/聖誕老/u, /聖誕老/u], [/南瓜/u, /南瓜/u], [/雪怪/u, /雪怪/u], [/巨人/u, /巨人/u], [/女僕/u, /女僕/u], [/娃娃|人偶/u, /娃娃/u], [/士兵/u, /士兵/u], [/獸人/u, /獸人/u], [/哥布靈/u, /哥布靈/u], [/機械|齒輪/u, /機械/u], [/河童/u, /河童/u], [/狸/u, /狸/u], [/蝗蟲|蚱蜢/u, /蝗蟲/u], [/樹/u, /樹(?!叢)/u], [/花/u, /花/u], [/蟲/u, /蟲|蜈蚣/u], [/女/u, /女/u]];
 const effects = [["爆擊傷害", /[爆暴]擊傷害|[爆暴]傷/u], ["普攻速度", /攻速|普攻速度/u], ["移動速度", /移速|跑速|移動速度|跑得?快/u], ["冷卻縮減", /冷卻|\bcd\b|急速/iu], ["雙重詠唱", /雙重詠唱|雙詠/u],
-  ["對頭目與不死族傷害", /(?:對|打)(?:頭目|王|boss|mvp|不死)/iu], ["對頭目與菁英傷害", /(?:對|打)(?:頭目|王|boss|mvp|菁英)/iu], ["受到傷害", /減傷|受到(?:的)?傷害/u], ["HP/秒", /回血|回復|hp ?\/ ?秒/iu],
+  ["對頭目與不死族傷害", /(?:對|打)(?:頭目|王|boss|mvp|不死)/iu], ["對菁英怪與頭目傷害", /(?:對|打)(?:頭目|王|boss|mvp|菁英)/iu], ["受到傷害", /減傷|受到(?:的)?傷害/u], ["HP/秒", /回血|回復|hp ?\/ ?秒/iu],
   ["最大 HP", /最大 ?hp|血量|生命|(?<![a-z])hp(?! ?\/)/iu], ["爆擊", /[爆暴]擊(?!傷)|爆率(?!高)|\bcrit/iu], ["迴避", /迴避|閃避|flee/iu], ["護甲", /護甲值|防禦|減傷|\bdef\b|加護甲/iu], ["範圍", /範圍/u], ["投射物", /投射物/u],
   ["金幣", /金幣|zeny/iu], ["物理傷害", /物理傷害/u], ...["STR", "AGI", "VIT", "INT", "DEX", "LUK"].map(name => [name, new RegExp(`(?<![a-z])${name}(?![a-z])`, "iu")]), ["傷害", /(?<![爆暴]擊|受到的?|物理)傷害|增傷/u]];
 
@@ -119,7 +119,7 @@ export function createGuideLists(corpus, jobNames = [], jobLines = []) {
   // Every monster in one line, for a model that has to tell which one a player describes.
   const looksOf = new Map((byWord.get("外觀:") ?? []).flatMap(doc => [...doc.text.matchAll(/^(?:頭目 )?(.+?)【(.+?)；(.+?)】出沒：(.+?)。/gmu)].map(([, name, colors, shape, homes]) => [name, `${colors}，${shape}；${homes}`])));
   const catalog = [...new Map(corpus.docs.filter(doc => doc.section === "monsters" && doc.key && !doc.words && looksOf.has(doc.title)).map(doc => {
-    const [, rank = "小怪", race = ""] = /^(?:(MVP|小頭目)(?: · |$))?(?:(\S+) · \S+ · [大中小]型)?/u.exec(doc.text.split("\n")[0]) ?? [];
+    const [, rank = "普怪", race = ""] = /^(?:(MVP|小頭目)(?: · |$))?(?:(\S+) · \S+ · [大中小]型)?/u.exec(doc.text.split("\n")[0]) ?? [];
     return [doc.title, [doc.title, doc.alias ?? "", rank, race, looksOf.get(doc.title)].join("｜")];
   }))];
   // A colour with a shape, or a shape only few have, is answered by the table of looks.

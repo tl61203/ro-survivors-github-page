@@ -1,4 +1,4 @@
-import { uiText } from "./standalone-pt-br.js";
+import { uiText } from "./standalone-ui-text.js";
 // Practice has no entry in the expedition catalog, no save key and no resume path.
 export const SKILL_TEST = "skill_test";
 const duration = 300, interval = 30, picks = 15, totalHp = 50000000;    //修改了 500000 變成 50000000 高 DPS 角色才不會太快打完

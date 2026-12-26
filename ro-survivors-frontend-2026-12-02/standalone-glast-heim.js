@@ -420,7 +420,7 @@ export function registerKnightsCards(define, { neutral, flee, dex, extra, text }
       return text(
         `Daño físico recibido de minijefes y MVP -${percent}, de monstruos normales y élites +${percent}.`,
         `Physical damage taken from minibosses and MVPs -${percent}, from normal and elite monsters +${percent}.`,
-        `受到小王與 MVP 的物理傷害 -${percent}，受到一般怪物與菁英怪的物理傷害 +${percent}。`,
+        `受到小頭目與 MVP 的物理傷害 -${percent}，受到普怪與菁英怪的物理傷害 +${percent}。`,
         `Dano físico recebido de minichefes e MVPs -${percent}, de monstros normais e de elite +${percent}.`,
         `中ボス・MVPから受ける物理ダメージ-${percent}、一般・エリートからは+${percent}。`
       );

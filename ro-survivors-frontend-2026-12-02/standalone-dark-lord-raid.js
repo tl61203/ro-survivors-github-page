@@ -1,4 +1,4 @@
-import {uiText} from "./standalone-pt-br.js";
+import {uiText} from "./standalone-ui-text.js";
 import {PARTY_LIMIT, RAID_LIMIT} from "./standalone-party-protocol.js";
 import {BASE_DAMAGE, MAX_HP, RAID_CARDS, swordJobs} from "./standalone-raid-menu.js";
 
@@ -76,7 +76,7 @@ export class DarkLordRaid {
     }
     const {status, fill} = mate.raidRow;
     const percent = Math.round(parseFloat(width));
-    const value = down ? uiText("救援 ") + percent + "%" : mate.busy ? uiText("選卡中") : "";
+    const value = down ? uiText("救援 {0}%",percent) : mate.busy ? uiText("選卡中") : "";
     if (status.textContent !== value) status.textContent = value;
     const health = down ? "down" : mate.hp <= mate.mhp * .3 ? "low" : mate.hp <= mate.mhp * .6 ? "wounded" : "healthy";
     if (row.dataset.health !== health) {
@@ -315,27 +315,27 @@ export class DarkLordRaid {
     if (!this.boss || !this.effects.status) return;
     this.effects.standings?.(this.standings());
     const name = id => this.nameOf(id);
-    const left = end => Math.max(0,end - s.time).toFixed(1) + uiText(" 秒");
-    const lock = uiText(s.shout ? "吶喊" : "挑釁");
-    const threat = uiText("仇恨  ") + name(s.target) + (s.until > s.time ? " · " + lock + " " + left(s.until) : "");
+    const left = end => uiText("{0} 秒",Math.max(0,end - s.time).toFixed(1));
+    const lock = s.shout ? uiText("吶喊") : uiText("挑釁");
+    const threat = uiText("仇恨  {0}{1}",name(s.target),s.until > s.time ? " · " + lock + " " + left(s.until) : "");
     let label = "", kind = "normal", fill = 0;
     if (s.shield) {
       kind = "shield";
       fill = s.shield / SHIELD_HP;
-      label = uiText("擊破護盾  ") + Math.ceil(s.shield).toLocaleString() + " · " + left(s.expires);
+      label = uiText("擊破護盾  {0} · {1}",Math.ceil(s.shield).toLocaleString(),left(s.expires));
     } else if (s.stun > s.time) {
       kind = "stun";
       fill = (s.stun - s.time) / 5;
-      label = uiText("破盾成功！暈眩 ") + left(s.stun);
+      label = uiText("破盾成功！暈眩 {0}",left(s.stun));
     } else if (s.cast) {
       kind = "danger";
       fill = 1 - (s.at - s.time) / WINDUP;
-      label = (s.cast === "heavy" ? uiText("重擊") + " → " + name(s.victim) : uiText("全場震波")) + " · " + left(s.at);
+      label = (s.cast === "heavy" ? uiText("重擊 → {0}",name(s.victim)) : uiText("全場震波")) + " · " + left(s.at);
     } else if (s.hit && s.time - s.hitAt < 1.4) {
       kind = "danger";
       label = uiText(attacks[s.attack]?.name ?? "");
     } else {
-      label = uiText("下次護盾 ") + left(s.barrier);
+      label = uiText("下次護盾 {0}",left(s.barrier));
     }
     this.effects.status(threat, label, kind, fill, this.boss, this.tank);
   }

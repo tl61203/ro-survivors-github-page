@@ -1,4 +1,4 @@
-import { uiText } from "./standalone-pt-br.js";
+import { uiText } from "./standalone-ui-text.js";
 import {rememberTownChat,recentTownChat,nativeTownMessage} from "./standalone-town-chat-feed.js";
 import { CHAT_INTERVAL, MAX_CHAT_LENGTH, cleanText } from "./standalone-town-protocol.js";
 import { keepChatAboveKeyboard } from "./standalone-chat-keyboard.js";

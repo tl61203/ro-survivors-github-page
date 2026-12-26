@@ -3,8 +3,9 @@
 // this player walks and which skill they use on whom, and answers with everybody's HP,
 // hits, healing, defeats and revivals. Each opponent gets a hidden stand-in enemy at
 // their position, so skills find and aim at them like at any monster.
+import { uiText } from "../../standalone-ui-text.js";
 import {
-  PK_PROTOCOL, PK_PICKS, PK_SEND_MS, PK_COMBAT_MS, PK_MAX_ACTIONS, PK_CELL, PK_HALL,
+  PK_PROTOCOL, PK_PICKS, PK_SEND_MS, PK_COMBAT_MS, PK_MAX_ACTIONS, PK_CELL, PK_HALL, PK_SPAWNS,
   PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE, pkNid,
 } from "./protocol.js";
 import { arenaName } from "../../standalone-world-boss-arena.js";
@@ -22,7 +23,7 @@ const FINAL = {
   level: "你的戰力高於隊伍所在的公開場，請回南門重新準備後再出發。",
   weapon: "請先裝備這個職業可用的武器，再進入 PK 場。", talents: "天賦配置無法通過 PK 場的檢查，請在角色畫面重置天賦後再試。",
 };
-const STREAKS = { 3: "三連勝", 5: "五連勝！勢不可擋", 10: "十連勝！！全場公敵" };
+const STREAKS = { 3: "{0} 三連勝", 5: "{0} 五連勝！勢不可擋", 10: "{0} 十連勝！！全場公敵" };
 const share = value => Math.max(0, Math.min(1, value ?? 0));
 
 // The hall from above, one pixel per walk cell. The map's own minimap picture shows the
@@ -59,6 +60,9 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
 
   // --- The battle of this one game: no monsters, loot, levels or own HP rules.
   g.bounds = { ...PK_HALL };
+  // The engine starts in the middle of the map, which is the city outside. The service says
+  // where to stand only after the skills are chosen, so wait in the middle of the hall.
+  move(...PK_SPAWNS.at(-1));
   const floor = drawFloor(g.walk);
   g.pvp = {};
   Object.assign(g.script, { bosses: [], rare: undefined });
@@ -157,7 +161,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
   }
   function forget(peer) {
     if (!peer) return;
-    if (locked === peer) { hud.feed(`${peer.name} 離開了，已解除鎖定`); lock(null); }
+    if (locked === peer) { hud.feed(uiText("{0} 離開了，已解除鎖定", peer.name)); lock(null); }
     peer.avatar?.destroy(); peer.label?.remove();
     g.enemies = g.enemies.filter(enemy => enemy !== peer.target);
     byTarget.delete(peer.target); stands.delete(peer.target.nid); mates.delete(peer.id); people.delete(peer.id);
@@ -189,7 +193,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     socket.onclose = event => {
       if (ws !== socket) return;
       ws = null; if (online) lostAt = clock(); online = false;
-      if (FINAL[event.reason]) finish(FINAL[event.reason]); else again();
+      if (FINAL[event.reason]) finish(uiText(FINAL[event.reason])); else again();
     };
   }
   function again() {
@@ -223,9 +227,9 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
       else { hp = g.hp = kit.mhp; if (choice) say({ t: "enter", ...choice }); else if (!picking) choose(); }
       scored();
     } else if (own.id === null) return;
-    else if (m.t === "join") { meet(m.p); hud.feed(`${m.p[1]} 進場準備中`); }
+    else if (m.t === "join") { meet(m.p); hud.feed(uiText("{0} 進場準備中", m.p[1])); }
     else if (m.t === "enter") { const peer = people.get(m.id); if (peer) { peer.entered = true; scored(); } }
-    else if (m.t === "leave") { const peer = people.get(m.id); if (peer && peer !== locked && peer.entered) hud.feed(`${peer.name} 離開了 PK 場`); forget(peer); scored(); }
+    else if (m.t === "leave") { const peer = people.get(m.id); if (peer && peer !== locked && peer.entered) hud.feed(uiText("{0} 離開了 PK 場", peer.name)); forget(peer); scored(); }
     else if (m.t === "alive") { const peer = people.get(m.id); if (peer) peer.life = m.life; }
     else if (m.t === "spawn") spawned(m);
     else if (m.t === "life") { life = m.life; actions = []; }
@@ -248,16 +252,16 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     own.entered = true; stand(); life = m.life; hp = m.hp; engaged = false; safeUntil = clock() + m.safe; actions = [];
     move(m.x, m.y); g.hp = hp; g.state = "playing"; sentKey = "";
     if (!first) return;
-    native.announce("點一下玩家即可鎖定"); scored();
-    if (kit.dropped) hud.feed(`${kit.dropped} 項裝備設定不符合遊戲規則，沒有計入`, "bad");
+    native.announce(uiText("點一下玩家即可鎖定")); scored();
+    if (kit.dropped) hud.feed(uiText("{0} 項裝備設定不符合遊戲規則，沒有計入", kit.dropped), "bad");
   }
   function defeated({ by, to, streak, score, wait: ms }) {
     for (const [id, kills, deaths, run] of score) { const p = id === own.id ? own : people.get(id); if (p) Object.assign(p, { kills, deaths, streak: run }); }
     own.best = Math.max(own.best, own.streak);
-    const name = id => id === own.id ? "你" : people.get(id)?.name ?? "？";
-    hud.feed(by === null ? `${name(to)} 倒下了` : to === own.id ? `${name(by)} 把你擊倒了` : `${name(by)} 擊倒了 ${name(to)}`, by === own.id ? "good" : to === own.id ? "bad" : "");
+    const name = id => id === own.id ? uiText("你") : people.get(id)?.name ?? "？";
+    hud.feed(by === null ? uiText(to === own.id ? "你倒下了" : "{0} 倒下了", name(to)) : to === own.id ? uiText("{0} 把你擊倒了", name(by)) : by === own.id ? uiText("你擊倒了 {0}", name(to)) : uiText("{0} 擊倒了 {1}", name(by), name(to)), by === own.id ? "good" : to === own.id ? "bad" : "");
     if (to === own.id) { fall(ms); hud.down({ by: by === null ? null : name(by), locked: by !== null && locked?.id === by, avenge: by === null ? null : () => { if (locked?.id !== by) lock(people.get(by)); } }); }
-    if (by !== null && STREAKS[streak]) native.announce(`${name(by)} ${STREAKS[streak]}`);
+    if (by !== null && STREAKS[streak]) native.announce(uiText(STREAKS[streak], name(by)));
     scored();
   }
   function rowUpdate([id, x, y, f, health, state]) {
@@ -292,7 +296,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     if (!target || !mine && from !== own.id && Math.hypot(target.x - g.player.x, target.y - g.player.y) > NEAR) return;
     // The picture only: a dodge must not start this player's own answers to it.
     if (kind === PK_MISS) native.miss({ x: target.x, y: target.y });
-    else if (kind === PK_REVIVE) { native.ring(target.x, target.y, 85, 0xffdc73, 450); if (mine) native.announce("原地復活！"); }
+    else if (kind === PK_REVIVE) { native.ring(target.x, target.y, 85, 0xffdc73, 450); if (mine) native.announce(uiText("原地復活！")); }
     else if (kind === PK_HEAL) { if (amount >= Math.max(2, (mine ? kit.mhp : people.get(to).mhp) * .01)) native.healed(target, amount); }
     else if (kind === PK_HIT && !(mine && dead)) {
       target.hurtFlash = 150;
@@ -309,7 +313,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     let wanted = last?.skills ?? [];
     picker?.remove();
     picker = hud.skills({
-      render(root, change) { native.skillTiles(root, skillPlan(kit, wanted), next => { wanted = next; change(); }, { title: "PK 場技能", hint: "可帶的技能來自角色目前的職業、天賦和武器。🔒 是天賦固定攜帶的技能。" }); },
+      render(root, change) { native.skillTiles(root, skillPlan(kit, wanted), next => { wanted = next; change(); }, { title: uiText("PK 場技能"), hint: uiText("可帶的技能來自角色目前的職業、天賦和武器。🔒 是天賦固定攜帶的技能。") }); },
       count: () => skillPlan(kit, wanted).equipped.length, max: Math.min(kit.max, kit.pool.length),
       done(auto) { picker.remove(); picker = null; const skills = ordered(kit, wanted); upgrade(skills, equip(skills), auto); },
       leave: () => finish(""),
@@ -355,13 +359,13 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     if (ended) return;
     ended = true; clearTimeout(retry); native.close(); picker?.remove(); picker = null;
     const socket = ws; ws = null; online = false; socket?.close(1000);
-    const node = document.createElement("div"), lines = [message, own.entered ? `本場戰績：擊倒 ${own.kills} 次、倒下 ${own.deaths} 次、最高連勝 ${own.best}` : null];
+    const node = document.createElement("div"), lines = [message, own.entered ? uiText("本場戰績：擊倒 {0} 次、倒下 {1} 次、最高連勝 {2}", own.kills, own.deaths, own.best) : null];
     for (const line of lines.filter(Boolean)) { const p = document.createElement("p"); p.textContent = line; node.append(p); }
     void native.exit(node.innerHTML);
   }
 
   return {
-    quitLabel: "離開 PK 場",
+    get quitLabel() { return uiText("離開 PK 場"); },
     // The test and the console can read the state; nothing in the game uses it.
     get state() { return { online, entered: own.entered, dead, hp, life, id: own.id, kit, choice, locked: locked?.id ?? null, kills: own.kills, deaths: own.deaths, people: [...people.values()] }; },
     start: () => { g.state = "partywait"; connect(); },
@@ -381,8 +385,8 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     update(dt) {
       if (ended) return;
       const at = clock();
-      if (!online && at - lostAt > GIVE_UP_MS) return finish(own.entered ? "連線中斷太久，已離開 PK 場。" : "連不上 PK 場，請稍後再試。");
-      if (own.entered && at - lastInput > IDLE_MS) return finish(FINAL.idle);
+      if (!online && at - lostAt > GIVE_UP_MS) return finish(own.entered ? uiText("連線中斷太久，已離開 PK 場。") : uiText("連不上 PK 場，請稍後再試。"));
+      if (own.entered && at - lastInput > IDLE_MS) return finish(uiText(FINAL.idle));
       let changed = false;
       for (const peer of people.values()) {
         const { avatar, label, target } = peer;

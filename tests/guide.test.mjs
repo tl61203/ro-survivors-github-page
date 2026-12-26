@@ -56,7 +56,9 @@ test("the numbers the Wiki does not print come from the game itself", async () =
   }
   assert.ok(checked >= 10, String(checked));
   assert.match(stated, /黑暗之王：骨製頭盔 43\.2%、永恆戒指 42\.2%、巫杖 魂咬 17\.4%、惡魔髮圈 41\.4%/);
-  assert.match(passage("quality:gear-glast"), /簡單模式・一般魔物：稀有 72\.7%、史詩 24\.7%、傳說 2\.6%[^]*一般模式・挑戰 4 項・MVP：史詩 29\.4%、傳說 35\.2%、聖物 35\.3%/);
+  assert.match(passage("cards:effect-對頭目的物理傷害"), /深淵騎士卡片/);
+  assert.match(passage("cards:effect-對菁英怪與頭目傷害"), /海盜之王卡片/);
+  assert.match(passage("quality:gear-glast"), /簡單模式・普怪：稀有 72\.7%、史詩 24\.7%、傳說 2\.6%[^]*正常模式・挑戰 4 項・MVP：史詩 29\.4%、傳說 35\.2%、聖物 35\.3%/);
   assert.match(passage("skills:swordsman-bash"), /基礎冷卻 5 秒/);
   // The item window shows these bonuses. The Wiki calls the item plain.
   assert.match(passage("equip:1262"), /固有加成（每一件都有）：\+15% 傷害、\+6% 爆擊。\n可用職業：刺客/);
@@ -116,7 +118,7 @@ test("personal advice uses the job of the save", () => {
 });
 
 test("rankings and the element table agree with the entries they summarise", () => {
-  const top = passage("monsters:top-exp").split("頭目與 MVP：")[1].trim().split("\n")[0], [, value, name] = /^([\d,]+)：(.+?)（/u.exec(top);
+  const top = passage("monsters:top-exp").split("小頭目與 MVP：")[1].trim().split("\n")[0], [, value, name] = /^([\d,]+)：(.+?)（/u.exec(top);
   assert.ok(corpus.docs.some(doc => doc.section === "monsters" && doc.title === name && doc.text.includes(`基礎經驗 ${value.replaceAll(",", "")}`) || doc.title === name && doc.text.includes(`基礎經驗 ${value}`)), top);
   const [, hp, boss] = /\n([\d,]+)：(.+?)（/u.exec(passage("monsters:top-hp"));
   assert.ok(corpus.docs.some(doc => doc.section === "monsters" && doc.title === boss && doc.text.includes(`正常 ${hp}`)), `${boss} ${hp}`);
@@ -149,9 +151,9 @@ test("a question about a whole kind of thing gets the table for it", () => {
 
 test("drop, party and guild war rules carry the game's own numbers", async () => {
   const game = "../ro-survivors-frontend-2026-12-02/", { ABYSS_LEVELS } = await import(game + "standalone-abyss-lake.js"), { TOWN_PLAZA_LAYOUT, TOWN_ARRIVAL } = await import(game + "standalone-town-services.js");
-  for (const { name, loot, hp, boss } of ABYSS_LEVELS) assert.ok(new RegExp(`^${name}（.+掉落機率 ×${loot}[；，].+小怪 HP ×${hp}、頭目 HP ×${boss}、`, "mu").test(passage("online:raid-levels")), name);
+  for (const { name, loot, hp, boss } of ABYSS_LEVELS) assert.ok(new RegExp(`^${name}（.+掉落機率 ×${loot}[；，].+普怪 HP ×${hp}、頭目 HP ×${boss}、`, "mu").test(passage("online:raid-levels")), name);
   const main = await readFile(new URL(game + "build/main-B5fPZH1M.js", import.meta.url), "utf8");
-  const party = [...passage("online:rules").matchAll(/^(\d) 人：怪物數量 ×([\d.]+)，小怪 HP ×([\d.]+)，頭目 HP ×([\d.]+)/gmu)].map(([, ...values]) => values.map(Number));
+  const party = [...passage("online:rules").matchAll(/^(\d) 人：怪物數量 ×([\d.]+)，普怪 HP ×([\d.]+)，頭目 HP ×([\d.]+)/gmu)].map(([, ...values]) => values.map(Number));
   assert.deepEqual(party.map(([players]) => players), [2, 3]);
   for (const [, count, hp, boss] of party) assert.ok(main.includes(`{count:${count},hp:${hp},boss:${boss}`.replace("0.", ".")), `${count} ${hp} ${boss}`);
   // Where everyone stands, seen from the arrival point.
@@ -213,6 +215,22 @@ test("a follow-up is asked in full, and only game names go with it", async t => 
   assert.notEqual((await (await ask({ question: "那巴風特呢", history })).json()).status, "refused");
   assert.equal(seen.filter(item => item.earlier).length, 1);
   for (const bad of ["x", [1, null, { question: 5 }, { question: "" }], { length: 3 }]) assert.equal((await ask({ question: "那巴風特呢", history: bad })).status, 200);
+});
+
+test("a raid boss drops its card on every level, and easy mode belongs to ordinary expeditions", () => {
+  const text = id => corpus.docs.filter(doc => doc.id.split("#")[0] === id).map(doc => doc.text).join("\n");
+  for (const id of ["cards:4386", "monsters:detale"]) {
+    assert.match(text(id), /迪塔勒泰晤勒斯(?:卡片)? 1%（大型遠征簡單難度；標準 2%；困難 3%；噩夢 5%）/);
+    assert.doesNotMatch(text(id), /不掉|難度滑桿/);
+  }
+  assert.match(text("cards:4383"), /諾博斯 0\.04%（大型遠征簡單難度；標準 0\.08%；困難 0\.12%；噩夢 0\.2%）/);
+  assert.match(text("stages:abyss_03-treasures"), /每種難度的頭目都會掉卡/);
+  assert.match(text("cards:4001"), /波利 0\.1%（出發前「模式」選「簡單」時減半）/);
+  assert.match(text("cards:4137"), /海盜之王 1%（出發前「模式」選「簡單」時不掉）/);
+  assert.match(text("run:difficulty"), /「正常」時不勾選也可能掉聖物，選「簡單」則不會/);
+  for (const question of ["哪有簡單模式？", "簡單模式在哪裡選", "怎麼開簡單模式"])
+    assert.ok(rag.modelContext({ question }).sources.slice(0, 3).some(({ title }) => title === "簡單模式在哪裡選"), question);
+  assert.match(rag.modelContext({ question: "龍王卡掉落率" }).sources.map(({ text }) => text).join("\n"), /噩夢 5%/);
 });
 
 test("the model tells which monster a nickname means before anything is looked up", async t => {

@@ -16,17 +16,9 @@ const LANGUAGES = {
   ja: { heading: "更新内容", separator: "、", locale: "ja-JP",
     unavailable: "更新情報を表示できません。しばらくしてからページを再読み込みしてください。" },
 };
-// Labels of the title screen's window, keyed by the text in index.html.
-// Brazilian Portuguese has its own in standalone-pt-br.js.
-export const newsLabels = {
-  en: { "今日更新": "Today's updates", "今日更新內容": "Today's update details",
-    "正在讀取更新…": "Loading updates…", "完整更新紀錄": "Full update history" },
-  es: { "今日更新": "Novedades de hoy", "今日更新內容": "Detalles de las novedades de hoy",
-    "正在讀取更新…": "Cargando novedades…", "完整更新紀錄": "Historial de novedades" },
-  ja: { "今日更新": "本日の更新", "今日更新內容": "本日の更新内容",
-    "正在讀取更新…": "更新情報を読み込み中…", "完整更新紀錄": "更新履歴" },
-};
 let latestRelease = null;
+// The downloaded release.json, and its translations once a language needs them.
+let source = null, translated = null;
 // The title screen's 今日更新 lists every release that shares the latest
 // release's date, newest first, so a second release on the same day does not
 // hide the first one there. The news window still shows one tab per release.
@@ -114,52 +106,65 @@ function releaseBlock(release, heading = "更新內容") {
   return `## ${title}\n\n### ${heading}\n\n${changes.map(change => `- ${change}`).join("\n")}\n\n`;
 }
 
-// Without translations every language shows the original notes.
+// Without translations every language shows the original notes. A failed
+// download is tried again when the player next selects a language.
 async function loadTranslations() {
   try {
     const response = await fetch(new URL("./release-translations.json", import.meta.url), { signal: AbortSignal.timeout(8000) });
-    return (response.ok && await response.json()) || {};
-  } catch {
-    return {};
-  }
+    if (response.ok) translated = await response.json();
+  } catch { /* The original notes stay. */ }
 }
 
-export async function loadStandaloneReleaseNotes() {
+// The original notes need no translations, so Chinese players do not download them.
+const needsTranslations = language => !translated && (language === undefined || Object.hasOwn(LANGUAGES, language));
+
+// For a language selected after the notes were loaded. True when there is more to show.
+export async function loadReleaseTranslations(language) {
+  if (!source || !needsTranslations(language)) return false;
+  await loadTranslations();
+  return !!translated && !!readRelease(source, translated);
+}
+
+export async function loadStandaloneReleaseNotes(language) {
   try {
-    const translations = loadTranslations();
+    const translations = needsTranslations(language) && loadTranslations();
     const response = await fetch(new URL("./release.json", import.meta.url));
     if (!response.ok) return "";
-    const release = await response.json();
-    const current = releaseBlock(release);
-    if (!current) return "";
-    const archive = await translations;
-    latestRelease = releaseEntry(release, archive);
-    todayReleases = [latestRelease];
-    const entries = [latestRelease];
-    // Keep prior custom releases as separate native tabs. Older release.json
-    // files without history remain supported; invalid/duplicate archives skip.
-    const seen = new Set([release.version]);
-    const history = Array.isArray(release.history) ? release.history : [];
-    let sameDay = !!latestRelease.date;
-    const previous = history.flatMap(entry => {
-      const block = releaseBlock(entry);
-      if (!block || seen.has(entry.version)) return [];
-      seen.add(entry.version);
-      const archived = releaseEntry(entry, archive);
-      entries.push(archived);
-      // History runs newest first: stop at the first release from another day.
-      sameDay &&= archived.date === latestRelease.date;
-      if (sameDay) todayReleases.push(archived);
-      return [block];
-    });
-    notes = current + previous.join("");
-    for (const [language, { heading }] of Object.entries(LANGUAGES)) {
-      localizedNotes.set(language, entries.map(entry => releaseBlock(localizedRelease(entry, language), heading)).join(""));
-    }
-    return notes;
+    source = await response.json();
+    await translations;
+    return readRelease(source, translated ?? {});
   } catch {
     // A missing or invalid announcement must not prevent opening the game
     // or reading the original news.
     return "";
   }
+}
+
+function readRelease(release, archive) {
+  const current = releaseBlock(release);
+  if (!current) return "";
+  latestRelease = releaseEntry(release, archive);
+  todayReleases = [latestRelease];
+  const entries = [latestRelease];
+  // Keep prior custom releases as separate native tabs. Older release.json
+  // files without history remain supported; invalid/duplicate archives skip.
+  const seen = new Set([release.version]);
+  const history = Array.isArray(release.history) ? release.history : [];
+  let sameDay = !!latestRelease.date;
+  const previous = history.flatMap(entry => {
+    const block = releaseBlock(entry);
+    if (!block || seen.has(entry.version)) return [];
+    seen.add(entry.version);
+    const archived = releaseEntry(entry, archive);
+    entries.push(archived);
+    // History runs newest first: stop at the first release from another day.
+    sameDay &&= archived.date === latestRelease.date;
+    if (sameDay) todayReleases.push(archived);
+    return [block];
+  });
+  notes = current + previous.join("");
+  for (const [language, { heading }] of Object.entries(LANGUAGES)) {
+    localizedNotes.set(language, entries.map(entry => releaseBlock(localizedRelease(entry, language), heading)).join(""));
+  }
+  return notes;
 }

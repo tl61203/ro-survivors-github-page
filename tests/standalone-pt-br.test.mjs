@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { localizedAdminGift } from "../ro-survivors-frontend-2026-12-02/standalone-support-mail.js";
-import { uiText } from "../ro-survivors-frontend-2026-12-02/standalone-pt-br.js";
+import { loadUiText, uiText } from "../ro-survivors-frontend-2026-12-02/standalone-ui-text.js";
 import { partyErrorText } from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
 import { extensions } from "../ro-survivors-frontend-2026-12-02/extensions/index.js";
 import { translatedRelease } from "./fixtures/release-notes.mjs";
@@ -36,8 +36,10 @@ test("Brazilian release notes retain the original order, badges and item counts"
   assert.match(pt, /- Original/);
   assert.equal(news.standaloneTodayReleases().length, 2);
   assert.equal(news.standaloneReleaseNotes("zh-TW"), original);
-  // No English lines yet: the heading and date follow the language, the notes stay in Chinese.
-  assert.match(news.standaloneReleaseNotes("en"), /^## 2\.6\.0 — 22 December 2026\n\n### What's new\n\n- \[新增\]/);
+  const en = news.standaloneReleaseNotes("en");
+  assert.match(en, /^## 2\.6\.0 — 22 December 2026\n\n### What's new\n\n- \[New\]/);
+  // No English lines for a release: its notes stay in Chinese or as they were written.
+  assert.match(en, /- one\n- two/);
 });
 
 test("only the published admin gift is translated and its links and reward are unchanged", () => {
@@ -59,11 +61,12 @@ test("only the published admin gift is translated and its links and reward are u
   }
 });
 
-test("UI uses the selected locale, preserves player names and falls back on unknown keys", t => {
+test("UI uses the selected locale, preserves player names and falls back on unknown keys", async t => {
   const original = globalThis.document;
   t.after(() => { if (original) globalThis.document = original; else delete globalThis.document; });
   globalThis.document = { documentElement: { lang: "pt-BR" } };
   assert.equal(extensions.translate("pt-BR", "今日更新"), "Novidades de hoje");
+  await loadUiText("pt-BR");
   assert.equal(uiText("回到隊友身邊"), "Voltar para o grupo");
   assert.equal(uiText("選擇玩家 {0}", "組隊 $& {0}"), "Selecionar 組隊 $& {0}");
   assert.equal(uiText("unknown"), "unknown");

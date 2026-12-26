@@ -2057,6 +2057,7 @@
     "doppleganger_die": "sounds/doppleganger_die.wav",
     "bell_toll": "sounds/bell_toll.wav",
     "bell_ding": "sounds/bell_ding.wav",
+    "mvp": "sounds/st_mvp.wav",
     "ef_trapon": "sounds/ef_trapon.wav",
     "ef_dancingknife": "sounds/ef_dancingknife.wav",
     "ef_venomsplasher": "sounds/ef_venomsplasher.wav",

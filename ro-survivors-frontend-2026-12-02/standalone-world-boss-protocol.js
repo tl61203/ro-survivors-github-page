@@ -27,7 +27,7 @@ export function bossStrength(mode, event) {
   return { attack: pick(sent?.attack, attack), size: pick(sent?.size, size) };
 }
 
-// Taking a whole bar off your own queen is 1000 points, whatever her HP.
+// Damage worth one plain bar of your own boss is 1000 points, whatever the HP.
 export const WORLD_BOSS_POINTS_PER_BAR = 1000;
 // When her bar empties she burrows, comes back at full HP, and this is added.
 export const WORLD_BOSS_BURROW_BONUS = 200;
@@ -57,18 +57,23 @@ export const WORLD_BOSS_RESULT_MINUTES = 15;
 export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "escaped"]);
 // What belongs to a boss rather than to an event: the stage it is fought on, its
 // card (last hit only), its pet egg (eggIcon is the picture) and its gear.
+// bar: how many plain bars its own bar holds. A thicker one takes longer to empty,
+// so the boss burrows less often, and the points for the same damage stay the same.
 // gear weights: burrows and participation use them locally, the battle service for
 // the top-five contribution award. The last hit draws evenly from the same items.
+// These are defaults: the dashboard can replace the items and every chance (bossLoot).
 export const BOSSES = Object.freeze({
-  maya: Object.freeze({ stage: "ant_nest", card: 4146, egg: 9149, eggIcon: 9009, gear: Object.freeze([
+  maya: Object.freeze({ stage: "ant_nest", bar: 1, card: 4146, egg: 9149, eggIcon: 9009, gear: Object.freeze([
     Object.freeze({ id: 2234, weight: 4 }), // Tiara
     Object.freeze({ id: 2235, weight: 3 }), // Crown
     Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
   ]) }),
-  phreeoni: Object.freeze({ stage: "sograt_desert", card: 4121, egg: 9151, eggIcon: 9151, gear: Object.freeze([
+  phreeoni: Object.freeze({ stage: "sograt_desert", bar: 2, card: 4121, egg: 9151, eggIcon: 9151, gear: Object.freeze([
     Object.freeze({ id: 2288, weight: 4 }), // Mr. Scream
     Object.freeze({ id: 2248, weight: 3 }), // Western Grace
     Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
+    Object.freeze({ id: 2604, weight: 3 }), // Glove
+    Object.freeze({ id: 1219, weight: 2 }), // Gladius: rarer, as not every class can use it
   ]) }),
 });
 export const bossOf = mode => BOSSES[BOSS_MODES[mode].boss];
@@ -76,7 +81,6 @@ export const bossOf = mode => BOSSES[BOSS_MODES[mode].boss];
 // change of boss say nothing, and they all have Maya.
 export const FIRST_BOSS = "maya";
 export const isBossCard = id => Object.values(BOSSES).some(boss => boss.card === id);
-export const isBossGear = id => Object.values(BOSSES).some(boss => boss.gear.some(item => item.id === id));
 // Hunt gear is top-tier whatever stage tier the map has (it is not on the stage
 // list, so it would count as tier 1, item level 10): tier 4 at the level of the T4
 // stage (Geffen Dungeon, Lv 56–60). Burrow and participation gear use the usual
@@ -85,22 +89,55 @@ export const WORLD_BOSS_LOOT_TIER = 4;
 export const WORLD_BOSS_LOOT_LEVEL = 60;
 export const WORLD_BOSS_RELIC_QUALITY = 5;
 export const WORLD_BOSS_RANK_LIMIT = BOSS_MODES.dungeon.rewards.rankLimit;
+// What a hunt gives: { card, burrow, gear: [[id, weight, last], …] }. card and
+// burrow are the chances in % of the card on the last hit and of an item when the
+// boss burrows. weight is an item's share of the burrow, participation and
+// contribution draws, last its share of the last hit's when that is not the card.
+// The service sends a table only while the dashboard has set one.
+export const WORLD_BOSS_LOOT_ROWS = 12;
+export const WORLD_BOSS_LOOT_WEIGHT = 1000;
+export function defaultLoot(mode, boss = bossOf(mode)) {
+  const { lastHitCard, burrowLoot } = BOSS_MODES[mode].rewards;
+  return { card: lastHitCard * 100, burrow: burrowLoot * 100, gear: boss.gear.map(({ id, weight }) => [id, weight, 1]) };
+}
+// known(id) says whether an item exists.
+export function validLoot(loot, known = () => true) {
+  // Chances go in steps of 0.1%.
+  const chance = n => Number.isFinite(n) && n >= 0 && n <= 100 && Math.abs(n * 10 - Math.round(n * 10)) < 1e-6;
+  const share = n => Number.isSafeInteger(n) && n >= 0 && n <= WORLD_BOSS_LOOT_WEIGHT;
+  if (!loot || typeof loot !== "object" || Object.keys(loot).sort().join() !== "burrow,card,gear" || !chance(loot.card) || !chance(loot.burrow) ||
+    !Array.isArray(loot.gear) || !loot.gear.length || loot.gear.length > WORLD_BOSS_LOOT_ROWS) return false;
+  if (!loot.gear.every(row => Array.isArray(row) && row.length === 3 && Number.isSafeInteger(row[0]) && row[0] > 0 && known(row[0]) &&
+    share(row[1]) && share(row[2]) && row[1] + row[2] > 0)) return false;
+  // Participation always gives an item to those who have the egg, so one must be left to draw.
+  return new Set(loot.gear.map(row => row[0])).size === loot.gear.length && loot.gear.some(row => row[1]) &&
+    (loot.card === 100 || loot.gear.some(row => row[2]));
+}
+// The table in force, from what the service sent.
+export const bossLoot = (mode, sent) => validLoot(sent) ? sent : defaultLoot(mode);
+// Each row's chance (0–1) in the draws of column 1 (weight) or 2 (last), among themselves.
+export function lootShares(loot, column) {
+  const total = loot.gear.reduce((sum, row) => sum + row[column], 0);
+  return loot.gear.map(row => total ? row[column] / total : 0);
+}
 // One server-side draw for the winning report. The separate participation roll
 // has different weights and can never award the card.
-export function worldBossLastHitItem(boss, random = Math.random, card = BOSS_MODES.dungeon.rewards.lastHitCard) {
-  const roll = random(), each = (1 - card) / boss.gear.length;
+export function worldBossLastHitItem(boss, loot, random = Math.random) {
+  const card = loot.card / 100, roll = random();
   if (roll < card) return boss.card;
-  return (boss.gear.find((_, i) => roll < card + (i + 1) * each) ?? boss.gear.at(-1)).id;
+  const rows = loot.gear.filter(row => row[2]), each = (1 - card) / rows.reduce((sum, row) => sum + row[2], 0);
+  let upTo = 0;
+  return (rows.find(row => roll < card + (upTo += row[2]) * each) ?? rows.at(-1))[0];
 }
-export function worldBossGear(boss, random = Math.random) {
-  const total = boss.gear.reduce((sum, item) => sum + item.weight, 0);
-  let roll = random() * total;
-  for (const item of boss.gear) if ((roll -= item.weight) < 0) return item.id;
-  return boss.gear.at(-1).id;
+export function worldBossGear(loot, random = Math.random) {
+  const rows = loot.gear.filter(row => row[1]);
+  let roll = random() * rows.reduce((sum, row) => sum + row[1], 0);
+  for (const [id, weight] of rows) if ((roll -= weight) < 0) return id;
+  return rows.at(-1)[0];
 }
 // The item one burrow drops, or null.
-export function worldBossBurrowItem(boss, chance, random = Math.random) {
-  return random() < chance ? worldBossGear(boss, random) : null;
+export function worldBossBurrowItem(loot, random = Math.random) {
+  return random() < loot.burrow / 100 ? worldBossGear(loot, random) : null;
 }
 
 // The stream's state is sent at most this often, and only when it changed.
@@ -150,9 +187,9 @@ export function worldBossPhase(share) {
   return share <= WORLD_BOSS_PHASES.enraged ? 3 : share <= WORLD_BOSS_PHASES.eggs ? 2 : 1;
 }
 
-// Points for damage on one's own queen: a share of her bar, scaled to 1000.
-export function worldBossPoints(damage, maxHp) {
-  return maxHp > 0 && damage > 0 ? damage / maxHp * WORLD_BOSS_POINTS_PER_BAR : 0;
+// Points for damage on one's own boss: 1000 for each plain bar (BOSSES) in its HP.
+export function worldBossPoints(damage, maxHp, bar = 1) {
+  return maxHp > 0 && damage > 0 ? damage / maxHp * bar * WORLD_BOSS_POINTS_PER_BAR : 0;
 }
 
 // The dashboard can change all three: first and max in points, ramp in seconds.

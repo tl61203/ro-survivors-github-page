@@ -176,7 +176,7 @@ export async function auditAdvancedSkills(api, expected) {
           if(spec.tarot)roll(value=>value<1/3);require(weapon.fire(game),'Area upgrade cast failed');
           if(spec.delay)advance(spec.delay+.01);require(direct(id,mobs.secondary).length>0,'Area upgrade did not reach a new enemy');
         });
-        check('首領傷害與控場抗性',()=>{
+        check('頭目傷害與控場抗性',()=>{
           reset(id,0,true);if(spec.tarot)roll(value=>value<1/3);
           require(weapon.fire(game),'Boss cast failed');advance((spec.delay??0)+(spec.count-1)*spec.interval+.08);
           const events=direct(id,mobs.primary);require(events.length===spec.count,'Boss was not hit');
@@ -203,7 +203,7 @@ export async function auditAdvancedSkills(api, expected) {
           require(enemyMoved(mobs.primary)>0,'Enemy did not move after control expired');
           return {duration:statusSeconds};
         });
-        if(spec.slow)check('緩速實際降低移動速度並對首領縮短時間',()=>{
+        if(spec.slow)check('緩速實際降低移動速度並對頭目縮短時間',()=>{
           reset(id);require(weapon.fire(game),'Slow cast failed');
           for(const enemy of [mobs.primary,mobs.boss]){enemy.stunUntil=enemy.freezeUntil=enemy.blindUntil=0;}
           const normalUntil=mobs.primary.slowUntil,bossUntil=mobs.boss.slowUntil;
@@ -477,20 +477,20 @@ export async function auditAdvancedSkills(api, expected) {
         close(events[0].raw,93.6,'Elite initial blast did not gain 50% damage');
         for(const event of events.slice(1))close(event.raw,19.968,'Elite acid pool used the wrong multiplier');
       });
-      if(spec.acid)check('首領的首爆與酸池均有增傷',()=>{
+      if(spec.acid)check('頭目的首爆與酸池均有增傷',()=>{
         reset(id,0,true);require(weapon.fire(game),'Boss acid cast failed');advance(1.9);
         const events=direct(id,mobs.primary);require(events.length===4,'Boss acid hit count');
         close(events[0].raw,124.8,'Boss initial blast did not double');
         for(const event of events.slice(1))close(event.raw,29.952,'Boss acid pool used the wrong multiplier');
       });
-      if(spec.bossFirst)check('優先瞄準首領，其次菁英，最後才是最近的敵人',()=>{
+      if(spec.bossFirst)check('優先瞄準頭目，其次菁英怪，最後才是最近的敵人',()=>{
         const aimed=enemy=>{game.rebuildGrid();const aim=weapon.aim(game);
           require(aim&&aim.x===enemy.x&&aim.y===enemy.y,'Aimed at the wrong enemy');};
         reset(id);mobs.boss.x=origin.x+350;mobs.secondary.elite=true;aimed(mobs.boss);
         mobs.boss.x=origin.x+1000;aimed(mobs.secondary);
         mobs.secondary.elite=false;aimed(mobs.primary);
       });
-      if(spec.tarot)check('三種塔羅牌均有實際傷害與各自效果，首領抗性正確',()=>{
+      if(spec.tarot)check('三種塔羅牌均有實際傷害與各自效果，頭目抗性正確',()=>{
         const seen=new Set();
         for(let seed=0;seed<100&&seen.size<3;seed++){
           reset(id);api.seed(seed);require(weapon.fire(game),'Tarot cast failed');

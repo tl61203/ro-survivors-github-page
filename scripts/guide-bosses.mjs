@@ -71,7 +71,7 @@ export function bossSkills() {
       const stage = homes[0]?.id ?? "prontera", tier = Math.max(...homes.filter(home => !home.season).map(home => home.tier), 0), lines = [];
       for (const skill of skills) { const text = describe(id, skill, stage); lines.push(`${named(skill)}：冷卻 ${round(skill.cd)} 秒${text ? `；${text}` : ""}。`); }
       for (const phase of QF[id] ?? []) { const text = describe(id, phase, stage); lines.push(`HP 降到 ${Math.round(phase.at * 100)}% 時施放「${named(phase)}」${text ? `：${text}` : ""}${phase.haste ? `；之後出招間隔縮短為 ${Math.round(phase.haste * 100)}%` : ""}。`); }
-      if (tier >= 3) for (const skill of S1[id] ?? []) { const text = describe(id, skill, stage); lines.push(`勾選挑戰「更強的首領」時多一招${named(skill)}：冷卻 ${round(skill.cd)} 秒${text ? `；${text}` : ""}。`); }
+      if (tier >= 3) for (const skill of S1[id] ?? []) { const text = describe(id, skill, stage); lines.push(`勾選挑戰「頭目強化」時多一招${named(skill)}：冷卻 ${round(skill.cd)} 秒${text ? `；${text}` : ""}。`); }
       if (tier >= 4) lines.push("T4 一般遠征中，HP 降到一半時會狂暴：攻擊、移動速度與出招速度都變成 2 倍。");
       docs.push({ id: `monsters:${id}-skills`, words: [`招式:${uu(id)}`], boss: id, homes: homes.map(home => home.id), title: `${uu(id)}・招式與階段`, lines });
     }

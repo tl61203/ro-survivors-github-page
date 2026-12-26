@@ -7,7 +7,8 @@ import {randomUUID} from "node:crypto";
 import { createWorldBoss, removeBossFixture } from "./fixtures/world-boss-temp.mjs";
 import {createPartyServer} from "../server/party-server.mjs";
 import {bossWindow,initialBossRules,validBossRules} from "../server/world-boss-settings.mjs";
-import {worldBossTickerText,worldBossNoticeText,worldBossPanelHtml} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
+import {defaultLoot} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
+import {createWorldBossRun,worldBossTickerText,worldBossNoticeText,worldBossPanelHtml,worldBossPrizesHtml,worldBossRewardName,nameBossGear} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
 
 const noon=Date.parse("2026-12-18T12:00:00+08:00"), minute=60000;
 const user={key:"anon:player-1234567890123456",name:"夏月",job:"knight",run:"test-hero-100"};
@@ -466,4 +467,90 @@ test("a service can start with prizes off until the dashboard turns them on, and
     assert.ok(!("prizes" in boss.view()));
   }finally{removeBossFixture(folder);}
   assert.equal(createWorldBoss({now:()=>now,prizes:false}).view().prizes,false,"without saved rules");
+});
+
+// 1207 is a dagger no boss gives by default.
+const table={card:0,burrow:25.5,gear:[[1207,1,3],[2604,0,1],[2288,3,0]]};
+test("the dashboard replaces the items and chances of a hunt, which keeps those it ended with",t=>{
+  let now=noon+minute,roll=.7;
+  const file=fileFor(t),make=()=>createWorldBoss({file,now:()=>now,firstPool:500,random:()=>roll});
+  let boss=make();
+  const first=read(boss);
+  assert.equal(first.rules.loot,null);
+  assert.deepEqual(first.defaultLoot,{card:10,burrow:10,gear:[[2288,4,1],[2248,3,1],[2615,3,1],[2604,3,1],[1219,2,1]]});
+  assert.ok(!("loot" in boss.view())&&!("loot" in boss.view().event)&&!("catalog" in first),"nothing new on the wire by default");
+  const {catalog}=boss.manage("operator",{mode:"read",catalog:true});
+  assert.deepEqual(catalog.find(([id])=>id===2604),[2604,"防禦手套","acc"]);
+  assert.ok(catalog.length>290&&catalog.every(([id,name,slot])=>id&&name&&slot));
+  set(boss,{loot:table,auto:false,hp:300});
+  boss=make();
+  assert.deepEqual(boss.view().event.loot,table,"kept over a restart");
+  now+=3000;
+  const eventId=boss.view().event.id;
+  assert.equal(boss.registerRun(user.key,user.run,eventId),true);
+  // The card is out and 2288 is not among the last hit's: 3 in 4 is the dagger.
+  const answer=boss.report({...user,seq:1,eventId,points:600});
+  assert.equal(answer.lastHitReward,1207);
+  assert.equal(boss.view().event.lastHit.reward,1207);
+  set(boss,{loot:null});
+  assert.deepEqual(boss.view().event.loot,table,"the finished hunt keeps its table");
+  roll=.24;
+  const claim=id=>boss.claimRankReward({key:user.key,run:user.run,eventId,claimId:id});
+  assert.equal(claim("claim-1").receipt.id,1207,"1 in 4 of the contribution draws");
+  const loot={burrows:2,drops:[[2288,4]],picked:[[2288,4]],participation:[2288,3],rank:[1207,5],lastHit:1207};
+  assert.equal(boss.history.receive(eventId,user.key,user.run,{...loot,drops:[[4121,5]]}),false,"a card is not gear");
+  assert.equal(boss.history.receive(eventId,user.key,user.run,loot),true);
+  assert.deepEqual([boss.history.list(9,0).lastHitStats.counts[1207],boss.history.list(9,0).lastHitStats.unknown],[1,0]);
+  now+=60*minute;
+  assert.ok(!("loot" in boss.view().event),"the next hunt is back to the usual ones");
+});
+
+test("a loot table needs known gear, sane chances and something left to draw",()=>{
+  const rules=loot=>({...initialBossRules("always",30,1000),loot});
+  const base=defaultLoot("dungeon"),row=[2604,1,1];
+  assert.ok(validBossRules(rules(null))&&validBossRules(rules(base))&&validBossRules(rules(table)));
+  assert.ok(validBossRules(rules({...base,card:100,gear:[[2604,1,0]]})),"always the card");
+  for(const [why,loot] of Object.entries({
+    missing:undefined,text:"x",array:[],extra:{...base,egg:1},negative:{...base,card:-1},over:{...base,card:100.1},fine:{...base,burrow:.05},
+    word:{...base,burrow:"10"},empty:{...base,gear:[]},"no such item":{...base,gear:[[99999,1,1]]},card:{...base,gear:[[4121,1,1]]},
+    starter:{...base,gear:[[1201,1,1]]},prototype:{...base,gear:[["constructor",1,1]]},twice:{...base,gear:[row,row]},
+    "too many":{...base,gear:Array.from({length:13},(_,i)=>[2601+i,1,1])},half:{...base,gear:[[2604,.5,1]]},heavy:{...base,gear:[[2604,1001,1]]},
+    never:{...base,gear:[row,[2288,0,0]]},"no last hit":{...base,gear:[[2604,1,0]]},"no participation":{...base,gear:[[2604,0,1]]},
+  }))assert.equal(validBossRules(rules(loot)),false,why);
+  const boss=createWorldBoss({now:()=>noon+minute}),s=read(boss);
+  assert.equal(boss.manage("operator",{mode:"now",version:s.version,rules:{...s.rules,loot:{...base,gear:[]}}}).error,"invalid");
+  // A dashboard from before the table leaves it as it is.
+  set(boss,{loot:table});
+  const {loot,...older}=read(boss).rules;
+  boss.manage("operator",{mode:"now",version:read(boss).version,rules:{...older,attack:120}});
+  assert.deepEqual([read(boss).rules.attack,read(boss).rules.loot],[120,loot]);
+});
+
+test("the game shows, draws and accepts the hunt's own table, and an older or broken one falls back",async()=>{
+  const zh=(es,en,text)=>text;
+  nameBossGear(id=>id===1207?"短劍":"");
+  const plain=worldBossPrizesHtml(zh);
+  assert.match(plain,/皮里恩卡片 10%，整人面具、牛仔帽、防禦戒指、防禦手套、長柄短劍各 18%/);
+  const html=worldBossPrizesHtml(zh,undefined,"dungeon",table);
+  assert.match(html,/25\.5%/);
+  assert.match(html,/短劍 75%，防禦手套 25%。/);
+  assert.ok(!html.includes("皮里恩卡片")&&!html.includes("牛仔帽")&&html.includes("整人面具"));
+  assert.ok(!worldBossPrizesHtml(zh,undefined,"dungeon",{...table,burrow:0}).includes("鑽地掉落"));
+  assert.equal(worldBossPrizesHtml(zh,undefined,"dungeon",{...table,gear:[]}),plain);
+  assert.equal(worldBossRewardName(1202,zh),"");
+  let now=noon+minute;
+  const boss=createWorldBoss({now:()=>now,firstPool:500,random:()=>.1});
+  set(boss,{loot:table,auto:false,hp:300});
+  now+=3000;
+  const key="anon:"+user.key.slice(5);
+  const fetchImpl=async(url,{body}={})=>{
+    const value=body?JSON.parse(body):{};
+    const report=value.run?boss.report({...value,key,name:user.name,job:user.job}):null;
+    return {ok:true,json:async()=>({...boss.view(key),...report?{report}:{}})};
+  };
+  const run=createWorldBossRun({endpoint:"local",pid:user.key.slice(5),name:user.name,job:user.job,view:boss.view(key),fetchImpl});
+  assert.deepEqual(run.loot,table);
+  run.add(600);
+  await run.flush();
+  assert.equal(run.lastHitReward,1207);
 });

@@ -2,7 +2,8 @@
 // victory countdown, and never contribute to scores or the server's draw.
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { BOSSES, isBossCard, isBossGear } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
+import { isHuntGear } from "./world-boss-settings.mjs";
+import { BOSSES, isBossCard } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // Any boss's prizes count, not only today's: the records outlive a change of boss.
 const bosses = Object.values(BOSSES), cards = bosses.map(boss => boss.card);
@@ -11,7 +12,7 @@ const prizes = [...cards, ...bosses.flatMap(boss => boss.gear.map(item => item.i
 const digest = value => createHash("sha256").update(value).digest("hex");
 const runKey = (key, run) => digest(JSON.stringify([key, run]));
 const validGear = item => Array.isArray(item) && item.length === 2 &&
-  isBossGear(item[0]) && [3, 4, 5].includes(item[1]);
+  isHuntGear(item[0]) && [3, 4, 5].includes(item[1]);
 const validEgg = item => Array.isArray(item) && item.length === 2 && bosses.some(boss => boss.egg === item[0]) && item[1] === 0;
 
 function validLoot(value) {
@@ -20,7 +21,7 @@ function validLoot(value) {
     Array.isArray(value.picked) && value.picked.length <= 300 && value.picked.every(validGear) &&
     (value.participation === null || validEgg(value.participation) || validGear(value.participation)) &&
     (value.rank === null || (validGear(value.rank) && value.rank[1] === 5)) &&
-    (value.lastHit === null || prizes.includes(value.lastHit));
+    (value.lastHit === null || prizes.includes(value.lastHit) || isHuntGear(value.lastHit));
 }
 
 const totals = () => ({ registered: 0, reported: 0, burrows: 0, drops: [], picked: [], participation: [], rank: [], lastHitReported: false });
@@ -125,6 +126,8 @@ export function createWorldBossHistory(file) {
     let streak = 0, longest = 0, lastCardAt = null, draws = 0, unknown = 0;
     for (const row of db.prepare("SELECT reward, endedAt FROM hunts WHERE result='defeated' ORDER BY startsAt").iterate()) {
       if (row.reward === null) continue; // A hunt with its prizes turned off.
+      // Gear added in the dashboard counts too.
+      if (!Object.hasOwn(counts, row.reward) && isHuntGear(row.reward)) counts[row.reward] = 0;
       if (!Object.hasOwn(counts, row.reward)) { unknown++; streak = 0; continue; }
       draws++;
       counts[row.reward]++;

@@ -70,7 +70,7 @@ try {
     const ready = (distance, share = 1) => {
       alone(); step(.1);
       boss.hp = boss.maxHp * share; boss.busyUntil = boss.castLockUntil = boss.stunUntil = boss.hiddenUntil = 0;
-      boss.stoneUntil = boss.tongueUntil = 0; boss.eaten = 0; boss.swallow = null; boss.hungry = false;
+      boss.tongueUntil = 0; boss.eaten = 0; boss.swallow = null; boss.hungry = false;
       w.mvpUntil = 1e9; // no time limit and its meteors
       brain.gcd = 1e9; brain.phase = 9; // neither his own choice of skill nor a phase cuts in
       const far = w.walk.nearestWalkable(home[0] + 160, home[1]);
@@ -134,19 +134,24 @@ try {
     out.burrow = { hits: hits.map(h => +(h.at - at).toFixed(2)), busy: +(boss.busyUntil - at).toFixed(2) };
     if (!near(boss.busyUntil - at - out.burrow.hits[2], 1.5, .2)) fail("rest after the last burst", out.burrow);
 
-    // Petrify: four seconds to leave the circle; three as stone; the big skills wait.
+    // Petrify: four seconds to leave the circle; six as stone. No skill waits for it.
     ready(200); boss.hp = boss.maxHp * .3; at = cast("Mirada pétrea"); step(3.8);
     if (w.timeStopUntil > w.time) fail("stone too early", {});
-    if (can("Gran bocado") || can("Torbellino de lengua") || can("Asalto de arena")) fail("a big skill during the warning", {});
+    const big = () => ["Gran bocado", "Torbellino de lengua", "Asalto de arena"].every(can);
+    if (!big()) fail("a big skill waits for the warning", {});
     step(.5); if (!(w.timeStopUntil > w.time)) fail("not petrified", {});
-    const stoneEnd = w.timeStopUntil - at; step(3.4);
+    if (!big()) fail("a big skill waits for the stone", {});
+    const stoneEnd = w.timeStopUntil - at; step(5.4);
+    if (!(w.timeStopUntil > w.time)) fail("stone too short", {});
+    step(1);
     if (w.timeStopUntil > w.time) fail("stone for too long", {});
-    if (can("Gran bocado")) fail("a swallow right after the stone", {});
-    step(2); if (!can("Gran bocado") || hits.length) fail("after the stone", { hits });
+    if (hits.length) fail("the stone itself must not hurt", { hits });
     out.stone = +stoneEnd.toFixed(2);
     ready(200); boss.hp = boss.maxHp * .3; cast("Mirada pétrea"); step(1); w.player.x -= 230; step(3.3);
     if (w.timeStopUntil > w.time) fail("petrified outside the circle", {});
-    if (!can("Gran bocado")) fail("waits although nobody was caught", {});
+    // Stone, then the swallow: whoever was caught is bitten.
+    ready(150); boss.hp = boss.maxHp * .6; cast("Mirada pétrea"); step(4.2); hits.length = 0; cast("Gran bocado"); step(4.3);
+    if (hits.length !== 1 || !near(mult(hits[0]), 8)) fail("the swallow after the stone", { hits });
     return out;
   });
   console.log("Skills:", JSON.stringify(checks));
@@ -165,18 +170,37 @@ try {
     ready(100, .6); cast("Gran bocado"); w.keys.add("a"); step(4.3); w.keys.delete("a");
     if (hits.length) fail("walking away was not enough", hits);
     out.escaped = Math.round(Math.hypot(w.player.x - boss.x, w.player.y - boss.y));
+    // Standing on him is no way out, on any side. Clear of his back is.
+    const stay = (x, y) => { ready(200, .6); cast("Gran bocado"); step(3.95);
+      [w.player.x, w.player.y] = [boss.x + x, boss.y + y]; step(.3); return hits.length; };
+    const body = boss.def.radius - 4;
+    for (const [x, y] of [[0, 0], [body, 0], [0, body], [0, -body], [-body, 0], [body * .7, body * .7], [30, -30]])
+      if (stay(x, y) !== 1) fail("not bitten on his body", { x, y });
+    for (const [x, y] of [[150, 0], [90, 60], [90, -60], [-200, 0]]) if (stay(x, y)) fail("bitten outside the red area", { x, y });
+    // From under him there is time to leave, whichever way one walks.
+    out.leave = {};
+    for (const keys of ["a", "d", "w", "s", "aw", "as", "dw", "ds"]) {
+      ready(200, .6); cast("Gran bocado"); step(.1); [w.player.x, w.player.y] = [boss.x, boss.y];
+      for (const key of keys) w.keys.add(key); step(4.2); for (const key of keys) w.keys.delete(key);
+      if (hits.length) fail("no way out", { keys });
+      out.leave[keys] = Math.round(Math.hypot(w.player.x - boss.x, w.player.y - boss.y));
+    }
     // +50% from the front, nothing from behind.
     const mouth = side => { ready(200, .6); cast("Gran bocado"); step(.5); if (side) w.player.x = boss.x + 200;
       let sum = 0; for (let i = 0; i < 300; i++) { const hp = boss.hp; w.damageEnemy(boss, 100, { src: "test" }); sum += hp - boss.hp; boss.hp = hp; } step(4.5); return sum; };
     const front = mouth(false), back = mouth(true); out.mouth = +(front / back).toFixed(2);
     if (Math.abs(out.mouth - 1.5) > .12) fail("mouth", { front, back });
-    // A tenth of his HP chokes him: no bite, stunned four seconds.
-    ready(120, .6); at = cast("Gran bocado"); step(1); boss.hp -= boss.maxHp * .09; step(.2);
-    if (!boss.swallow) fail("choked too soon", {});
-    boss.hp -= boss.maxHp * .011; step(.1);
-    if (boss.swallow || !(boss.stunUntil - w.time > 3.7)) fail("no choke", { stun: boss.stunUntil - w.time });
-    step(3.5); if (hits.length) fail("bitten after the choke", hits);
-    out.choke = true;
+    // The crowd he draws in does not push him off his fan, and is still eaten.
+    ready(250, .6); for (let i = 0; i < 25; i++) w.spawnEnemy("hode", 1, false, { x: boss.x - 150 + i % 5 * 60, y: boss.y - 120 + Math.floor(i / 5) * 60 });
+    const stood = [boss.x, boss.y]; cast("Gran bocado"); let drift = 0;
+    for (let i = 0; i < 76; i++) { step(.05); drift = Math.max(drift, Math.hypot(boss.x - stood[0], boss.y - stood[1])); }
+    if (!boss.swallow || drift > .01) fail("pushed around while swallowing", { drift });
+    step(.4); if (boss.swallow || boss.eaten !== 3) fail("crowd not eaten", { eaten: boss.eaten });
+    out.drift = drift;
+    // However hard he is hit, he bites as long as his bar holds.
+    ready(120, .6); cast("Gran bocado"); step(1); boss.hp -= boss.maxHp * .5; step(3.4);
+    if (hits.length !== 1 || boss.stunUntil > w.time) fail("damage stopped the bite", { hits, stun: boss.stunUntil - w.time });
+    out.unbroken = true;
     // An empty bar in the middle of it: he goes under and nothing bites.
     ready(120, .6); cast("Gran bocado"); step(1); boss.hiddenUntil = w.time + 2; step(.1);
     if (boss.swallow) fail("swallowing under the sand", {});

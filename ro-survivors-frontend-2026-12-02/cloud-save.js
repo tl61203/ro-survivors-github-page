@@ -312,6 +312,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let lastSync = 0;
   let urgentTimer, urgentPending = false;
   let checkpointBudget = createCheckpointBudget();
+  let runTimer;
   let historyRows;
   let authGeneration = 0;
   const title = dialog.querySelector("h2");
@@ -1187,6 +1188,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       clearTimeout(urgentTimer);
       urgentTimer = undefined;
       urgentPending = false;
+      clearTimeout(runTimer);
+      runTimer = undefined;
       checkpointBudget = createCheckpointBudget();
       retryUploadAt = 0;
       historyRows = undefined;
@@ -1915,6 +1918,17 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
+  // Any upload in between carries the run too; the timer then finds nothing new.
+  function queueRunCheckpoint() {
+    if (runTimer !== undefined) return;
+    const delay = checkpointBudget.runDelay(Date.now());
+    if (!delay && !syncPromise) return queueImportant();
+    runTimer = setTimeout(() => {
+      runTimer = undefined;
+      queueRunCheckpoint();
+    }, delay || 500);
+  }
+
   function queueImportant() {
     if (urgentPending || !user || !navigator.onLine || (play && (!play.valid() || play.transferring()))) return;
     urgentPending = true;
@@ -2210,7 +2224,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
   window.addEventListener("ro-lang", render);
   window.addEventListener("online", scheduleSync);
-  window.addEventListener("ro-save-important", queueImportant);
+  window.addEventListener("ro-save-important", event => event.detail?.duringRun ? queueRunCheckpoint() : queueImportant());
   if (config.confirmedImports) window.addEventListener("ro-local-save-replaced", () => {
     if (!user) return;
     setReceipts([]);

@@ -9,7 +9,7 @@ import {
   PHREEONI, phreeoniPhase, quakeBoard, phreeoniMouth,
 } from "../ro-survivors-frontend-2026-12-02/standalone-phreeoni.js";
 import { ANT_NEST_SCRIPT } from "../ro-survivors-frontend-2026-12-02/standalone-ant-hell.js";
-import { BOSSES, BOSS_MODES, worldBossGear, worldBossBurrowItem } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
+import { BOSSES, BOSS_MODES, defaultLoot, worldBossGear, worldBossBurrowItem, worldBossLastHitItem, worldBossPoints } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const read = path => readFileSync(new URL(path, assets)), json = path => JSON.parse(read(path));
@@ -26,7 +26,9 @@ test("the dungeon boss is Phreeoni in his desert, and the world boss is still Ma
   assert.deepEqual(SOGRAT_WORLD_LAYOUT.bosses, [{ t: 0, id: "phreeoni" }]);
   assert.equal(SOGRAT_WORLD_LAYOUT.runLength, 900);
   // One bar is always 1000 points, so his HP has to be the queen's.
-  assert.equal(SOGRAT_SCRIPT.bossHp.phreeoni, ANT_NEST_SCRIPT.bossHp.maya);
+  // A bar twice as thick, and the same points for the same damage.
+  assert.equal(SOGRAT_SCRIPT.bossHp.phreeoni, ANT_NEST_SCRIPT.bossHp.maya * 2);
+  assert.equal(worldBossPoints(500, SOGRAT_SCRIPT.bossHp.phreeoni, BOSSES.phreeoni.bar), worldBossPoints(500, ANT_NEST_SCRIPT.bossHp.maya));
 });
 
 test("every shipped file of the desert is covered by the client import provenance", () => {
@@ -67,16 +69,23 @@ test("phases, quake board and the walk out of every warning follow the design", 
   const board = quakeBoard(0, 0);
   assert.deepEqual(board.map(wave => wave.length), [5, 4]);
   assert.equal(new Set(board.flat().map(spot => [spot.x ?? spot[0], spot.y ?? spot[1]].join())).size, 9);
-  assert.deepEqual([PHREEONI.stone.warning, PHREEONI.stone.secs, PHREEONI.swallow.damage], [4, 3, 8]);
+  assert.deepEqual([PHREEONI.stone.warning, PHREEONI.stone.secs, PHREEONI.swallow.damage, PHREEONI.tongue.reach], [4, 6, 8, 550]);
   assert.deepEqual([PHREEONI.whirl.warning, PHREEONI.whirl.secs, PHREEONI.whirl.damage, PHREEONI.whirl.dizzy], [1, 6, 1.7, 2]);
   assert.ok(PHREEONI.swallow.pull < 1, "walking away always wins against the draught");
-  assert.equal(typeof phreeoniMouth, "function");
+  // The fan holds his whole body, and the bonus follows it.
+  const { back, half } = PHREEONI.swallow, radius = SOGRAT_MONSTERS.find(({ id }) => id === "phreeoni").radius;
+  assert.ok(back * Math.sin(half) >= radius);
+  const mouth = (x, y) => phreeoniMouth({ player: { x, y } }, { x: 0, y: 0, swallow: { angle: 0, done: false } });
+  assert.deepEqual([mouth(200, 0), mouth(0, 70), mouth(-70, 0), mouth(-150, 0), mouth(0, 150)], [1.5, 1.5, 1.5, 1, 1]);
 });
 
-test("his prizes: three pieces for every class at 4:3:3, and a card no kill can drop", () => {
-  const boss = BOSSES.phreeoni;
-  assert.deepEqual([0, .39, .4, .69, .7, .99].map(roll => worldBossGear(boss, () => roll)), [2288, 2288, 2248, 2248, 2615, 2615]);
-  assert.equal(worldBossBurrowItem(boss, .1, () => .1), null);
+test("his prizes: five pieces with two stars each at 4:3:3:3:2, and a card no kill can drop", () => {
+  const boss = BOSSES.phreeoni, loot = defaultLoot("dungeon");
+  assert.deepEqual([0, 3.9, 4, 6.9, 7, 9.9, 10, 12.9, 13, 14.9].map(roll => worldBossGear(loot, () => roll / 15)), [2288, 2288, 2248, 2248, 2615, 2615, 2604, 2604, 1219, 1219]);
+  assert.equal(worldBossBurrowItem(loot, () => .1), null);
+  const last = Array.from({ length: 1000 }, (_, i) => worldBossLastHitItem(boss, loot, () => i / 1000));
+  assert.deepEqual([4121, 2288, 2248, 2615, 2604, 1219].map(id => last.filter(v => v === id).length), [100, 180, 180, 180, 180, 180]);
+  for (const { id } of boss.gear) assert.match(data, new RegExp(`[{,]${id}:\\["\\w+","\\w+"\\]`), `${id} has two stars`);
   for (const { id } of boss.gear) assert.ok(read(manifest.items[id].icon).length && new RegExp(`\\b(ae|te)\\(${id},`).test(data), String(id));
   assert.ok(read(manifest.cards[boss.card].image).length && read(manifest.items[boss.egg].icon).length);
   // Registered after the monster loot index is built, like Maya's.
@@ -88,6 +97,9 @@ test("his prizes: three pieces for every class at 4:3:3, and a card no kill can 
 
 test("the desert's text exists in every game language", () => {
   const keys = Object.keys(SOGRAT_TEXT.en);
+  // The clock tower's own message reads 暫停 (time stops there); his says what happened.
+  assert.equal(extensions.translate("zh-TW", "¡Petrificado! (6 s)"), "石化（6 秒）");
+  assert.match(main, /stoneCurseHit\(game, "¡Petrificado! \(6 s\)"\)/);
   for (const lang of ["zh-TW", "en", "pt-BR", "ja"]) for (const key of keys) assert.ok(SOGRAT_TEXT[lang][key], `${lang}: ${key}`);
   for (const mob of SOGRAT_MONSTERS) for (const lang of ["zh-TW", "ja"]) assert.equal(extensions.translate(lang, mob.name), SOGRAT_TEXT[lang][mob.name]);
 });

@@ -1,4 +1,5 @@
 // The battle service of the PK arena, and whether it has the same rules and map as this page.
+import { uiText } from "../../standalone-ui-text.js";
 import { partyServerURL } from "../../standalone-party-client.js";
 import { PK_PROTOCOL } from "./protocol.js";
 
@@ -15,7 +16,7 @@ export async function arenaStatus(server, ms = 6000) {
   if (status.v !== PK_PROTOCOL) throw Error("version");
   return status;
 }
-export const closedText = error => ({ 404: "PK 場尚未開放。", disabled: "PK 場尚未開放。", version: "PK 場正在更新，請稍後再來。" })[error.message];
+export const closedText = error => ({ 404: uiText("PK 場尚未開放。"), disabled: uiText("PK 場尚未開放。"), version: uiText("PK 場正在更新，請稍後再來。") })[error.message];
 // Nobody can enter now, so the NPC stays away. With a bad connection it is there: its window explains.
 export async function arenaOpen() {
   try { await arenaStatus(await arenaServer(3000), 3000); return true; }

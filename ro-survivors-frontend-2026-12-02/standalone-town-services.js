@@ -1,4 +1,4 @@
-import { uiText } from "./standalone-pt-br.js";
+import { uiText } from "./standalone-ui-text.js";
 // South Gate NPCs use the original service panels. Like the captain, they
 // are local map scenery, never Presence participants.
 

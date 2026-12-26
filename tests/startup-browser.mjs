@@ -64,8 +64,8 @@ try {
     assert.ok(metrics.decodedBytes <= 9_150_000, "decoded title byte budget exceeded");
     // 126: the Snow Festival module (standalone-xmas.js) registers its stage at startup.
     // 127: its cards (standalone-xmas-cards.js) register with the other monster cards.
-    // 128: the raid menus (standalone-raid-menu.js) and Brazilian labels
-    // (standalone-pt-br.js) are both imported by the party UI.
+    // 128: the raid menus (standalone-raid-menu.js) and interface text
+    // (standalone-ui-text.js) are both imported by the party UI.
     // 129: the Abyss Lake stage and its cards (standalone-abyss-lake.js). The rules of its raid load with the run.
     assert.ok(!paths.includes("/standalone-abyss-raid.js"), "raid rules load when the run starts");
     assert.ok(!paths.includes("/standalone-dark-lord-raid.js"), "raid battles load when the run starts");

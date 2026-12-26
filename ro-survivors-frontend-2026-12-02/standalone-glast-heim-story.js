@@ -512,7 +512,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
         await glow(this.g, this.character, this.advanceTo);
         if (this.disposed) return;
         await this.wait(0.9);
-        await this.say("selene", text(`Rise, ${next.en}.`, `起身吧，${next.zh}。`, `Levante-se, ${next.pt}.`));
+        await this.say("selene", text(`Rise, ${next.en}.`, `起身吧，${next.zh}。`, `Levante-se, ${next.pt}.`, `En pie, ${next.en}.`, `立つがよい、${next.en}。`));
       } else {
         await this.say("selene", text("You brought the princess home. I'll see that she gets safely to the king.", "你把公主帶回來了。我會護送她去見國王。", "Você trouxe a princesa de volta. Vou garantir que ela chegue ao rei em segurança."));
       }

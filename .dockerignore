@@ -19,6 +19,7 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-town-pvp-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-town-quick-party.js
 !ro-survivors-frontend-2026-12-02/standalone-falcon.js
+!ro-survivors-frontend-2026-12-02/standalone-ui-text.js
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-*.js
 !ro-survivors-frontend-2026-12-02/standalone-tower-skills.js
 !ro-survivors-frontend-2026-12-02/standalone-glast-heim.js

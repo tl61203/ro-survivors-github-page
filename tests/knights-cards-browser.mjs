@@ -56,7 +56,7 @@ export async function verifyKnightsCards(page) {
         tip.innerHTML = t.rd(id);
         return tip.querySelector(".card-set")?.textContent;
       }),
-      archerText: t.wn(t.Zt[4187].bonuses).join(" ") };
+      archerText: t.wn(t.Zt[4187].bonuses).join(" "), aliceText: t.wn(t.Zt[4253].bonuses).join(" ") };
   });
   const mobs = { hall_rideword: 4185, raydric: 4133, raydric_archer: 4187, hall_khalitzburg: 4136, alice: 4253 };
   assert.deepEqual(Object.fromEntries(drops.all), { ...mobs, whisper_boss: 4303, mighty_raydric: 4133, dark_illusion: 4169 });
@@ -65,6 +65,7 @@ export async function verifyKnightsCards(page) {
   assert.deepEqual(drops.cards, names);
   assert.match(drops.archerText, /\+2 DEX/);
   assert.match(drops.archerText, /普攻速度 \+5%/);
+  assert.match(drops.aliceText, /小頭目與 MVP 的物理傷害 -40%，受到普怪與菁英怪的物理傷害 \+40%/);
   assert.match(drops.illusionText, /詠唱時間 -20%。/);
   assert.deepEqual(drops.setTexts, Array(2).fill("套裝（迷幻之王卡片＋黑暗之王卡片）：最大 HP +10%。只計一次。"));
   assert.deepEqual(drops.picked, drops.all.map(([, id]) => id));

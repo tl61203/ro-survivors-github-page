@@ -204,10 +204,13 @@ try{
  await pages[3].waitForFunction(nid=>{const enemy=window.__pvpTest.world().enemies.find(e=>e.nid===nid);return enemy?.maxHp===999.25&&enemy.damage===77.125;},summoned);
  report.checks.push('native boss-summon metadata and PvP combat stats remain separate on the team replica');
  // Kill one sent wolf and send it back with the next compounded bonus.
- await pages[2].evaluate(()=>{const g=window.__pvpTest.world();g.killEnemy(g.enemies.find(e=>e.pvpExtra&&!e.killed&&!e.dead));});
+ const firstKill=await pages[2].evaluate(()=>{const g=window.__pvpTest.world(),enemy=g.enemies.find(e=>e.pvpExtra&&!e.killed&&!e.dead);g.killEnemy(enemy);return enemy.nid;});
  for(let i=0;i<300&&room.pvp.view().teams[1].kills<1;i++)await new Promise(r=>setTimeout(r,30));
  setTime(time+3000);await pages[0].waitForFunction(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra&&Math.abs(e.maxHp-121)<1e-8));
  report.checks.push('sent monsters return with compounded HP/attack and unchanged speed/defenses');
+ // Until the replica drops the first kill, the kill after the handoff could pick
+ // the same monster, which the server rightly counts only once.
+ await pages[3].waitForFunction(nid=>!window.__pvpTest.world().enemies.some(e=>e.nid===nid&&!e.killed&&!e.dead),firstKill);
  // The replica must retain the original base, not the already-boosted stats,
  // when it becomes captain and compounds another returned monster.
  await pages[3].waitForFunction(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra&&!e.dead).every(e=>e.pvpBase?.hp===100));

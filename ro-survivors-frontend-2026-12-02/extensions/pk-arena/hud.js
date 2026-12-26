@@ -1,20 +1,21 @@
 // What the PK arena adds to the battle HUD: the locked target, the standings, the
 // defeat feed and the revival countdown. Names are players' text: never HTML.
+import { uiText } from "../../standalone-ui-text.js";
 import { PK_LEVEL_NAMES, PK_PICKS } from "./protocol.js";
 
 const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
 const FEED = 4, FEED_MS = 6000, ROWS = 8;
 
 export function createHud({ onLock, onUnlock }) {
-  const root = el("div"); root.id = "pka-hud"; root.lang = "zh-Hant";
+  const root = el("div"); root.id = "pka-hud"; root.lang = uiText("zh-Hant");
 
-  const target = el("section", "ro-window"), who = el("b"), job = el("small"), bar = el("i"), fill = el("span"), amount = el("em"), release = el("button", "ro-btn", "解除鎖定");
-  target.id = "pka-target"; target.hidden = true; target.setAttribute("aria-label", "鎖定中的玩家");
+  const target = el("section", "ro-window"), who = el("b"), job = el("small"), bar = el("i"), fill = el("span"), amount = el("em"), release = el("button", "ro-btn", uiText("解除鎖定"));
+  target.id = "pka-target"; target.hidden = true; target.setAttribute("aria-label", uiText("鎖定中的玩家"));
   bar.append(fill, amount); release.type = "button"; release.onclick = onUnlock;
   const line = el("div"); line.append(who, job); target.append(line, bar, release);
 
-  const board = el("section", "ro-window"), head = el("button"), title = el("span", "", "PK 場"), present = el("small"), rows = el("ol");
-  board.id = "pka-board"; board.setAttribute("aria-label", "PK 場戰績");
+  const board = el("section", "ro-window"), head = el("button"), title = el("span", "", uiText("PK 場")), present = el("small"), rows = el("ol");
+  board.id = "pka-board"; board.setAttribute("aria-label", uiText("PK 場戰績"));
   head.type = "button"; head.className = "ro-title"; head.setAttribute("aria-expanded", "true"); head.append(title, present);
   head.onclick = () => { rows.hidden = !rows.hidden; head.setAttribute("aria-expanded", String(!rows.hidden)); };
   rows.hidden = matchMedia("(max-width: 720px), (max-height: 500px)").matches; head.setAttribute("aria-expanded", String(!rows.hidden));
@@ -35,28 +36,28 @@ export function createHud({ onLock, onUnlock }) {
   let cap = 0, picking = null;
   const show = (node, text) => { if (node.hidden !== (text === null)) node.hidden = text === null; if (text !== null && node.textContent !== text) node.textContent = text; };
   // The card picker is the game's own; only its title is ours.
-  const count = () => { if (picking !== null) show(document.getElementById("pk-title"), `技能強化 ${picking} / ${PK_PICKS}`); };
+  const count = () => { if (picking !== null) show(document.getElementById("pk-title"), uiText("技能強化 {0} / {1}", picking, PK_PICKS)); };
 
   return {
-    room(room, limit) { cap = limit; title.textContent = room.code ? `房號 ${room.code}` : `戰力 ${PK_LEVEL_NAMES[room.level]}`; },
+    room(room, limit) { cap = limit; title.textContent = room.code ? uiText("房號 {0}", room.code) : uiText("戰力 {0}", uiText(PK_LEVEL_NAMES[room.level])); },
     target(peer) {
       target.hidden = !peer;
       if (!peer) return;
-      who.textContent = peer.name; job.textContent = peer.down ? "已倒下" : peer.job;
+      who.textContent = peer.name; job.textContent = peer.down ? uiText("已倒下") : peer.job;
       fill.style.width = Math.round(Math.max(0, Math.min(1, peer.hp / peer.mhp)) * 100) + "%";
       amount.textContent = `${peer.hp} / ${peer.mhp}`;
     },
     score(list, me, locked) {
-      present.textContent = `${list.length}${cap ? "/" + cap : ""} 人`;
+      present.textContent = uiText("{0}人", list.length + (cap ? "/" + cap : ""));
       const at = list.findIndex(p => p.id === me), shown = list.slice(0, ROWS);
       if (at >= ROWS) shown[ROWS - 1] = list[at];
       rows.replaceChildren(...shown.map(p => {
         const item = el("li"), foe = p.id !== me && !p.mate, row = el(foe ? "button" : "div"), name = el("span", "", p.name);
-        if (foe) { row.type = "button"; row.onclick = () => onLock(p.id); row.setAttribute("aria-pressed", String(p.id === locked)); row.title = p.id === locked ? "解除鎖定" : "鎖定這位玩家"; }
+        if (foe) { row.type = "button"; row.onclick = () => onLock(p.id); row.setAttribute("aria-pressed", String(p.id === locked)); row.title = p.id === locked ? uiText("解除鎖定") : uiText("鎖定這位玩家"); }
         row.className = p.id === me ? "me" : p.mate ? "ally" : p.id === locked ? "locked" : "";
-        if (p.team) name.prepend(el("small", "", `[${p.team} 隊] `));
+        if (p.team) name.prepend(el("small", "", `[${uiText("{0} 隊", p.team)}] `));
         row.append(el("i", "", String(list.indexOf(p) + 1)), name, el("b", "", String(p.kills)), el("em", "", String(p.deaths)));
-        row.setAttribute("aria-label", `第 ${list.indexOf(p) + 1} 名 ${p.name}，擊倒 ${p.kills}，倒下 ${p.deaths}`);
+        row.setAttribute("aria-label", uiText("第 {0} 名 {1}，擊倒 {2}，倒下 {3}", list.indexOf(p) + 1, p.name, p.kills, p.deaths));
         item.append(row); return item;
       }));
     },
@@ -68,22 +69,22 @@ export function createHud({ onLock, onUnlock }) {
     down(info) {
       down.hidden = !info;
       if (!info) return;
-      downText.textContent = info.by === null ? "你倒下了" : `你被 ${info.by} 擊倒`;
-      avenge.hidden = info.by === null || info.locked; avenge.textContent = `鎖定 ${info.by}`;
+      downText.textContent = info.by === null ? uiText("你倒下了") : uiText("你被 {0} 擊倒", info.by);
+      avenge.hidden = info.by === null || info.locked; avenge.textContent = uiText("鎖定 {0}", info.by);
       avenge.onclick = () => { info.avenge?.(); avenge.hidden = true; };
     },
     // The first step: which skills to bring. render draws the game's own skill tiles.
     skills({ render, count, max, done, leave }) {
-      const node = el("dialog", "ro-window pka-window"), tiles = el("div", "pka-tiles"), actions = el("div", "pka-actions"), title = el("header", "ro-title"), name = el("strong", "", "選擇技能"), close = el("button", "", "×");
-      const auto = el("button", "ro-btn", "強化全部自動選"), start = el("button", "ro-btn primary");
-      node.id = "pka-skills"; node.lang = "zh-Hant"; name.id = "pka-skills-title"; node.setAttribute("aria-labelledby", name.id);
-      close.type = auto.type = start.type = "button"; close.id = "pka-skills-close"; close.setAttribute("aria-label", "離開 PK 場"); auto.id = "pka-skills-auto"; start.id = "pka-skills-start";
+      const node = el("dialog", "ro-window pka-window"), tiles = el("div", "pka-tiles"), actions = el("div", "pka-actions"), title = el("header", "ro-title"), name = el("strong", "", uiText("選擇技能")), close = el("button", "", "×");
+      const auto = el("button", "ro-btn", uiText("強化全部自動選")), start = el("button", "ro-btn primary");
+      node.id = "pka-skills"; node.lang = uiText("zh-Hant"); name.id = "pka-skills-title"; node.setAttribute("aria-labelledby", name.id);
+      close.type = auto.type = start.type = "button"; close.id = "pka-skills-close"; close.setAttribute("aria-label", uiText("離開 PK 場")); auto.id = "pka-skills-auto"; start.id = "pka-skills-start";
       title.append(name, close); actions.append(auto, start); node.append(title, tiles, actions);
       const draw = () => {
         render(tiles, draw);
         const left = max - count();
         auto.disabled = start.disabled = left > 0;
-        start.textContent = left > 0 ? `還要選 ${left} 個技能` : `下一步：${PK_PICKS} 次強化`;
+        start.textContent = left > 0 ? uiText("還要選 {0} 個技能", left) : uiText("下一步：{0} 次強化", PK_PICKS);
       };
       close.onclick = leave; start.onclick = () => done(false); auto.onclick = () => done(true);
       node.addEventListener("cancel", event => { event.preventDefault(); leave(); });
@@ -94,8 +95,8 @@ export function createHud({ onLock, onUnlock }) {
     },
     picks(n) { picking = n; root.classList.toggle("picking", n !== null); count(); },
     frame({ online, joining, reviveIn, safeIn, held, reticle: at }) {
-      if (reviveIn !== null) { const text = online ? `${Math.ceil(reviveIn / 1000)} 秒後復活` : "等待重新連線…"; if (wait.textContent !== text) wait.textContent = text; }
-      show(notice, joining && !online ? "正在連線到 PK 場…" : !online ? "重新連線中…" : held ? "被控制了，暫時無法使用技能" : safeIn > 0 ? `保護中 ${Math.ceil(safeIn / 1000)} 秒 · 鎖定玩家可提前開戰` : null);
+      if (reviveIn !== null) { const text = online ? uiText("{0} 秒後復活", Math.ceil(reviveIn / 1000)) : uiText("等待重新連線…"); if (wait.textContent !== text) wait.textContent = text; }
+      show(notice, joining && !online ? uiText("正在連線到 PK 場…") : !online ? uiText("重新連線中…") : held ? uiText("被控制了，暫時無法使用技能") : safeIn > 0 ? uiText("保護中 {0} 秒 · 鎖定玩家可提前開戰", Math.ceil(safeIn / 1000)) : null);
       notice.classList.toggle("bad", !online || held);
       count(); // A reroll writes the picker's title again.
       reticle.hidden = !at;

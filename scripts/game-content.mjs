@@ -25,11 +25,14 @@ export function gameFingerprint(entries){
   // The script shapes the published site only where custom artwork exists.
   const inputs=entries.some(entry=>typeof entry.path==="string" && entry.type!=="tree" && isCustomAsset(entry.path))
     ?[...PUBLISHED_BUILD_INPUTS,CUSTOM_BUILD_INPUT]:PUBLISHED_BUILD_INPUTS;
+  const skillOverrides=entries.some(({path,type})=>typeof path==="string" && type!=="tree" &&
+    isCustomAsset(path) && (path.startsWith(CUSTOM_DIRECTORY+"/str/skills/") || path===CUSTOM_DIRECTORY+"/manifest.json"));
   const seen=new Set();
   for(const entry of entries){
     if(typeof entry.path!=="string")throw new Error("Invalid tree path");
     const game=entry.path.startsWith(`${GAME_DIRECTORY}/`) && !entry.path.startsWith(`${GAME_DIRECTORY}/backup-info/`);
-    if((!game && !inputs.includes(entry.path) && !isCustomAsset(entry.path)) || entry.type==="tree")continue;
+    const archive=skillOverrides && entry.path.startsWith("scripts/legacy-skill-assets/");
+    if((!game && !archive && !inputs.includes(entry.path) && !isCustomAsset(entry.path)) || entry.type==="tree")continue;
     if(entry.type!=="blob" || !["100644","100755","120000"].includes(entry.mode) || !/^[a-f0-9]{40}$/.test(entry.sha))throw new Error("Unsupported published game entry");
     if(seen.has(entry.path))throw new Error("Duplicate game path");
     seen.add(entry.path);

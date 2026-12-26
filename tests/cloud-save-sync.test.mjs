@@ -20,6 +20,17 @@ test("important changes can upload back to back while sustained drops stay below
   assert.equal(budget.delay(90000), 0);
 });
 
+test("changes inside a run wait ten seconds after any upload", () => {
+  const budget = createCheckpointBudget();
+  assert.equal(budget.runDelay(1000), 0);
+  budget.sent(1000);
+  assert.equal(budget.runDelay(1000), 10000);
+  assert.equal(budget.delay(1000), 0, "settlement and refinement may still follow at once");
+  budget.sent(4000);
+  assert.equal(budget.runDelay(11000), 3000);
+  assert.equal(budget.runDelay(14000), 0);
+});
+
 test("progress identity ignores JSON object order and keeps array order", async () => {
   const a = {chars: [{id: "one", level: 12}, {id: "two", level: 3}], account: {kafra: 5}};
   const reordered = {account: {kafra: 5}, chars: [{level: 12, id: "one"}, {level: 3, id: "two"}]};

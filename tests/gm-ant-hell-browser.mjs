@@ -104,13 +104,16 @@ try {
             const strike=g.weapons.find(w=>w.id===g.basicAttack);
             const egg=g.enemies.find(e=>e.def.id==="ant_egg"&&!e.dead);
             check(egg&&g.gmHunt?.active&&g.gmHunt.target===restored,"Boss pursuit did not resume");
-            const {x,y}=egg;
+            // Freeze the range for this targeting check. The enrage animation
+            // can finish before the player enters melee range.
+            const {x,y}=egg, player={x:g.player.x,y:g.player.y};
+            g.player.x=restored.x+30;g.player.y=restored.y;
             egg.x=g.player.x;egg.y=g.player.y;
             check(strike.aim(g)?.e===restored,"Melee targeted egg instead of Maya");
             g.gmHunt.active=false;
             check(strike.aim(g)?.e===egg,"Manual aim changed");
             g.gmHunt.active=true;
-            egg.x=x;egg.y=y;
+            egg.x=x;egg.y=y;Object.assign(g.player,player);
             g.updateRunWeapons=attack;
           }
           restored.hp=1;
@@ -160,9 +163,9 @@ try {
   assert.equal(await go.textContent(),"單人挑戰");
   assert.ok(await go.isEnabled());
   assert.equal(await page.locator("#sd-detail [data-world]").count(),0);
-  assert.equal(await page.locator("#sd-detail [data-prize]").count(),4);
+  assert.equal(await page.locator("#sd-detail [data-prize]").count(),mob==="maya"?4:6);
   const ids=await page.locator("#sd-detail [data-prize]").evaluateAll(items=>items.map(el=>+el.dataset.prize));
-  assert.deepEqual(ids,mob==="maya"?[2234,2235,2615,4146]:[2288,2248,2615,4121]);
+  assert.deepEqual(ids,mob==="maya"?[2234,2235,2615,4146]:[2288,2248,2615,2604,1219,4121]);
   assert.match(await page.locator("#sd-detail .wb-prizes").textContent(),mob==="maya"?/蟻后卡片 20 張/:/皮里恩卡片 20 張/);
   assert.match(await page.locator("#sd-detail [data-nest-rules]").textContent(),mob==="maya"?/蟻群.*12:00.*03:00/:/沙漠魔物.*12:00.*皮里恩.*03:00/);
   assert.match(await page.locator(`#sd-detail .stg-boss[data-mob="${mob}"] small`).textContent(),/12:00$/);

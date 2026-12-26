@@ -1,6 +1,7 @@
-import { uiText } from "./standalone-pt-br.js";
-import {emblem} from "./standalone-guild-war-emblem.js";
+import { uiText } from "./standalone-ui-text.js";
+import {emblem,setEmblemTranslator} from "./standalone-guild-war-emblem.js";
 export {emblem,guildEmblemArt} from "./standalone-guild-war-emblem.js";
+setEmblemTranslator(uiText);
 // Guild data lives in the signed-in account service, never the local save.
 // Town advertises invite availability separately from the guild nameplate.
 export let guildService;

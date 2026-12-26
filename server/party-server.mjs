@@ -13,6 +13,7 @@ import { createPkArena, mountPkArena } from "./pk-arena.mjs";
 import { pkPower } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { ARENA_CAP } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-arena-protocol.js";
 import {createWorldBoss} from "./world-boss.mjs";
+import { NAMES as ITEM_NAMES } from "./pk-arena-data.mjs";
 import {BOSS_MODES,validWorldBossRequest,validWorldBossRankClaim,WORLD_BOSS_STREAM_SECS} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -383,7 +384,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
       if(request.method!=="GET" || !hunt.boss?.history){json(404,{error:"missing"});return;}
       try {
         if(huntPath==="/records"){
-          recordsPage??=readFileSync(new URL("./world-boss-records.html",import.meta.url),"utf8");
+          recordsPage??=readFileSync(new URL("./world-boss-records.html",import.meta.url),"utf8").replace("{{names}}",()=>JSON.stringify(ITEM_NAMES));
           response.writeHead(200,{"Content-Type":"text/html; charset=utf-8","X-Content-Type-Options":"nosniff",
             "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"});
           response.end(recordsPage.replaceAll("{{event}}",hunt.name));return;

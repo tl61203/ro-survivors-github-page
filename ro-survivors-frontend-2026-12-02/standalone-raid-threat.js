@@ -1,4 +1,4 @@
-import { uiText } from "./standalone-pt-br.js";
+import { uiText } from "./standalone-ui-text.js";
 
 // A line that runs around a portrait, or around the compact name plate, and
 // closes as that member's threat reaches the target's.

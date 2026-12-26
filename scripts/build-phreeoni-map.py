@@ -6,12 +6,14 @@ Build dependencies: Pillow and numpy. Runtime needs only the exported web assets
 from build_native_stage import import_native_stage
 from build_pyramid_assets import MapCrop
 
-# North-up GAT cells. The whole desert, without the sea and the brown rock around
-# it, so cliffs and the shore close the arena instead of an unseen wall.
+# North-up GAT cells. Only the open sand in the middle of the desert, so the boss
+# is never far away. The land goes on around it as scenery, darker, because
+# nothing else shows where the arena ends.
 DESERT = MapCrop(
-    bounds=(16, 14, 388, 312),
-    rooms=((30, 28, 374, 298),),
+    bounds=(94, 76, 286, 274),
+    rooms=((134, 128, 246, 234),),
     start=(174, 191),
+    outside=.45,
 )
 MONSTERS = tuple((name, name) for name in ("phreeoni", "hode", "scorpion", "frilldora", "magnolia"))
 # Phreeoni's sixth native action opens his mouth and then spins his tongue like a

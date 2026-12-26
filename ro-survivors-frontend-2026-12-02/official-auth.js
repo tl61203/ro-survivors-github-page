@@ -3,6 +3,7 @@ import {siteSessions} from "./official-session.js";
 import {startPairing, reviewPairing} from "./official-pairing.js";
 import {serveGame} from "./official-game-access.js";
 import {createOfficialInbox} from "./official-inbox.js";
+import {pageLanguage, text} from "./official-text.js";
 import {createClient} from "./vendor/supabase-client.js";
 
 const [mode, state, frameIndex] = location.hash.slice(1).split("/");
@@ -11,8 +12,6 @@ const main = document.querySelector("main");
 const section = document.querySelector("section");
 const form = byId("signin");
 const status = byId("status");
-const zh = navigator.language.startsWith("zh");
-const text = (chinese, english) => zh ? chinese : english;
 const retry = text("無法連線，請關閉視窗並從分站重試。", "Could not connect. Close this window and try again from the game.");
 const permission = {
   title: text("官方帳號登入", "Official account sign-in"),
@@ -459,7 +458,7 @@ function review(port, {site, canRemember, finish}, byCode = false) {
 }
 
 function prepare() {
-  document.documentElement.lang = zh ? "zh-Hant" : "en";
+  document.documentElement.lang = pageLanguage;
   for (const [id, label] of Object.entries(permission)) byId(id).textContent = label;
   document.title = "RO Survivors · " + permission.title;
   main.hidden = false;

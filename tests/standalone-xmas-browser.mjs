@@ -29,7 +29,7 @@ const url = await new Promise((resolve, reject) => {
 // Test-only handles, added to the response in this isolated context only.
 const hook = `
 window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,Xe,translate:d,phases:aA,festival:localFestivalControls,xmasControls:xmasFestivalControls,owned:Jv,cosmeticsOf:dx,openPanel:x9,xmasPanel,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
- hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),stage:id=>pt[id],petTable:()=>$n,petEggs:()=>B5,petSave:Ln,petName:Aa,
+ skillFX,hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),stage:id=>pt[id],petTable:()=>$n,petEggs:()=>B5,petSave:Ln,petName:Aa,
  make(job,id='xmas-test'){
   const c={...OI(job),id,name:'聖誕測試',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},
    record:II(),createdAt:Date.now(),level:30,jobLevel:40};
@@ -112,8 +112,27 @@ try {
     }
     const mvp = w.bosses.find(b => b.def.id === order.at(-1));
     w.renderWorld();
+    if (!w.mvpPrepared) throw Error("The scheduled MVP did not start preloading");
+    await t.skillFX.request("mvp");
+    const badges = () => w.numberLayer.children.filter(child => child.label === "MVP");
+    if (badges().length) throw Error("A regular enemy or mini boss triggered MVP");
     const shot = { x: w.player.x, y: w.player.y };
     mvp.hp = 0; w.killEnemy(mvp);
+    w.renderWorld();
+    const [badge] = badges(), player = w.player.view;
+    const pos = w.screenPos(player.x, player.y);
+    if (badges().length !== 1 || !badge.visible || badge.x !== Math.round(pos.x) || badge.y >= pos.y)
+      throw Error("Stormy Knight's MVP badge did not appear above the player");
+    w.state = "reveal";
+    w.renderMvp(2);
+    if (!badges().length) throw Error("The loot reveal used up the MVP animation");
+    w.state = "playing";
+    w.renderMvp(.8);
+    const layers = badge.children[0]?.children[0]?.children ?? [];
+    if (!layers.some(s => s.visible && s.texture.width === 87 && s.texture.height === 87))
+      throw Error("The native MVP lettering did not reach the screen");
+    w.renderMvp(2);
+    if (badges().length || !badge.destroyed) throw Error("MVP badge did not expire");
     run(20);
     const kills = Object.fromEntries(w.killsBy);
     const runBalls = [...w.runBalls];

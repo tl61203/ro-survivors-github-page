@@ -1,4 +1,4 @@
-import {uiText} from "./standalone-pt-br.js";
+import {uiText} from "./standalone-ui-text.js";
 import {DarkLordRaid, threatBattle} from "./standalone-dark-lord-raid.js";
 import {ABYSS_FLOORS, abyssLevel} from "./standalone-abyss-lake.js";
 

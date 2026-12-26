@@ -718,10 +718,46 @@ async function verifyImportantActions(base) {
   assert.equal(resumed[runKey], undefined);
   assert.equal(resumed[stashKey].kafra, writes[beforePractice-1][stashKey].kafra + 1);
   await page.evaluate(id => window.shopTest.start(id), oldCharacter.id);
-  const loot = await commit(() => page.evaluate(() => window.shopTest.collect()), data => data[runKey]?.runLoot.length);
+  // Renew the lease now, so its own periodic upload stays out of the timings.
+  const renewed = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_claim"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await renewed;
+  const spend = () => page.evaluate(async key => {
+    const {progressStorage} = await import("./save-storage.js");
+    const stash = JSON.parse(progressStorage.getItem(key));
+    stash.kafra++;
+    progressStorage.setItem(key, JSON.stringify(stash));
+    window.dispatchEvent(new Event("ro-save-important"));
+  }, accountKey(base, stashKey));
+  const drop = () => page.evaluate(() => window.shopTest.collect());
+  const found = data => data?.[runKey]?.runLoot.length ?? 0;
+  const localLoot = () => page.evaluate(async key =>
+    JSON.parse((await import("./save-storage.js")).progressStorage.getItem(key))?.runLoot.length ?? 0, accountKey(base, runKey));
+
+  // A drop is on the device at once and joins the next upload within 10 s.
+  await commit(spend);
+  const sentAt = Date.now(), beforeDrop = writes.length;
+  const paced = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
+    found(r.request().postDataJSON().p_save.data) === 3, {timeout: 12000});
+  for (let i = 1; i <= 3; i++) {
+    await drop();
+    await page.waitForFunction(() => new Promise(done => setTimeout(() => done(true), 700)));
+    assert.equal(await localLoot(), i);
+  }
+  assert.equal(writes.length, beforeDrop, "drops wait for the run interval");
+  const loot = (await paced).request().postDataJSON().p_save.data;
+  assert.ok(Date.now() - sentAt > 9000 && Date.now() - sentAt < 11500, `paced upload after ${Date.now() - sentAt} ms`);
+  assert.equal(writes.length, beforeDrop + 1, "one upload carries every waiting drop");
+
+  // Settlement, sales and refinement do not wait, and take the drop along.
+  await drop();
+  assert.equal(found(await commit(spend)), 4);
+  // Neither does leaving the page.
+  await drop();
+  assert.equal(found(await commit(() => page.evaluate(() => window.dispatchEvent(new Event("pagehide"))))), 5);
   assert.equal(loot[runKey].runLoot.at(-1).id, 2311);
-  assert.deepEqual(loot[runKey].runCards, [4115]);
-  assert.deepEqual(loot[runKey].runEggs, [9001]);
+  assert.deepEqual(loot[runKey].runCards, [4115, 4115, 4115]);
+  assert.deepEqual(loot[runKey].runEggs, [9001, 9001, 9001]);
   assert.ok(await page.evaluate(() => window.saveRequests.length > 0 && window.saveRequests.every(Boolean)));
   await commit(() => page.evaluate(async key => {
     const {progressStorage} = await import("./save-storage.js");

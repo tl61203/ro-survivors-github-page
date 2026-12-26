@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 import { createPartyServer } from "../server/party-server.mjs";
 import { createPkArena } from "../server/pk-arena.mjs";
 import { pkKit } from "../server/pk-arena-kit.mjs";
-import { pkNid } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
+import { PK_HALL, pkNid } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { townRealtimeFixture } from "./fixtures/town-realtime.mjs";
 
 const PARTS = ["gate", "arena"], part = process.argv[2];
@@ -185,8 +185,12 @@ try {
   await e.page.waitForTimeout(500); const gatePrompt = await openNpc(e); await e.page.waitForTimeout(500); await e.shot("south-gate");
   await gatePrompt.click(); await e.page.locator("#pka-entry-status").filter({ hasText: "填房號的場有 1 人" }).waitFor();
   assert.deepEqual(await e.page.locator("#pka-entry-crowds div").allInnerTexts().then(all => all.map(text => text.replace(/\s+/g, " "))), ["未滿 2000 0 人", "2000–2499 1 人", "2500 以上 1 人"]);
-  assert.match(await e.page.locator("#pka-entry-crowds .own").innerText(), /未滿 2000/); await e.shot("entry-crowds"); await e.page.locator("#pka-entry-pick:not(:disabled)").click();
-  await skillWindow(e); await autoPicks(e);
+  assert.match(await e.page.locator("#pka-entry-crowds .own").innerText(), /未滿 2000/); await e.shot("entry-crowds"); e.link.down = true; await e.page.locator("#pka-entry-pick:not(:disabled)").click();
+  // The hall from the first picture on, also while the service has not answered yet: never the city around it.
+  const inHall = () => e.page.evaluate(({ x0, x1, y0, y1 }) => { const { player } = window.pkTest.world(); return player.x >= x0 && player.x <= x1 && player.y >= y0 && player.y <= y1 && Math.hypot(player.view.x - player.x, player.view.y - player.y) < 40; }, PK_HALL);
+  await e.page.locator("#pka-notice").filter({ hasText: "正在連線到 PK 場" }).waitFor({ timeout: 60000 }); assert.ok(await inHall()); await e.page.waitForTimeout(300); await e.shot("connecting"); e.link.down = false;
+  await skillWindow(e); assert.ok(await inHall()); await e.shot("choosing"); check("the wait for the service is in the hall, not in the city");
+  await autoPicks(e);
   await e.page.waitForFunction(() => window.pkTest.arena()?.state.entered, null, { timeout: 60000 });
   assert.equal(pkArena.rooms.size, 4, "the public room is another room"); assert.equal(seat("商人戊").room.players.size, 1);
   assert.deepEqual(pkArena.status().levels, [1, 1, 1]); await e.page.locator("#pka-board").filter({ hasText: "戰力 未滿 2000" }).waitFor();

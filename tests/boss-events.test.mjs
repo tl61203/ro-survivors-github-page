@@ -10,7 +10,7 @@ import { createWorldBoss, removeBossFixture } from "./fixtures/world-boss-temp.m
 import { createGuildWar } from "../server/guild-war.mjs";
 import { createWorldBossArena } from "../server/world-boss-arena.mjs";
 import { createPartyServer } from "../server/party-server.mjs";
-import { BOSS_MODES, worldBossWindow, BOSSES, worldBossLastHitItem } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
+import { BOSS_MODES, worldBossWindow, BOSSES, defaultLoot, worldBossLastHitItem } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import { bossText, bossTitle, createWorldBossRun, worldBossPrizesHtml, mountWorldBossTicker, saveWorldBossRewards, worldBossPanelHtml, worldBossResultHtml, worldBossRewardName, worldBossServer } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
 
 const zh = (es, en, text) => text, MINUTE = 6e4, NOON = Date.parse("2026-12-22T12:00:00+08:00");
@@ -101,8 +101,8 @@ test("titles, addresses, rewards and local claims follow the event", async t => 
     assert.match(html, new RegExp(`前 ${rankLimit} 名`));
     assert.match(html, new RegExp(`${bossText(mode, zh).card} ${lastHitCard * 100}%`));
   }
-  assert.equal(worldBossLastHitItem(BOSSES.maya, () => .1, .2), 4146);
-  assert.equal(worldBossLastHitItem(BOSSES.maya, () => .1, .05), 2234);
+  assert.equal(worldBossLastHitItem(BOSSES.maya, { ...defaultLoot("world"), card: 20 }, () => .1), 4146);
+  assert.equal(worldBossLastHitItem(BOSSES.maya, { ...defaultLoot("world"), card: 5 }, () => .1), 2234);
 
   // The same player may claim a rank reward in each event.
   const kept = new Map();
@@ -133,7 +133,7 @@ test("the boss of each event has its prizes, pictures and every line in five lan
     for (let lang = 0; lang < 5; lang++) {
       const text = (...lines) => { assert.equal(lines.length, 5); return lines[lang]; };
       const check = (line, path) => {
-        if (typeof line === "function") line = line({ gear: "T4", burrow: "10%", rankLimit: 5, card: "10%", relic: "30%", world: mode === "world", minutes: 15 });
+        if (typeof line === "function") line = line({ gear: "T4", burrow: "10%", rankLimit: 5, odds: "x 10%", world: mode === "world", minutes: 15 });
         if (typeof line === "string") return assert.ok(line.trim() && !/undefined|NaN/.test(line), `${boss} ${path} ${lang}: ${line}`);
         assert.ok(line && typeof line === "object", `${boss} ${path}`);
         for (const [key, value] of Object.entries(line)) check(value, `${path}.${key}`);

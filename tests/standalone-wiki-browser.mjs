@@ -249,6 +249,13 @@ try {
   assert.match(await hallCard.innerText(),/Dark Hunter/);
   await hallCard.locator('[data-target="alice-guide"]').click();
   assert.match(await detail.locator(".wk-found").innerText(),/Alice and Aliza/i);
+  // Every quality in the discovery chart has a line, a colour and an odd below it. Relics are gear only.
+  await chapter("curves");
+  await detail.locator('[data-curve="disc"]').click();
+  assert.deepEqual(await detail.locator("#wk-curve .wk-legend span").allTextContents(), ["Rare", "Epic", "Legendary"]);
+  assert.equal(await detail.locator("#wk-curve polyline").count(), 3);
+  assert.equal(await detail.locator('#wk-curve [stroke="undefined"]').count(), 0);
+  if (process.env.CHART_SHOT) await detail.locator("#wk-curve").screenshot({ path: process.env.CHART_SHOT });
   await chapter("run");
   assert.equal(await detail.getByText("Difficulty settings",{exact:true}).count(),1);
   await search.fill("timeholder");

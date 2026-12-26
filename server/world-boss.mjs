@@ -1,11 +1,12 @@
-import {bossWindow,completeBossRules,initialBossRules,manualBoss,rateOf,strengthOf,tuningOf,validBossRules} from "./world-boss-settings.mjs";
+import {bossWindow,completeBossRules,initialBossRules,isHuntGear,manualBoss,rateOf,strengthOf,tuningOf,validBossRules} from "./world-boss-settings.mjs";
 import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { createWorldBossHistory } from "./world-boss-history.mjs";
+import { ITEMS, NAMES } from "./pk-arena-data.mjs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, WORLD_BOSS_CROWD_POINTS, WORLD_BOSS_FIRST_PART, WORLD_BOSS_MIN_PART, worldBossLastHitItem, worldBossGear, BOSSES, BOSS_MODES, FIRST_BOSS,
+  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, WORLD_BOSS_CROWD_POINTS, WORLD_BOSS_FIRST_PART, WORLD_BOSS_MIN_PART, worldBossLastHitItem, worldBossGear, defaultLoot, BOSSES, BOSS_MODES, FIRST_BOSS,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // A boss event: one shared pool of hunt points per scheduled hunt. The service
@@ -26,6 +27,8 @@ import {
 // makes the queen burrow, the pool enters a new phase or runs low, the last hit,
 // the escape. Players see the others' entries while they fight.
 //
+// The dashboard can also replace the items a hunt gives and their chances (loot in
+// its rules). Like the switch, they apply at once and stay as they were when it ended.
 // prizes: false starts with prizes off. The dashboard's setting, once saved, wins.
 // times: "always" for hourly starts at startMinute, or ["HH:MM", ...] in Taiwan time.
 export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES,
@@ -139,6 +142,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   function finish(result, at, player = null) {
     if (!event || event.result) return;
     event.prizes = ctl.rules.prizes;
+    event.loot = customLoot();
     event.result = result;
     event.endedAt = at;
     // Pin the pending change to the actual end if a hunt was shortened or
@@ -166,6 +170,10 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   const active = () => !!event && !event.result;
   // A hunt keeps the setting it ended with, whatever is changed afterwards.
   const prizes = () => event.result ? event.prizes !== false : ctl.rules.prizes;
+  // The dashboard's table is for today's boss. An event of an earlier one has his own.
+  const customLoot = () => event.boss === BOSS_MODES[mode].boss ? ctl.rules.loot : null;
+  const sentLoot = () => event.result ? event.loot ?? null : customLoot();
+  const loot = () => sentLoot() ?? defaultLoot(mode, BOSSES[event.boss]);
   const version = () => [ctl.cursor,ctl.activeId,event?.id??"-",event?.result??"live"].join("/");
   const effective = job => job.mode==="next" && active() && job.after===event.id ? event.endsAt : job.due;
   const sortQueue = () => ctl.queue.sort((a,b)=>effective(a)-effective(b)||a.id-b.id);
@@ -333,7 +341,10 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       nextStart:forecast(at)?.startsAt??null,canQueueNext:active()||!!nextSlot(at),pool,adaptive:ctl.adaptive,adaptivePart:ctl.adaptivePart,
       event:event && {id:event.id,start:event.startsAt,end:event.endsAt,max:event.max,left:Math.round(event.left),
         players:ranking().length,result:event.cancelled?"cancelled":event.result},
-      queue:ctl.queue.map(q=>({...q,effectiveAt:effective(q)})),history:ctl.history};
+      queue:ctl.queue.map(q=>({...q,effectiveAt:effective(q)})),history:ctl.history,
+      defaultLoot:defaultLoot(mode),
+      // Everything the dashboard may add to the loot, asked for once: [id, name, slot].
+      ...request.catalog===true?{catalog:Object.keys(ITEMS).filter(isHuntGear).map(id=>[Number(id),NAMES[id],ITEMS[id].slot])}:{}};
   }
 
   // listener(type, data) for "soon", "open" and "feed"; returns an unsubscribe.
@@ -351,14 +362,14 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     plays ??= event?.boss;
     const scheduleChanges=[],next=forecast(at,scheduleChanges);
     const base = { now: at, scheduleChanges, ...(ctl.rules.enabled?{timetable:timetable(ctl.rules)}:{disabled:true}),
-      ...(ctl.rules.prizes?{}:{prizes:false}),
+      ...(ctl.rules.prizes?{}:{prizes:false}),...(ctl.rules.loot?{loot:ctl.rules.loot}:{}),
       active: !!event && !event.result && plays === event.boss && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
     if (!event) return { ...base, event: null, me: null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);
     const own = key ? event.players.get(resolve(key)) : null;
     return { ...base,
       event: { id: event.id, boss: event.boss, ...(event.cancelled?{cancelled:true}:{}), startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
-        share, phase: worldBossPhase(share), strength: { attack: ctl.rules.attack / 100, size: ctl.rules.size / 100 }, ...(prizes()?{}:{prizes:false}), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
+        share, phase: worldBossPhase(share), strength: { attack: ctl.rules.attack / 100, size: ctl.rules.size / 100 }, ...(prizes()?{}:{prizes:false}), ...(sentLoot()?{loot:sentLoot()}:{}), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
         players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: worldBossWholePoints(points) })),
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
@@ -427,7 +438,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (burrowed > 0) say("burrow", at, player, { count: burrowed });
     if (event.left <= 1e-6) {
       event.left = 0;
-      event.lastHit = { name: player.name, job: player.job, reward: ctl.rules.prizes ? worldBossLastHitItem(BOSSES[event.boss], random, rewards.lastHitCard) : null };
+      event.lastHit = { name: player.name, job: player.job, reward: ctl.rules.prizes ? worldBossLastHitItem(BOSSES[event.boss], loot(), random) : null };
       event.winningReport = { key, run: runId, seq };
       finish("defeated", at, player);
     } else {
@@ -454,7 +465,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       if (winner !== claimed || claimed.receipt.claimId !== claimId) return { status: "claimed" };
       return { status: "replayed", receipt: { ...claimed.receipt } };
     }
-    winner.receipt = { eventId, run, claimId, rank: winner.rank, id: worldBossGear(BOSSES[event.boss], random) };
+    winner.receipt = { eventId, run, claimId, rank: winner.rank, id: worldBossGear(loot(), random) };
     dirty = true;
     // A pending archive write must not invalidate an already saved receipt.
     try { saveSnapshot(); } catch (error) {

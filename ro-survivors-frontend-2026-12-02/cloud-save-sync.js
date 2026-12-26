@@ -17,7 +17,10 @@ export function sameProgress(left, right) {
 export function createCheckpointBudget() {
   const interval = 2000;
   const capacity = 8 * interval;
-  let credit = capacity, updated = 0;
+  // Drops and level-ups inside a run are only a resumable snapshot until it is
+  // settled. Each upload carries the whole save, so they wait for each other.
+  const runInterval = 10000;
+  let credit = capacity, updated = 0, lastSent = -Infinity;
   function refill(now) {
     credit = Math.min(capacity, credit + Math.max(0, now - updated));
     updated = now;
@@ -27,9 +30,13 @@ export function createCheckpointBudget() {
       refill(now);
       return Math.max(0, interval - credit);
     },
+    runDelay(now) {
+      return Math.max(0, lastSent + runInterval - now);
+    },
     sent(now) {
       refill(now);
       credit = Math.max(0, credit - interval);
+      lastSent = now;
     },
   };
 }

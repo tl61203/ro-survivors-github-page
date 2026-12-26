@@ -1,4 +1,4 @@
-import { uiText } from "./standalone-pt-br.js";
+import { uiText } from "./standalone-ui-text.js";
 import {pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
 import {isRaidStage, PARTY_PK_ARENA_STAGE, partyOverTrip, partyRoomLimit} from "./standalone-party-protocol.js";
 
@@ -88,7 +88,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
       status.onclick = () => { try { onReady(); } catch {} };
     }
     if (isRaidStage(room.trip?.stage) && member.raidTank) {
-      job.textContent = "坦克";
+      job.textContent = uiText("坦克");
       job.classList.add("pw-tank");
     }
     row.append(leader, name, job, status);

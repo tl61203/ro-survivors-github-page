@@ -106,20 +106,26 @@ async function loadProgress(db, storage) {
 }
 
 function warning(blocked) {
-  const zh = navigator.language.startsWith("zh");
+  const text = (es, en, zh, pt, ja) => ({ es, zh, pt, ja })[navigator.language.split("-")[0]] ?? en;
   const notice = document.createElement("div");
   notice.setAttribute("role", "alert");
   notice.style.cssText = "position:fixed;inset:0 0 auto;z-index:2147483647;padding:18px;background:#802419;color:white;text-align:center;font:16px/1.5 sans-serif";
   if (blocked) {
-    notice.textContent = zh ? "無法讀取本機存檔，已暫停載入。請確認網站儲存權限與剩餘空間後再試。 "
-      : "Cannot read local progress. Check site storage permissions and free space before retrying. ";
+    notice.textContent = text("No se puede leer la partida local. Revisa los permisos de almacenamiento y el espacio libre antes de reintentar. ",
+      "Cannot read local progress. Check site storage permissions and free space before retrying. ",
+      "無法讀取本機存檔，已暫停載入。請確認網站儲存權限與剩餘空間後再試。 ",
+      "Não foi possível ler o progresso local. Confira a permissão de armazenamento e o espaço livre antes de tentar de novo. ",
+      "端末のセーブを読み込めません。サイトの保存の許可と空き容量を確かめてから、もう一度お試しください。 ");
     const retry = document.createElement("button");
-    retry.textContent = zh ? "重試" : "Retry";
+    retry.textContent = text("Reintentar", "Retry", "重試", "Tentar de novo", "再試行");
     retry.onclick = () => location.reload();
     notice.append(retry);
   } else {
-    notice.textContent = zh ? "本機存檔寫入失敗。請先匯出備份，並檢查剩餘空間或其他分頁。"
-      : "Local save failed. Export a backup before leaving. Check free space and other tabs.";
+    notice.textContent = text("No se pudo guardar en este dispositivo. Exporta un respaldo antes de salir y revisa el espacio libre y otras pestañas.",
+      "Local save failed. Export a backup before leaving. Check free space and other tabs.",
+      "本機存檔寫入失敗。請先匯出備份，並檢查剩餘空間或其他分頁。",
+      "Não foi possível salvar neste dispositivo. Exporte um backup antes de sair e confira o espaço livre e outras abas.",
+      "端末に保存できませんでした。離れる前にバックアップを書き出し、空き容量とほかのタブを確かめてください。");
   }
   document.body.append(notice);
   return notice;

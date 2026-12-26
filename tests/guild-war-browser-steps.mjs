@@ -423,7 +423,7 @@ async function verifyHunter(page,screen){
   for(const id of bowCards)await dialog.locator('[data-card="'+id+'"]').click();
   await checkSockets(dialog,bowCards,16);
   await dialog.locator('[data-equipment="weapon"] .war-socket-gear').click();
-  await dialog.getByRole("button",{name:"只看王卡"}).click();
+  await dialog.getByRole("button",{name:"只看 MVP 卡片"}).click();
   await screen(page,"hunter-cards");
   await page.setViewportSize({width:390,height:740});
   await dialog.locator(".war-back-to-gear").click();
@@ -1395,12 +1395,15 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     assert.equal(await filter.inputValue(),"weapon");
     assert.equal(await dialog.locator('[data-card="4146"]:visible').count(),0);
     await filter.selectOption("");
-    await dialog.getByRole("button",{name:"只看王卡"}).click();
+    await dialog.getByRole("button",{name:"只看 MVP 卡片"}).click();
+    const shown=await dialog.locator(".war-cards [data-card]:visible").evaluateAll(cards=>cards.map(c=>c.dataset.card));
+    assert.deepEqual(shown.sort(),Object.keys(WAR_CARDS).filter(id=>WAR_CARDS[id].mvp).sort());
     const maya=dialog.locator('[data-card="4146"]');
+    assert.equal(await maya.locator(".war-mvp").textContent(),"MVP");
     await maya.click();
     assert.equal(await maya.getAttribute("aria-pressed"),"true");
     await dialog.locator('[data-card="4128"]').click();
-    await dialog.getByRole("button",{name:"只看王卡"}).click();
+    await dialog.getByRole("button",{name:"只看 MVP 卡片"}).click();
     await dialog.locator('[data-card="4075"]').click();
     await dialog.getByText(/盾牌插槽已滿/).waitFor();
     await dialog.locator('[data-equipment="shield"] [data-equipped-card="4128"] .war-eject').click();

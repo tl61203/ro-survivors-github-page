@@ -53,10 +53,13 @@ test("returning weapons keep their own speed card", () => {
   }
 });
 
-test("the thrown spear uses the picture that points along its flight", () => {
+test("the thrown spear fallback points along its flight", () => {
   const root = new URL("../ro-survivors-frontend-2026-12-02/", import.meta.url);
-  const source = readFileSync(new URL("build/soul_linker-JI7_ZzFw.js", root), "utf8");
-  const [, action] = source.match(/A1\("fx_spear",1\.1,!1,"(a\d)"\),orient:0,/);
+  const { view, orient } = skills.spear_boomerang.create().cfg;
+  assert.equal(orient, 0);
+  const fallback = view.toString().match(/A1\("fx_spear",1\.1,!1,"(a\d)"\)/);
+  assert.ok(fallback, "missing spear fallback action");
+  const action = fallback[1];
   const sheet = JSON.parse(readFileSync(new URL("assets/sprites/fx_spear.json", root)));
   const image = PNG.sync.read(readFileSync(new URL("assets/sprites/fx_spear.png", root)));
   const [x, y, w, h] = sheet.frames[sheet.actions[action].dirs[0][0]];
@@ -71,4 +74,18 @@ test("the thrown spear uses the picture that points along its flight", () => {
   }
   assert.ok(blade.length > 20);
   assert.ok(blade.reduce((sum, col) => sum + col, 0) / blade.length > w * .7, "the blade leads");
+});
+
+test("the flying spear ACT has its pale blade at the bottom of the source texture", () => {
+  const root = new URL("../ro-survivors-frontend-2026-12-02/assets/str/skills/", import.meta.url);
+  const clip = JSON.parse(readFileSync(new URL("mix_spear_flight.json", root)));
+  const image = PNG.sync.read(readFileSync(new URL(clip.layers[0].tex[0], root)));
+  assert.ok(image.height > image.width * 5);
+  const blade = [];
+  for (let at = 0; at < image.data.length; at += 4) {
+    const [r, g, b, a] = image.data.subarray(at, at + 4);
+    if (a > 99 && Math.min(r, g, b) > 140) blade.push(Math.floor(at / 4 / image.width));
+  }
+  assert.ok(blade.length > 20);
+  assert.ok(blade.reduce((sum, row) => sum + row, 0) / blade.length > image.height * .7);
 });

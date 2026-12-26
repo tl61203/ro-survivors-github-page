@@ -51,6 +51,11 @@
 /* Both quick shortcuts share the upper centre of the south gate. */
 #south-gate-town .town-quick-actions { position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
 #south-gate-town .town-quick-actions .ro-btn { margin: 0; min-height: 38px; padding-inline: 14px; white-space: nowrap; }
+/* Words in the other languages are longer, so the centred shortcuts would run
+   under the actions on the right. Start next to the place panel instead. */
+@media (min-width: 1001px) and (max-width: 1400px) {
+  #south-gate-town:not([lang|="zh"]) .town-quick-actions { left: calc(max(16px, env(safe-area-inset-left)) + 232px); transform: none; }
+}
 /* World boss ticker (south gate only), under the quick shortcuts. */
 #south-gate-town .town-wb-ticker { position: absolute; z-index: 2; top: calc(max(16px, env(safe-area-inset-top)) + 46px); left: 50%; transform: translateX(-50%);
   max-width: min(520px, calc(100vw - 32px)); padding: 5px 14px; border-radius: 14px; background: rgba(28, 18, 12, .78); color: #ffd98a;
@@ -65,14 +70,14 @@
   font-size: 12px; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 #town-count::before { display: none; }
-#south-gate-town[lang="pt-BR"] #town-count {
+#south-gate-town:not([lang^="zh"]) #town-count {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0;
   line-height: 1.25;
 }
-#south-gate-town[lang="pt-BR"] #town-count .town-divider { display: none; }
+#south-gate-town:not([lang^="zh"]) #town-count .town-divider { display: none; }
 .town-minimap-image { position: relative; margin: 6px; aspect-ratio: 1; overflow: hidden; background: #253b27; }
 .town-minimap-image img { display: block; width: 100%; height: 100%; opacity: 0.88; }
 .town-map-bounds { position: absolute; box-sizing: border-box; border: 2px solid #fff1a1; background: #ffffbf36; }
@@ -84,6 +89,10 @@
 @media (min-width: 601px) and (max-width: 1000px) {
   #south-gate-town .town-quick-actions { top: max(66px, calc(env(safe-area-inset-top) + 50px)); left: max(248px, calc(50% - 100px)); transform: none; gap: 6px; }
   #south-gate-town .town-quick-actions .ro-btn { padding-inline: 10px; font-size: 13px; }
+}
+
+@media (min-width: 1001px) and (max-width: 1100px) {
+  #south-gate-town:not([lang|="zh"]) .town-quick-actions { top: max(66px, calc(env(safe-area-inset-top) + 50px)); }
 }
 
 @media (max-width: 600px) {

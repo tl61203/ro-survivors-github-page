@@ -3,7 +3,7 @@
 // own copy. The player's id, status requests, and a run that batches hunt points
 // to the battle service. Without a mode everything here is the dungeon boss.
 // The service is the party battle service (standalone-party-config.json).
-import { BOSS_MODES, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_RESULT_MINUTES, WORLD_BOSS_LOOT_TIER, WORLD_BOSS_RELIC_QUALITY, BOSSES, bossOf, isBossCard, isBossGear, worldBossShare, worldBossPhase, worldBossWholePoints } from "./standalone-world-boss-protocol.js";
+import { BOSS_MODES, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_RESULT_MINUTES, WORLD_BOSS_LOOT_TIER, WORLD_BOSS_RELIC_QUALITY, BOSSES, bossOf, isBossCard, bossLoot, lootShares, worldBossShare, worldBossPhase, worldBossWholePoints } from "./standalone-world-boss-protocol.js";
 
 const PLAYER_KEY = "ro-survivors.world-boss.v1";
 
@@ -14,8 +14,9 @@ const BOSS_TEXT = {
     name: text("Maya", "Maya", "蟻后", "Maya", "マヤー"),
     egg: text("Huevo de Maya", "Maya Egg", "蟻后寵物蛋", "Ovo de Maya", "マヤーの卵"),
     card: text("Carta de Maya", "Maya Card", "蟻后卡片", "Carta Maya", "マヤーカード"),
-    // Prize table: gear is the tier ("T4"), the rest are percentages.
-    prizes: ({ gear, burrow, rankLimit, card, relic }) => ({
+    // Prize table: gear is the tier ("T4"), burrow a percentage and odds the last hit's
+    // items with theirs (prizeOdds).
+    prizes: ({ gear, burrow, rankLimit, odds }) => ({
       burrow: text(`Cada vez que Maya se esconde, hay un ${burrow} de probabilidad de que suelte una pieza de equipo ${gear}.`,
         `Each time Maya burrows, she has a ${burrow} chance to drop one ${gear} item.`,
         `每次鑽地有 ${burrow} 機率掉落一件 ${gear} 裝備。`,
@@ -31,19 +32,12 @@ const BOSS_TEXT = {
         `全服擊敗蟻后時仍在場的累積討伐點前 ${rankLimit} 名，各加發一件 ${gear} 聖物裝備。可與參與獎、最後一擊獎勵疊加。`,
         `Se ficar entre os ${rankLimit} primeiros em pontos e lutar até a vitória, você ganha mais um equipamento ${gear} de qualidade Relíquia.`,
         `討伐時に参戦中で累積ポイント上位${rankLimit}位以内なら、${gear}のレリック装備を追加で1個獲得します。`),
-      lastHit: text(`Un premio extra: carta de Maya (${card}) o una de las tres piezas ${gear} de calidad Reliquia (${relic} cada una).`,
-        `One extra reward. Maya Card has a ${card} chance and each of the three ${gear} Relic items has a ${relic} chance.`,
-        `額外抽一份獎品，蟻后卡片 ${card}，三種 ${gear} 聖物裝備各 ${relic}。`,
-        `Um prêmio extra: Carta Maya (${card}) ou um dos três equipamentos ${gear} de qualidade Relíquia (${relic} cada).`,
-        `追加報酬はマヤーカードが${card}、レリック品質の${gear}装備3種が各${relic}です。`),
+      lastHit: text(`Un premio extra: ${odds}. El equipo es ${gear} de calidad Reliquia.`,
+        `One extra reward: ${odds}. Gear is always ${gear} Relic.`,
+        `額外抽一份獎品：${odds}。裝備皆為 ${gear} 聖物。`,
+        `Um prêmio extra: ${odds}. O equipamento é ${gear} de qualidade Relíquia.`,
+        `追加報酬は${odds}。装備はすべて${gear}のレリック品質です。`),
     }),
-    // Wiki. The numbers are those of BOSS_MODES.
-    lastHitHint: text(
-      "Solo quien da el último golpe mundial recibe un premio extra. Carta de Maya 10%, Tiara, Corona o Anillo de defensa 30% cada uno. El equipo siempre es de calidad Relic.",
-      "Only the player who empties the shared bar earns a bonus. Maya Card 10%, Tiara, Crown or Safety Ring 30% each. All last-hit gear is Relic quality.",
-      "全服最後一擊專屬獎勵為蟻后卡片 10%，后冠、王冠、防禦戒指各 30%。抽到裝備必為聖物品質。",
-      "Somente o último golpe global rende um prêmio extra. Carta Maya 10%, Diadema, Coroa ou Anel de Defesa 30% cada. O equipamento é sempre de qualidade Relíquia.",
-      "全体HPをゼロにした人だけに追加報酬。マヤーカード10%、ティアラ・王冠・セイフティリング各30%。装備は必ずレリック品質。"),
 
     // Event feed, HUD, panel and ticker. {name} is a player.
     drivenOff: text("{name} hace que Maya se esconda en el nido", "{name} drives Maya back underground", "{name} 讓蟻后鑽回地底", "{name} faz Maya se esconder no ninho", "{name} がマヤーを地中に追い返した"),
@@ -89,7 +83,7 @@ const BOSS_TEXT = {
     name: text("Phreeoni", "Phreeoni", "皮里恩", "Phreeoni", "フリオニ"),
     egg: text("Huevo de Phreeoni", "Phreeoni Egg", "皮里恩寵物蛋", "Ovo de Phreeoni", "フリオニの卵"),
     card: text("Carta de Phreeoni", "Phreeoni Card", "皮里恩卡片", "Carta Phreeoni", "フリオニカード"),
-    prizes: ({ gear, burrow, rankLimit, card, relic }) => ({
+    prizes: ({ gear, burrow, rankLimit, odds }) => ({
       burrow: text(`Cada vez que Phreeoni se entierra, hay un ${burrow} de probabilidad de que suelte una pieza de equipo ${gear}.`,
         `Each time Phreeoni burrows, he has a ${burrow} chance to drop one ${gear} item.`,
         `每次鑽進沙裡有 ${burrow} 機率掉落一件 ${gear} 裝備。`,
@@ -105,18 +99,12 @@ const BOSS_TEXT = {
         `全服擊敗皮里恩時仍在場的累積討伐點前 ${rankLimit} 名，各加發一件 ${gear} 聖物裝備。可與參與獎、最後一擊獎勵疊加。`,
         `Se ficar entre os ${rankLimit} primeiros em pontos e lutar até a vitória, você ganha mais um equipamento ${gear} de qualidade Relíquia.`,
         `討伐時に参戦中で累積ポイント上位${rankLimit}位以内なら、${gear}のレリック装備を追加で1個獲得します。`),
-      lastHit: text(`Un premio extra: carta de Phreeoni (${card}) o una de las tres piezas ${gear} de calidad Reliquia (${relic} cada una).`,
-        `One extra reward. Phreeoni Card has a ${card} chance and each of the three ${gear} Relic items has a ${relic} chance.`,
-        `額外抽一份獎品，皮里恩卡片 ${card}，三種 ${gear} 聖物裝備各 ${relic}。`,
-        `Um prêmio extra: Carta Phreeoni (${card}) ou um dos três equipamentos ${gear} de qualidade Relíquia (${relic} cada).`,
-        `追加報酬はフリオニカードが${card}、レリック品質の${gear}装備3種が各${relic}です。`),
+      lastHit: text(`Un premio extra: ${odds}. El equipo es ${gear} de calidad Reliquia.`,
+        `One extra reward: ${odds}. Gear is always ${gear} Relic.`,
+        `額外抽一份獎品：${odds}。裝備皆為 ${gear} 聖物。`,
+        `Um prêmio extra: ${odds}. O equipamento é ${gear} de qualidade Relíquia.`,
+        `追加報酬は${odds}。装備はすべて${gear}のレリック品質です。`),
     }),
-    lastHitHint: text(
-      "Solo quien da el último golpe mundial recibe un premio extra. Carta de Phreeoni 10%, Mr. Scream, Western Grace o Anillo de defensa 30% cada uno. El equipo siempre es de calidad Relic.",
-      "Only the player who empties the shared bar earns a bonus. Phreeoni Card 10%, Mr. Scream, Western Grace or Safety Ring 30% each. All last-hit gear is Relic quality.",
-      "全服最後一擊專屬獎勵為皮里恩卡片 10%，整人面具、牛仔帽、防禦戒指各 30%。抽到裝備必為聖物品質。",
-      "Somente o último golpe global rende um prêmio extra. Carta Phreeoni 10%, Máscara Assustadora, Chapéu do Velho Oeste ou Anel de Defesa 30% cada. O equipamento é sempre de qualidade Relíquia.",
-      "全体HPをゼロにした人だけに追加報酬。フリオニカード10%、叫び・ウエスタングレイス・セイフティリング各30%。装備は必ずレリック品質。"),
 
     drivenOff: text("{name} hace que Phreeoni se entierre en la arena", "{name} drives Phreeoni back under the sand", "{name} 讓皮里恩鑽回沙裡", "{name} faz Phreeoni se enterrar na areia", "{name} がフリオニを砂の中に追い返した"),
     phase2: text("¡El Phreeoni de todos tiene hambre!", "Everyone's Phreeoni is hungry!", "全服皮里恩餓了！", "O Phreeoni de todos está com fome!", "全員のフリオニが腹を空かせた！"),
@@ -147,7 +135,7 @@ const BOSS_TEXT = {
       text("Phreeoni aparece en el claro central al entrar.", "Phreeoni appears in the central clearing as soon as you enter.", "進場即在沙漠中央的空地迎戰皮里恩。", "Phreeoni aparece na clareira central assim que você entra.", "入場と同時に砂漠中央の広場にフリオニが出現します。"),
       world ? text("Todos luchan en el mismo mapa contra el mismo Phreeoni.", "Everyone fights the same Phreeoni on one map.", "大家在同一張地圖打同一隻皮里恩。", "Todos enfrentam o mesmo Phreeoni no mesmo mapa.", "全員が同じマップで同じフリオニと戦います。")
         : text("Cada jugador o grupo lucha en su propio mapa contra su propio Phreeoni.", "Each player or party fights their own Phreeoni on their own map.", "單人或組隊，在自己的地圖各打各的皮里恩。", "Cada jogador ou grupo enfrenta seu próprio Phreeoni em seu próprio mapa.", "ソロまたはパーティごとに、専用マップで専用のフリオニと戦います。"),
-      text("Cuando abre la boca te aspira. Golpéala de frente para hacer más daño y atragantarlo, y aléjate de la zona roja antes de que muerda.", "When he opens his mouth he sucks you in. Hit it from the front for extra damage and to choke him, and leave the red area before he bites.", "他張口時會把人吸過去。從正面打嘴巴傷害更高，打夠了他會噎住；咬下前一定要離開紅色範圍。", "Quando ele abre a boca, suga você. Ataque-a de frente para causar mais dano e fazê-lo engasgar, e saia da área vermelha antes da mordida.", "口を開けると吸い込まれます。正面から口を攻撃するとダメージが増え、十分に与えるとのどに詰まります。噛みつく前に赤い範囲から離れてください。"),
+      text("Cuando abre la boca te aspira. Golpéala de frente para hacer más daño y aléjate de la zona roja antes de que muerda. ¡Cuidado con la petrificación! Sal del círculo en cuanto aparezca a tus pies.", "When he opens his mouth he sucks you in. Hit it from the front for extra damage, and leave the red area before he bites. Beware of Petrify: leave the circle as soon as it appears under you.", "他張口時會把人吸過去。從正面打嘴巴傷害更高，但咬下前一定要離開紅色範圍。小心石化，腳下出現圓圈就快走出去。", "Quando ele abre a boca, suga você. Ataque-a de frente para causar mais dano e saia da área vermelha antes da mordida. Cuidado com Petrificar: saia do círculo assim que ele aparecer sob você.", "口を開けると吸い込まれます。正面から口を攻撃するとダメージが増えます。噛みつく前に赤い範囲から離れてください。石化に注意：足元に円が出たらすぐ外へ出ましょう。"),
       text("Mientras quede vida compartida, Phreeoni se entierra y se recupera al vaciarse su barra.", "While shared HP remains, emptying Phreeoni’s own bar makes him burrow and recover.", "全服血量歸零前，打空皮里恩的血條會讓他鑽進沙裡回滿。", "Enquanto houver vida compartilhada, Phreeoni se enterra e se recupera quando a barra dele esvazia.", "全体HPが残っている間は、フリオニのHPがゼロになると砂に潜って全回復します。"),
       text("Cada vez que se entierra, deja un cofre con objetos que solo duran esta partida.", "Each burrow drops a chest. Its items last only for this run.", "皮里恩每次鑽沙都會掉落一個寶箱，開箱抽到的道具僅限本場使用。", "Cada vez que Phreeoni se enterra, deixa um baú com itens que só valem nesta partida.", "砂に潜るたびに宝箱を1個落とします。中のアイテムは今回の戦闘でのみ使えます。"),
       text(`Cada partida dura ${minutes} minutos desde su llegada; tu daño cuenta para el Phreeoni de todos.`, `Each run lasts ${minutes} minutes from his arrival; your damage counts towards everyone's Phreeoni.`, `每場從皮里恩登場起算 ${minutes} 分鐘；你的傷害會計入全服皮里恩。`, `Cada partida dura ${minutes} minutos desde a chegada dele; seu dano conta para o Phreeoni de todos.`, `1回はフリオニ出現から${minutes}分。ダメージは全員のフリオニに加算される。`),
@@ -252,6 +240,8 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, mode
     open() { const event = run.state?.event; return !!run.state?.active && !!event && !event.result && run.ours(); },
     // Whether this run's event gives items. The dashboard can turn them off for a test.
     prizes: view?.event?.prizes !== false,
+    // The items and chances of this run's event (bossLoot).
+    loot: bossLoot(mode, view?.event?.loot),
     ours() { const event = run.state?.event; return !run.eventId || !event || event.id === run.eventId; },
     // How this run's event ended, if it has: a newer event means its time ran out.
     over() { const event = run.state?.event; return !event ? null : !run.ours() ? "escaped" : event.result; },
@@ -281,7 +271,10 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, mode
         }
         run.state = answer; run.failures = 0; run.receivedAt = Date.now();
         run.eventId ??= answer.event?.id ?? null;
-        if (answer.event && run.ours()) run.prizes = answer.event.prizes !== false;
+        if (answer.event && run.ours()) {
+          run.prizes = answer.event.prizes !== false;
+          run.loot = bossLoot(mode, answer.event.loot);
+        }
         if (run.open()) run.joined = true;
         if (batch) {
           const { reason, accepted, previousAccepted } = answer.report;
@@ -294,7 +287,7 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, mode
           // Only a winning report or its retry carries a private receipt.
           const reward = answer.report?.lastHitReward;
           if (!run.lastHitReward && run.over() === "defeated" && reward === answer.event.lastHit?.reward
-              && (reward === bossOf(mode).card || bossOf(mode).gear.some(item => item.id === reward))) {
+              && (reward === bossOf(mode).card || run.loot.gear.some(([id]) => id === reward))) {
             run.lastHitReward = reward;
           }
         }
@@ -379,18 +372,24 @@ const format = n => worldBossWholePoints(n).toLocaleString("en-US");
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 const GEAR_NAMES = {
+  1219: text => text("Gladius", "Gladius", "長柄短劍", "Gládio", "グラディウス"),
   2234: text => text("Tiara", "Tiara", "后冠", "Diadema", "ティアラ"),
   2235: text => text("Corona", "Crown", "王冠", "Coroa", "王冠"),
   2248: text => text("Western Grace", "Western Grace", "牛仔帽", "Chapéu do Velho Oeste", "ウエスタングレイス"),
   2288: text => text("Mr. Scream", "Mr. Scream", "整人面具", "Máscara Assustadora", "叫び"),
+  2604: text => text("Guantes", "Glove", "防禦手套", "Luvas", "グローブ"),
   2615: text => text("Anillo de defensa", "Safety Ring", "防禦戒指", "Anel de Defesa", "セイフティリング"),
 };
+// The dashboard can add any gear of the game: its name comes from the game's own
+// list, which build/main hands over. "" for an item this version does not have.
+let gameItemName = () => "";
+export function nameBossGear(find) { gameItemName = find; }
 export function worldBossRewardName(id, text) {
   for (const [key, boss] of Object.entries(BOSSES)) {
     if (id === boss.card) return BOSS_TEXT[key](text).card;
     if (id === boss.egg) return BOSS_TEXT[key](text).egg;
   }
-  return GEAR_NAMES[id]?.(text) ?? "";
+  return GEAR_NAMES[id]?.(text) ?? gameItemName(id);
 }
 
 function worldBossRewardIcon(id) {
@@ -425,7 +424,7 @@ async function claimRankReward(run, endpoint, fetchImpl) {
       if (status === "claimed") return { claimed: true };
       if (status !== "granted" && !(attempt && status === "replayed")) return null;
       if (receipt?.claimId !== claimId || receipt.run !== run.id || receipt.eventId !== run.eventId ||
-          receipt.rank !== eligibleRank(run) || !bossOf(run.mode).gear.some(item => item.id === receipt.id)) return null;
+          receipt.rank !== eligibleRank(run) || !run.loot.gear.some(([id]) => id === receipt.id)) return null;
       return { rank: receipt.rank, id: receipt.id, quality: WORLD_BOSS_RELIC_QUALITY };
     } catch { /* Retry a lost reply with the same claim ID. */ }
   }
@@ -459,15 +458,41 @@ export async function saveWorldBossRewards(run, save) {
   return commit();
 }
 
+const percent = share => Math.round(share * 1000) / 10 + "%";
+// The last hit's items with their chances. Neighbours with the same one share it.
+function prizeOdds(loot, mode, text) {
+  const card = loot.card / 100, groups = [];
+  const add = (id, share) => {
+    const name = worldBossRewardName(id, text);
+    if (!share || !name) return;
+    if (groups.at(-1)?.odds === percent(share)) groups.at(-1).names.push(name);
+    else groups.push({ odds: percent(share), names: [name] });
+  };
+  add(bossOf(mode).card, card);
+  lootShares(loot, 2).forEach((share, i) => add(loot.gear[i][0], share * (1 - card)));
+  const comma = text(", ", ", ", "、", ", ", "・");
+  return groups.map(({ odds, names }) => names.length === 1 ? names[0] + " " + odds
+    : names.join(comma) + text(` ${odds} cada uno`, ` ${odds} each`, `各 ${odds}`, ` ${odds} cada`, `各${odds}`)).join(text("; ", "; ", "，", "; ", "、"));
+}
+
+// The Wiki's line. It has no connection to the service, so it gives the usual odds.
+export function worldBossLastHitHint(mode, text) {
+  const odds = prizeOdds(bossLoot(mode), mode, text);
+  return text(`Solo quien da el último golpe mundial recibe un premio extra. ${odds}. El equipo siempre es de calidad Relic. Los premios pueden cambiar: mira la pantalla de salida.`,
+    `Only the player who empties the shared bar earns a bonus. ${odds}. All last-hit gear is Relic quality. Rewards may change: see the departure screen.`,
+    `全服最後一擊專屬獎勵為${odds}。抽到裝備必為聖物品質。獎品可能調整，以出發畫面為準。`,
+    `Somente o último golpe global rende um prêmio extra. ${odds}. O equipamento é sempre de qualidade Relíquia. Os prêmios podem mudar: veja a tela de partida.`,
+    `全体HPをゼロにした人だけに追加報酬。${odds}。装備は必ずレリック品質。報酬は変わることがあるため、出発画面で確認。`);
+}
+
 // The gear options are shared by burrows, participation, rank and last hit.
 // List each item once and distinguish ground pickups from settlement rewards.
-export function worldBossPrizesHtml(text, thumbnail = url => url, mode = "dungeon", solo = false) {
-  const { rankLimit, burrowLoot, lastHitCard } = BOSS_MODES[mode].rewards, boss = bossOf(mode);
-  const percent = share => Math.round(share * 100) + "%";
-  const detail = bossText(mode, text).prizes({ gear: "T" + WORLD_BOSS_LOOT_TIER, burrow: percent(burrowLoot), rankLimit,
-    card: percent(lastHitCard), relic: percent((1 - lastHitCard) / boss.gear.length) });
-  const items = [...boss.gear.map(item => item.id), boss.card];
-  if (!solo) items.unshift(boss.egg);
+// sent: the table the service gave, if any.
+export function worldBossPrizesHtml(text, thumbnail = url => url, mode = "dungeon", sent, solo = false) {
+  const { rankLimit } = BOSS_MODES[mode].rewards, boss = bossOf(mode), loot = bossLoot(mode, sent);
+  const detail = bossText(mode, text).prizes({ gear: "T" + WORLD_BOSS_LOOT_TIER, burrow: percent(loot.burrow / 100), rankLimit,
+    odds: prizeOdds(loot, mode, text) });
+  const items = solo ? [...boss.gear.map(item => item.id), boss.card] : [boss.egg, ...loot.gear.map(([id]) => id).filter(id => worldBossRewardName(id, text)), ...loot.card ? [boss.card] : []];
   const icons = items.map(id => {
     const name = worldBossRewardName(id, text);
     return `<li data-prize="${id}" tabindex="0"><span class="stg-loot${id === boss.card ? " card" : ""}"><img src="${thumbnail(worldBossRewardIcon(id))}" alt=""></span>${name}</li>`;
@@ -483,7 +508,7 @@ export function worldBossPrizesHtml(text, thumbnail = url => url, mode = "dungeo
     return `<div class="wb-prizes"><ul>${icons}</ul><p class="diff-note">${reward}</p></div>`;
   }
   const rows = [
-    [text("Al esconderse", "Burrow", "鑽地掉落", "Ao se esconder", "潜伏時"), detail.burrow],
+    ...loot.burrow ? [[text("Al esconderse", "Burrow", "鑽地掉落", "Ao se esconder", "潜伏時"), detail.burrow]] : [],
     [text("Participación", "Participation", "參與獎", "Participação", "参加報酬"), detail.participation],
     [text("Contribución", "Contribution", "貢獻獎", "Contribuição", "貢献報酬"), detail.contribution],
     [text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ"), detail.lastHit],
@@ -699,7 +724,7 @@ export function worldBossResultHtml(run, text) {
     const item = worldBossRewardName(id, text);
     if (!item) return "";
     const card = isBossCard(id);
-    if (key === "last-hit" && isBossGear(id))
+    if (key === "last-hit" && !card)
       label += " · " + text("Relic", "Relic", "聖物", "Relíquia", "レリック");
     return `<div class="wb-reward${card ? " wb-card-prize" : ""}" data-reward="${key}">`
       + `<img alt="" src="${worldBossRewardIcon(id)}"><div><small>${label}</small><strong>${item}</strong></div></div>`;

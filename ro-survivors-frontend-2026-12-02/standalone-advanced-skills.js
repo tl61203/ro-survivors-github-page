@@ -34,7 +34,7 @@ const skills = {
   lord_knight: {
     id: "advanced_spiral", source: "LK_SPIRALPIERCE", icon: "lk_spiralpierce",
     name: ["Spiral Pierce", ORIGINAL_ADVANCED_SKILL_NAMES.LK_SPIRALPIERCE],
-    description: ["Strike one target five times, 0.12 seconds apart. The first hit stuns regular enemies for 0.7 seconds.", "對目標連續刺擊五次，每次間隔 0.12 秒，第一擊會暈眩一般敵人 0.7 秒。"],
+    description: ["Strike one target five times, 0.12 seconds apart. The first hit stuns regular enemies for 0.7 seconds.", "對目標連續刺擊五次，每次間隔 0.12 秒，第一擊會暈眩非頭目敵人 0.7 秒。"],
     type: "single", tags: ["physical", "melee", "single", "burst", "neutral"],
     range: 210, damage: 18, cooldown: 6, castTime: 0.35, color: 0xfba45f, sound: "hit_sword",
     cast({ enemy, hit, repeat, show, point }) {
@@ -74,7 +74,7 @@ const skills = {
   professor: {
     id: "advanced_fog", source: "PF_FOGWALL", icon: "pf_fogwall",
     name: ["Wall of Fog", ORIGINAL_ADVANCED_SKILL_NAMES.PF_FOGWALL],
-    description: ["Leave fixed mist at your feet with four pulses, 0.65 seconds apart. Each pulse blinds regular enemies for 0.75 seconds and slows enemies by 50% for 0.95 seconds.", "在腳下留下固定迷霧，每 0.65 秒造成一次傷害，共四次。每次命中使一般敵人失明 0.75 秒，並使敵人移速降低 50%，持續 0.95 秒。"],
+    description: ["Leave fixed mist at your feet with four pulses, 0.65 seconds apart. Each pulse blinds regular enemies for 0.75 seconds and slows enemies by 50% for 0.95 seconds.", "在腳下留下固定迷霧，每 0.65 秒造成一次傷害，共四次。每次命中使非頭目敵人失明 0.75 秒，並使敵人移速降低 50%，持續 0.95 秒。"],
     type: "zone", tags: ["magic", "ground", "area", "persistent", "water"],
     self: true, range: 180, radius: 145, damage: 15, cooldown: 10, color: 0x80d5c9, sound: "water_spray",
     cast({ point, field }) {
@@ -94,7 +94,7 @@ const skills = {
   clown: {
     id: "advanced_marionette", source: "CG_MARIONETTE", icon: "cg_marionette",
     name: ["Marionette Control", ORIGINAL_ADVANCED_SKILL_NAMES.CG_MARIONETTE],
-    description: ["Stun a regular target for 1.1 seconds and strike its position twice, 0.65 seconds apart, damaging nearby enemies.", "暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。"],
+    description: ["Stun a regular target for 1.1 seconds and strike its position twice, 0.65 seconds apart, damaging nearby enemies.", "暈眩非頭目敵人 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。"],
     type: "zone", tags: ["magic", "ground", "area", "persistent", "neutral"],
     range: 365, radius: 120, damage: 38, cooldown: 8, color: 0xf59cbf, sound: "mc_loud",
     cast({ game, enemy, point, field, visualOnly }) {
@@ -105,14 +105,14 @@ const skills = {
   gypsy: {
     id: "advanced_tarot", source: "CG_TAROTCARD", icon: "cg_tarotcard",
     name: ["Tarot Card of Fate", ORIGINAL_ADVANCED_SKILL_NAMES.CG_TAROTCARD],
-    description: ["Randomly deal 135% damage, or 90% damage with a 2-second 50% slow, or 90% damage with knockback. Each card is equally likely.", "等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。"],
+    description: ["Randomly deal 135% damage, or 90% damage with a 2-second 50% slow, or 90% damage with knockback. Each card is equally likely.", "等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退非頭目敵人。"],
     type: "aoe", tags: ["magic", "ground", "area", "neutral"],
     range: 395, radius: 126, damage: 59, cooldown: 7.5, color: 0xcc9cf7, sound: "ef_soulstrike",
     cast({ point, area, random, visualOnly }) {
       const roll = visualOnly ? 0 : random();
-      if (roll < 1 / 3) area(point, () => 1.35);
-      else if (roll < 2 / 3) area(point, () => 0.9, { slow: 2 });
-      else area(point, () => 0.9, { knock: 170 });
+      if (roll < 1 / 3) area(point, () => 1.35, {}, true, roll);
+      else if (roll < 2 / 3) area(point, () => 0.9, { slow: 2 }, true, roll);
+      else area(point, () => 0.9, { knock: 170 }, true, roll);
     },
   },
   high_priest: {
@@ -129,7 +129,7 @@ const skills = {
   champion: {
     id: "advanced_glacier_fist", source: "CH_TIGERFIST", icon: "ch_tigerfist",
     name: ["Tiger Fist", ORIGINAL_ADVANCED_SKILL_NAMES.CH_TIGERFIST],
-    description: ["Punch a nearby target and hit surrounding enemies for 65% damage. Regular enemies hit are stunned for 1.4 seconds.", "重拳震擊近身目標，周圍敵人受到 65% 傷害。命中的一般敵人會暈眩 1.4 秒。"],
+    description: ["Punch a nearby target and hit surrounding enemies for 65% damage. Regular enemies hit are stunned for 1.4 seconds.", "重拳震擊近身目標，周圍敵人受到 65% 傷害。命中的非頭目敵人會暈眩 1.4 秒。"],
     type: "aoe", tags: ["physical", "melee", "area", "neutral"],
     range: 165, radius: 108, damage: 73, cooldown: 7, color: 0xf5be7f, sound: "hit_fist1",
     cast({ enemy, point, area }) {
@@ -149,7 +149,7 @@ const skills = {
   stalker: {
     id: "advanced_full_strip", source: "ST_FULLSTRIP", icon: "st_fullstrip",
     name: ["Full Strip", ORIGINAL_ADVANCED_SKILL_NAMES.ST_FULLSTRIP],
-    description: ["Mark enemies to take 15% more damage for 4 seconds. Bosses take 8% more.", "標記一群敵人，4 秒內受到的傷害增加 15%，首領增加 8%。"],
+    description: ["Mark enemies to take 15% more damage for 4 seconds. Bosses take 8% more.", "標記敵群，4 秒內非頭目敵人受到的傷害增加 15%，頭目增加 8%。"],
     type: "aoe", tags: ["physical", "area", "neutral"],
     range: 245, radius: 132, damage: 47, cooldown: 9, color: 0xa6d98e, sound: "hit_sword",
     cast({ point, area }) {
@@ -169,7 +169,7 @@ const skills = {
   creator: {
     id: "advanced_acid_bomb", source: "CR_ACIDDEMONSTRATION", icon: "cr_aciddemonstration",
     name: ["Acid Demonstration", ORIGINAL_ADVANCED_SKILL_NAMES.CR_ACIDDEMONSTRATION],
-    description: ["Throw an explosive that targets bosses first, then elites. The blast deals 200% damage to bosses and 150% to elites. The acid pool then hits three times, 0.6 seconds apart, at 32% damage, or 48% against bosses.", "投出炸瓶，優先瞄準首領，其次菁英。爆炸對首領造成 200% 傷害，對菁英造成 150% 傷害。之後留下酸池，每 0.6 秒造成一次 32% 傷害（對首領 48%），共三次。"],
+    description: ["Throw an explosive that targets bosses first, then elites. The blast deals 200% damage to bosses and 150% to elites. The acid pool then hits three times, 0.6 seconds apart, at 32% damage, or 48% against bosses.", "投出炸瓶，優先瞄準頭目，其次菁英怪。爆炸對頭目造成 200% 傷害，對菁英怪造成 150% 傷害。之後留下酸池，每 0.6 秒造成一次 32% 傷害（對頭目 48%），共三次。"],
     type: "zone", tags: ["hybrid", "ground", "area", "persistent", "neutral"],
     ground: true, bossFirst: true, range: 400, radius: 126, damage: 52, cooldown: 9, castTime: 0.45, color: 0xbbdf71, sound: "ef_poisonattack",
     // The original grows with the target's VIT. Enemies here have none, so bosses take a fixed bonus instead.
@@ -236,14 +236,14 @@ const additionalSkills = [
   },
   {
     id: "advanced_mind_breaker", source: "PF_MINDBREAKER", icon: "pf_mindbreaker", name: "Mind Breaker",
-    description: ["Attack a group and expose it for 4 seconds. Regular enemies take 14% more damage, bosses 8%.", "攻擊並暴露敵群的破綻，4 秒內一般敵人受到的傷害增加 14%，首領增加 8%。"],
+    description: ["Attack a group and expose it for 4 seconds. Regular enemies take 14% more damage, bosses 8%.", "攻擊並暴露敵群的破綻，4 秒內非頭目敵人受到的傷害增加 14%，頭目增加 8%。"],
     type: "aoe", tags: ["magic", "area", "neutral"], range: 390, radius: 110, damage: 53,
     cooldown: 9, color: 0xb6b8ef, sound: "ef_soulstrike",
     cast({ point, area }) { area(point, () => 1, enemy => ({ mark: enemy.def.boss ? 0.08 : 0.14, markTime: 4 })); },
   },
   {
     id: "advanced_ankle_snare", source: "HT_ANKLESNARE", icon: "ht_anklesnare", name: "Ankle Snare",
-    description: ["Place a trap under the target. It stuns regular enemies for 1 second and slows them by 50% for 1.8 seconds.", "在目標腳下設置陷阱，暈眩一般敵人 1 秒，並使敵人移速降低 50%，持續 1.8 秒。"],
+    description: ["Place a trap under the target. It stuns regular enemies for 1 second and slows them by 50% for 1.8 seconds.", "在目標腳下設置陷阱，暈眩非頭目敵人 1 秒，並使敵人移速降低 50%，持續 1.8 秒。"],
     type: "aoe", tags: ["physical", "ground", "area", "neutral"], ground: true,
     range: 400, radius: 110, damage: 28, cooldown: 8,
     color: 0xd7bf8c, sound: "hit_arrow",
@@ -251,7 +251,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_freezing_trap", source: "HT_FREEZINGTRAP", icon: "ht_freezingtrap", name: "Freezing Trap",
-    description: ["A freezing trap pulses twice. It freezes regular enemies for 1 second and slows enemies for 1.2 seconds.", "冰凍陷阱爆發兩次，凍結一般敵人 1 秒，並使敵人移速降低 50%，持續 1.2 秒。"],
+    description: ["A freezing trap pulses twice. It freezes regular enemies for 1 second and slows enemies by 50% for 1.2 seconds.", "冰凍陷阱爆發兩次，凍結非頭目敵人 1 秒，並使敵人移速降低 50%，持續 1.2 秒。"],
     type: "zone", tags: ["physical", "ground", "area", "persistent", "water"], ground: true,
     range: 400, radius: 115, damage: 31, cooldown: 10,
     color: 0xb3e0f7, sound: "water_spray",
@@ -266,7 +266,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_frost_joke", source: "BA_FROSTJOKE", icon: "ba_frostjoker", name: "Frost Joke",
-    description: ["A chilling joke strikes nearby enemies and freezes regular enemies for 1 second.", "以冷笑話攻擊附近敵人，並凍結一般敵人 1 秒。"],
+    description: ["A chilling joke strikes nearby enemies and freezes regular enemies for 1 second.", "以冷笑話攻擊附近敵人，並凍結非頭目敵人 1 秒。"],
     type: "aoe", tags: ["magic", "area", "water"], self: true,
     range: 210, radius: 220, damage: 42, cooldown: 10,
     color: 0xb5dce8, sound: "mc_loud",
@@ -274,7 +274,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_scream", source: "DC_SCREAM", icon: "dc_scream", name: "Scream",
-    description: ["A piercing scream strikes nearby enemies and stuns regular enemies for 1 second.", "以尖叫聲攻擊附近敵人，並暈眩一般敵人 1 秒。"],
+    description: ["A piercing scream strikes nearby enemies and stuns regular enemies for 1 second.", "以尖叫聲攻擊附近敵人，並暈眩非頭目敵人 1 秒。"],
     type: "aoe", tags: ["magic", "area", "neutral"], self: true,
     range: 210, radius: 220, damage: 42, cooldown: 10,
     color: 0xe3b5e8, sound: "mc_loud",
@@ -282,7 +282,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_lex_aeterna", source: "PR_LEXAETERNA", icon: "pr_lexaeterna", name: "Lex Aeterna",
-    description: ["Mark a group for 4 seconds. Regular enemies take 18% more damage, bosses 10%.", "標記敵群，4 秒內一般敵人受到的傷害增加 18%，首領增加 10%。"],
+    description: ["Mark a group for 4 seconds. Regular enemies take 18% more damage, bosses 10%.", "標記敵群，4 秒內非頭目敵人受到的傷害增加 18%，頭目增加 10%。"],
     type: "aoe", tags: ["magic", "area", "holy"], range: 390, radius: 120, damage: 24,
     cooldown: 10, color: 0xffe5a9, sound: "magnus",
     cast({ point, area }) { area(point, () => 1, enemy => ({ mark: enemy.def.boss ? 0.1 : 0.18, markTime: 4 })); },
@@ -296,7 +296,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_investigate", source: "MO_INVESTIGATE", icon: "mo_investigate", name: "Occult Impaction",
-    description: ["Drive a powerful strike into one enemy. Bosses take 25% more damage.", "對單一敵人打出強力一擊，對首領的傷害提高 25%。"],
+    description: ["Drive a powerful strike into one enemy. Bosses take 25% more damage.", "對單一敵人打出強力一擊，對頭目的傷害提高 25%。"],
     type: "single", tags: ["physical", "melee", "single", "neutral"],
     range: 185, damage: 88, cooldown: 8, color: 0xf2c08a, sound: "hit_fist1",
     cast({ enemy, point, hit, show }) { show(point, 50); hit(enemy, enemy.def.boss ? 1.25 : 1); },
@@ -325,7 +325,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_close_confine", source: "RG_CLOSECONFINE", icon: "rg_closeconfine", name: "Close Confine",
-    description: ["Bind surrounding regular enemies for 1.2 seconds and slow enemies by 50% for 1.8 seconds.", "束縛周圍一般敵人 1.2 秒，並使敵人移速降低 50%，持續 1.8 秒。"],
+    description: ["Bind surrounding regular enemies for 1.2 seconds and slow enemies by 50% for 1.8 seconds.", "束縛周圍非頭目敵人 1.2 秒，並使敵人移速降低 50%，持續 1.8 秒。"],
     type: "aoe", tags: ["physical", "melee", "area", "neutral"], self: true,
     range: 160, radius: 145, damage: 31, cooldown: 9,
     color: 0xbfd0af, sound: "hit_sword",
@@ -333,7 +333,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_strip_armor", source: "RG_STRIPARMOR", icon: "rg_striparmor", name: "Divest Armor",
-    description: ["Expose a group for 4 seconds. Regular enemies take 10% more damage, bosses 6%.", "暴露敵群的鎧甲破綻，4 秒內一般敵人受到的傷害增加 10%，首領增加 6%。"],
+    description: ["Expose a group for 4 seconds. Regular enemies take 10% more damage, bosses 6%.", "暴露敵群的鎧甲破綻，4 秒內非頭目敵人受到的傷害增加 10%，頭目增加 6%。"],
     type: "aoe", tags: ["physical", "area", "neutral"], range: 300, radius: 115, damage: 49,
     cooldown: 9, color: 0xc4c8a5, sound: "hit_sword",
     cast({ point, area }) { area(point, () => 1, enemy => ({ mark: enemy.def.boss ? 0.06 : 0.1, markTime: 4 })); },
@@ -347,7 +347,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_hammer_fall", source: "BS_HAMMERFALL", icon: "bs_hammerfall", name: "Hammer Fall",
-    description: ["Slam the ground around you, damaging enemies and stunning regular enemies for 1.3 seconds.", "重擊周圍地面造成傷害，並暈眩一般敵人 1.3 秒。"],
+    description: ["Slam the ground around you, damaging enemies and stunning regular enemies for 1.3 seconds.", "重擊周圍地面造成傷害，並暈眩非頭目敵人 1.3 秒。"],
     type: "aoe", tags: ["physical", "melee", "area", "neutral"], self: true,
     range: 160, radius: 155, damage: 48, cooldown: 9,
     color: 0xe4b37f, sound: "hammerfall",
@@ -355,7 +355,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_sphere_mine", source: "AM_SPHEREMINE", icon: "am_spheremine", name: "Summon Marine Sphere",
-    description: ["Prepare a living explosive under the target. It bursts after 0.7 seconds and knocks back regular enemies.", "在目標腳下培養生物炸彈，0.7 秒後爆炸，傷害並擊退一般敵人。"],
+    description: ["Prepare a living explosive under the target. It bursts after 0.7 seconds and knocks back regular enemies.", "在目標腳下培養生物炸彈，0.7 秒後爆炸，傷害並擊退非頭目敵人。"],
     type: "zone", tags: ["hybrid", "ground", "area", "persistent", "neutral"], ground: true,
     range: 380, radius: 135, damage: 81, cooldown: 10,
     color: 0xbad58a, sound: "ef_poisonattack",
@@ -401,7 +401,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_pressure", source: "PA_PRESSURE", icon: "pa_pressure", name: "Pressure",
-    description: ["A holy pillar strikes a group. Bosses take 25% more damage.", "以聖光柱攻擊敵群，對首領的傷害提高 25%。"],
+    description: ["A holy pillar strikes a group. Bosses take 25% more damage.", "以聖光柱攻擊敵群，對頭目的傷害提高 25%。"],
     type: "aoe", tags: ["magic", "area", "holy"], range: 400, radius: 90, damage: 83,
     cooldown: 9, castTime: 0.5, color: 0xffe5a8, sound: "magnus",
     cast({ point, area }) { area(point, enemy => enemy.def.boss ? 1.25 : 1); },
@@ -450,7 +450,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_spider_web", source: "PF_SPIDERWEB", icon: "pf_spiderweb", name: "Spider Web",
-    description: ["Bind a group for 1 second and slow it for 2 seconds.", "束縛範圍內的一般敵人 1 秒，並緩速 2 秒。"],
+    description: ["Bind a group for 1 second and slow it for 2 seconds.", "束縛範圍內的非頭目敵人 1 秒，並緩速 2 秒。"],
     type: "aoe", tags: ["magic", "area", "neutral"], range: 360, radius: 120, damage: 30,
     cooldown: 9, color: 0xd9dac2, sound: "ef_soulstrike",
     cast({ point, area }) { area(point, () => 1, { stun: 1, slow: 2 }); },
@@ -488,7 +488,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_moonlit", source: "CG_MOONLIT", icon: "cg_moonlit", name: "Sheltering Bliss",
-    description: ["Create a performance field. Three waves damage and repel regular enemies.", "在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。"],
+    description: ["Create a performance field. Three waves damage and repel regular enemies.", "在腳下建立演奏領域，以三波音浪傷害並擊退非頭目敵人。"],
     type: "zone", tags: ["magic", "ground", "area", "persistent", "neutral"],
     self: true, range: 190, radius: 145, damage: 24, cooldown: 10,
     color: 0xefc88a, sound: "mc_loud",
@@ -553,7 +553,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_meteor_assault", source: "ASC_METEORASSAULT", icon: "asc_meteorassault", name: "Meteor Assault",
-    description: ["Blast surrounding enemies and stun regular enemies for 0.8 seconds.", "震擊周圍敵人，並暈眩一般敵人 0.8 秒。"],
+    description: ["Blast surrounding enemies and stun regular enemies for 0.8 seconds.", "震擊周圍敵人，並暈眩非頭目敵人 0.8 秒。"],
     type: "aoe", tags: ["physical", "melee", "area", "neutral"],
     self: true, range: 150, radius: 155, damage: 73, cooldown: 8,
     color: 0xc8a4ec, sound: "hit_sword",
@@ -675,7 +675,7 @@ const skillsPtBR = {
   SN_FALCONASSAULT: ["Assalto do Falcão", "O falcão atinge o alvo 5 vezes."],
   SN_WINDWALK: ["Caminho do Vento", "Por 8 segundos, ganhe 15% de velocidade de movimento e 10% de chance de esquiva."],
   HT_ANKLESNARE: ["Armadilha Escorregadia", "Coloca uma armadilha sob o alvo. Atordoa inimigos comuns por 1 s e reduz a velocidade deles em 50% por 1,8 s."],
-  HT_FREEZINGTRAP: ["Armadilha Congelante", "Emite 2 pulsos que congelam inimigos comuns por 1 s e reduzem a velocidade dos inimigos por 1,2 s."],
+  HT_FREEZINGTRAP: ["Armadilha Congelante", "Emite 2 pulsos que congelam inimigos comuns por 1 s e reduzem a velocidade dos inimigos em 50% por 1,2 s."],
   SN_SHARPSHOOTING: ["Tiro Preciso", "Dispara uma flecha que perfura todos os inimigos em linha reta, com 15 pontos percentuais extras de chance de crítico."],
   SN_SIGHT: ["Visão Real", "Por 7 segundos, ganhe 10 pontos percentuais de chance de crítico e 15% de dano crítico."],
   CG_MARIONETTE: ["Controle de Marionete", "Atordoa um alvo comum por 1,1 s. Atinge a posição dele 2 vezes com intervalo de 0,65 s, causando dano aos inimigos próximos."],
@@ -803,7 +803,7 @@ export function registerAdvancedTalents(registry, jobs, text) {
               `${ward ? "Duration" : skill.healing ? "Healing power" : "Damage"} +${bonus}% and cooldown haste +${3 * rank} for ${skillName}.`,
               `「${skillName}」${ward ? "持續時間" : skill.healing ? "治療威力" : "傷害"} +${bonus}%，冷卻加速 +${3 * rank}。`,
               `${skillName} · ${ward ? "Duração" : skill.healing ? "Poder de cura" : "Dano"} +${bonus}% e aceleração de recarga +${3 * rank}.`,
-            );
+             `${ward ? "Duración" : skill.healing ? "Curación" : "Daño"} +${bonus}% y celeridad +${3 * rank} para ${skillName}.`, `「${skillName}」の${ward ? "持続時間" : skill.healing ? "回復力" : "ダメージ"}+${bonus}%、クールタイム加速+${3 * rank}。`);
           },
         };
       }
@@ -859,7 +859,7 @@ function nearestVisible(game, range, bossFirst = false) {
   return nearest;
 }
 
-export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, sound, random }) {
+export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, sound, random, animation }) {
   class AdvancedWeapon extends Weapon {
     constructor(skill) {
       super(skill.id);
@@ -907,6 +907,9 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
 
     onPlayerHit(game, enemy) {
       if (!this.skill.reflect || !enemy || enemy.dead || game.buffValue("advancedReject") <= 0) return;
+      if (this.id === "advanced_poison_react") {
+        animation?.(game, this.id, enemy, undefined, undefined, undefined, "reaction");
+      }
       game.damageEnemy(enemy, enemy.damage * this.skill.reflect, {
         src: this.id, fromX: game.player.x, fromY: game.player.y,
       });
@@ -938,7 +941,8 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
       game.player.cast();
       sound(skill.sound);
 
-      const show = (at, size) => {
+      const show = (at, size, roll) => {
+        if (animation?.(game, this.id, at, size, undefined, roll)) return;
         if (game.fxRoom()) ring(game, at, size, skill.color, 340);
       };
       const duration = (skill.duration ?? 0) * (1 + mod.duration);
@@ -979,11 +983,16 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
         }
         return true;
       };
-      const hit = (target, ratio, status, from = origin) => {
+      // These STRs belong to individual recipients. Reuse this cast's existing
+      // eligibility checks, including its line-of-sight and extra-target rules.
+      const perRecipient = animation && !visualOnly && !animation.legacy?.(this.id) && ["advanced_lex_aeterna",
+        "advanced_strip_armor", "advanced_soul_burn", "advanced_tarot"].includes(this.id);
+      const hit = (target, ratio, status, from = origin, roll) => {
         if (visualOnly) return;
         const targets = target === enemy ? [target, ...extraTargets] : [target];
         for (const recipient of targets) {
           if (canHit(game, from, recipient)) {
+            if (perRecipient) animation(game, this.id, recipient, radius, undefined, roll, "recipient");
             let impactFrom = from;
             if (status?.knock && Math.hypot(recipient.x - from.x, recipient.y - from.y) < 1e-6) {
               impactFrom = origin;
@@ -1007,16 +1016,18 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
           });
         }
       };
-      const area = (at, ratio, status = {}, flash = true) => {
-        if (flash) show(at, radius);
+      const area = (at, ratio, status = {}, flash = true, roll) => {
+        if (flash && !perRecipient) show(at, radius, roll);
         if (visualOnly) return;
         for (const target of game.enemiesInRadius(at.x, at.y, radius)) {
-          hit(target, ratio(target), typeof status === "function" ? status(target) : status, at);
+          hit(target, ratio(target), typeof status === "function" ? status(target) : status, at, roll);
         }
       };
       const field = (at, count, spacing, ratio, status = {}, delay = 0) => {
         const duration = (count - 1) * spacing + delay + 0.35;
-        decal(game, { kind: "circle", ...at, r: radius }, skill.color, duration);
+        if (!animation?.(game, this.id, at, radius, duration * 1000)) {
+          decal(game, { kind: "circle", ...at, r: radius }, skill.color, duration);
+        }
         const ratioFor = typeof ratio === "function" ? ratio : () => ratio;
         if (!visualOnly) repeat(count, spacing, () => area(at, ratioFor, status, false), delay);
       };
@@ -1064,11 +1075,11 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
           };
           facts.push(text(...elements[skill.tags.at(-1)]));
           const damage = Math.round(skill.damage * advancedDamageScale(skill.id) * 10) / 10;
-          facts.push(text(`Base hit damage ${damage}`, `單次基礎傷害 ${damage}`, `Dano base por golpe: ${damage}`));
+          facts.push(text(`Base hit damage ${damage}`, `單次基礎傷害 ${damage}`, `Dano base por golpe: ${damage}`, `Daño base por golpe ${damage}`, `1回の基本ダメージ ${damage}`));
         }
-        facts.push(text(`Base cooldown ${skill.cooldown} s`, `基礎冷卻 ${skill.cooldown} 秒`, `Recarga base: ${skill.cooldown} s`));
+        facts.push(text(`Base cooldown ${skill.cooldown} s`, `基礎冷卻 ${skill.cooldown} 秒`, `Recarga base: ${skill.cooldown} s`, `Enfriamiento base ${skill.cooldown} s`, `基本クールタイム ${skill.cooldown}秒`));
         facts.push(skill.castTime
-          ? text(`Base cast time ${skill.castTime} s`, `基礎詠唱 ${skill.castTime} 秒`, `Conjuração base: ${skill.castTime} s`)
+          ? text(`Base cast time ${skill.castTime} s`, `基礎詠唱 ${skill.castTime} 秒`, `Conjuração base: ${skill.castTime} s`, `Conjuro base ${skill.castTime} s`, `基本詠唱時間 ${skill.castTime}秒`)
           : text("Instant cast", "瞬發", "Conjuração instantânea"));
         return facts.join(" · ");
       },

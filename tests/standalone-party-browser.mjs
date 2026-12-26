@@ -75,7 +75,7 @@ const assetCache=new Map();
 const report={liveTown,fixtureFPS:15,errors:[],packetKinds:{},battleDestinations:[],sharedReceipts:[]};let browser;
 async function person(name,job,mobile=false,invitation=null){
   const loadingAt=performance.now();
-  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
+  const context=await browser.newContext({locale:"zh-TW",viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
   if(townBus)await context.grantPermissions(["local-network-access"]);
   let personRef;
   const page=await context.newPage();
@@ -602,6 +602,8 @@ try{
   for(const person of people.filter(person=>person!==awayTaker))await person.page.waitForFunction(nid=>window.__partyTest.world().enemies.some(e=>e.nid===nid&&!e.dead&&!e.removed),awayBoss,{timeout:10000});
   assert.equal(await awayHost.page.evaluate(()=>window.__partyTest.world().coop.isHost),false,"a returning player does not take the battle back");
   for(const person of people.filter(person=>person!==awayTaker))assert.equal(await person.page.evaluate(()=>window.__partyTest.world().coop.isHost),false);
+  // Experience orbs drop at random: no level-up may pause the loot checks below.
+  for(const person of people)await person.page.evaluate(()=>{window.__partyTest.world().expNext=1e9;});
   await awayTaker.page.evaluate(()=>{const w=window.__partyTest.world();for(const e of [...w.enemies])if(!e.dead){e.hp=0;w.killEnemy(e);}});
   report.backgroundHostHandoff=true;console.log("Background host handoff passed");
   host=await hostOf(people);

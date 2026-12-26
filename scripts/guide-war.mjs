@@ -70,8 +70,8 @@ export async function warDocs({ names, cardLines }) {
     { ...base, id: "war:scores", words: ["公會戰:"], title: "公會戰的得分與勝負", text: ["目標是擊破中央的華麗金屬並守到結束。以下為預設值。", `每次攻佔 1 分；原城主開場 ${defaults.opening} 分；結束時的守方加 ${defaults.hold} 分。`,
       "總分最高的公會成為城主。同分時依序比原城主、擊殺數、誰先達成。", "守方不能攻擊自己佔領的金屬，要靠擋下攻方拿到守城加分。"].join("\n") },
     { ...base, entry: "戰場等級與補箱", id: "war:growth", words: ["公會戰:"], title: "公會戰場內的魔物、升級與寶箱", text: [
-      `場內會出現${Object.entries(WAR_MONSTERS).map(([id, mob]) => `${monster(id)}（HP ${many(mob.hp)}、攻擊 ${mob.damage}、經驗 ${mob.exp}）`).join("、")}。每 ${eliteEvery} 隻有一隻菁英，HP 2 倍、傷害 1.5 倍、經驗 5 倍。`,
-      `菁英必掉寶箱與肉。一般魔物掉寶箱 ${percent(chest)}、掉肉 ${percent(food)}。擊殺魔物也會回復少量 HP。`,
+      `場內會出現${Object.entries(WAR_MONSTERS).map(([id, mob]) => `${monster(id)}（HP ${many(mob.hp)}、攻擊 ${mob.damage}、經驗 ${mob.exp}）`).join("、")}。每 ${eliteEvery} 隻有一隻菁英怪，HP 2 倍、傷害 1.5 倍、經驗 5 倍。`,
+      `菁英怪必掉寶箱與肉。普怪掉寶箱 ${percent(chest)}、掉肉 ${percent(food)}。擊殺魔物也會回復少量 HP。`,
       `經驗寶石同時累積全場共用等級與個人等級，個人最多再多 ${rules.MAX_PERSONAL_LEVELS} 級。每升一級回復 ${percent(levelHeal)} HP，傷害 +3%。`,
       `共用等級每 5 級保底一箱，還能用場上撿到的寶箱多開 ${rules.MAX_EXTRA_CHESTS} 箱。等級達 ${deityLevel} 可選一招當神祇技能。`,
       `升到下一級所需經驗：${[1, 5, 10, 15, 20, 30].map(level => `Lv ${level} 要 ${many(rules.warXpNext(level))}`).join("、")}。`].join("\n") },
@@ -93,6 +93,6 @@ export async function warDocs({ names, cardLines }) {
   if (!fight.includes("if(target.elite||target.guardianGuild)scale*=1+(s.bossEliteMult??0);") || fight.includes("bossUndeadMult")) throw Error("The guild war's damage bonuses changed: check war:cards");
   for (const [slot, cards] of slots) docs.push({ ...kit, id: `war:cards-${slot}`, words: [`公會戰卡片:${rules.SLOTS[slot]?.[0].replace(/[一二]$/u, "") ?? slot}`], title: `公會戰可用的${rules.SLOTS[slot]?.[0].replace(/[一二]$/u, "") ?? slot}卡片`,
     text: [`公會戰不需要擁有卡片就能插。${slot === "weapon" ? "武器 4 孔" : "每件 2 孔"}，同一張卡全身只能插一次。`,
-      "打玩家與華麗金屬時，「對頭目」「對菁英」「對不死族」「對獸人」「對大型魔物」這類加成都沒有作用，請選「傷害」「物理傷害」「爆擊」「爆擊傷害」等一般加成。「對頭目與菁英傷害」只對場內的菁英魔物有效。", `共 ${cards.length} 張：`, ...cards.map(([id]) => cardLines[id])].join("\n") });
+      "打玩家與華麗金屬時，「對頭目」「對菁英怪」「對不死族」「對獸人」「對大型魔物」這類加成都沒有作用，請選「傷害」「物理傷害」「爆擊」「爆擊傷害」等一般加成。「對菁英怪與頭目傷害」只對場內的菁英怪有效。", `共 ${cards.length} 張：`, ...cards.map(([id]) => cardLines[id])].join("\n") });
   return docs;
 }

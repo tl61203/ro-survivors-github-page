@@ -12,13 +12,14 @@ function extract(start,end){
   assert.ok(to>from);return main.slice(from,to);
 }
 const native=vm.createContext({
-  H:{play(){},music(){}},ns:{kill:[]},
+  er:false,Be:{},H:{play(){},music(){}},ns:{kill:[]},
   checkpointImportantRun(game){game.checkpoint=Array.from(game.runBalls);},
   jr:{zombie_prisoner:{race:"undead"},rybio:{race:"demon"}},
   sR:{dancing_dragon:0,rice_cake_boy:0,spring_rabbit:0,bacsojin:1,dark_snake_lord:2},
 });
 vm.runInContext(`class FestivalWorld {
   ${extract("netKill(e){","netZenyDrop(")}
+  ${extract("bossDown(e) {","rareBossDown(e){")}
   ${extract("monsterCardExp(enemy) {","reflectHighOrcHit(")}
   ${extract("payKill(e){","replicaDeath(")}
   ${extract("replicaDeath(e){","damageMultiplier(")}
@@ -83,6 +84,32 @@ test("host death echoes and repeated packets cannot duplicate a festival ball",(
     assert.deepEqual(balls(f.game),[1]);
     assert.equal(f.game.kills,1);
     assert.equal(f.drops.length,1);
+  }
+});
+
+test("an MVP defeat cues one badge and sound even when the party echoes the killing blow",t=>{
+  const play=t.mock.method(native.H,"play");
+  for(const local of [false,true]){
+    play.mock.resetCalls();
+    const {game,enemy}=fixture(),boss=enemy();
+    const restart=t.mock.fn();
+    game.mvpBadge={restart,update(){return false;}};
+    game.shake=()=>{};
+    if(local)game.killEnemy(boss);
+    else game.netKill(boss);
+    assert.equal(game.mvpPending,true);
+    game.state="reveal";
+    game.renderMvp(.05);
+    assert.equal(play.mock.callCount(),0);
+    assert.equal(restart.mock.callCount(),0);
+    game.state="playing";
+    game.renderMvp(.05);
+    game.netKill(boss);
+    game.renderMvp(.05);
+    assert.deepEqual(play.mock.calls.map(call=>call.arguments[0]),["mvp"]);
+    assert.equal(restart.mock.callCount(),1);
+    assert.equal(game.mvpPending,false);
+    assert.equal(game.bossKills,1);
   }
 });
 

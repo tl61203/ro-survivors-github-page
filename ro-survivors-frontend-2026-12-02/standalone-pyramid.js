@@ -14,6 +14,10 @@ export const PYRAMID_NAMES_ZH = Object.freeze({
   "Mummy": "木乃伊", "Ancient Mummy": "邪惡木乃伊", "Isis": "蛇女",
   "Matyr": "黑狐", "Mimic": "寶箱怪",
 });
+export const PYRAMID_NAMES_JA = Object.freeze({
+  "Mummy": "マミー", "Ancient Mummy": "エンシェントマミー", "Isis": "イシス",
+  "Matyr": "マーター", "Mimic": "ミミック",
+});
 
 // Retain the replaced wave roles' gear rewards and rates. Cards are not aliased:
 // a Mummy must never award an unrelated monster's card.

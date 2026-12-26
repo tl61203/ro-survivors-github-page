@@ -1,6 +1,7 @@
 // Calls to the PK arena at the south gate: shortly before it opens, when it opens, after a
 // guild war and before it closes. A few set moments bring more players together than an
 // open door does. The service says when they are, so a change in the back end counts here too.
+import { uiText } from "../../standalone-ui-text.js";
 import { clockText, closingText } from "./hours.js";
 
 const MINUTE = 60000, SOON = 10 * MINUTE, LAST = 30 * MINUTE, CHECK = 5 * MINUTE;
@@ -24,12 +25,13 @@ export function pkCalls({ hours, war = null }) {
 }
 // status: from this very moment. Nothing to say when the hours have changed since.
 export function pkCall(kind, { hours, players = 0 }) {
-  const crowd = players > 0 ? `目前 ${players} 人在場內，` : "", until = closingText(hours);
-  if (kind === "soon") return hours?.open === false ? ["PK 場快開放了", `公開場 ${clockText(hours.from)} 開放，剩 ${Math.max(1, Math.round(hours.left / MINUTE))} 分鐘`] : null;
+  const crowd = players > 0 ? uiText("目前 {0} 人在場內，", players) : "";
+  const signUp = crowd + uiText("找 PK 場管理員報名") + closingText(hours);
+  if (kind === "soon") return hours?.open === false ? [uiText("PK 場快開放了"), uiText("公開場 {0} 開放，剩 {1} 分鐘", clockText(hours.from), Math.max(1, Math.round(hours.left / MINUTE)))] : null;
   if (hours?.open === false) return null;
-  if (kind === "open") return ["PK 場開放了", `${crowd}找 PK 場管理員報名${until}`];
-  if (kind === "war") return ["公會戰結束，PK 場集合", `${crowd}找 PK 場管理員報名${until}`];
-  return [kind === "warLast" ? "公會戰結束，PK 場最後半小時" : "PK 場最後半小時", `${crowd}找 PK 場管理員報名${until}`];
+  if (kind === "open") return [uiText("PK 場開放了"), signUp];
+  if (kind === "war") return [uiText("公會戰結束，PK 場集合"), signUp];
+  return [uiText(kind === "warLast" ? "公會戰結束，PK 場最後半小時" : "PK 場最後半小時"), signUp];
 }
 
 export function mountNews({ announce, load, random = Math.random, now = Date.now }) {

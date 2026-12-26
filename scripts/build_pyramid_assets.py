@@ -62,10 +62,23 @@ def connected_mask(mask):
 
 @dataclass(frozen=True)
 class MapCrop:
-    """Half-open, north-up GAT rectangles. Keep scenery around the playable rooms."""
+    """Half-open, north-up GAT rectangles. Keep scenery around the playable rooms.
+    outside: brightness of the ground out of the rooms, to show where open land ends."""
     bounds: tuple
     rooms: tuple
     start: tuple
+    outside: float = 1
+
+    def dim(self, shadow):
+        # The ground's shading has 6 × 6 pixels per GND tile, so 3 per GAT cell.
+        if self.outside == 1:
+            return shadow
+        x0, y0, _, _ = self.bounds
+        inside = np.zeros_like(shadow)
+        for left, top, right, bottom in self.rooms:
+            inside[(top-y0)*3:(bottom-y0)*3, (left-x0)*3:(right-x0)*3] = 255
+        soft = np.asarray(Image.fromarray(inside).filter(ImageFilter.GaussianBlur(5)))/255
+        return np.round(shadow*(self.outside+(1-self.outside)*soft)).astype(np.uint8)
 
     def walkable(self, mask):
         kept = np.zeros_like(mask)
@@ -318,7 +331,7 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
     cells.tofile(target/"cells.bin")
     heights.tofile(target/"heights.bin")
     np.asarray(walls,dtype="<f4").tofile(target/"walls.bin")
-    save_png(Image.fromarray(shadow),target/"shadow.png")
+    save_png(Image.fromarray(crop.dim(shadow) if crop else shadow),target/"shadow.png")
     save_png(Image.fromarray(light),target/"light.png")
 
     if plan:
