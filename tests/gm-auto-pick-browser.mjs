@@ -51,9 +51,12 @@ try {
       const attacks=["advanced_ganbantein","advanced_gravity","advanced_napalm_vulcan","advanced_magic_crasher","advanced_soul_drain"];
       const fresh=id=>({id,isNew:true,rank:1,rarity:0,power:1});
       const low=fresh("firebolt"),buff=fresh("advanced_magic_power");
-      // Existing focus and a hand with no new damage must not consume an action or a slot.
+      // A previously focused buff or lower job must not crowd out a new top-tier attack.
       const restricted=Object.assign(Object.create(run),{banished:new Set(attacks.slice(1)),focused:new Set([buff.id])});
-      check(dE(restricted,[buff,low]).id===attacks[0]&&!actions.length,"banished attack was selectable");
+      check(dE(restricted,[buff,low]).id===attacks[0]&&!actions.some(([,k])=>k==="focusCard"),"banished attack was selectable");
+      actions.length=0;
+      const ready=fresh(attacks[0]);
+      check(dE(run,[buff,low,ready])===ready&&!actions.length,"redrew an attack already in hand");
       run.focused.add(buff.id);
       run.focused.add(low.id);
       for(let i=0;i<attacks.length;i++){
@@ -62,12 +65,13 @@ try {
         run.events.onLevelUp(hand);
         await Promise.resolve();
         check(run.state==="playing"&&run.slots.length===i+1,"level-up stalled "+i);
-        check(attacks.includes(run.slots[i])&&!actions.length,"early action or non-attack "+JSON.stringify([run.slots,actions]));
+        check(attacks.includes(run.slots[i])&&!actions.some(([,k])=>k==="focusCard"),"early focus or non-attack "+JSON.stringify([run.slots,actions]));
       }
       check(new Set(run.slots).size===5,"repeated an attack");
       run.focused.clear();
       run.pendingLevelUps=1;run.openLevelUp();await Promise.resolve();
-      check(run.slots[5]===buff.id&&actions[0]?.[0]===5,"did not resume perks after the fifth attack");
+      check(actions[0]?.[1]==="rerollDeck"&&actions[0][0]===0,"did not search for the first attack");
+      check(run.slots[5]===buff.id&&actions.find(([,k])=>k==="focusCard")?.[0]===5,"wrong focus timing");
       const upgrades=run.upgradeChoices().filter(c=>attacks.includes(c.id));
       const selected=dE(run,[low,...upgrades]);
       check(upgrades.includes(selected),"lower job beat a top upgrade");
@@ -96,8 +100,13 @@ try {
       const missed={classDef:_e("wizard"),loadout:run.loadout,focused:new Set(),slots:[],banished:new Set(),
         freshChoices:()=>[buff],upgradeChoices:()=>[],focusCard(){calls.push("focus")},
         rerollDeck(h){calls.push("reroll");return h},banishCard(){calls.push("banish");return null}};
-      check(dE(missed,[low,fresh("coldbolt"),fresh("fire_wall")])===buff,"reroll fell back to lower skill");
-      check(calls.join()==="focus,reroll,reroll,banish,banish","perk bounds "+calls);
+      const lows=[low,fresh("coldbolt"),fresh("fire_wall")];
+      const early={...missed,freshChoices:()=>[buff,ready],
+        banishCard(c){calls.push("banish");check(c.id===low.id,"banished a top card");return ready}};
+      check(dE(early,[buff,...lows])===ready&&calls.join()==="reroll,reroll,banish","did not banish before focus "+calls);
+      calls.length=0;
+      check(dE(missed,lows)===buff,"reroll fell back to lower skill");
+      check(calls.join()==="reroll,reroll,banish,banish,focus","perk bounds "+calls);
       const potion=fresh("potion");
       check(dE({...missed,freshChoices:()=>[]},[potion])===potion&&calls.length===5,"empty skill pool");
       const catalog=[];
@@ -109,7 +118,7 @@ try {
             const sim={classDef:job,loadout,focused:new Set(),banished:new Set(),slots:[],maxSkills:8,
               skillLevel(id){return Number(this.slots.includes(id))},freshChoices:Co.prototype.freshChoices,
               upgradeChoices:()=>[],focusCard(){throw Error("premature focus "+job.id)},
-              rerollDeck(){throw Error("premature reroll")},banishCard(){throw Error("premature banish")}};
+              rerollDeck(hand){return hand},banishCard(){return null}};
             const ranks=trainerSkillRanks(sim);
             const all=sim.freshChoices();
             const highest=Math.max(0,...all.map(c=>ranks.get(c.id)??0));

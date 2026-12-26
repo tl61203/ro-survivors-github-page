@@ -11254,28 +11254,27 @@ function trainerPrepareSkillOffers(run,offers,rankFor){
   if(!best.length||!rankFor(best[0]))return offers;
   const wanted=new Set(best.map(choice=>choice.id));
   const matches=choice=>wanted.has(choice.id);
-  const inHand=offers.filter(matches);
-  // freshChoices already enforces gear, bans, learned skills and empty slots.
-  // Missing attacks come directly from that pool, without spending a perk.
-  if(best[0].isNew&&trainerCardDamage(best[0].id))return inHand.length?inHand:best;
-  const preferred=cards=>cards.find(choice=>run.focused.has(choice.id))??cards[0];
-  const target=preferred(inHand.length?inHand:best);
-  if(!run.focused.has(target.id))run.focusCard(target);
-  if(inHand.length)return inHand;
+  const acquiringDamage=best[0].isNew&&trainerCardDamage(best[0].id)>0;
+  const highest=rankFor(best[0]);
   // Keep the search bounded. Never banish a skill of the selected job tier.
   for(let attempt=0;attempt<2&&!offers.some(matches);attempt++){
     const next=run.rerollDeck(offers);
     if(next?.length)offers=next;
   }
   for(let attempt=0;attempt<2&&!offers.some(matches)&&offers.length>1;attempt++){
-    const lower=offers.find(choice=>choice.isNew&&rankFor(choice)<rankFor(target)&&!run.focused.has(choice.id));
+    const lower=offers.find(choice=>choice.isNew&&rankFor(choice)<highest&&!run.focused.has(choice.id));
     if(!lower)break;
     const replacement=run.banishCard(lower,offers);
     offers=offers.flatMap(choice=>choice===lower?(replacement?[replacement]:[]):[choice]);
   }
   const found=offers.filter(matches);
   // A missed reroll must not consume a slot with a lower job's skill.
-  return found.length?found:best;
+  const candidates=found.length?found:best;
+  // Redraw and banish can find a missing attack. Focus only after the last
+  // learnable top-tier attack has actually been added to the skill bar.
+  if(!acquiringDamage&&!candidates.some(choice=>run.focused.has(choice.id)))
+    run.focusCard(candidates[0]);
+  return candidates;
 }
 function dE(a,e){
   let choices=e;
