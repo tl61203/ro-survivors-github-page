@@ -42,6 +42,22 @@ const gate = createWhisperTransport({
   },
   onWhisper:({text})=>tempMessages.push(text),
 });
+// The fork never starts an account session merely by opening the game.
+async function expectSolo(page) {
+  await page.locator('#sp-guest-tab[aria-selected="true"]').waitFor();
+  await page.locator("#sp-play.ready").waitFor({timeout:30000});
+  assert.equal(await page.locator("#sp-guest-tab").textContent(),"單人模式");
+  assert.equal(await page.locator("#sp-login-panel").isVisible(),false);
+  assert.equal(await page.locator("#sp-cloud-identity").isVisible(),false);
+  assert.ok(await page.locator("#sp-play").isEnabled());
+}
+
+async function chooseLogin(page) {
+  await expectSolo(page);
+  await page.locator("#sp-login-tab").click();
+  await page.locator('#sp-login-tab[aria-selected="true"]').waitFor();
+}
+
 async function verifyHomeScreen(context, usePassword) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -52,6 +68,7 @@ async function verifyHomeScreen(context, usePassword) {
     window.open = () => { throw new Error("No popup in a Home Screen app"); };
   });
   await page.goto(base,{waitUntil:"domcontentloaded"});
+  await chooseLogin(page);
   const start = page.getByRole("button",{name:usePassword ? "使用 RO Survivors 官方帳號登入" : "使用 Email 驗證碼登入"});
   const modal = page.locator("#official-whispers");
   const frame = page.frameLocator("#official-whispers iframe");
@@ -192,6 +209,7 @@ async function verifyHomeScreen(context, usePassword) {
   await modal.waitFor({state:"hidden"});
   if (remember) {
     await page.reload({waitUntil:"domcontentloaded"});
+    await chooseLogin(page);
     await page.locator("#charselect:not(.hidden)").waitFor({timeout:30000});
     assert.equal(requests.filter(r=>r==="verify").length,usePassword ? 0 : 2);
     assert.equal(requests.filter(r=>r==="token").length,usePassword ? 1 : 0);
@@ -388,6 +406,7 @@ async function run() {
   let page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto(base,{waitUntil:"domcontentloaded"});
+  await chooseLogin(page);
   const loginButton = () => page.getByRole("button",{name:"使用 RO Survivors 官方帳號登入"});
   let login = loginButton();
   await login.waitFor();
@@ -586,8 +605,8 @@ async function run() {
   assert.ok(JSON.stringify(saved).includes("ForkHero"));
   const firstId = await page.evaluate(() => responses.find(m => m.type === "authorized").id);
   await page.goto(second + "/",{waitUntil:"domcontentloaded"});
-  await login.waitFor();
-  await page.locator("#sp-guest-tab").click();
+  await expectSolo(page);
+  assert.equal(await page.locator("#sp-login-tab").getAttribute("aria-selected"),"false");
   await page.locator("#sp-play.ready").click({timeout:30000});
   await page.locator("#save-guild").click();
   await guild.getByRole("button",{name:"前往登入"}).click();
@@ -604,6 +623,11 @@ async function run() {
   const authCalls = () => requests.filter(name => name === "token" || name === "logout").length;
   const before = authCalls();
   await page.reload({waitUntil:"domcontentloaded"});
+  await expectSolo(page);
+  assert.equal(await page.evaluate(() => Boolean(window.gamePort)),false);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key),marker),approval);
+  assert.equal(authCalls(),before);
+  await page.locator("#sp-login-tab").click();
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
   assert.equal(authCalls(),before);
   assert.equal(await page.evaluate(() => Boolean(window.gamePort)),true);
@@ -666,8 +690,29 @@ async function run() {
     applicationInbox.close();
     console.log("Application whispers work in both directions without exposing them to the fork.");
   }
+  // Press Play on the very first visible title frame, while the previous
+  // cloud session could still be saving. Only the device slot may open.
+  await page.evaluate(() => {
+    const splash = document.querySelector("#splash");
+    const observer = new MutationObserver(() => {
+      if (splash.matches(".hidden, .menu, .leaving")) return;
+      observer.disconnect();
+      const play = document.querySelector("#sp-play");
+      play.addEventListener("click", () => {
+        window.openedDeviceSave = document.querySelector("#sp-cloud-identity").hidden;
+      }, {once:true});
+      play.click();
+    });
+    observer.observe(splash, {attributes:true, attributeFilter:["class"]});
+  });
   await page.locator("#pb-exit").click();
-  await page.locator("#sp-guest-tab").click();
+  await page.locator("#sp-cloud-identity").waitFor({state:"hidden"});
+  await page.locator("#charselect:not(.hidden)").waitFor();
+  assert.equal(await page.evaluate(() => window.openedDeviceSave),true,"Play must wait for the device slot");
+  assert.equal(await page.locator("#slot-info .n").getByText("ForkHero").count(),0);
+  assert.equal(authCalls(),before);
+  await page.locator("#pb-exit").click();
+  await expectSolo(page);
   await page.locator("#sp-guest-panel").waitFor();
   await page.locator("#sp-login-tab").click();
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
@@ -677,6 +722,7 @@ async function run() {
     if (window === top) localStorage.setItem(key,value);
   },{key:marker,value:approval});
   await foreign.goto(base,{waitUntil:"domcontentloaded"});
+  await chooseLogin(foreign);
   await foreign.locator("#sp-login-panel .primary:enabled").waitFor();
   assert.equal(await foreign.evaluate(key => localStorage.getItem(key),marker),null);
   await foreign.close();
@@ -694,6 +740,12 @@ async function run() {
   page = await context.newPage();
   login = loginButton();
   await page.goto(second + "/",{waitUntil:"domcontentloaded"});
+  await expectSolo(page);
+  assert.equal(renewals,0);
+  await page.locator("#sp-register-tab").click();
+  await page.getByRole("button",{name:"前往官方網站註冊"}).waitFor();
+  assert.equal(renewals,0);
+  await page.locator("#sp-login-tab").click();
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor({timeout:15000}).catch(async error => {
     console.error("Restore diagnostics",requests.slice(-12),renewals,await page.evaluate(key => [
       Boolean(localStorage.getItem(key)), document.querySelector("#cloud-save-status")?.innerText,
@@ -714,6 +766,7 @@ async function run() {
   // A stale or copied marker is insufficient after the official frame signs out.
   await page.evaluate(({key,value}) => localStorage.setItem(key,value),{key:marker,value:approval});
   await page.reload({waitUntil:"domcontentloaded"});
+  await chooseLogin(page);
   await login.waitFor();
   await page.locator("#sp-login-panel .primary:enabled").waitFor();
   assert.equal(await page.evaluate(() => Boolean(window.gamePort)),false);
@@ -723,6 +776,7 @@ async function run() {
   await approve(temporary);
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
   await page.reload({waitUntil:"domcontentloaded"});
+  await chooseLogin(page);
   await login.waitFor();
   assert.equal(await page.evaluate(() => Boolean(window.gamePort)),false);
   // A browser that denies storage to the embedded origin still supports

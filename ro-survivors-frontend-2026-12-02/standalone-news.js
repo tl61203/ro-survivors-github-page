@@ -125,12 +125,14 @@ export async function loadReleaseTranslations(language) {
   return !!translated && !!readRelease(source, translated);
 }
 
-export async function loadStandaloneReleaseNotes(language) {
+export async function loadStandaloneReleaseNotes(language, onVersion) {
   try {
     const translations = needsTranslations(language) && loadTranslations();
     const response = await fetch(new URL("./release.json", import.meta.url));
     if (!response.ok) return "";
     source = await response.json();
+    // Show the installed release even when its notes are empty or translations are still loading.
+    onVersion?.(source?.version);
     await translations;
     return readRelease(source, translated ?? {});
   } catch {

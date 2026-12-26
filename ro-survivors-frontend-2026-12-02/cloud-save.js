@@ -64,6 +64,7 @@ const copy = {
   title: ["Partida en la nube", "Cloud save", "雲端存檔", "Save na nuvem", "クラウドセーブ"],
   accountTabs: ["Opciones de entrada", "Play and account", "遊玩與帳號", "Jogo e conta", "プレイとアカウント"],
   guestTab: ["Invitado", "Guest", "訪客", "Convidado", "ゲスト"],
+  soloTab: ["En solitario", "Solo", "單人模式", "Solo", "ソロモード"],
   registerTab: ["Registro", "Register", "註冊", "Cadastro", "新規登録"],
   signedInAs: ["Sesión iniciada con {email}", "Signed in as {email}", "已登入 {email}", "Sessão iniciada como {email}", "{email} でログイン中"],
   signedIn: ["Sesión iniciada", "Signed in", "已登入", "Conectado", "ログイン中"],
@@ -285,8 +286,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let cooldowns = {};
   let stopCountdown;
   const guestModeKey = storageKey + ":guest";
-  let guestMode = false;
-  try { guestMode = sessionStorage.getItem(guestModeKey) === "1"; } catch {}
+  // A fork or local MOD launch starts on the device save. Keep any remembered
+  // account available, but only resume it when the player chooses Sign in.
+  const preferSolo = config.delegated || !config.preferLogin || Boolean(globalThis.roBattleTrainer);
+  let guestMode = preferSolo;
+  try { guestMode ||= sessionStorage.getItem(guestModeKey) === "1"; } catch {}
   let baseKey, receiptKey, importKey, legacyBase, registerSlotTab;
   // Uploads whose outcome is not settled yet, oldest first.
   let receipts = [];
@@ -334,6 +338,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let busy = false;
   let accountGeneration = 0;
   let splashTab = "guest";
+  let returningToSolo;
   // One form is shared by the two account tabs and the in-game dialog.
   // Keep inactive title flows only in this page, never in the game save.
   const tabDrafts = new Map();
@@ -454,7 +459,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     title.textContent = label(resetting ? "forgotPassword" : user ? "title" : signInTitle);
     close.textContent = label("close");
     splashTabs.setAttribute("aria-label", label("accountTabs"));
-    guestTab.textContent = label("guestTab");
+    guestTab.textContent = label(preferSolo ? "soloTab" : "guestTab");
     loginTab.textContent = label("signIn");
     registerTab.textContent = label("registerTab");
     splashAccount.textContent = label("title");
@@ -584,8 +589,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     } catch { /* Keep the current tab usable without persistence. */ }
   }
 
-  // The native Play buttons live inside the guest pane, so only an explicit
-  // tab choice switches identities. Preserve the login for a quick return.
+  // Keep the cloud login available for a quick return. Selecting a tab alone
+  // is not enough: the local save slot must be active before starting solo.
   async function switchToGuest() {
     const generation = authGeneration;
     if (play?.valid() && !play.blocked()) {
@@ -602,10 +607,16 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   function switchTab(value) {
     if (dialog.open) return;
+    if (returningToSolo) {
+      returningToSolo.next = () => switchTab(value);
+      return;
+    }
     if (value === "guest" && user) return void run(switchToGuest);
     if (value === splashTab) return;
-    const resume = guestMode && value !== "guest" && client && (config.delegated || localStorage.getItem(storageKey));
-    setGuestMode(value === "guest");
+    // A delegated registration tab only links to the official site.
+    const local = value === "guest" || (config.delegated && !user && value === "register");
+    const resume = guestMode && !local && client && (config.delegated || localStorage.getItem(storageKey));
+    setGuestMode(local);
     if (!user && splashTab !== "guest") {
       const fields = new Map();
       for (const input of content.querySelectorAll('input[type="password"], input[name="code"]')) {
@@ -2139,7 +2150,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   dialog.addEventListener("keydown", event => event.stopPropagation());
   dialog.addEventListener("close", () => {
     if (splashTab === "guest" && !dialog.open) resetAccountView();
-    if (user && !splash.matches(".hidden, .menu, .leaving")) selectSplashTab("login", false);
+    restoreTitleTab();
   });
   function returnToGuild() {
     const resume = guildReturn.resume;
@@ -2190,13 +2201,24 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     button.onclick = openAccount;
   }
   for (const tab of tabs) tab.onclick = () => switchTab(tab.dataset.cloudTab);
-  // Native Play uses the guest pane internally. Wait until the title is
-  // visible again before evaluating whether account Play is enabled.
-  new MutationObserver(() => {
-    if (user && !dialog.open && splashTab === "guest" && !splash.matches(".hidden, .menu, .leaving")) {
-      selectSplashTab("login", false);
-    }
-  }).observe(splash, {attributes: true, attributeFilter: ["class"]});
+  // Native Play also uses the guest pane for an account run. Only change
+  // profiles on returning to the title, never while the game is open.
+  function restoreTitleTab() {
+    if (!user || dialog.open || splashTab !== "guest" || splash.matches(".hidden, .menu, .leaving")) return;
+    if (!preferSolo) return selectSplashTab("login", false);
+    if (returningToSolo) return;
+    // The title is already visible while the old slot finishes syncing.
+    // Replay only the last input, and only once the local slot is active.
+    returningToSolo = {};
+    void run(switchToGuest).finally(() => {
+      const {next} = returningToSolo;
+      returningToSolo = undefined;
+      if (dialog.open || splashTab !== "guest" || splash.matches(".hidden, .menu, .leaving")) return;
+      if (user) selectSplashTab("login", false);
+      else next?.();
+    });
+  }
+  new MutationObserver(restoreTitleTab).observe(splash, {attributes: true, attributeFilter: ["class"]});
   splashTabs.addEventListener("keydown", event => {
     event.stopPropagation();
     const current = tabs.indexOf(document.activeElement);
@@ -2218,7 +2240,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   // The legacy title screen also clicks Play for Enter or Space.
   for (const button of startButtons) {
     button.addEventListener("click", event => {
-      if (splashTab !== "guest" || (user && play && !play.valid())) event.stopImmediatePropagation();
+      if (returningToSolo) {
+        event.stopImmediatePropagation();
+        returningToSolo.next = () => button.click();
+      } else if (splashTab !== "guest" || (user && play && !play.valid())) event.stopImmediatePropagation();
       else clearTabDrafts();
     }, true);
   }

@@ -69,6 +69,11 @@ async function checkViewport(page, name, width, height) {
   await page.evaluate(() => document.querySelector("#splash").scrollTo(0, 0));
   await page.waitForTimeout(180);
   const box = await bounds(page);
+  const version = page.locator("#sp-version");
+  assert.equal(await version.innerText(), "v" + release.version.replace(/^v(?=\d)/i, ""));
+  assert.ok(await version.isVisible(), name + " hides the current release");
+  assert.ok(await version.evaluate(node => node.scrollWidth <= node.clientWidth + 1),
+    name + " release exceeds the login card width");
   for (const item of [box.logo, box.card, box.news]) {
     assert.ok(item.x >= -1 && item.right <= width + 1, `${name}: content overflows horizontally ${JSON.stringify(item)}`);
   }
@@ -108,6 +113,8 @@ try {
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: "block", locale: "zh-TW" });
   const page = await desktop.newPage();
   page.on("pageerror", error => report.errors.push(error.message));
+  const version = page.locator("#sp-version");
+  const tag = "v" + release.version.replace(/^v(?=\d)/i, "");
   let mode = "delayed", requests = 0, resume;
   const gate = new Promise(resolve => { resume = resolve; });
   await page.route("**/release.json", async route => {
@@ -116,6 +123,7 @@ try {
     if (mode === "delayed") await gate;
     if (mode === "missing") return route.fulfill({ status: 404, body: "" });
     const metadata = mode === "long" ? { ...release, version: "1.2.0-" + "long".repeat(15), changes: Array.from({ length: 12 }, (_, index) => `[新增] 長篇更新 ${index + 1}：` + "這段更新內容需要換行並能用鍵盤捲動閱讀。".repeat(5)) }
+      : mode === "upgrade" ? { ...release, version: "v9.8.7", history: [release] }
       : mode === "empty" ? { ...release, changes: [] } : release;
     return route.fulfill({ contentType: "application/json", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(metadata) });
   });
@@ -123,13 +131,15 @@ try {
   await page.waitForFunction(() => document.querySelector("#sp-today-more")?.onclick && !document.querySelector("#sp-play").disabled, undefined, { timeout: 120000 });
   assert.equal(await page.locator("#sp-today").getAttribute("aria-busy"), "true");
   assert.match(await page.locator("[data-sp-today-status]").innerText(), /正在讀取/);
+  assert.equal(await version.textContent(), "", "never flash a bundled build date or an old version");
   mode = "normal"; resume();
   await ready(page);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(800);
   assert.equal(await page.locator("[data-sp-today-meta]").innerText(), `${today.map(entry => entry.version).join("、")} — ${release.date}`);
   assert.equal(await page.locator(".sp-today-list li").count(), today.reduce((count, entry) => count + entry.changes.length, 0));
-  assert.equal(requests, 1, "the preview and full history share one release request");
+  assert.equal(await version.innerText(), tag);
+  assert.equal(requests, 1, "the version, preview and history share one release request");
   const contrast = await page.evaluate(() => {
     const rgb = value => [...value.matchAll(/rgba?\(([^)]+)\)/g)].map(match => match[1].split(/[,/\s]+/).filter(Boolean).map(Number)).filter(color => color[3] === undefined || color[3] === 1);
     const light = color => color.slice(0, 3).map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
@@ -187,6 +197,7 @@ try {
   for (const [name, language, title, heading] of [["English", "en", "Today's updates", "What's new"],
     ["Español", "es", "Novedades de hoy", "Novedades"], ["日本語", "ja", "本日の更新", "更新内容"]]) {
     await chooseLanguage(name);
+    assert.equal(await version.innerText(), tag);
     assert.equal(await page.locator("#sp-today").getAttribute("lang"), language);
     assert.equal(await page.locator("#sp-today-title").innerText(), title);
     assert.equal(await page.locator("#sp-town").getAttribute("lang"), language, "translated controls carry the language of the page");
@@ -222,8 +233,14 @@ try {
   await page.locator("#charselect").waitFor({ state: "visible" });
   assert.equal(await page.locator("#sp-today").isVisible(), false);
   report.characterSelectionHidesPreview = true;
+  mode = "upgrade";
+  await page.goto(url + "?trainer=1", { waitUntil: "domcontentloaded" }); await ready(page);
+  assert.equal(await version.innerText(), "v9.8.7", "follow the current release, not same-day history");
+  assert.equal(await page.locator("#trainer-launcher").textContent(), "MOD");
   mode = "long";
   await page.reload({ waitUntil: "domcontentloaded" }); await ready(page);
+  assert.equal(await version.innerText(), "v1.2.0-" + "long".repeat(15));
+  assert.ok(await version.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
   assert.ok(await page.locator(".sp-today-body").evaluate(node => node.scrollHeight > node.clientHeight));
   await page.locator(".sp-today-body").focus(); await page.keyboard.press("End");
   await page.waitForTimeout(100);
@@ -231,6 +248,7 @@ try {
   report.longContentScrollsByKeyboard = true;
   for (const failure of ["missing", "empty"]) {
     mode = failure; await page.reload({ waitUntil: "domcontentloaded" }); await ready(page);
+    assert.equal(await version.textContent(), failure === "empty" ? tag : "");
     assert.match(await page.locator("[data-sp-today-status]").innerText(), /重新整理/);
     assert.equal(await page.locator(".sp-today-list").isVisible(), false);
     await page.locator("#sp-today-more").click();
