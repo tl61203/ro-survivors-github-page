@@ -7,6 +7,11 @@
 .pka-window form { padding: 14px 18px 18px; }
 .pka-window p { margin: 0 0 10px; }
 #pka-entry-status { font-weight: 700; color: #2f4e85; }
+#pka-entry-crowds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 8px; }
+#pka-entry-crowds div { padding: 6px 4px; border: 2px solid #c3d1e6; border-radius: 8px; background: #fff; text-align: center; line-height: 1.35; }
+#pka-entry-crowds .own { border-color: #2f4e85; background: #e6eefb; }
+#pka-entry-crowds span { display: block; font-size: 13px; color: #4a5f80; }
+#pka-entry-crowds b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .pka-window ul { margin: 0 0 14px; padding-left: 1.2em; }
 .pka-window li { margin: 3px 0; }
 .pka-window label { font-weight: 700; font-size: 14px; }

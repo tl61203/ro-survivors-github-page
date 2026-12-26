@@ -60,7 +60,7 @@ const labels = {
   "約五人強度的 2 倍": "Cerca do dobro da dificuldade para 5 jogadores",
   "約五人強度的 3 倍": "Cerca do triplo da dificuldade para 5 jogadores",
   "約五人強度的 4 倍": "Cerca do quádruplo da dificuldade para 5 jogadores",
-  "{0} · 小怪 HP ×{1} · 頭目 HP ×{2} · 小怪傷害 ×{3} · 頭目傷害 ×{4} · 掉率 ×{5}": "{0} · HP dos monstros ×{1} · HP dos chefes ×{2} · Dano dos monstros ×{3} · Dano dos chefes ×{4} · Chance de saque ×{5}",
+  "{0} · 小怪 HP ×{1} · 頭目 HP ×{2} · 小怪傷害 ×{3} · 頭目傷害 ×{4} · 戰利品 ×{5}": "{0} · HP dos monstros ×{1} · HP dos chefes ×{2} · Dano dos monstros ×{3} · Dano dos chefes ×{4} · Saque ×{5}",
   " · 頭目多判定 {0} 次掉寶": " · +{0} chance de saque por chefe",
   " · 每隻頭目都會瞬移": " · Todos os chefes se teletransportam",
   "{0}（{1}） · {2} 倍速 · {3} 層樓 · 會掉寶，陣亡也能保留": "{0} ({1}) · {2}× · {3} andares · Você mantém o saque mesmo se cair",

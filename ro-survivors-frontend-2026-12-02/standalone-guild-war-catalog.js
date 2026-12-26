@@ -1936,6 +1936,7 @@ export const WAR_CARDS = {
   "4117": {"slot":"weapon","stats":{"doubleChance":0.03}},
   "4118": {"slot":"weapon","stats":{"damageMult":0.05}},
   "4120": {"slot":"shield","stats":{"damageReduction":0.04}},
+  "4121": {"slot":"weapon","mvp":true,"stats":{"damageMult":0.1,"dex":5}},
   "4122": {"slot":"headgear","stats":{"str":1,"silenceResist":0.5}},
   "4123": {"slot":"shoes","mvp":true,"stats":{"speedMult":0.12,"armor":2}},
   "4125": {"slot":"weapon","stats":{"damageMult":0.06}},

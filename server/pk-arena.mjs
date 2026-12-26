@@ -13,9 +13,9 @@ import { readFileSync } from "node:fs";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   PK_PROTOCOL, PK_CAP, PK_TEAM_CAP, PK_LEVELS, PK_BATTLE_LEVEL, PK_TICK_MS, PK_PROTECT_MS, PK_COMBAT_MS, PK_OFFLINE_MS, PK_SEAT_MS,
-  PK_MAX_ACTIONS, PK_REACH, PK_MAP, PK_CELL, PK_SIZE, PK_SPAWNS,
+  PK_MAX_ACTIONS, PK_REACH, PK_MAP, PK_CELL, PK_WIDTH, PK_HALL, PK_SPAWNS,
   PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE,
-  pkLevel, pkPicks, pkSeed, pkTag, pkToken,
+  pkHours, pkLevel, pkPicks, pkSeed, pkTag, pkToken,
 } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { validatePartyProfile } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { createWarCombat, prepareCombat, train } from "./guild-war-combat.mjs";
@@ -31,8 +31,8 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // The same mask the browser walks on. Nobody stands inside a wall or crosses one.
 const walk = readFileSync(new URL(`../ro-survivors-frontend-2026-12-02/assets/maps/${PK_MAP.map}/walk.bin`, import.meta.url));
-if (walk.length !== PK_SIZE * PK_SIZE) throw Error("The PK arena map does not match PK_SIZE");
-export const pkWalkable = (x, y) => x >= 0 && y >= 0 && x < PK_SIZE * PK_CELL && y < PK_SIZE * PK_CELL && walk[Math.floor(y / PK_CELL) * PK_SIZE + Math.floor(x / PK_CELL)] === 1;
+export const pkWalkable = (x, y) => x >= PK_HALL.x0 && x <= PK_HALL.x1 && y >= PK_HALL.y0 && y <= PK_HALL.y1 && walk[Math.floor(y / PK_CELL) * PK_WIDTH + Math.floor(x / PK_CELL)] === 1;
+if (!PK_SPAWNS.every(([x, y]) => pkWalkable(x, y))) throw Error("The PK arena map does not match its spawn points");
 function clear(from, x, y) {
   const far = Math.hypot(x - from.x, y - from.y);
   let blocked = 0;
@@ -282,6 +282,10 @@ export function createPkArena({ now = Date.now, random = Math.random, cap = PK_C
     return [...rooms.values()].filter(room => room.code === null && room.level === level && taken(room) + size <= cap)
       .sort((a, b) => taken(b) - taken(a) || a.id - b.id)[0] ?? open(null, level);
   }
+  // The public rooms have opening hours, a room code works all day. The hours only close the
+  // door: whoever is inside, or on the way in with the party, may stay as long as they like.
+  const hours = () => pkHours(settings.rules.openFrom, settings.rules.openUntil, now());
+  const shut = code => code === null && !hours().open;
   function settle(party, room) {
     const used = new Set([...room.players.values()].map(p => p.team));
     for (const other of parties.values()) if (other !== party && other.room === room && other.tickets.some(active)) used.add(other.team);
@@ -333,8 +337,8 @@ export function createPkArena({ now = Date.now, random = Math.random, cap = PK_C
     // levels: players in the public rooms of each power level.
     status() {
       const online = list => list.reduce((sum, room) => sum + [...room.players.values()].filter(p => p.online).length, 0), all = [...rooms.values()];
-      return { cap, rooms: rooms.size, players: online(all), levels: [0, ...PK_LEVELS].map((_, level) => online(all.filter(room => room.level === level))),
-        respawn: [settings.rules.respawn, settings.rules.respawnStep, settings.rules.respawnMax] };
+      return { v: PK_PROTOCOL, cap, rooms: rooms.size, players: online(all), levels: [0, ...PK_LEVELS].map((_, level) => online(all.filter(room => room.level === level))),
+        respawn: [settings.rules.respawn, settings.rules.respawnStep, settings.rules.respawnMax], hours: hours() };
     },
     // Places for a whole party in one room, or none at all: {tickets} or {error}.
     // owner names the party; asking again gives up what it still held.
@@ -342,6 +346,7 @@ export function createPkArena({ now = Date.now, random = Math.random, cap = PK_C
     reserve(owner, size, code = null, power = 0) {
       if (parties.has(owner)) disband(parties.get(owner));
       if (size > PK_TEAM_CAP) return { error: "team_full" };
+      if (shut(pkTag(code) ?? null)) return { error: "hours" };
       const level = pkLevel(power), room = place(pkTag(code) ?? null, level, size);
       if (!room) return { error: "full" };
       const party = { owner, code: room.code, level, tickets: [] };
@@ -384,6 +389,8 @@ export function createPkArena({ now = Date.now, random = Math.random, cap = PK_C
         seat.room.welcome(seat);
         return { player: seat };
       }
+      // Somebody whose connection was gone for longer still comes back, after closing time too.
+      if (ticket === null && shut(code) && (!seat || seat.done)) return { error: "hours" };
       let pass = null, room;
       // One person could otherwise take every place, or bring a crowd against one player.
       const mine = ticket === null ? null : tickets.get(ticket)?.player;

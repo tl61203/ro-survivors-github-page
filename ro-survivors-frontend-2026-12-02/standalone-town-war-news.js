@@ -48,7 +48,22 @@ export function mountWarNotices(root, system) {
   panel.hidden = true;
   root.append(panel);
   let timer, last;
+  function display(kind, crest, { title, detail }, ms) {
+    const body = document.createElement("div"), head = document.createElement("strong"), line = document.createElement("span");
+    head.textContent = title; line.textContent = detail;
+    body.append(head, line);
+    panel.replaceChildren(...crest ? [crest] : [], body);
+    panel.dataset.kind = kind;
+    panel.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => { panel.hidden = true; }, ms);
+  }
   return {
+    // What a MOD has to say: the same panel, so that two notices never cover each other.
+    announce(title, detail) {
+      system("【" + title + "】" + detail);
+      display("news", null, { title, detail }, 8500);
+    },
     show(notice) {
       const text = warNoticeText(notice);
       if (!text) return;
@@ -58,19 +73,7 @@ export function mountWarNotices(root, system) {
       const result = notice.kind === "result";
       const label = result ? "公會戰結算" : "公會戰";
       system("【" + label + "】" + (notice.guild ? text.title + "　" : "") + text.detail);
-      const body = document.createElement("div");
-      const title = document.createElement("strong");
-      const detail = document.createElement("span");
-      title.textContent = text.title;
-      detail.textContent = text.detail;
-      body.append(title, detail);
-      panel.replaceChildren();
-      if (notice.guild) panel.append(emblem(notice.emblem,notice.pixels));
-      panel.append(body);
-      panel.dataset.kind = notice.kind;
-      panel.hidden = false;
-      clearTimeout(timer);
-      timer = setTimeout(() => { panel.hidden = true; }, result ? 8500 : 5500);
+      display(notice.kind, notice.guild ? emblem(notice.emblem,notice.pixels) : null, text, result ? 8500 : 5500);
     },
     destroy() {
       clearTimeout(timer);

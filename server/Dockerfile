@@ -6,7 +6,6 @@ RUN npm ci --omit=dev
 COPY server/ ./server/
 COPY ro-survivors-frontend-2026-12-02/assets/maps/prt_throne/walk.bin ./ro-survivors-frontend-2026-12-02/assets/maps/prt_throne/
 COPY ro-survivors-frontend-2026-12-02/assets/maps/anthell02/walk.bin ./ro-survivors-frontend-2026-12-02/assets/maps/anthell02/
-COPY ro-survivors-frontend-2026-12-02/assets/maps/pvp_2vs2/walk.bin ./ro-survivors-frontend-2026-12-02/assets/maps/pvp_2vs2/
 COPY ro-survivors-frontend-2026-12-02/standalone-guild-war-*.js ro-survivors-frontend-2026-12-02/standalone-tower-skills.js ro-survivors-frontend-2026-12-02/standalone-glast-heim.js ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js ro-survivors-frontend-2026-12-02/standalone-card-triggers.js ro-survivors-frontend-2026-12-02/standalone-awakening.js ./ro-survivors-frontend-2026-12-02/
 COPY ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js ./ro-survivors-frontend-2026-12-02/extensions/pk-arena/
 COPY ro-survivors-frontend-2026-12-02/standalone-guild-war-history.css ./ro-survivors-frontend-2026-12-02/

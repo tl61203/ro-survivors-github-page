@@ -361,7 +361,13 @@
     "freezer": "sprites/tur_dun01/freezer.json",
     "assulter": "sprites/tur_dun01/assulter.json",
     "turtle_general": "sprites/tur_dun01/turtle_general.json",
-    "fx_waterball": "sprites/fx_waterball.json"
+    "fx_waterball": "sprites/fx_waterball.json",
+    "phreeoni": "sprites/sograt_desert/phreeoni.json",
+    "hode": "sprites/sograt_desert/hode.json",
+    "scorpion": "sprites/sograt_desert/scorpion.json",
+    "frilldora": "sprites/sograt_desert/frilldora.json",
+    "magnolia": "sprites/sograt_desert/magnolia.json",
+    "phreeoni_pet": "sprites/phreeoni_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2557,7 +2563,23 @@
     "tur_dun01_turtle_general_damage": "sounds/tur_dun01/tur_dun01_turtle_general_damage.wav",
     "tur_dun01_minorous_die": "sounds/in_sphinx5/in_sphinx5_minorous_die.wav",
     "tur_dun01_turtle_general_die": "sounds/tur_dun01/tur_dun01_turtle_general_die.wav",
-    "wizard_waterball": "sounds/wizard_waterball.wav"
+    "wizard_waterball": "sounds/wizard_waterball.wav",
+    "sograt_desert_phreeoni_move": "sounds/sograt_desert/sograt_desert_phreeoni_move.wav",
+    "sograt_desert_phreeoni_attack": "sounds/sograt_desert/sograt_desert_phreeoni_attack.wav",
+    "sograt_desert_monster_flesh": "sounds/monster_flesh.wav",
+    "sograt_desert_phreeoni_die": "sounds/sograt_desert/sograt_desert_phreeoni_die.wav",
+    "sograt_desert_hode_move": "sounds/sograt_desert/sograt_desert_hode_move.wav",
+    "sograt_desert_hode_attack": "sounds/sograt_desert/sograt_desert_hode_attack.wav",
+    "sograt_desert_scorpion_attack": "sounds/scorpion_attack.wav",
+    "sograt_desert_monster_shell": "sounds/monster_shell.wav",
+    "sograt_desert_scorpion_die": "sounds/scorpion_die.wav",
+    "sograt_desert_frilldora_move": "sounds/sograt_desert/sograt_desert_frilldora_move.wav",
+    "sograt_desert_frilldora_attack": "sounds/sograt_desert/sograt_desert_frilldora_attack.wav",
+    "sograt_desert_monster_reptiles": "sounds/monster_reptiles.wav",
+    "sograt_desert_frilldora_die": "sounds/sograt_desert/sograt_desert_frilldora_die.wav",
+    "sograt_desert_magnolia_attack": "sounds/sograt_desert/sograt_desert_magnolia_attack.wav",
+    "sograt_desert_monster_poring": "sounds/monster_poring.wav",
+    "sograt_desert_magnolia_die": "sounds/sograt_desert/sograt_desert_magnolia_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2581,7 +2603,8 @@
     "clock_tower": "bgm/clock_tower.mp3",
     "biolab_b1": "bgm/biolab_b1.mp3",
     "xmas": "bgm/xmas.mp3",
-    "tur_dun01": "bgm/tur_dun01.mp3"
+    "tur_dun01": "bgm/tur_dun01.mp3",
+    "sograt_desert": "bgm/sograt_desert.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2618,7 +2641,7 @@
     "abyss_lake": "maps/abyss_lake/map.json",
     "in_sphinx5": "maps/in_sphinx5/map.json",
     "tur_dun01": "maps/tur_dun01/map.json",
-    "pvp_2vs2": "maps/pvp_2vs2/map.json"
+    "moc_fild17": "maps/moc_fild17/map.json"
   },
   "characters": {
     "bodies": {
@@ -13478,6 +13501,15 @@
         "Zealotus's egg hatches at the end of the expedition.",
         "Type: Monster Egg"
       ]
+    },
+    "9151": {
+      "name": "Phreeoni Egg",
+      "slots": 0,
+      "icon": "items/9151.png",
+      "description": [
+        "Join a successful dungeon boss hunt in Sograt Desert to receive Phreeoni’s egg at settlement if you do not own one yet.",
+        "Type: Monster Egg"
+      ]
     }
   },
   "cards": {
@@ -15798,6 +15830,18 @@
         "_______________________",
         "Type: Card",
         "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4121": {
+      "name": "Phreeoni Card",
+      "image": "cards/4121.png",
+      "description": [
+        "Damage +10%.",
+        "DEX +5.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
         "Weight: 1"
       ]
     }

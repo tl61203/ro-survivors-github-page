@@ -24,7 +24,7 @@ def bgm_name(client, map_name):
     raise KeyError(f"No BGM for {map_name}")
 
 
-def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), hidden_models=(), front_npcs=(), shared_bgm=None, drop_black=False, plan=None, start=None, water=False, canopy_models=()):
+def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), hidden_models=(), front_npcs=(), shared_bgm=None, drop_black=False, plan=None, start=None, water=False, canopy_models=(), clips=None):
     """MONSTERS: (asset id, client sprite name) pairs to import into sprites/FOLDER/.
     light_models: RSM file names whose instances light up at night (map.json "lights").
     hidden_models: RSM file names left out because they hang over the floor and cover the hero.
@@ -32,7 +32,8 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
     plan: a FloorPlan that joins several native maps into MAP.
     start: the spawn cell of an uncropped map.
     water: import the native water plane too.
-    canopy_models: RSM file names of treetops, left out only where they hide walkable floor."""
+    canopy_models: RSM file names of treetops, left out only where they hide walkable floor.
+    clips: {asset id: extra states}, see build_sprite."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--source", type=Path, required=True)
     args = parser.parse_args()
@@ -68,7 +69,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
             for key, variant in report["variants"].items():
                 manifest["maps"][key] = f"maps/{MAP}/" + variant["file"]
         monsters = [build_sprite(client, name, stage/f"sprites/{FOLDER}", manifest, source=f"data/sprite/몬스터/{source}",
-                                 sound_files=sound_files, folder=FOLDER, truecolor=True) for name, source in MONSTERS]
+                                 sound_files=sound_files, folder=FOLDER, truecolor=True, clips=(clips or {}).get(name)) for name, source in MONSTERS]
         actors = [build_sprite(client, name, stage/f"sprites/{FOLDER}", manifest, source=f"data/sprite/npc/{source}",
                                sound_files=sound_files, folder=FOLDER, truecolor=True, states=("idle",), front_only=name in front_npcs)
                   for name, source in npcs]

@@ -3,13 +3,24 @@
 // where they walk and which skill they want to use on whom. Everything else, from the
 // stats to the damage, is worked out by the service.
 // No imports here: the title page and the party service read this file too.
-export const PK_PROTOCOL = 2;
+export const PK_PROTOCOL = 3;
 export const PK_CAP = 16;          // players per room
 export const PK_TEAM_CAP = 3;      // a team is a party from the south gate (PARTY_LIMIT)
 // Public rooms are split by power (the gear score): below 2000, from 2000, from 2500.
 export const PK_LEVELS = Object.freeze([2000, 2500]);
 export const PK_LEVEL_NAMES = Object.freeze(["未滿 2000", "2000–2499", "2500 以上"]);
 export const pkLevel = power => PK_LEVELS.filter(from => power >= from).length;
+// The public rooms are open at the same hours every day, so that players meet. Rooms with
+// a code are always open. from and until: minutes of the day in Taiwan. An earlier end is
+// on the next day, and the same time twice means the whole day.
+// left: milliseconds until the rooms open or close, or null when they never do.
+const PK_DAY = 1440, MINUTE = 60000;
+export function pkHours(from, until, at) {
+  const length = (until - from + PK_DAY) % PK_DAY;
+  if (!length) return { open: true, from, until, left: null };
+  const since = (at + (480 - from + PK_DAY) * MINUTE) % (PK_DAY * MINUTE), open = since < length * MINUTE;
+  return { open, from, until, left: (open ? length : PK_DAY) * MINUTE - since };
+}
 export const PK_PICKS = 15;        // skill upgrades picked before entering
 export const PK_BATTLE_LEVEL = PK_PICKS + 1; // the guild war battle level that goes with them
 export const PK_TICK_MS = 100;
@@ -21,12 +32,18 @@ export const PK_SEAT_MS = 60000;   // and can come back to the same score this l
 export const PK_MAX_ACTIONS = 8;   // skills in one message
 export const PK_REACH = 170;       // a browser this far from its real place is put back
 
-// The client's own PvP arena, imported by scripts/build-pk-arena-map.py.
-export const PK_MAP = Object.freeze({ map: "pvp_2vs2", bgm: "glast" });
-export const PK_CELL = 32, PK_SIZE = 80;
+// The guild war's battlefield: the throne room of Prontera Castle, with its light and
+// music. The city on the same map stays closed (WAR_MAP and HALL in standalone-guild-war-rules.js).
+export const PK_MAP = Object.freeze({
+  map: "prt_throne", bgm: "prontera", mood: "hall",
+  areas: Object.freeze([Object.freeze({ name: "PK 場", x0: 49, y0: 12, x1: 91, y1: 102 })]),
+});
+export const PK_CELL = 32, PK_WIDTH = 344; // the map's walk cells per row
+export const PK_HALL = Object.freeze({ x0: 50 * PK_CELL, x1: 90 * PK_CELL - 1, y0: 15 * PK_CELL, y1: 100 * PK_CELL - 1 });
+// None further south: from row 78 on the roof in the foreground hides players.
 export const PK_SPAWNS = Object.freeze([
-  [16, 16], [40, 17], [62, 17], [16, 40], [62, 40], [16, 63], [40, 63], [62, 63],
-  [31, 29], [47, 30], [32, 50], [47, 50],
+  [53, 18], [86, 18], [53, 34], [86, 34], [70, 30], [53, 61], [86, 61], [70, 62],
+  [53, 76], [86, 76], [70, 75], [62, 46], [77, 46], [62, 54], [77, 54], [70, 38],
 ].map(([x, y]) => Object.freeze([(x + .5) * PK_CELL, (y + .5) * PK_CELL])));
 
 // A player's row in every frame: [id, x, y, facing, hp, state]. Ids start at 1.

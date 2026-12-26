@@ -26,12 +26,14 @@ const rateLimits={
 };
 const limits={...strengthLimits,...tuningLimits,...rateLimits};
 // crowd: the pool grows with the hunters, and hp is each hunter's part of it.
-const extraKeys=[...Object.keys(limits),"crowd"];
+// prizes: off for a test hunt, which gives no items at all.
+const switches=["crowd","prizes"];
+const extraKeys=[...Object.keys(limits),...switches];
 function initialExtras(mode){
   const {attack,size}=BOSS_MODES[mode],{goal,grow,shrink}=WORLD_BOSS_TUNING;
   return {attack:attack*100,size:size*100,casting:100,spread:ARENA_PLAYERS_PER_TREMOR,spreadMax:ARENA_MAX_TREMORS,bar:100,
     goal,grow:grow*100,shrink:shrink*100,
-    rateFirst:WORLD_BOSS_RATE.first,rateMax:WORLD_BOSS_RATE.max,rateRamp:WORLD_BOSS_RATE.ramp/60,crowd:false};
+    rateFirst:WORLD_BOSS_RATE.first,rateMax:WORLD_BOSS_RATE.max,rateRamp:WORLD_BOSS_RATE.ramp/60,crowd:false,prizes:true};
 }
 // Rules saved before these fields existed, or sent by an older dashboard,
 // keep the values of base (by default the event's own).
@@ -54,19 +56,19 @@ export function tuningOf(r){
 const minute=60000,day=86400000,taipei=8*3600000;
 const stamp=at=>new Date(at).toISOString().slice(0,16).replace(/[-:T]/g,"");
 
-export function initialBossRules(times,duration,pool,startMinute=0,mode="dungeon"){
+export function initialBossRules(times,duration,pool,startMinute=0,mode="dungeon",prizes=true){
   const interval=Math.max(60,duration);
   return {
     enabled:true,schedule:times==="always"?"repeat":"weekly",
     interval,startMinute:(480+startMinute)%interval,days:127,
     times:times==="always"?["12:00","20:00"]:[...new Set(times)].sort(),
-    duration,auto:true,hp:pool,...initialExtras(mode),
+    duration,auto:true,hp:pool,...initialExtras(mode),prizes,
   };
 }
 const number=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
 function minutes(slot){return Number(slot.slice(0,2))*60+Number(slot.slice(3));}
 export function validBossRules(r) {
-  if(!r || Object.keys(r).length!==9+extraKeys.length || [r.enabled,r.auto,r.crowd].some(v=>typeof v!=="boolean") ||
+  if(!r || Object.keys(r).length!==9+extraKeys.length || [r.enabled,r.auto,...switches.map(k=>r[k])].some(v=>typeof v!=="boolean") ||
     Object.entries(limits).some(([k,[min,max]])=>!number(r[k],min,max)) || r.rateFirst>r.rateMax ||
     !["repeat","weekly","manual"].includes(r.schedule) ||
     !number(r.duration,1,1440) || !number(r.interval,1,1440) || !number(r.startMinute,0,1439) ||

@@ -6,7 +6,7 @@ import {createPartyServer,partyOriginMatcher,PARTY_CLOSE} from "../server/party-
 import {dockerGateway,partyClientAddress} from "../server/party-address.mjs";
 import {createWorldBoss} from "../server/world-boss.mjs";
 import {createWorldBossArena} from "../server/world-boss-arena.mjs";
-import {PARTY_VERSION, RAID_TRIP} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import {PARTY_VERSION, PARTY_WORLD_BOSS_STAGE, RAID_TRIP} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",hair:1,hairColor:0,cloth:0,equip:{weapon:1101}}});
 test("production configuration fails closed on missing origins or invalid admission limits",()=>{
@@ -115,11 +115,11 @@ test("a room keeps its monitoring identity through membership changes and disapp
   const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
 });
 
-test("an Ant Hell target cannot launch after the world hunt ends while players ready up",async t=>{
+test("a dungeon boss target cannot launch after the hunt ends while players ready up",async t=>{
   let now=Date.UTC(2026,11,14,4,29);
   const worldBoss=createWorldBoss({now:()=>now,times:"always",minutes:30});
   const app=createPartyServer({worldBoss}),base=await app.listen();t.after(()=>app.close());
-  const owner=await request(base,"/rooms",{profile:profile("甲"),trip:{stage:"ant_nest",diff:{world:1}}});
+  const owner=await request(base,"/rooms",{profile:profile("甲"),trip:{stage:PARTY_WORLD_BOSS_STAGE,diff:{world:1}}});
   const mate=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
   const join=({code,mid,token})=>connect(base,{code,mid,token});
   const leader=await join(owner),other=await join(mate);

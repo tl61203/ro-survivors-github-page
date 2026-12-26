@@ -128,6 +128,7 @@ try {
   })));
   const sorted=list=>list.every(({n},i)=>!i||list[i-1].n<=n);
   const initial=await rows();
+  for(const id of [4146,4121]) assert.equal(initial.filter(row=>row.card===id).length,1,"Hunt boss card "+id);
   for(const id of [4319,4246,4305]) assert.equal(initial.filter(row=>row.card===id).length,1,"Turtle Island boss card "+id);
   assert.ok(initial.length>10&&sorted(initial)&&initial[0].n===0);
   assert.equal(await qty.inputValue(),"20");

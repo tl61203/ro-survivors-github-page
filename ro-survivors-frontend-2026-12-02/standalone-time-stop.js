@@ -23,7 +23,7 @@ export function startTimeStop(game, boss, target, rate) {
   return TIME_STOP.warning;
 }
 
-function petrify(game, remaining) {
+export function petrify(game, remaining) {
   const player = game.player;
   game.timeStopUntil = game.time + remaining;
   game.movePath = null;

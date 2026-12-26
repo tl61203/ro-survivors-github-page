@@ -4,7 +4,7 @@
 // hits, healing, defeats and revivals. Each opponent gets a hidden stand-in enemy at
 // their position, so skills find and aim at them like at any monster.
 import {
-  PK_PROTOCOL, PK_PICKS, PK_SEND_MS, PK_COMBAT_MS, PK_MAX_ACTIONS,
+  PK_PROTOCOL, PK_PICKS, PK_SEND_MS, PK_COMBAT_MS, PK_MAX_ACTIONS, PK_CELL, PK_HALL,
   PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE, pkNid,
 } from "./protocol.js";
 import { arenaName } from "../../standalone-world-boss-arena.js";
@@ -17,12 +17,25 @@ const FINAL = {
   replaced: "這個角色已在另一個視窗進入 PK 場。", idle: "太久沒有操作，已離開 PK 場。",
   version: "遊戲版本已更新，請重新整理頁面後再進入。", full: "這個房間已滿，請換一個房號或稍後再來。",
   no_party: "找不到隊伍在 PK 場的位置，請回南門重新出發。", team_full: "隊伍的位置已滿，請回南門重新出發。", bad_request: "連線資料無法辨識，請重新整理頁面後再試。",
+  hours: "公開場現在沒有開放。填房號隨時可以進場，開放時段請問 PK 場管理員。",
   address: "同一個網路的進場人數已達上限，請等其他人離開後再進入。",
   level: "你的戰力高於隊伍所在的公開場，請回南門重新準備後再出發。",
   weapon: "請先裝備這個職業可用的武器，再進入 PK 場。", talents: "天賦配置無法通過 PK 場的檢查，請在角色畫面重置天賦後再試。",
 };
 const STREAKS = { 3: "三連勝", 5: "五連勝！勢不可擋", 10: "十連勝！！全場公敵" };
 const share = value => Math.max(0, Math.min(1, value ?? 0));
+
+// The hall from above, one pixel per walk cell. The map's own minimap picture shows the
+// city, so the floor comes from the walk mask, in the colors of the guild war.
+function drawFloor({ w, mask }) {
+  const x0 = PK_HALL.x0 / PK_CELL, y0 = PK_HALL.y0 / PK_CELL, floor = document.createElement("canvas");
+  floor.width = Math.ceil(PK_HALL.x1 / PK_CELL) - x0; floor.height = Math.ceil(PK_HALL.y1 / PK_CELL) - y0;
+  const ctx = floor.getContext("2d");
+  ctx.fillStyle = "#253044"; ctx.fillRect(0, 0, floor.width, floor.height);
+  ctx.fillStyle = "#c1b097";
+  for (let y = 0; y < floor.height; y++) for (let x = 0; x < floor.width; x++) if (mask[(y0 + y) * w + x0 + x]) ctx.fillRect(x, y, 1, 1);
+  return floor;
+}
 
 // ticket: this member's place in the party's room. Without one the player is alone.
 // last: the choice to use again, or null to choose anew.
@@ -45,6 +58,8 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
   const actor = id => id === own.id ? g.player : people.get(id)?.avatar?.player ?? null;
 
   // --- The battle of this one game: no monsters, loot, levels or own HP rules.
+  g.bounds = { ...PK_HALL };
+  const floor = drawFloor(g.walk);
   g.pvp = {};
   Object.assign(g.script, { bosses: [], rare: undefined });
   g.mvpUntil = -1; g.nextHordeAt = 1e9; g.stats.revives = 0; g.revivesUsed = Number.MAX_SAFE_INTEGER;
@@ -388,13 +403,16 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
       send(at);
     },
     drawMinimap(ctx, project, scale) {
-      ctx.save(); ctx.lineWidth = 1.5 * scale; ctx.strokeStyle = "#fff";
+      const [left, top] = project(PK_HALL.x0, PK_HALL.y0), [right, bottom] = project(PK_HALL.x1 + 1, PK_HALL.y1 + 1);
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(floor, left, top, right - left, bottom - top);
+      ctx.strokeStyle = "#1d2d57";
       for (const peer of people.values()) {
         if (!peer.avatar || peer.down) continue;
         const [x, y] = project(peer.avatar.x, peer.avatar.y), mine = peer === locked;
         ctx.fillStyle = peer.mate ? "#3fbf4d" : mine ? "#ffd23e" : "#ee5544";
         ctx.beginPath(); ctx.arc(x, y, (mine ? 4.2 : 3) * scale, 0, Math.PI * 2); ctx.fill();
-        if (mine) ctx.stroke();
+        ctx.lineWidth = (mine ? 2 : 1.2) * scale; ctx.stroke();
       }
       ctx.restore();
     },

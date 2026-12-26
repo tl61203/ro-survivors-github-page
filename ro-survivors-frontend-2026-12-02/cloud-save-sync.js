@@ -40,14 +40,16 @@ export function uploadReceipt({owner, revision, uploadId, digest}) {
   return progressDigest([owner, revision ?? null, uploadId, digest]);
 }
 
-// Only a fresh read of the exact attempted write can establish a new base.
+// Only a fresh read of an exact attempted write can establish a new base. An
+// unanswered upload can still arrive after the next one was sent, so every
+// attempt since the last confirmed version counts.
 // A history restore replays a complete save, upload ID included, under a new
 // revision. copies() lists the history revisions that hold the upload ID.
-export async function recoverUpload({owner, base, receipt, cloud, copies}) {
-  if (!receipt || !cloud?.uploadId || !cloud.revision || !cloud.digest ||
+export async function recoverUpload({owner, base, receipts, cloud, copies}) {
+  if (!receipts.length || !cloud?.uploadId || !cloud.revision || !cloud.digest ||
       cloud.revision === base?.revision || (base && base.owner !== owner)) return null;
   const {revision, uploadId, digest} = cloud;
-  if (receipt !== await uploadReceipt({owner, revision: base?.revision, uploadId, digest})) return null;
+  if (!receipts.includes(await uploadReceipt({owner, revision: base?.revision, uploadId, digest}))) return null;
   // A device handoff also files the current revision in history. Any other
   // revision holding this upload means the cloud was rolled back to it.
   const replayed = (await copies(uploadId)).some(copy => copy.revision !== revision);

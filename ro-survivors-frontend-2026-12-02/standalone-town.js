@@ -231,6 +231,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   const quickEnded = !!party?.resume && isQuickPartyClient(party.resume);
   if (quickEnded) party.resume.close();
   const warNotices = party ? mountWarNotices(ui.root, chatUI.system) : null;
+  lobby.announce = warNotices?.announce;
   const partyReady = party ? mountStandaloneParty({...party,onChat:chatUI.partyMessage,onBattleCount:ui.battleCount,onWarNotice:warNotices.show,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);chatUI.syncParty(state);syncQuickEntry();refreshPartyPresence();},
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);},
     onHunt:party.onHunt&&((client,hunt)=>{if(quickParty?.owns(client.room))markQuickPartyClient(client);party.onHunt(client,hunt);})}).then(controller => {

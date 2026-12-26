@@ -1,0 +1,2454 @@
+// Original English and Traditional Chinese release history.
+export const hV=`# Changelog
+
+English version of CHANGELOG.md, shown in the game ("News" button, one tab per release) when it is set to English.
+Same sections as the Spanish file: «Unreleased» is the draft for the next block and players don't see it; when the
+block goes live it is renamed to its version and date (\`## Beta 0.2 — November 20, 2026\`; 1.0 is kept for leaving beta).
+Since Beta 0.2 every item starts with its tag: \`[New]\`, \`[Change]\`, \`[Improvement]\` or \`[Fix]\` (shown as a coloured badge).
+
+## 1.0 «The Last Ride» — December 1, 2026
+
+### Event
+
+- [New] Ms008's Challenge: talk to Ms008 in the middle of the Prontera square. First, 45 seconds of Porings with elite Porings that drop 1 z chests; at the 1-minute mark every MVP and boss in the game appears at once, spread across the map, and they come for you. No time limit or difficulty, solo or in a party, with level-ups right away or saved up.
+- [New] If every boss falls, each player gets a Baphomet Card [Prize] from the Mail Carrier (one per account). The Challenge gives no loot and no character EXP.
+
+## Beta 0.9.1 — November 30, 2026
+
+### Tier 3: Geffen
+- [Change] Tier 3 gear: fewer daggers, maces and one-handed swords (Gladius, Dirk, Flail, Rapier, Mace, Stiletto and Chain are gone). In their place, with the same odds: Two-Handed Sword, Tjungkuletti, Guisarme, Eagle Eyes, Glove and Gangster Mask.
+- [Change] Every piece that drops in tier 3 stages comes with its ★.
+- [Change] The Goblin King (also the one in the Throne) is now Wind and medium size, and two of the regular goblins swap elements (Poison and Earth), as in RO. The stage sheet shows the element without a level.
+- [Change] The Goblin Steamrider card now drops from the regular Goblin Steamrider in the Goblin Camp (the boss no longer showed up in any stage).
+- [Improvement] Shamanistic Totem and Shamanistic Caster: they get a lilac mini-boss bar under their feet and no longer spawn on top of mounds you can't climb. Pulls (Shield Bash, whirlwinds) no longer move them and they no longer respawn near you.
+- [Fix] Goblin Throne: after beating the Goblin King the final screen always shows; "To be continued..." sits on top only as a notice (closing it with Esc or a gamepad left the run stuck).
+- [Fix] Goblin Throne: when resuming a saved run or when the group host changes, waves keep coming and the Goblin King resumes his descents where he was.
+- [Fix] Goblin Throne: in a group, the Goblin King is untouchable on his throne for teammates too, and lightning (chain lightning and Deity) no longer damages or jumps to an untouchable boss, including those that burrow underground.
+
+### Pets
+- [New] Two tier 3 pets: the green Petite (Geffen Fields and Goblin Throne; +2 AGI and +2 Haste, with its Stellar Hairpin) and the Goblin Leader (Goblin Camp; +5% damage, with its Beautiful Badges). Their eggs drop like the other pets' eggs. The Rune-Midgard Zoo achievement still asks for 24 pets.
+
+### Merchant
+- [New] Trade: new Double Prize talent where Efficient Load used to be: double cast affects Vending capsules, so each one can come out twice.
+- [Change] Trade: Efficient Load moves right below Double Prize and gives Vending capsules +5% double cast per point (3 points) instead of pickup radius. If you had points in it, they are refunded.
+- [Change] Cart Rush cooldown is 8 s (7 s before).
+
+### Classes
+- [Change] Damage-taken marks (Provoke, Magnum Flames...) no longer overwrite each other: each skill puts its own, they add up and each one lasts its own time. Before, only the highest counted and the last one to land reset the timer.
+- [Change] Thief: with a bow, Envenom shoots a purple poison arrow instead of stabbing, with the same damage, poison and cooldown (each extra target is another arrow).
+- [Change] Thief: Shadowstep's Flee (up to 50%) is a separate roll from your Flee: you dodge if either succeeds, 80% at most. It no longer has duration cards. Before, it added to Flee and, chained, could dodge everything.
+- [Change] Mage: with a dagger, the infused slash grows with melee reach and gets Reach and Targets cards instead of Area.
+- [Fix] Mage: in a group, each player's Frozen Burst only shatters what they kill (two bursts came out of the same monster, or a teammate's kills shattered too).
+
+### Stats and gear
+- [Change] Legendaries: basic attack damage rolls like one more skill of the piece (it was a fixed 25%).
+- [Change] Jeweler: the basic attack ruby works for any job, including those already crafted (before, only for the crafter's job line, and it said "Not your job").
+- [Change] Jeweler: the piercing citrine for Shield Bash and Arrow Repel can no longer be crafted, since they already pierce everyone. The ones you have can be broken for gem dust.
+
+### Improvements
+- [Improvement] Minimap: group teammates are marked (grey when down and stuck to the edge when far away), and bosses, Shamanistic Totems and Casters show bigger and above chests and magnets.
+- [Improvement] Damage meter: the extra damage taken by provoked monsters shows in the Provoke row.
+- [Improvement] Two-handed weapons have a "Two-handed" tag on their item sheet.
+- [Improvement] Upgrade cards: the buttons below (Reroll, Banish +, Banish) are smaller and, if they don't fit, wrap to two lines.
+
+### Fixes
+- [Fix] Strong knockbacks no longer push monsters off the map or into walls.
+
+## Beta 0.9 — November 29, 2026
+
+Tier 3 is here: Geffen.
+
+### Tier 3: Geffen
+- [New] Three tier 3 stages: Geffen Fields, Goblin Camp and Goblin Throne, with their own monsters, gear and a card for every goblin and kobold. They are always played at x1.
+- [New] New bosses: Argiope, the kobold trio and the Kobold Leader in the Fields; the Goblin Leader and the Goblin King in the Camp. In the Goblin Throne, the Goblin King comes down from his throne three times and adds a new skill each time.
+- [New] Difficulty checks in tier 3 stages: Stronger bosses, Vengeance, Shamanistic Totem and Shamanistic Caster. Each check makes legendaries 25% more likely and asks for more Gearscore (+20% of the stage minimum per check). In a party, the lowest Gearscore in the party counts.
+- [New] Relic quality: with all four checks on, 1% of tier 3 gear drops as Relic, above legendary and with two gem slots.
+- [New] Jeweler, in the plaza: bosses and mini-bosses in tier 3 stages drop emeralds (one for each player in a group), and tier 3 gear has a jewel socket besides its card slots (Relics have two). At the Jeweler you break jewels into gem dust, craft jewels in five colours (main stat, damage or utility for a skill, damage or defence stats) and socket them. A piece with a jewel becomes bound to your account. Everything is in the wiki, Jewels section.
+- [New] Chronicler › Achievements: 16 tier 3 achievements.
+
+### Classes
+- [Change] Swordman: with Chained Slashes, Sword Dance uses your melee basic attack range and its +area cards no longer show up. Sword Dance hits with its full power for Knight and Crusader too. The Magnum Break Deity gives a burning weapon: for 5 s after each Magnum Break, basic attacks and your other skills burn. Auto Berserk with a two-handed sword gives +25% range (was +50%). Provoke has a taunt duration card.
+- [Change] Archer: the bow damage card also brings speed, Double Strafe has Salvo Storm cards and the Improve Concentration Deity gives +5% crit while it lasts.
+- [Change] Mage: Frost Diver gets +target cards (up to +2), Firestorm +10% damage and Napalm Beat +15% area.
+- [Change] Acolyte: Holy Smite blesses 8 basic attacks (cap 15), and Fleeting Blessing gives +2% crit per rank with Blessing.
+- [Change] Merchant: the Maximize Power splash grows with range and has its own damage card. Meltdown, new: your basic attack melts the enemy for Mammonite, and Mammonite for your basic attack.
+- [Change] Thief: Throw Stone fans its stones out, with cards for up to +3 stones and +1 target. With a dagger, the last jump of Wandering Shadow lands where the most enemies are.
+
+### Stats and gear
+- [Change] STR, INT and DEX past 50: they keep adding less and less, now with no ceiling.
+- [Change] Area, range and speed you bring from outside the run (gear, cards, talents, pet) count in full and don't use up the curve of what you gain in the run.
+- [Change] Artifacts: Hugin gives cast speed, Munin adds damage to the next target after piercing and Loki's Nail gives damage after dodging.
+- [Change] Gearscore: two-handed weapons count for more, since they don't let you carry a shield.
+
+### Improvements
+- [Improvement] Vendor: tier filter (several at once) and a «Select all» button. Inventory: tier filter.
+- [Improvement] Playing solo, an «End run» button while you wait for the loot after beating the last boss.
+- [Improvement] The run stats window adds up your active buffs (Blessing, Endure, Haste...).
+- [Improvement] Soft lightning and a «Rain and lightning» option.
+- [Improvement] Chronicler: Banish card improvement (removes one upgrade of a skill for the rest of the run), and more ranks for Reroll deck and Focus.
+
+### Fixes
+- [Fix] After playing solo at x2 or x3, your next party, story or tower run starts at x1.
+- [Fix] Festival: when White Lady falls, the countdown stops while the rare boss is decided (meteors were falling with no victory).
+- [Fix] Party loot: the loot of a run that is still going is no longer lost.
+
+## Beta 0.8.6 — November 27, 2026
+
+### Stages
+- [New] Easy mode on every stage: monsters at half HP and half damage, with less loot (fewer epic and legendary items, no boss cards and half the regular monster card rate). Clearing it also unlocks the next stage.
+- [New] x2 and x3 speed in Normal mode too: when playing solo you pick it before heading out, in the difficulty window, and it stays the same for the whole run. Loot is divided by it (x2, half; x3, a third), so per real minute you get the same as at x1. In a party and in stories, x1.
+- [Change] In a corner or against a wall or the map edge, monsters that would spawn outside the map or behind the wall now spawn on the patch of ground closest to that spot, even right next to you (with a puff of smoke if you can see it). Before, they all came from far away through the only open gap.
+- [New] Lantern Festival: monsters now drop Festival gear like in the other stages: 33 of its pieces, spread across the regular monsters and the bosses. Regular monsters also drop their card, at the same rate as in the other stages. In a party, gear and cards are rolled at the end of the run with Need / Greed, like the loot in the other stages; balls are each player's own.
+- [Change] Festival balls: they no longer give gear or the cards of regular monsters. Each ball gives a cosmetic from its collection and, very rarely, a boss card: the mini bosses' cards in the Festival Ball, and White Lady's and Evil Snake Lord's in their own balls. The Festival gear you already have does not change.
+- [New] Lantern Festival: Easy mode and x1/x2/x3 speed when playing solo. Balls always drop at 100%, not divided by the speed.
+
+### Gear and cards
+- [New] Character › Cosmetics: the headgears, weapons and shields that monsters drop are now cosmetics too. They unlock when you get the item and stay even if you sell it; the ones you already have count. The ones you are missing show up locked, with who drops them.
+- [New] Legendaries: one in four brings, instead of damage to a skill, +5% basic attack damage per map tier (+5% at tier 1, +10% at tier 2...). It works for any job.
+- [Change] Diminishing returns: each chest card and each passive counts on its own, with its own curve, instead of all slowing down together. The number each card shows is what it really gives. Run EXP has a higher ceiling.
+- [New] Equipment: «Remove all cards» button on the avatar. After a warning, the cards from everything you wear go back to the album.
+- [Fix] Presets: a card you move from one item to another between presets now moves to the preset's item instead of saying you're missing it.
+- [Improvement] Reroll deck and Reroll card: you get different cards from the ones you had whenever possible.
+- [Change] Chests: with a ranged weapon (bow, rod, gun, huuma, instrument) Potion and Blessing of Reach no longer show up.
+
+### General
+- [Change] Basic attack Deity: the streak also builds by itself every 3 s and turns red at stacks 8-10.
+- [Improvement] Character select: playtime for each character.
+- [Improvement] Run stats: the «Basic attack pierce» row shows the real pierce of your ranged basic attack.
+
+### Bosses
+- [Change] Bash hits them at 65% (was 35%). Envenom, Throw Stone and Mammonite, at 65% too.
+- [Change] Bow: the extra arrows of the basic attack (all but the first on each target) hit them 25% less.
+
+### Classes
+- [Change] Bash: no more stun cards; its damage cards stun from 1% (white) to 5% (legendary) each, up to 40%.
+- [Change] Endure: capped at 50%.
+- [Change] Shield Bash: no Deity; it deals +40% to the boss it targets.
+- [Change] Vending: throws a capsule every 0.5 s at bosses in its circle, even if they don't hit the machine.
+
+## Beta 0.8.5 — November 26, 2026
+
+### Stats
+- [Change] STR, INT and DEX count in full towards ATK and MATK up to 50; past that, each point adds less and less.
+- [Change] Skill cards, chests and passives give less and less past a threshold.
+- [Change] Artifacts: the stats that rolled too high now have their own range per roll.
+- [Change] 1st job skills: more damage to make up for the STR, INT, DEX and Artifact changes.
+
+### General
+- [New] Basic attack Deity, the same for every weapon and class: attacks in a row build a streak that grants Haste and multiplies damage (+5% per attack, up to ×1.5 at 10, plus 1% more per attack for each rank). The streak shows in the buff bar with its counter.
+- [Change] Melee basic attack: the cone's main target takes +60% damage, and cards give at most +3 targets (was +4).
+- [Change] Talents: 30 1st job talents also give you their skill at the start of the run.
+- [Change] If your talents no longer fit in the tree, they are placed again point by point under the current rules instead of all being refunded.
+- [Improvement] The skill Deity can always be picked by hand, also with "Auto skills" or "Auto chests".
+- [Improvement] Chest and passive cards show what you have and what it becomes, like skill upgrades. The % on upgrade cards only counts the cards from the run.
+- [Improvement] When a skill's area cards reach their cap (+200%), the skill marks it.
+- [Improvement] Run stats window: names no longer get squashed, and on landscape mobile it uses two columns.
+- [Improvement] Preset Kafra: presets can be renamed with the pencil next to the name.
+
+### Bosses
+- [Change] The Archer line's basic attack hits them at 65%, like the Swordsman's.
+
+### Classes
+- [Change] Swordsman: the two-handed basic attack goes from +125% to +91.5%. The first Weapons column is now Tempered Edge → Deep Cut → Sword Mastery.
+- [Change] Knight and Crusader: their skills use ×0.8 of the power from ATK; the basic attack is unchanged.
+- [Change] Sword Dance: repeated pulses on the same enemy hit at 80%.
+- [Change] Shield Bash: repeated shields hit at 25% and it reaches at most 3 targets. Magnum Break: its Deity does +15%, and the Infernal Magnum burn lasts 5 s instead of 10, with the same total damage.
+- [Change] Bastion (Endure Deity): the burst grows with area (1.5 m base) and returns twice what it absorbed.
+- [Change] Archer: the bow basic attack does +20% and Double Strafe −15%.
+- [Change] Acolyte: Holy Light does +15% (Judex too), and Judex now also appears on Divine Judgment columns.
+- [Change] Merchant: Vending reworked. The machine pulls 40 monsters by default (its cards add +5 to +15) and keeps refilling with those that enter its circle. The burst hits in full up to a third of the circle and drops to 50% at the edge; with the Deity you can see its area. Capsules hit at 30% (25% on bosses).
+- [Change] Merchant and Thief: reworked Deities (60% and 30% bounces, Unhealed Wound and Greater Fan). Cart Termination gives +50% cart speed instead of +20% area.
+
+## Beta 0.8.4 — November 25, 2026
+
+### Prontera
+- [New] Preset Kafra: 3 slots per character to save and load stats, talents, gear with cards, cosmetics, dye and pet all at once. When loading, it tells you anything that can no longer be equipped.
+
+### General
+- [Change] Skill area: the skill's own area (talents, cards, Deity) and the global one add up on a single curve, like Celerity, and the radius never goes past ×3.
+- [Fix] Level 20 Deity: with "Auto skills" or "Auto chests" it no longer stays unpicked; it goes to the skill with the most upgrades.
+- [Fix] Level 20 Deity: the "!" on the slot can always be tapped while the Deity is missing, on mobile too.
+- [Improvement] Gear comparison: it only shows what you gain and what you lose between the two pieces.
+- [Improvement] Healing numbers are light green and bigger.
+
+### Bosses
+- [Change] Mini-bosses and MVPs resist more: the 50% group goes to 35%, the 60% group to 40% and Holy Light to 65%. Pulse areas reach them at 40%, basic attacks of the Swordsman line at 65% (with Wandering Shadow, 20%) and every poison at 65%. The table is in the wiki.
+
+### Classes
+- [Change] Mage: Fire Bolt, Cold Bolt and Lightning Bolt have less range (380 px; 520 when searching farther).
+- [Change] Fire Arrow: the burn goes from 150% to 200% of the hit. Contagion (Deity): an enemy killed by Fire Arrow explodes in 1 m for 15% of its max HP (+5% per level) and sets everything it reaches on fire.
+- [Change] Merchant: Master Merchant reworked. Vending capsules deal +50% damage and mark for 10 s; a marked enemy that dies drops extra zeny.
+
+### Stages
+- [Change] In a corner or against an edge, if most of the area where monsters spawn falls outside the map, they spawn where they fit: also behind you and, if needed, closer (up to 4 m).
+
+## Beta 0.8.3 — November 25, 2026
+
+### General
+- [Fix] Resumed stage run: a save from before Beta 0.8.2 no longer brings a skill Deity in the Artifacts slot.
+- [Improvement] Level-up cards: the same sentence as always, now with what you already have and what it becomes ("+30% → +50% damage").
+
+### Party
+- [Fix] Chests: if the host doesn't open one a party member touched, it's requested again shortly instead of staying unopened.
+- [Fix] A chest opened by the party no longer takes away the card you're choosing: it shows up when you're done.
+
+### Stages
+- [Change] Payon Cave with fewer daggers: Sohee drops the Stiletto [4] and Poporing the Main Gauche.
+
+## Beta 0.8.2 — November 24, 2026
+
+### General
+- [Change] Deity: they no longer come from chests. When you reach Lv 20 you pick the Deity of one of your skills (any you carry) and it goes up a rank every 10 levels (Lv 30, 40, 50…), with no cap. It has its own slot in the item list, locked until Lv 20. With “Auto skills” the choice isn’t skipped: the slot shows “!” and you pick it when you press it. Nothing changes in the Endless Tower.
+- [Change] The old stat Deity (Brisingamen, Mjolnir, Valkyrie Armor…) are now called Artifacts. They still come from chests, in their slot.
+- [Change] Chronicler: the “Shifting Deity” perk is removed, since it no longer made sense. If you had it, you get its points back.
+- [Change] Bosses: the 5% max HP cap per cast is gone. Instead, mini bosses and MVPs resist part of the damage from some skills: half from Bash, Double Strafe, Holy Smite, Ruwach, Envenom, Throw Stone, Mammonite, Heel Drop, Triple Action and Tracking; 40% from Fire Bolt, Cold Bolt, Lightning Bolt, Soul Strike and Sight, and 20% from Holy Light. The list is in the wiki.
+- [Change] Bash Deity: no bleed; gives +1 target and another every 3 ranks (outside the card cap).
+- [Change] Mammonite Deity: no Stroke of Fortune; gives +1 target and another every 3 ranks.
+- [Change] Sword Dance Deity: the charged weapon deals 60% extra lightning damage (+5% per rank).
+- [Change] Shield Bash Deity: throws all its shields at once in a circle around you, evenly spread and without aiming (shields per target); +10% damage per rank and no holy trail.
+- [Change] Endure Deity: when the Bastion bursts it also casts a free Demoralizing Shout and Provoke.
+- [Change] Fire Bolt Deity (Embers): each cast raises your burn damage by 1% for 4 s, stacking up to 20%. Replaces the fireball.
+- [Change] Cold Bolt Deity (Deep Chill): each hit has a 20% chance (+10% per rank) to strike as Deep Freeze at 100%, double damage, even if the enemy isn’t frozen. Replaces Built-up Frost.
+- [Change] Sharp Shooting (Double Strafe Deity): the straight arrow always deals 60% of an arrow’s damage; against bosses, without the extra crit.
+- [Change] Fire Arrow Deity: Contagion ignites at most 2 enemies per burst.
+- [Change] Decrease AGI Deity: with Silentium, slowed enemies also take 15% more damage.
+- [Change] Sand Attack Deity: the Sandstorm also slows by 50% for 3 s.
+- [Change] Shadowstep Deity: the shadow wave no longer deals damage; it still stuns.
+- [Change] Caltrops Deity: +50% area and those who step on them bleed 22% of the hit.
+- [Change] Artifacts of Avarice and Wisdom: besides zeny or EXP, they give 4–12% discovery per roll, depending on quality.
+- [Change] Reworked Artifacts (per roll, depending on quality): Memory (Munin), 3–5 DEX and 1–3% pierce chance (at the 75% pierce cap it keeps adding DEX); Thought (Hugin), 3–5 INT and 3–5 cast speed; Might (Megingjord), 3–5 STR and 3–5% double cast; Bulwark (Valkyrie Armor), 1 armor and 5–10% max HP; Life (Odin’s Blessing), 2–6 HP every 5 s and 5–10% max HP.
+- [Change] Bow attack: more than double the damage per arrow (13 → 30). Since it scales with the square root of ATK it hit half as hard as a dagger or sword. It goes up the same for Archer, Hunter, Bard/Dancer and any Thief or Rogue carrying a bow.
+- [Change] Thief with a bow: their projectiles have a 20% base chance to pierce, like the Archer’s.
+- [Improvement] Acolyte: the orbs Holy Smite adds spin in the same circle as your Ruwach, between its orbs, instead of in a separate circle.
+- [Change] Fan of Knives, Sword Dance and Arrow Shower: the cap on fans, pulses and volleys (3, 4 and 5) now only limits what cards give. What the tower, talents, the Deity or Crazy Uproar add goes on top and is no longer lost once you hit the cap. Arrow Shower still can't go past 5 volleys from levels.
+
+### Gear and cards
+
+- [Change] Cards: normal monster cards go back to what they gave before Beta 0.8 (for example, Wolf +3% damage and +2% crit, Kobold +5% crit and Goblin +8% damage), with their usual effects. Cards you already own update on their own.
+
+### Stages
+- [Change] Hugging a wall, the map edge or a corner no longer leaves sides without monsters: the ones that would come from there now come along the wall, and they keep coming just as often.
+
+### Mage
+- [Change] Cold Bolt: slow and freeze chance upgrades no longer show up. It always slows for 1.7 s and only freezes with the Freeze talent.
+- [Change] Sight: the flames orbit close to you and area no longer pushes them away: it now makes the wave reach farther. The wave goes out and back at a steady speed and stays at its farthest point for a moment.
+
+### Thief
+- [Change] Sand Attack: more damage (14 → 18) and more reach (150 → 180).
+- [Change] Envenom: its poison deals 10% more damage.
+- [Change] Poison Bomb: 10% more poison in total, dealt over 4.5 s instead of 6. Toxic Cloud (its Deity) poisons 10% more.
+- [Change] Assassin: Enchant Poison, Venom Dust and Venom Knife poison 10% more.
+
+### Archer
+- [Change] Arrow Shower: each volley hits for 90% of the previous one (was 80%).
+- [Change] Arrow Rain: 15% more damage.
+
+### Merchant
+- [Change] Cart Revolution: cooldown from 11 to 9 s and 50% more area.
+- [Change] Zeny Rain: 10% more damage and 15% more area.
+- [Change] Cart Rush: double damage, wider, reaches farther and its cooldown drops from 9 to 7 s. You are immune to damage while charging and, when you stop, you stun enemies within 3 m for 1 s.
+- [Change] Run Down (talent): instead of stunning, Cart Rush has a 20% chance per rank to cast Cart Revolution when it stops, with its upgrades if you have it. It still reaches farther.
+- [Change] Vending: 25% more damage, stays for 3.5 s instead of 2 and its cooldown drops from 16 to 13 s. The final burst reaches the circle you see, which is 15% bigger and grows with area.
+- [Change] Enlarge Weight Limit: when it triggers it heals 20% of your max HP and only slows you by 25% (was 80%).
+
+## Beta 0.8.1 — November 23, 2026
+
+### General
+- [Change] In every stage, all monsters have 5% less HP, bosses and MVPs included. The Endless Tower is unchanged.
+
+### Lantern Festival
+- [Change] Festival monsters have less HP: 25% less halfway through a run and 30% less at the end. They hit just as hard and the bosses are unchanged.
+
+### Gear and cards
+- [Change] Mini boss and MVP cards give the same as before Beta 0.8 again: they no longer go down with the tier.
+- [Improvement] Equipment: a «Remove cards» button takes every card out of a piece at once; they go back to the album. In the card socket window, «Remove all» does the same.
+
+## Beta 0.8 — November 23, 2026
+
+Class balance patch: almost every skill changes, 2nd jobs hit 25% harder than their 1st job, and elemental damage and card tiers arrive.
+
+### General
+- [Change] 2nd jobs: ATK and MATK give skills less power. The 2nd job uses the same curve as the 1st and hits 25% harder than its 1st job with the same stats, basic attacks included (before, a steeper curve, at least ×1.5). 1st jobs do not change.
+- [New] Elemental damage: each skill's element counts against the monster's. Against its weakness it deals x1.5 (Water > Fire > Earth > Wind > Water; Holy > Shadow and Undead; Ghost > Ghost) and against its own element x0.75; neutral works as always. The damage number shows orange when effective and grey when resisted, and each monster's tooltip in the stage selector says what it is weak to and what it resists.
+- [Change] Holy skills (Acolyte, Priest and Crusader) and Soul Strike no longer deal x2 to undead: the element counts now (holy: x1.5 to undead and shadow; Soul Strike: x1.5 to ghosts). Aspersio stays the same.
+- [Change] Bosses: each cast of a skill takes at most 5% of their health, adding up everything that cast does (pulses, every stone or knife, its zones, double casts, bleeds, poisons and burns). Basic attacks have no cap.
+- [Change] Every skill gets at most +4 targets from in-run cards, and skills with pulses or volleys (Arrow Shower, Arrow Rain, Zeny Rain, Thunderstorm…) at most +4 pulses; where that is their main upgrade, one at a time and on a white card. Talents, Deity, gear and Endless Tower upgrades add on top.
+- [Change] The caps on Stroke of Fortune (Mammonite: only from the Mammonite hit and on 4 monsters at most), the Arrow Repel Vortex (8 at most) and Oratio (Signum Crucis: 3 per burst, each at 30% of the previous one) always apply, not only with a 2nd job.
+- [Fix] Oratio, Stroke of Fortune, Ambush, the holy wave, Duple Light, Throw Stone's shards and bounce, the 2nd job finisher Zone and the Ghost Trail added your damage, crit and marks again on a hit that already had them. Now they share that hit's damage as is.
+- [Change] Cards: they now have a tier, the one of the stage where their monster drops. What each card gives comes from a base that grows with the tier; with two effects, each gives a bit less. Almost all go down: for example, Wolf gives +2.4% damage and +0.9% crit, and Kobold +2.3% crit. Mini and MVP cards do not change. Some that repeated an effect give a different one: Mandragora, Familiar and Poison Spore, poison, burn and bleed damage; Hydra, penetration; Skeleton Archer, crit and crit damage; Drainliar, damage at low health; Rocker and Baby Desert Wolf, cast speed; Horong, double cast; Roda Frog, regeneration while standing still; Condor, discovery. The cards you already have change on their own.
+
+### Swordsman
+- [Change] Bash deals 39% less damage. Crushing Bash no longer gives +30% damage and enemies around the target take 35% of the hit (before 60%).
+- [New] Bash has its own Deity (it no longer has the generic Deity splash): on top of +damage and bleeding, each enemy it hits gives you 0.5 s of 10% less damage taken (those from the same Bash add up).
+- [Change] Berserk gives +20% damage (before +40%) and its bleed healing is capped at 10% of max health per second. Bloodlust bleeds 15% of the hit per rank (before 30%).
+- [Change] With Infernal Magnum, Magnum Break deals 35% of its damage on hit (before 15%); the burn stays the same. When cast, Magnum Break briefly marks the area it covers on the ground.
+- [Change] Sword Dance deals 35% less damage and reaches 4 pulses at most.
+- [Change] Increase HP Recovery heals 1% of your max health per second for 10 s and can only be cast below 80% health. Its cards raise that healing (from 0.1% to 0.5% depending on quality) or its duration.
+- [Change] Shield Bash is twice as big and hits twice as wide, with more impact: the screen shakes and a wave bursts on the ground when you cast it, each hit pushes more than twice as far and it slams the ground at the end. With several shields you see them all (up to 6, 3 on mobile) and its Deity trail is drawn once with the width of all of them. At most 2 +shield cards per run; +targets still go up to 4.
+
+### Mage
+- [Change] Fire Bolt, Cold Bolt and Lightning Bolt deal 44% less damage, add one more bolt on each target every 4 upgrades (before with each one) and no longer get damage cards. Each «+target» on bolts and Soul Strike counts as 1 (before double). All three aim the same way: at random among the enemies in range, without stacking on the same ones. With Lingering Frost, bolts deal 40% less damage.
+- [Change] Fire Bolt Deity: Fire Ball splashes 15% (+1% per level; before 30% +2%). Lightning Bolt Deity: each Chain Lightning jump deals 25% (+2% per level; before 50% +3%).
+- [Change] Thunderstorm deals 64% more damage. Lord of Vermilion (its Deity) deals 15% (+1% per level) of a pulse's damage for each pulse of the storm (before, 1.5 times a single pulse).
+- [Fix] Lord of Vermilion rolls blindness for each monster it hits; before it rolled once per cast and almost never blinded.
+- [Change] Napalm Beat deals 25% more damage, has 35% more area and leaves a ghostly echo just after each hit that stuns those in the zone for 0.8 s (except bosses).
+- [Change] Fire Wall deals 25% more damage, its flames are 50% bigger and monsters inside move 25% slower. Each +flame card gives 2 flames, one at each end of the wall, up to 4 cards per run. Its Deity changes: the wall slowly spins around its center while it lasts (45° per second); before, Fire Pillar made each flame burst when it went out.
+- [Change] Sight reworked: its flames circle you for 10 s (was 8), 25% farther out and 50% faster, are twice as big and every 3 s shoot out to mid range and come back, burning everything they cross. It has a 20 s cooldown (was 14) that starts when you cast it. It deals 50% more damage, can get +flame cards (up to 4) and no longer gets duration cards. Sightrasher, its Deity: every 2 s, each flame releases a 1.5 m fire pulse with 35% of its damage; with Combustion, it also burns.
+- [Change] Combustion burns 22.5% of the hit per rank (before 10%).
+- [Change] Ice branch rework. Deep Freeze moves to Ice Rain's spot (row 5, same points): 5 ranks of +20% damage of your ice spells against frozen or chilled enemies (slowed by an ice spell, bosses too). Ice Rain is gone. The final talent is Frozen Burst: when a frozen enemy dies, it bursts and deals 10% of its max health to those within 1.5 m (grows with area).
+- [Change] The Frost Diver Deity changes: when it freezes its main target, it casts a free Cold Bolt on it (yours, with its upgrades; if you don't have it, a level 1 one).
+- [Fix] Stone Curse's petrification no longer shortens a longer freeze: now it only extends it.
+- [Fix] When resuming a run with Lingering Frost, Fire Bolt and Lightning Bolt stay Cold Bolt, each with its own element.
+- [Improvement] The bolts' details show everything they get from the Conduits and from Lingering Frost.
+
+### Acolyte
+- [Change] Ruwach reworked: its orbs no longer burst; they circle you for 10 s like a shield, at 100 px (was 84), 25% bigger and 67% faster, and damage and push back whatever they touch. It has a 20 s cooldown that starts when you cast it (10 s on and 10 s off; less with Haste). In-run upgrades give more orbs (up to 4 cards), more area and more spin; it no longer gets duration cards. Swift Orbs: the orbs spin 15% faster (before it reduced the cooldown).
+- [Change] Adoramus, the Ruwach Deity, blinds and heals with each touch: 0.2% of your max health per enemy the orbs touch, at most 1% per second, without depending on MATK.
+- [Change] The final Retribution talent becomes «Sentinel Orbs» (before Light Strike): you start with Holy Smite and each enemy it hits adds an orb that circles you in its own ring for 6 s (at most 4 at a time) and hits 50% harder than a Ruwach orb. You don't need to carry Ruwach.
+- [Change] Holy Smite deals 15% more damage, and the holy wave of blessed basic attacks deals 75% of the hit to those around (before 60%).
+- [Change] Basic attacks with a mace, knuckles or book deal 25% more damage and reach 25% farther (Priest and Monk too). Holy Rhythm also gives +6% basic attack damage per rank.
+- [Change] Holy Light: those around the target take 35% of the hit (before 60%); the main hit stays about the same. Divine Judgment columns also splash 35%, the main one hits 14% less and they now always drop 2, whether or not you carry Holy Light. Judex goes down with Holy Light.
+- [Change] Weaker Holy Light talents: Blinding Light gives +4% damage per rank (before +6%), Lex Aeterna +5% to marked enemies per rank (before +8%) and Double Light has 1 rank (before 2). If you had 2 ranks in Double Light, you get a free point back.
+- [Change] Signum Crucis no longer deals x3 to undead: like Holy Light, it deals x1.5 to undead and shadow for being holy.
+- [Change] Purification has 2 ranks (before 3), still gives 10% per rank and now also works for your basic attacks against slowed enemies.
+- [Change] Decrease AGI takes 1.5 s to cast (before 5 s); DEX still shortens it.
+- [Change] Aqua Benedicta pools no longer stack their healing: standing on several at once (from Fountain of Life), only one heals you per second. Damage to enemies stays the same.
+
+### Thief
+- [Change] INT raises poison: each allocated INT point gives +2% to the poison of physical skills (Envenom, Poison Bomb, Venom Dust, Enchant Poison, Venom Knife...), which still comes from their damage and your ATK; INT from gear does not count. With no points in INT, nothing changes.
+- [Change] Fan of Knives: each fan deals 25% less damage, it throws at most 3 fans counting cards, talents, Deity and Endless Tower upgrades, and each fan hits 20% less than the previous one. Only the first fan pushes. Also when leaving Hiding.
+- [Change] Envenom deals 15% more damage, on the hit and the poison.
+- [Change] Throw Stone deals 35% more base damage. Accurate Stone gives +30% damage per rank (before +75%) and its shards take 20% of the hit per rank (before 30%): with its talents, the stone hits 14% less overall.
+- [Change] Wandering Shadow no longer fires basic attacks at 1000%, 1500% and 2000% on its jumps: each jump leaves a Caltrops circle where you land, even without the skill. After the last jump, your basic attacks deal 600% for 2 s (before 2000% for 3 s).
+- [Change] Caltrops: the caltrops drop in a circle instead of a line, the circle is 20% bigger at base and grows as a whole with area cards. Its Deity causes bleeding instead of poison, with the same damage per second.
+- [Change] Caltrops no longer gets +caltrop cards; its cards are damage, area, cooldown and duration.
+- [Change] Venom Splasher jumps on death: when a poisoned enemy dies, its poisons move to another non-poisoned enemy within 2 m, with the same strength and full duration.
+- [Improvement] Poison Bomb shows how far it reaches when it bursts, with a thin ring opening from the center.
+- [Change] Ambush (Rogue): your crits splash only the 2 enemies closest to the target (within 2 m), with 30% of the hit.
+
+### Archer
+- [Change] Arrow Shower fires at most 5 volleys counting everything (cards, talents and tower upgrades; before up to 10) and each one hits 20% less than the previous one. Area upgrades lengthen it less and less.
+- [Change] Gale (Arrow Shower Deity): each volley releases a wind echo that reaches 15% farther, deals 20% of that volley's damage (+2% per refine) and slows for 1.5 s. Before, the last volley left a 3 s wind current that hit 10 times.
+- [Change] Arrow Repel deals 20% less damage, and if it fires several arrows, only the first one to reach each enemy deals full damage; the others from that shot deal 50%.
+- [Change] Basic bow attacks scale with the square root of your attack power, like the other basic attacks (before with the full power). They deal about 3 times less damage.
+- [Change] Arcane Shot can take up to 3 +target cards. Each extra target is another shot at another group, with its own pulse.
+- [Change] Fire Arrow's Contagion (Deity) bursts with its share of the dying enemy's max health as is, without adding your damage, crit or marks.
+
+### Merchant
+- [Change] Zeny Rain stuns each monster only once per cast, with the first pulse that reaches it. Its Deity no longer gives extra pulses; it keeps «Payment in Advance».
+- [New] «Rain at Your Feet» talent (Trade, next to Lasting Mark): Zeny Rain falls on you instead of on a group of enemies, with 20% less damage and 15% more area.
+- [Change] Mammonite deals 5% less damage. Maximize Power (Blacksmith): Mammonite's splash deals 15% of its damage (before 50%) and reaches 1.5 m from its target (before 3 m).
+- [Change] Cart Termination gives +400% damage to Cart Revolution when it hits a single enemy (before +35% always) and still gives +20% area.
+- [Change] Vending deals 25% more damage and 10% more for each second the machine stays planted, and its cooldown goes from 18 s to 16 s. The capsules, which used to come from its Deity, always come out. Its Deity is now Clientele: monsters rush twice as fast toward the machine and it pulls them from 50% farther away.
+- [Change] Melee basic attacks deal 10% more damage and have +5 Haste. Weapon Research gives +10% basic attack damage per rank (before +6%).
+
+### Endless Tower
+- [New] Floor mode, to climb at your own pace. You start on the floor where you stopped, with your Deity and the cards you already had (you can pick them all again before entering), and go on floor by floor as always. If you fall or leave, next time you return to that floor. It gives no score and does not count for the ladder, but each floor cleared gives its tower points and counts for your best floor. «Start over» takes you back to floor 1 with no cards, keeping what you earned.
+- [Change] Monsters on floors 1 to 30 have much more health and rise steadily until they meet floor 31 (a normal one has about 3,000 on floor 1, 6,700 on 10, 16,000 on 20 and 40,000 on 30). From floor 31, six times the health instead of triple and 4% more per floor, and MVPs have 20% less health. Minis hit 35% harder.
+- [Change] Bosses no longer use the skills that make them untouchable or nearly so: burrowing (Golden Thief Bug, Tarou, Penomena, Spring Rabbit), the Golden Thief Bug's Golden Shell, the Wanderer's Wandering Shadows and the Wooden Golem's Thorny Bark. In stages they stay the same.
+- [Change] Guardian upgrades give less per rank: Damage +5% (before +15%) and Critical damage +7.5% (before +25%). Pulses and Targets go up to 3 ranks at most (before 5) and cost 50% more; Pulses no longer affects Fire Wall, Caltrops, Sight or Ruwach.
+
+### Stages
+- [Change] Prontera Fields, Payon Forest and Byalan Island have new maps: square, open and without rocks, trees or narrow passes in the way, with the textures and vegetation of their RO maps.
+- [Change] All the monsters of each stage spawn from the start of the run, mixed, instead of appearing as it goes on. The run is just as hard: each monster comes with the health, damage and EXP of that moment.
+- [Fix] Payon Forest: the Greatest General no longer stands still. It walks slowly and, when you are in range, marks the ground where you stand and a pillar of fire bursts there.
+
+### Runs
+- [Improvement] Chests are picked up from as far as EXP: if you have zeny to open them, they fly to you and open on their own when they enter your pickup radius.
+- [New] Stats window (button next to the run's items or C key): your base stats, what the run adds and the total.
+- [Improvement] «Auto skills» and «Auto chests» are separate, each button with its own.
+- [Improvement] When you pick a level card or a chest item by hand, you get 0.5 s without taking damage, with a holy bubble around you.
+- [Improvement] Chronicler: Shifting Deity can be turned off once bought. While off, the Deity you choose in the run stays fixed and only its refines show up.
+- [Change] Discovery: the Deity of Avarice and the Deity of Wisdom no longer give it; they now give only zeny and only EXP, twice as much as before. Discovery comes from a new Potion of Discovery in chests, as an affix on dropped gear and as its own ★ on the Ph.D Hat, Binoculars, Bunny Band and Formal Suit.
+
+### Lantern Festival
+- [Change] With incense, Evil Snake Lord always shows up (was 75% of runs).
+
+### Prontera
+- [Improvement] Lobby: «Lobby only» also from inside the lobby and from the queue, freeing your spot.
+- [Improvement] Options › Graphics: the FPS cap can also be 120.
+- [Improvement] Socketing cards: the list no longer jumps back to the top when you insert, remove or move a card.
+- [Improvement] Blacksmith: when you open it, it goes back to the last item you picked.
+- [Improvement] Librarian: each skill shows its +target cap from cards.
+- [Fix] If loading your account fails when opening the game, it tries again.
+- [Improvement] Gear: what each socketed card gives shows on its own line, in purple and with its icon.
+- [Fix] Skill details: reach counts the whole hit and crit includes the skill's own.
+- [Fix] Group loot: sharing out what a group earned got stuck on empty Endless Tower runs and many earned items did not arrive. It is shared out properly now.
+- [Fix] Lantern Festival: the moon bell is no longer hidden when it lands in the lake, and the Stone Shooter's fireball flies 35% slower.
+
+## Beta 0.7.8 — November 20, 2026
+
+### Characters
+- [New] Character select: «Rename» button to change a name whenever you want (the old name becomes free for others).
+- [New] Character select: «Move» button to move a character to another slot (if the slot is taken, the two swap places). With a mouse you can also drag it; with a gamepad, the D-pad picks the slot, A drops it and B cancels.
+- [New] Character select: «Sort» button to order them by class (each 1st job before its 2nd jobs) and, within each class, from highest to lowest level.
+
+## Beta 0.7.7 — November 20, 2026
+
+### Prontera
+- [New] Plaza chat: Shift+click one of your items or a card (inventory, shop, trade...) to link it in your message; anyone can open its details. Up to 3 per message. On mobile, «To chat» button in the item's details.
+- [New] Plaza chat on desktop: buttons to make it bigger or smaller (four sizes; your choice is remembered).
+- [New] Inventory: sort by score, quality, tier or arrival, and a «Only new» checkbox.
+- [New] Title screen: «Wiki» button that opens the Librarian's wiki without entering the plaza.
+- [New] Librarian: Lantern Festival gear and cards, each with the ball it comes from.
+- [Change] 2nd jobs: you pick your specialization with the «Specialize» button on each tree (no longer with the first point) and can reset it in the talent panel.
+
+### Game
+- [New] Options › Graphics › Limit FPS: optional 30 or 60 fps cap in the plaza and in runs, to save battery on mobile. Runs play at the same speed.
+- [Improvement] The «Auto» button also shows up on chests and picks items without ever taking one that would replace another in the same slot (if they all would, the chest stays open for you to pick).
+- [Improvement] In chests, refining cards show how much the item adds and the total (for example «+5% → 25%»).
+
+### Lantern Festival
+- [Change] Evil Snake Lord shows up in 20% of runs (was 16%) and 75% with incense (was 50%).
+- [Change] Each ball has its own odds: Festival ball, 28% cosmetic, 71% gear (rare 60% / epic 40%) and 1% card; White Lady ball, 35% cosmetic, 63% gear (epic 80% / legendary 20%) and 2% card; Evil Snake Lord ball, 60% cosmetic, 38% legendary gear and 2% card.
+- [Change] The Festival collection only counts cosmetics; cards still show up in pulls.
+
+## Beta 0.7.6 — November 19, 2026
+
+### Lantern Festival
+- [Change] Evil Snake Lord shows up in more Festival runs: 16% (was 12.5%). With incense, still 50%.
+- [Change] Balls give more cosmetics: 29.5% of pulls (was 19.5%). Gear drops to 70% (was 80%) and cards stay at 0.5%.
+- [Improvement] Incense in a party: when the leader proposes the Festival, each member can light their incense right in the «Ready?» window, without visiting the Festival Host first.
+- [New] 5 seconds into the run (in a party, once everyone is in) you see who used incense.
+- [Fix] Festival in a party: members could miss the balls from bosses the party had already killed (mostly White Lady and Snake Lord) if their run time fell behind the leader's: with the game at low fps, on their card screens, or after reconnecting or resuming the run. Now the real time since the run started counts.
+
+### Game
+- [New] «Auto» button on level-up: it picks a random card and, for the rest of the run, the next level-ups are picked at random on their own without pausing the game.
+
+### Party
+- [Fix] In a party, when the leader leaves and the run passes to someone else, bosses keep spawning on schedule. Before, if the new leader's clock was ahead of the old one's (tab in the background, game at low fps), every boss due in that gap spawned at once.
+- [Fix] Party: the magnet now pulls chests to whoever picks it up, not to the leader.
+
+### Trading and friends
+- [Fix] Trading on phones and tablets: tapping a piece or a card opens its sheet with everything it gives (name, quality, tier, type, stats, suffixes and cards) and its GS for your job; from there you add or remove it. Before, you could not see anything of what the other player offered.
+- [Fix] Friends: with many friends in the list, the affinity line no longer overlaps the next row.
+
+### Accounts
+- [Fix] iPhone, iPad and mobile data: if your connection changes IP while you play (for example with iCloud Private Relay or when switching between Wi-Fi and mobile data), you no longer count as another account from that network. Before, you could be locked out with the 10-minute wait even though you were already in.
+- [Change] The limit of 3 accounts playing at the same time from the same network and the 10-minute wait between one account and the next are removed for now.
+- [Fix] If the plaza turns you away because too many accounts are playing from your network, it now tells you why instead of just going back to the title screen.
+- [Fix] Full server queue: switching to another tab (for example to read the talents) no longer makes you lose your place.
+
+### Fixes
+- [Fix] Controller: playing only with a gamepad now counts as activity. Before, after 5 minutes the plaza marked you as away even while you were playing.
+- [Fix] Inventory: the glow on epic and legendary items no longer makes the Inventory tab stutter.
+- [Fix] The weapon selection window no longer goes off screen at 1920x1080 (it couldn't be closed).
+- [Fix] Windows 7 and older browsers: level-up cards have their background again and can be read.
+- [Fix] Starting a run no longer leaves the previous run's status icons on screen (for example, from the character you had just played).
+- [Fix] Legendary shields: for an Archer or Hunter they now come with their skill damage line.
+- [Fix] Endless Tower: continuing a saved run no longer leaves the Deity window open on top.
+- [Fix] Firefox: double-clicking a character on the character selection screen starts the game again.
+- [Fix] Firefox: after changing a setting in Options, ESC closes the window again and WASD moves your character again.
+- [Fix] The channel list no longer goes off screen on large monitors.
+- [Fix] Stylist: if you already cleared floor 50 of the Endless Tower, the Blood Savage dye unlocks when you open it, without having to visit the Tower Guardian first.
+
+## Beta 0.7.4 — November 18, 2026
+
+### Trading and friends
+- [Change] Affinity: playing together in a party until the MVP falls is enough; you no longer both need to hit it.
+- [Fix] Affinity with your friends now also goes up when you play the Festival in a party (before, only the other stages counted).
+
+## Beta 0.7.3 — November 17, 2026
+
+### Lantern Festival
+- [Change] Evil Snake Lord shows up in more Festival runs: 12.5% (was 7.5%). With incense, 50%.
+- [New] Incense: crafted with fragments in the Festival Host's Incense tab (20 from the Festival Ball, 10 from White Lady's or 5 from Evil Snake Lord's). With the checkbox above Play ticked, each Festival run uses one when you enter and Evil Snake Lord shows up in 50% of runs instead of 12.5%; he still appears when White Lady falls. In a party, one person's incense is enough.
+- [Change] The Festival gives much less character EXP (and job EXP): a run from Lv 1 leaves you about where the first stage does, instead of jumping twenty levels at once. Levels you already gained there stay.
+- [Improvement] In the Festival, a row of trees on the sides shows how far you can go (before, you bumped into an invisible wall in the middle of the grass).
+- [Fix] Controller in the Festival Host panel: opening a ball no longer moves the selection to the ✕ (a second A closed the panel); it waits and goes back to «Open». In Collection, the D-pad goes through the cosmetics and cards and shows their tooltip (also on mouse hover).
+- [Fix] Festival in a party: if you reconnected or resumed the run, you could miss the balls from bosses the party had already killed, because your run time started over. Now the leader's time counts.
+
+### Trading and friends
+- [Change] Fair trades: a trade only goes through if both sides are worth the same, with a 10% difference at most. Each thing is worth 1.7× what the ore merchant pays for it, a piece also counts its socketed cards, and 1 Kafra Point is worth 1. The trade window shows what each side is worth.
+- [Change] Gear and cards you get in runs from now on can be traded as long as you never equipped them: equipping a piece binds it to your account (the game warns you first). Accounts 3+ days old, 5 trades a day and up to 5 pieces and 10 card stacks per offer. Party loot, within its hour and to someone from that party, needs no balance.
+- [New] Affinity with each friend (0–30): +1 a day when you play together in a party, the MVP dies and both of you hit it. Three days without it cost nothing; after that, −1 a day. Each level removes the balance between you two for one kind of item (common gear 2, uncommon 4, rare 8, normal cards 12, epic 15, mini-boss cards 18, legendary 25, MVP cards 30). Your friend list shows the bar.
+- [Change] Kafra Points in two piles: the ones you already had can be spent on everything but not traded; what you earn from now on (sales, mail, trades) goes to the tradable pile. Spending uses the old ones first.
+- [Improvement] Gear that can't be traded has a mark in the corner of its slot (crossed-out arrows), in the inventory and in the Gear list.
+- [Change] Sell prices: gear is worth more the higher its tier (×1.35 per tier), refining from +5 raises the price of the piece, and cards are priced by monster type (normal 150, mini-boss 3,400, MVP 9,000, also ×1.35 per tier).
+
+### Gear and cards
+- [Change] Legendaries: the skill upgrade on a weapon now only rolls skills that go with that weapon in RO. Archer and Hunter skills (Double Strafe, Arrow Shower, Blitz Beat…) only roll on bows; Sonic Blow and Grimtooth, on katars; Pierce, Brandish Spear and Spear Boomerang, on spears; Axe Boomerang and Axe Tornado, on axes; and Arrow Vulcan and Dissonance, on instruments and whips. Shields no longer roll Sonic Blow or Grimtooth (you cannot wear a katar with a shield). If you pick up a legendary weapon that none of your skills go with (an Archer with a dagger), the upgrade is for a skill of another job that can use it. Items you already have do not change.
+
+### Game
+- [Change] An account can only be in one run at a time: if you start another one in another tab or on another device, the previous one closes. In a group, if you leave the group's run for another one while your teammates are still playing, or never make it into the stage, you are left out of that group's loot roll.
+- [Change] Monsters always spawn at the same distance, at any zoom and on any screen. Before, they spawned closer or farther depending on the zoom and the shape of the screen, and with a low camera some appeared very close. If the camera lets you see where they spawn, they appear with a puff of smoke.
+- [New] Librarian › Skills: each skill now shows how many enemies it reaches: the targets it starts with and whether cards and talents add more, or whether it hits every enemy in its area or its path. No skill has a target cap.
+- [Improvement] While you wait in the queue with the server full, or while the game window isn't focused (another window in front or next to it), the title screen animates more slowly: it uses less of your graphics card and doesn't slow down videos in other windows.
+- [Improvement] Short phones in portrait (iPhone SE, the outer screen of a foldable): the level-up cards are shorter and fit without scrolling.
+
+### Languages
+- [New] Japanese (日本語) in Options › Language and in the title screen selector: game texts, the Librarian and jRO names for skills, monsters and items. If your browser is set to Japanese, the game starts in it. News are shown in English. Plus a 日本語 chat channel, like the 中文 one: what is written in Japanese in General or Trade goes there (turn it on in Options › Language).
+- [Fix] Languages: in Chinese, many skill and talent names were shown in English or Latin (Vulture's Eye, Signum Crucis, Angelus, Esma, Kaupe, Lex Aeterna, Desperado, the Ninja ones…); now they are in Chinese, matching their descriptions. Some Knight and Mage talent descriptions were shown in Spanish with the game in Chinese or Portuguese, and «shurikenes» now reads «shurikens».
+- [Improvement] In Chinese, monsters (bosses and MVPs too), items and cards now show their Chinese names from twRO, and bolts are called 投射物 in every description, as on the cards.
+
+### Fixes
+- [Fix] Ranged basic attacks with an even number of projectiles (for example, with +1 projectile): the two middle arrows now go to the target. Before, they spread to the sides and flew past a far monster without hitting it.
+- [Fix] Zeny Rain Deity in a party: Payment in Advance (zeny when marked enemies die and a faster Mammonite) also works when the Merchant isn't the party leader. Before, it only worked for the leader.
+- [Fix] Big Ribbon, Sweet Gent and Diver Goggles now show on your character's head (they were not drawn before).
+- [Fix] Stylist: if you cleared floor 50 of the Endless Tower and the Blood Savage dye was still locked, opening the tower panel (Tower Guardian) now unlocks it for your account.
+- [Fix] With a narrow game window (for example at half screen), maintenance notices move below the minimap and show at their normal width, instead of a long narrow column in the middle of the run.
+- [Fix] Phone and tablet: when you come back from minimizing the game or from split screen, the screen fits its size again. Before, it could keep the old size and part of the screen didn't respond to touch.
+- [Fix] Controller: trading (B cancels it), the profile portrait, News, the legal notice and the security questions now work with it; before, it moved the window behind them. In a run, Y opens your saved Level-ups. In windows with nothing to press (Pet Keeper, Chronicler…), ↑/↓ scrolls the list.
+
+## Beta 0.7.2 — November 16, 2026
+
+### Lantern Festival
+- [Change] More health in the Festival: monsters start the same but gain health sooner and end with ×2.5 more; bosses have ×1.75 health, and White Lady and Evil Snake Lord ×1.25.
+- [Change] Festival monsters are faster: Leaf Cat 135, The Paper and Kapha 130, Chung E 120 and Iron Fist 100.
+- [Fix] Legendaries from the Festival gacha come with their «+% damage» to a skill, like every other legendary. The ones you already have get it too (a Mail Carrier letter lets you know).
+- [Fix] If a Festival run takes longer than usual (pauses, game in the background), the balls from the bosses you kill near the end now count when it ends. Before, it only kept the ones up to its last update to the server.
+
+## Beta 0.7.1 — November 15, 2026
+
+### Lantern Festival
+- [Fix] In a party, everyone claims their own balls at the end of the run, as in solo. Before, the claim failed and the balls ended up in a Mail Carrier letter that arrived empty.
+- [Change] If a Festival run can't be claimed (game closed, connection lost), its balls go into your account within a few minutes, with no Mail Carrier, and «Your last run» shows you which ones when you log back in.
+
+### Classes
+- [Fix] 2nd jobs: they hit as they did before Beta 0.7. A damage adjustment that wasn't due yet slipped in with it; the most noticeable was on the Knight's and Crusader's basic attack.
+
+### Runs
+- [Improvement] The Magnet also pulls chests: they fly to you and open when they arrive if you have the zeny.
+- [Improvement] In a party, what you type in the chat also shows up in a bubble above whoever says it.
+- [Fix] The Level-ups button can be tapped (phone and tablet) and clicked; before, it only answered to the B key.
+
+## Beta 0.7 — November 15, 2026
+
+### Loot
+- [Change] Loot: what a monster drops falls on the ground again as the piece, with its quality, or the card, and you pick it up by getting close from much farther away (250% more radius) without the run pausing; it tells you what it is when you pick it up. What you do not pick up is still yours. Nothing goes through the Mail Carrier anymore: if a run cannot be claimed when it ends, its loot goes into your account when you come back in and «Your last run» shows it. In a group, everyone picks up their own and it is shared out at the end as always.
+
+### Lantern Festival
+- [New] Lantern Festival: a seasonal stage: a big festive plaza in Louyang with its market, lanterns and gardens a shallow canal around it and a round one by the statue, both of which you can wade across, open to everyone until the Christmas season. It has day and night, fog and rain like the Prontera fields, and the lanterns light up at nightfall. It starts like Payon Cave and gets up to three times harder by the end. Five bosses (Dancing Dragon, Live Peach Tree, Wanderer, Wooden Golem and the Rice Cake Boy and Spring Rabbit duo) and White Lady as the MVP. In some runs, Evil Snake Lord shows up at the end.
+- [New] The Festival drops no gear, cards or eggs: each boss drops a gacha ball. The five bosses drop the Festival Ball; White Lady and Evil Snake Lord drop their own.
+- [New] The Festival Host, in the plaza: from her panel you enter the Festival, open your balls (one at a time or 9 at once) and see your collection. Each ball gives a cosmetic from its collection (31 for the Festival Ball, 9 for White Lady and 9 for Evil Snake Lord) or a piece of gear, and very rarely one of the 11 new cards of the Festival monsters. Gear is white, green or blue from the Festival Ball, purple from White Lady and legendary from Evil Snake Lord. A duplicate cosmetic shatters on the reel and leaves a fragment of its ball, an inventory material with no cap used to craft incense. Gear can repeat. Gacha gear is bound to your account.
+- [New] The gear from the balls is the Festival's own and drops nowhere else: 50 tier 2 pieces. Some share the name of pieces you already know but with a different ★ (a Katana against bosses, a Wooden Mail with regeneration…); others are new and oriental-themed: Red Lotus Sword, Dragon Slayer, Dragon Wing, Yin Yang Talisman, Rice Dumpling Hat… You only get pieces your character can wear, and their tooltip shows the «Festival» tag.
+- [New] All seven Festival bosses have their own skills, built around moving and reading the ground, and they are bigger. Dancing Dragon dances a zigzag there and back and fills the plaza with a firecracker grid; Live Peach Tree casts a root star, a peach spiral, a peach barrage and a shade where only the green circles are safe; Wanderer chains a thousand cuts, slashes from his shadows and draws his blade all around him (standing close is the safe spot); Wooden Golem leaps at you from afar, chases you with roots, splits the ground into quadrants and throws rolling logs; the Rice Cake Boy and Spring Rabbit duo pound mochi to a rhythm, leave slowing mochi puddles and pass a giant mochi between them, and if one falls the other gets enraged; White Lady has jade fans, paper cranes, lotus blooms and rose petals; Evil Snake Lord paints with poison ink: calligraphy on the ground, ink serpents you must kill before they reach you, seals you must erase and ink in your eyes that you wash off in the water. Almost all of them have a phase as their health drops.
+- [Change] In the Festival, no new monsters spawn for 15 seconds after each boss appears.
+- [Change] In the Festival, Stone Shooter throws fireballs instead of arrows.
+- [Change] The Festival has no difficulty selector: its loot is fixed, so it is always played with 250% enemies and 200% events, with normal health, damage and speed. Before heading out you only choose how to level up.
+- [Change] In the Festival, each boss drops its gacha ball when it dies and you see it when you pick it up (it goes to your account when the run ends). Festival bosses have much more health and their skills deal more damage.
+- [Improvement] In the Festival, a row of trees on the sides shows how far you can go (before, you bumped into an invisible wall in the middle of the grass).
+- [New] Incense: crafted with fragments in the Festival Host's Incense tab (20 from the Festival Ball, 10 from White Lady's or 5 from Evil Snake Lord's). With the checkbox above Play ticked, each Festival run uses one when you enter and Evil Snake Lord shows up in 50% of runs instead of 12.5%; he still appears when White Lady falls. In a party, one person's incense is enough.
+- [New] When the run brings Evil Snake Lord, he appears after White Lady falls, through a summoning ritual: the map darkens to purple, an ink circle is painted and he rises. He has no time limit; White Lady still has her 2 minutes.
+
+### Prontera
+- [New] Chronicler › Achievements: every stage boss has an achievement for defeating it 200 times that gives a matching cosmetic: Eclipse's rabbit head, Toad's frog, Drake's captain hat, Kraken's octopus, Eddga's tiger mask, Moonlight Flower's hat… (the three Tarou count together). Earlier kills count too. In the Cosmetics tab they show up locked with how many you have.
+- [New] Character › Cosmetics: a tab to change how your three headgears look without touching your stats (the ones that count are your gear's). When you pick one, you see it on your character before wearing it. You can already hide any of your headgears.
+- [New] Weapon Dealer next to the ore merchant: sells the starting weapons (Sword, Rod, Bow, Club, Knife, Axe and Six Shooter) for 60 Kafra Points. Each character sees the ones they can use, and the weapon is theirs, like the one they start with.
+
+### Language
+- [New] Japanese (日本語) in Options › Language and in the title screen selector: game texts, the Librarian and jRO names for skills, monsters and items. If your browser is set to Japanese, the game starts in it. News are shown in English. Plus a 日本語 chat channel, like the 中文 one: what is written in Japanese in General or Trade goes there (turn it on in Options › Language).
+
+### Librarian
+- [New] Librarian › Skills: each skill now shows how many enemies it reaches: the targets it starts with and whether cards and talents add more, or whether it hits every enemy in its area or its path. No skill has a target cap.
+
+### Fixes
+- [Fix] Languages: in Chinese, many skill and talent names were shown in English or Latin (Vulture's Eye, Signum Crucis, Angelus, Esma, Kaupe, Lex Aeterna, Desperado, the Ninja ones…); now they are in Chinese, matching their descriptions. Some Knight and Mage talent descriptions were shown in Spanish with the game in Chinese or Portuguese, and «shurikenes» now reads «shurikens».
+- [Fix] An unfinished run saved before 14/11 now continues with the server loot, which pays for everything you killed in it. Before, it continued with the old loot and nothing went through when it ended.
+- [Fix] Party: the countdown to the meteor shower always follows the leader's clock. If the leader put the game in the background, their run (and everyone's monsters and bosses) stopped, but the others' clocks kept going and meteors fell on them before the boss had appeared.
+- [Improvement] Endless Tower: at the Tower Guardian, hovering or tapping the Pulses, Targets and Projectiles upgrades explains below which skills they apply to.
+- [New] Party: if the game closes or reloads in the middle of a party run, within the first minute you can go back to it from the plaza in the same tab, if your party is still playing. You return with your skills and upgrades; the monsters and the run level are the party's.
+- [Fix] Foldable iPhone: the game no longer sets the page width to the size of the other screen. On the outer screen the interface went past the edges, and after coming back from another app on the inner screen the layout was distorted.
+- [Change] Skills that pick a target (Zeny Rain and the rest) now pick monsters up to the same distance on any screen. Before, outside the Endless Tower, only the ones on screen: a phone in portrait shows much less, so they did worse than on PC.
+- [Fix] Projectiles (arrows, knives, orbs…) now check everything along their path between one frame and the next. Fast ones could fly past a small monster without hitting it.
+- [Fix] Mage: with the DEX for instant casts, Lightning Bolt is instant too. Its extra 0.2 s now shrink with DEX like the rest of the cast.
+- [Change] Legendaries: shields no longer roll bonuses for bow skills (Arrow Shower, Double Strafe…).
+- [Fix] Endless Tower: after a disconnection in a long run, what was left to send to the server is sent in several batches. All at once it could go over what the server accepts and the run was left unconfirmed.
+- [Change] Ore vendor: refining no longer raises what it pays for an item by 25% per level. Each level now adds half of what its ore costs in the shop (weapons and armor).
+- [Fix] Merchant: the Cart Revolution Deity cart jumps further the more % area you have. With a lot of area everything nearby was already hit and the cart found nobody to jump to.
+- [Fix] Swordsman: Magnum Break, Sword Dance and Demoralizing Shout now hit with melee ATK (STR), like the rest of the Swordsman's attacks. They used ranged ATK before.
+- [Fix] Minimap: pet eggs and the «?» drops now show up too, like items and cards.
+- [Fix] A right click just as a choice appears (level up, chest) no longer opens the browser menu, and when it closes your character no longer keeps walking or the camera turning on its own.
+- [Fix] Mobile: on iPhones with a notch or Dynamic Island, the buff row moves down with the character panel and is no longer covered.
+- [Improvement] The title screen uses less power: the monster parade and the sky run at 30 frames per second.
+- [Fix] Party: when you go down, new monsters spawn around the teammates still standing instead of around you, so they can reach you to revive you.
+- [Fix] Party: with Lingering Frost, your teammates see your Fire Bolt and Lightning Bolt as Cold Bolt, like you do.
+- [Fix] Ore vendor: it no longer lists the starting gear of your other characters, which this character's inventory does not show.
+
+### Bosses
+- [Improvement] Bosses with skills no longer walk on top of you: they stop a step away and no longer keep spinning when you walk through them.
+- [Improvement] Boss attacks hitting the ground have a new effect: a shockwave, cracks and flying rocks instead of the old cloud of smoke.
+- [Fix] Party: monsters with a fuse (Marine Sphere) now count their time from when they appear in your teammates' runs too.
+
+### Skills
+- [Improvement] Skills that hit several times in the same area now always talk about «pulses»: upgrades, talents, cards and Deity that used to say «+1 impact» now say «+1 pulse», and the Endless Tower «Repeats» upgrade is now called «Pulses». Only the name changes, not what they do.
+
+### Runs
+- [New] Saved-up level-ups: before heading to a stage (the Lantern Festival too) you choose whether to level up «Right away», as usual, or «Save up». When saving up, levels and chests do not pause the run: they are stored and the «Level-ups» button (B key) shows how many you have. Press it to pick them all in a row, chests first and then levels, and it does not close until the last one. Chests are paid when you pick them up and the level-up heal happens right away. In a party the leader chooses and is the one who opens the level-ups, for everyone at once; if they leave, the next leader opens them. Stories and the Endless Tower still level up one level at a time.
+
+## Beta 0.6.10 — November 15, 2026
+
+- [Fix] If the connection drops at the end of a run and it cannot be claimed, the game keeps what it had and sends it again when the connection comes back: if the Mailman had already sent the run, what was missing (for example, the MVP «?») arrives in another letter. A boss «?» is reported right away.
+- [Fix] Runs with lots of pauses (for example, choosing cards when leveling up) no longer arrive through the Mailman while you are still playing them: they used to be sent halfway, and what dropped afterwards, like the MVP «?», did not count.
+- [Change] Thief and Rogue can equip every bow and crossbow (Composite Bow, Hunter Bow, Cross Bow, Ballista, Orc Archer Bow…), not just the Bow and the Great Bow. Assassin still cannot use bows.
+- [Fix] In a party, a pet egg no longer drops when everyone in the party already has that pet (nobody could take it and the loot said "nobody"). If someone does not have it, it still drops and goes to those who do not have it, as before.
+
+## Beta 0.6.9 — November 14, 2026
+
+### Fixes
+- [Fix] When a «?» drops, the game tells the server within a few seconds instead of at the next run update: if the run cannot be claimed at the end (busy server or no connection), that item already counts for what arrives through the Mailman. Runs the game could not claim reach the Mailman sooner.
+- [Fix] If your account shows up empty when you log in because the server did not answer in time, the game now asks for it again every few seconds on its own, and reloading the page fetches it from the server (before, you had to use another address).
+
+## Beta 0.6.8 — November 14, 2026
+
+### Pets
+- [New] Your pet comments on the run when you play solo: it greets you at the start with its RO sound and an emote, worries when your HP runs low, cheers you on during good streaks and is sad if you fall. At most one line every half minute, so it never gets in the way. In a party it stays quiet.
+
+### Gear and cards
+- [Fix] Big Ribbon, Sweet Gent and Diver Goggles now show on your character's head (they were not drawn before).
+- [Change] Legendaries: the skill upgrade on a weapon now only rolls skills that go with that weapon in RO. Archer and Hunter skills (Double Strafe, Arrow Shower, Blitz Beat…) only roll on bows; Sonic Blow and Grimtooth, on katars; Pierce, Brandish Spear and Spear Boomerang, on spears; Axe Boomerang and Axe Tornado, on axes; and Arrow Vulcan and Dissonance, on instruments and whips. Shields no longer roll Sonic Blow or Grimtooth (you cannot wear a katar with a shield). If you pick up a legendary weapon that none of your skills go with (an Archer with a dagger), the upgrade is for a skill of another job that can use it. Items you already have do not change.
+- [New] Drops are back during the run: what a monster drops (a piece or a card) falls as a «?» with a purple beam. You do not need to pick it up: it is already yours; after a few seconds it fades and «Item found!» shows up. When the run ends, the summary screen shows what it was. Drop rates and the most pieces per run are the same as always; the server still decides the piece and its quality. In a group, the «?» belong to everyone and are shared out at the end with Need/Greed.
+- [Change] Legendaries: up to tier 2, the skill bonus is for a 1st job that can use the item; from tier 3, for a 2nd job that can use it. An item only a 2nd job can use no longer gets skills of its 1st job at tier 1 or 2 (staffs used to roll Taekwon kicks). Tier 1 or 2 bows can also roll Thief skills, for Rogues using a bow.
+
+### Accounts
+- [Change] Loot: gear, cards and pet eggs no longer drop during a run. When it ends (also if you die or leave) the summary screen shows what you got, already identified, and it goes into your account.
+- [Change] Playing now needs a connection: you cannot start a run without one. During the run, what you kill is sent to the server every few minutes; when it ends, the summary screen waits until the loot is in your account before letting you go back. If the connection drops, what had already arrived counts: you go back to the title screen and your loot reaches you through the Prontera Mail Carrier.
+- [Change] Party: Need / Greed now happens when the run ends, with every item at once on the summary screen, and you can see what everyone picks. Each player has 2 Needs per run and can only Need what their job can wear (anyone can Need cards and eggs); after that, Greed at most. Whoever does not pick in time goes Greed. The best items show up at the top of the list (legendaries and epics, then cards and eggs) and the time to pick grows with how much there is to share out. What you win is yours even if you left early or lost your connection: it reaches you through the Prontera Mail Carrier.
+
+### Prontera
+- [Change] Your friend list belongs to your account: it is the same on all your characters, and each friend shows the character they are playing or the last one they used. The friends you already had are kept, and so is how long you have been friends.
+- [New] Chat spam brake on every channel (party, whispers and the trade window too): 3 messages in a row and at most 15 per minute, and you can't repeat the same message (or nearly the same) within 60 s, 3 minutes in Trade. If you keep at it, your chat gets muted for a while on its own: 1 minute, then 5, then 15. The chat tells you why your message didn't go out and how long to wait.
+- [Change] Trading: a muted account can't trade while the mute lasts, neither asking nor accepting. If it gets muted with a trade open, the trade closes with nothing exchanged.
+- [Improvement] Trading: the “Not tradable” tag now also shows on loose cards that can't be given (or how many can be given, if only some) and on gear with one of those cards in it. Pieces another player offers you in a trade no longer show as “Not tradable”.
+- [Change] New trading rules. Both accounts must be at least 3 days old, and each can make 3 trades a day. Common to Epic gear (white, green, blue and purple) can only be traded with friends of 3 days or more. Legendaries and cards can only be traded within an hour of getting them, and with someone who was in that party (solo-run ones can't be traded). Anything you receive in a trade is bound to your account and can't be given again. Kafra Points and ores are bound to your account and can't be traded anymore, and neither can gear with cards slotted in it. Everything you owned before this change becomes untradeable.
+
+### Party
+- [Change] While you are down in a party run, your character gains no EXP (neither base nor job). You start gaining it again as soon as a teammate revives you.
+
+### Fixes
+- [Fix] Loot: runs started before the 14/11 maintenance and resumed or claimed afterwards give their loot again. What was lost this way comes to you through the Postman, bound. If you had the game open since before the maintenance, it will not start runs until you reload the page.
+- [Fix] Pets: when you claimed a run that had started more than 6 hours earlier (for example, leaving the game open), the pet hatched from an egg in that run could disappear. Not anymore.
+- [Fix] «+% pierce» cards no longer show up once your total pierce chance is at the 75% cap, also counting the chance that does not come from cards (the Archer's bow, the Mage's ice infusion, talents, Deity and gear). Before, they kept showing up and did nothing.
+- [Fix] Unfinished run: if you close the game while picking a card or with a chest open, continuing it shows the same cards (they used to be rolled again). And pressing «Resume» now checks with the server whether the run is still open: if it already ended (its time ran out or you started another one), its loot reaches you through the Mail Carrier and you keep the EXP you had, instead of playing on in a run that no longer gives loot.
+- [Fix] Options › Graphics › Effect opacity: the rings and flashes skills leave on the ground (Fan of Knives, Magnum Break, buff auras…) didn't fade. Now they follow the opacity like the other effects; the cast circle, target marks and boss warnings are still shown in full.
+- [Fix] With a low effect opacity, Moonlight Flower’s bell was barely visible: the red floor and the circle of light under the bell faded like any other effect. Now they’re shown in full at any opacity and graphics quality, as are the countdown, the skill name the boss shouts and the fire that bosses’ fire skills leave on the ground (Moonlight Flower, Cat O' Nine Tails…).
+- [Fix] Generic controllers on Windows (not Xbox, PlayStation or Switch): we have worked on the reports of the camera zooming in on its own, lists scrolling down on their own and L2/R2 zooming and acting as Select/Start at the same time. An axis that isn't at 0 at rest is no longer read, and if L2 and R2 also move an axis, pressing them now counts as LT/RT and that axis is no longer read. If you have one of these controllers, please try it and let us know whether it's fixed. New in Options › Controls: «Use controller», to turn it off without unplugging it.
+- [Fix] While a Willow, an Elder Willow or a Poporing plays its death animation, the monsters and ground loot behind it no longer disappear.
+- [Fix] Party: if the run ends while a Need / Greed roll is still open, the item, card or egg goes into the loot of whoever wins the roll (before, they got nothing).
+## Beta 0.6.7 — November 13, 2026
+
+### Gear and cards
+- [Change] Legendaries: the skill damage bonus is for a 1st job skill up to tier 2, and for a 1st or 2nd job skill from tier 3. Pieces only a 2nd job can use (like the Assassin's Katar of Raging Blaze) boost a skill of its 1st job: until now they dropped with no skill bonus. Tier 1 or 2 pieces you already had with a 2nd job skill now upgrade a 1st job skill, with the same percentage.
+- [Fix] From tier 3 on, the skill upgrade on the legendaries you get can also be for one of your 2nd job skills, as the Librarian says. Until now only 1st job skills rolled.
+- [Fix] Two-handed legendary weapons (spears, two-handed swords, axes...) no longer roll «+% damage» to a skill that needs a shield (Shield Bash, Shield Charge, Shield Boomerang): you cannot wear a shield with them, so it did nothing.
+- [Fix] Legendary rods no longer roll «+% damage» to Holy Smite (it can only be used with a mace, knuckles or a book), and legendary shields no longer roll «+% damage» to Gunslinger skills (all their weapons are two-handed, so they cannot wear a shield). If a Gunslinger picks up a legendary shield, its upgrade is for a skill of a job that can wear one.
+- [Change] Legendaries you already had with one of those skills (a shield skill on a two-handed weapon, Holy Smite on a rod, or a Gunslinger skill on a shield) now upgrade another skill that works with the item, with the same percentage. The Postman sends you a letter about it.
+
+### Party
+- [Fix] Party: a player whose connection to the run took more than 6 s stayed playing alone even while seeing the others, with their own monsters, EXP, zeny and loot. Now, as soon as they connect, they join the party's run.
+
+### Prontera
+- [Change] If you spend 5 minutes in the plaza without touching anything, you leave the game and free your spot. To come back, press Play: if the server is full, you join the queue.
+
+### Interface and texts
+- [Change] Sound: with "Mute in background" on, the game also goes quiet when you click on another window (not only when switching tabs). Also, when lots of effects play at once the volume is held back instead of clipping.
+
+### Fixes
+- [Fix] Runs that were saved with the EXP but without the loot: if your account changed on the server during the run (a trade, the Mail Carrier, or the server correcting your save), that run's items and cards were lost at the end. Now they are added to your account as it is.
+- [Fix] Character select: if two characters had ended up in the same slot (creating one while the server was slow), the list showed one and "Play" entered with the other. Now the newer one moves to the first free slot and both are shown; you can delete the extra one like any other.
+- [Fix] On some iPhones and iPads, the page fully reloaded after every run before going back to Prontera, as if you had been logged out. It no longer reloads.
+- [Fix] With the server full, finishing an Endless Tower run on iPhone or iPad could put you in the entry queue as if you had just arrived. Now whoever is playing keeps their place.
+
+## Beta 0.6.6 — November 13, 2026
+
+### Balance
+- [Change] Difficulty: playing solo, the sliders go further (more enemies, more HP, more damage, more speed and more events) and loot goes up to ×2.5 with everything maxed. In a party it stays up to ×2.
+- [Change] Parties get fewer monsters: ×2 with 2 players (was ×2.5) and ×2.75 with 3 (was ×3.85). To make up for it, each normal monster gives more EXP, zeny, cards and eggs.
+
+### Classes
+- [Change] Mage: Lightning Bolt now falls like Fire Bolt and Cold Bolt: the bolt lands half a second after casting and hits less per strike (base 23 instead of 27). It was dealing twice the damage of the other two bolts.
+- [Change] Mage: the three bolts now hit differently and take different times to cast. Cold Bolt goes from base 13 to 19; Lightning Bolt hits 21% harder than Cold Bolt (it casts less often) and Fire Bolt 5% less (18). Fire Bolt casts 0.1 s faster and Lightning Bolt 0.2 s slower, so they no longer always go off at the same time.
+- [Fix] Mage: Fire Bolt, Cold Bolt and Lightning Bolt no longer waste bolts on monsters that another bolt was already going to kill: each bolt takes into account the ones already falling and, if they are enough, goes for another monster. If its monster dies while the bolt is falling, it looks for another living one farther away than before. Delayed hits now land in the order they were cast (the last one cast used to land before the others).
+
+### Accounts
+- [Change] Playing as a guest is no longer available: you need an account to play (free, no email). If you played as a guest, the game will ask you to create your account when you open it, and you keep all your characters, their gear and your progress.
+- [Change] Gear: pieces that drop during a run are unidentified: you see their quality when they drop, but their properties are revealed when the run ends.
+- [Change] If your previous run's loot hasn't been saved on the server yet, the game waits to save it before starting another run or skipping a story (if it can't, you can retry or go back to town). That way the loot isn't counted with the new run.
+- [New] Login queue: if the server is full, pressing Play puts you in a queue that shows your position, and you get in automatically as soon as there is room. If you were already playing, reloading the page doesn't cost you your spot.
+
+### Prontera
+- [Change] If you spend 5 minutes in the plaza without touching anything, you leave the game and free your spot. To come back, press Play: if the server is full, you join the queue.
+
+### Fixes
+- [Fix] On some iPhones and iPads, the page fully reloaded after every run before going back to Prontera, as if you had been logged out. It no longer reloads.
+- [Fix] With the server full, finishing an Endless Tower run on iPhone or iPad could put you in the entry queue as if you had just arrived. Now whoever is playing keeps their place.
+- [Fix] Party: a player whose connection to the run took more than 6 s stayed playing alone even while seeing the others, with their own monsters, EXP, zeny and loot. Now, as soon as they connect, they join the party's run.
+- [Fix] Character select: if two characters had ended up in the same slot (creating one while the server was slow), the list showed one and "Play" entered with the other. Now the newer one moves to the first free slot and both are shown; you can delete the extra one like any other.
+- [Fix] Endless Tower: buying an upgrade from the Tower Guardian keeps the list where it was instead of scrolling back to the top.
+- [Fix] Merchant: the cooldown shown on the Vending tooltip now includes the seconds the machine stays planted (the cooldown starts when it bursts).
+- [Fix] Mage: legendaries no longer roll "+% Frost Diver damage", since Frost Diver deals no damage. Pieces that already had it now upgrade another skill that can roll on them, with the same percentage.
+- [Fix] Gamepad: when the game doesn't have focus (for example, playing something else on another monitor), the gamepad no longer moves it.
+- [Fix] Logging in with an unfinished run, the lobby list no longer covers the "Resume" prompt: it shows up afterwards.
+- [Fix] iPhone and iPad (Safari): the music now goes silent when sound is muted or the volume is at 0.
+- [Change] Sound: with "Mute in background" on, the game also goes quiet when you click on another window (not only when switching tabs). Also, when lots of effects play at once the volume is held back instead of clipping.
+- [Fix] The Spear (dropped by Mandragora) now shows in your character's hand.
+- [Fix] Chests and items no longer drop where you can't reach them (a monster pushed past a wall, on top of a cliff): they drop on the nearest reachable spot.
+- [Change] On some iPhones and iPads, when you go back to town after a run the page reloads and takes you straight to town with your character, to free up browser memory. Nothing is lost: your run is already saved.
+- [Fix] With a legendary that has no skill bonus in your inventory (almost always Eddga's Katar of Raging Blaze), the loot from your next runs could fail to reach your account. The game no longer re-rolls the affixes of those pieces when it loads.
+- [Change] Legendaries: the skill damage bonus is for a 1st job skill up to tier 2, and for a 1st or 2nd job skill from tier 3. Pieces only a 2nd job can use (like the Assassin's Katar of Raging Blaze) boost a skill of its 1st job: until now they dropped with no skill bonus. The ones you already have stay as they are.
+
+## Beta 0.6.5 — November 12, 2026
+
+### Party
+- [Fix] If the leader loses connection and the run passes to another party member, when they come back they no longer keep their own monsters and their own EXP: they now see the new leader's, with the same level and EXP as everyone else. Before, each player could level up at their own pace and the run stopped many more times to pick a card.
+
+### Endless Tower
+- [Fix] Mobile: on the Deity choice the cards no longer pile up on top of each other and the last one is no longer cut off: they are smaller so all four fit, and if they still do not fit, the list scrolls down.
+
+### Interface and texts
+- [Fix] The in-run skill sheet didn't add up all the pierce: it was missing the Archer's 20% with a bow, the pierce from gear and from True Sight. It now shows the chance the shots really use, and "cap" once it reaches 75%. Extra targets now also count those from talents and the tower, not just from cards.
+- [Improvement] Controller: if your computer sees several controllers at once (the same controller listed twice, the manufacturer's app, Steam…), the game now uses the last one you touched instead of the first one in the list, which could be one that did nothing.
+
+### Accounts
+- [Fix] As a guest, Leave on the character select no longer loses your characters: it goes back to the title screen and they are still there when you press Play. To play them from anywhere else, use Create account.
+
+## Beta 0.6.4 — November 11, 2026
+
+### Balance
+- [Change] Party: the same cards and pet eggs drop as when playing solo. Since more monsters spawn in a party, almost four times as many used to drop with 3 players. Elites and bosses are unchanged.
+
+## Beta 0.6.3 — November 11, 2026
+
+### Language
+- [New] Brazilian Portuguese (Português (BR)) in Options › Language and in the title screen selector, based on the translation by alıson, from the community: game texts, the Librarian and bRO names for skills, monsters and items. If your browser is set to Portuguese, the game starts in it. News is shown in English.
+
+### Classes
+- [Change] Mage: when there are fewer monsters nearby than targets, Fire Bolt and Cold Bolt send the leftover bolts to monsters farther away on screen (they used to be lost). A cast whose targets die also looks for others across the whole screen before it's cancelled.
+- [Change] Mage: Fire Bolt, Cold Bolt and Lightning Bolt: bolts still left for a monster that has already died go to the nearest living monster instead of being lost.
+- [Change] Mage: with double cast, the bolt copy goes to other monsters (it used to land on the same ones, which were already going to die from the first). If there are no others, it repeats on the first cast's targets that are still alive.
+- [Fix] Mage: with Lingering Frost, Cold Bolt and its copies (Fire Bolt and Lightning Bolt) now also add up their slow and freeze chance upgrades. Before, each one only kept the ones it had rolled itself.
+- [Fix] When levelling up with a skill’s pierce already maxed, a “+0% pierce” card could show up. It no longer does, and each skill’s pierce cards now go up to 75% (the chance cap): the ones past that did nothing, and that slot now goes to other upgrades.
+
+### Prontera
+- [Improvement] The Prontera square no longer loads the whole city: only the area around the fountain, with the far streets fading into the mist. It takes less than half the memory when you enter and when you come back from a run, especially on mobile.
+- [Fix] After a run ended, the game kept the whole run in memory (its map, monsters and graphics) until the next one started, so both were loaded at once while the new one loaded. It is now released when you leave.
+- [New] Librarian: “Cards by slot” section, with a tab for each piece (weapon, shield, headgear, armor, garment, shoes and accessory). Each card shows its bonus and which monster from which stage drops it.
+- [Improvement] Character › Inventory: pieces with card sockets now have a “Cards” button, even when you are not wearing them. From there you can socket cards or remove them (they go back to your album). Pieces worn by another of your characters are still changed from that character.
+
+### Endless Tower
+- [Fix] At x2 or x4, the time spent picking a card or Deity also counted as sped up, and the server could void the run for going too fast, with a message saying the connection had dropped. The tower now runs at x1 while you pick, and if the server voids a run the end screen says so.
+
+## Beta 0.6.2 — November 11, 2026
+
+Fixes for party runs when the leader leaves, and for the message when signing in with a short password.
+
+### Accounts
+- [Fix] Signing in with a wrong password shorter than 8 characters said the username was badly written. It now says «Wrong username or password». Account passwords always have 8 or more characters: if this happens to you, check yours or use «Forgot your password?».
+
+### Party
+- [Fix] Party runs: if the leader left mid-run, whoever took over dropped normal-monster gear again as if starting fresh, and the party could end up with more than the run allows. Whoever picked them up could get banned without cheating. The new leader now keeps the party's count.
+- [Fix] Party runs: if the leader left after a boss had appeared, whoever took over spawned the bosses that had already come and died again, and whoever picked up the extra boss gear could get banned without cheating. The new leader now knows which bosses have already appeared.
+
+## Beta 0.6.1 — November 11, 2026
+
+A fix for the square being left half-loaded after an update.
+
+### Prontera
+- [Fix] After an update, some players were missing NPCs in the square (the Tower Guardian) and some clicks didn't work, such as opening the character sheet, for a few hours. The game now always asks for the sprite list of its own version, and if one is missing, the other NPCs still show up.
+
+## Beta 0.6 — November 11, 2026
+
+The square is split into several named lobbies, the Postman brings in-game mail, x2 and x4 speed on tower floors you already cleared, stories you can skip and lots of fixes.
+
+### Prontera
+- [New] Lobbies: the square is split into several named worlds (Asgard, Midgard, Alfheim, Vanaheim), each with its own channels, chat and parties. When you enter Prontera you pick one: the list shows whether it is normal, crowded or full, and marks the one you used last time. When you come back from a run you stay in the same one. You can switch from the label at the top (above the channels). Your friends show up whatever lobby they are in, and whispers and friend requests still reach them. The Endless Tower is the same for everyone. If they are all full, you play offline and the game checks again every minute. You can invite a friend who is in another lobby to your party (the «Invite» button in your friends list): if they accept, they move to your lobby, and when they leave the party the game offers to take them back to theirs.
+- [New] The Mail Carrier, in the fountain plaza (south-east, across from the Librarian): the game’s mail. Notices and gifts from the team arrive there, along with anything we recover for your account; attached items are picked up with “Collect”. A “!” shows when you have new mail. Account only.
+- [Improvement] Ore Merchant: buttons to select all gear of one quality at once (Common, Uncommon, Rare, Epic or Legendary), within the type filter you have on; anything a character is wearing is left out. Press again to deselect. “Clear selection” removes every mark, and if the sale includes epic or legendary pieces, the confirmation warns you.
+- [Improvement] Inventory: “Protect” button in each piece's details. Protected pieces show a padlock, can't be thrown away and the Ore Merchant won't buy them: they aren't marked when you press a quality or one by one. “Unprotect” undoes it. If you trade one away, the other player gets it unprotected.
+
+### Interface and texts
+- [Improvement] Title screen: when your account is already signed in, the “Enter” tab no longer shows (you play from the first tab, your account). Below “Play!” there is a “Leave” button that signs you out and brings back Guest, Enter and Create account.
+- [Improvement] Inventory (on desktop): hovering an item, card or material shows its stats, no click needed.
+- [New] Librarian: two new sections. “Deity by job” shows what every skill’s Deity does for each job (with a slider to see it at each rank) plus the stat Deity. “Gear by slot” lists all the gear that drops in the stages by slot: its ★ (the piece’s own bonus) by tier, and which stage and monster drop it.
+- [Change] “Delete progress” is no longer on the character select screen next to “Delete”: it is now under Options › Game › Account (only when Options are opened from the character select screen), and you have to type your account name to confirm it. “Delete” is still there to delete a single character.
+- [Improvement] Pieces that can't be traded now show a “Not tradable” tag in their details and tooltip (inventory, equipment, merchant, trade and inspect): starter gear and anything bound to your account, like what you got while playing as a guest.
+- [Fix] If loading on the title screen gets stuck (for example after clearing the site data in your browser), the game drops its saved copy and reloads by itself, like a first visit. If it still can’t load, the button says so and lets you retry instead of loading forever.
+- [Improvement] News: on large screens the releases are listed in a column on the left with their own scroll and the text next to them, so you can switch between them without losing sight of the list. On mobile it stays as before.
+
+### Party
+- [New] If the leader leaves a party run or loses their connection, another party member takes it over and the run goes on for everyone else, with the monsters where they were. Before, it ended for everyone.
+- [Fix] When a party run ends because the leader left, it no longer sits for a few seconds with the monsters frozen, and the end screen says “Run finished” instead of “You died”.
+
+### Stories
+- [New] If another character on your account has already cleared a story, you can skip it with “Skip story” at the Expedition Captain: you get its reward as if you had cleared it (in the Sunken Ship you pick the weapon; in Prontera Castle, your 2nd job and the badge), but no EXP. It counts as cleared, so the stage that required it opens too.
+
+### Classes
+- [Change] Acolyte: Blessing is cast as soon as its cooldown ends, even with no monsters nearby. It is a buff, so it no longer waits for the horde to arrive.
+- [Fix] Acolyte: the Epiclesis tree of light (Aqua Benedicta Deity) now gets the same extra duration as the puddle (it was always 5 s, and more duration only delayed it), fires one more ray per extra target from talents and applies your upgrades' on-hit effects.
+- [Fix] Acolyte: Divine Judgment (Signum Crucis) now uses your Holy Light: as many columns as its targets, its radius with upgraded area and its on-hit effects, on top of its damage.
+- [Fix] Merchant: Zeny Rain no longer spends a Crazy Uproar charge (it gave it no extra enemy: it is an area). The charge is kept for the next skill that does use it.
+- [Fix] Mage: Fire Bolt, Cold Bolt and Lightning Bolt no longer land on the same monsters: a bolt keeps its targets until its hit lands (it used to release them when the cast ended, while the bolt was still falling). If everything in its range is already another bolt's target, it reaches farther to go after others; with free targets in range, nothing changes.
+
+### Endless Tower
+- [Change] Moonlight Flower in the tower: a single bell, at 50% health and with 10 seconds to get under it, with no sealed bell and no Cat O' Nine Tails. The two long bells ate up the floor's time and there wasn't enough left to kill her. Stages are unchanged.
+- [New] x2 and x4 speed in the tower: on floors that character has already cleared, the speed button on the scoreboard (or the V key) speeds the run up. While it is sped up, graphics drop to the minimum; when you reach a floor you have not cleared yet it goes back to normal speed and your graphics on its own. The run counts the same. On slower devices it may not reach x4.
+- [Fix] Connection drops in the tower: the server now waits 10 minutes (it was 2) for the game to reconnect, and what you play during the drop counts. If the drop lasts longer, the run ends right then with what reached the server, instead of going on without counting. The Blood Savage dye is given while you are connected.
+
+### Bosses
+- [Fix] Moonlight Flower: while she hides during the bell, her poisons, bleeds and burns are paused and resume when she comes back, instead of running out. And no skill targets her while she is hidden: Shadowstep no longer takes you out of the bell by jumping to her invisible spot.
+
+### Gear and cards
+- [Change] In-run chests: no more stat cards your character doesn't use. Cast speed only shows up if one of your skills has a cast time (Thief and Rogue won't see it), the STR Dish and Deity of Might only with physical damage, and the INT Dish and Deity of Thought only with magic or healing.
+- [Improvement] The warning that a piece can break when refining now shows its icon in a slot with its quality colour, so you can clearly see which piece it is.
+- [Improvement] The blacksmith now shows each piece's card slots (in the list, in its details and in the break warning) with diamonds like in the equipment screen: ◆ with a card, ◇ empty. That way you won't break a piece with cards by accident.
+
+### Performance
+- [Improvement] Keeping monsters apart from each other takes much less calculation: with big hordes, especially in a party, the game has less work to do each frame. They move the same as before.
+- [Improvement] Zeny Rain, the Archer's arrow rain, Sand Attack and the Acolyte's light columns (Holy Light, Divine Judgment…) now follow the effects quality in Options: on medium they drop half the coins, arrows, grains and sparks, and a quarter on low, without trails; on mobile, half. They hit the same.
+- [Improvement] Going back to Prontera after a run needs much less memory at once: the square's map is no longer reloaded in full all at once, it is prepared bit by bit behind the loading screen, and the other players show up right after. Downloading your stages' maps while you are in the square no longer takes up the game's memory.
+
+## Beta 0.5.4 — November 10, 2026
+
+Endless Tower scores fixed and Traditional Chinese reviewed.
+
+### Language
+
+- [Improvement] Traditional Chinese reviewed by Syuan from the community: skills and jobs now use their names from the Taiwanese RO server (Soul Linker 悟靈士, Gunslinger 神槍手, Bard 吟遊詩人...) and almost all the game and Librarian texts read more naturally.
+
+### Endless Tower
+
+- [Fix] In runs that reached the highest floors, the ladder kept only about half of the score. It now counts in full, and the runs that came up short have their real score back.
+
+## Beta 0.5.3 — November 9, 2026
+
+A new, more powerful server, a square for many more players with a queue to get in when it's full, and fixes for when the server was overloaded.
+
+### Server
+
+- [Change] The game moves to a new, more powerful dedicated server in Germany. Your accounts, characters, gear and progress move over as they are.
+
+### Prontera
+
+- [Improvement] The square now holds up to 2,000 players at once: it opens as many channels as needed, up to 80.
+- [Improvement] When the square is full you no longer get stuck on "Offline": you wait in a queue that shows your place and get in on your own as soon as there's room.
+
+### Gear and cards
+
+- [Fix] Picking up a piece of gear, a card or an egg no longer sounds like a level up: it has its own sound now.
+
+### Fixes
+
+- [Fix] With the server overloaded, if the game couldn't register a run with the server when it started, it could claim that run's loot with an earlier run from another stage when it ended, and nothing came in (gear, cards or eggs). It now keeps trying to register the run for longer and, if the run ends first, waits until it is registered before uploading the loot.
+- [Fix] With the server overloaded, a piece you had just earned (especially the reward from the Sunken Ship and Castle stories) could disappear if you put cards in it before the server received the run, and the cards were lost with it. The piece now keeps its cards. Rewards lost this way on November 9 have been given back.
+- [Fix] Long tooltips for the skills on the skill bar (and for run items and buffs) could open below the bottom of the screen with a large UI scale or on short screens, where you couldn't read them. They now always fit: when there is no room above, they get wider, move to the side or shrink a little.
+- [Fix] Talking to the Chronicler of Deeds froze the game for a few seconds on accounts with lots of gear. It now opens instantly.
+- [Fix] Blacksmith: if the server was slow to answer a refine and you closed and reopened the window, the "Refine" button could refine a different piece from the one you had selected (the first one on the list). It now always refines the piece you see, won't let you start another refine until the previous one has an answer, and the risk warning also shows the piece's quality.
+- [Fix] With the server overloaded, the game could show "Your account was used on another device" without that being true (often on entering the square) and reload with an earlier save, losing what you had just done. When a save reaches the server but its reply gets lost, the next one now carries on normally.
+- [Fix] When the square was full, the party lost its connection as soon as the run started, and on the way back you could be left out of the square and the party. The party now gets into the run and back to the square even when it is full, and players in a party run no longer take up room in the square.
+- [Fix] In party runs, picking up lots of gems at once or playing with a huge number of monsters on screen could drop your connection to the party ("Connection lost"). Pickups are now sent together and the server no longer cuts the connection for it.
+- [Fix] An Endless Tower run that got cut off right at the end (a connection drop or the server being overloaded) could end up not counting: no floors and no tower points. The game now keeps the server updated on how the run is going and keeps trying to send the ending for a while longer. Runs from November 8 and 9 that ended up like that get back the floors that fit in the time they were played and their tower points.
+
+## Beta 0.5.2 — November 9, 2026
+
+The game in Traditional Chinese, a tabbed chat, a bigger square and Endless Tower adjustments.
+
+### Endless Tower
+
+- [Change] Each floor's minimum score now follows what the floor gives: 80% of the points for killing every monster that shows up in its minute without combo. It used to climb much faster and from floor 21 or 31 it asked for more than you could get (floor 31 asked for about 67,000; now about 35,000). Also, when a new block starts, neither the monsters that show up nor the minimum score drop any more: they stay as on floor 9 of the previous block and climb from there.
+- [Change] Tier 2 starts at floor 31 and you can feel it: monsters have triple HP and deal 15% more damage, 30% more of them show up, and every kill is worth 5% more for each floor you climb. The minimum score does not count those extra monsters and points.
+- [New] Clearing floor 50 unlocks the Blood Savage dye for all your characters. It shows up like loot before the cards, with your character already wearing it, and you put it on at the Stylist in the plaza.
+
+### Prontera
+
+- [New] The plaza chat now has tabs: each channel (Channel, General, Trade, Party) has its own messages, and you write in the open tab. A red dot marks new messages in the others; whispers show in all of them.
+- [New] Options › Language › Chat channels: choose which chat channels you see (Channel, General and Trade). Turning off Channel also hides the speech bubbles in the plaza.
+- [Improvement] Twice as many players fit in the plaza: there are now up to 32 channels (16 before).
+
+### Languages
+
+- [New] The game is now available in Traditional Chinese (繁體中文): pick it in Options › Language or in the language selector on the title screen. It is selected by default if your browser is in Chinese.
+
+### Fixes
+
+- [Fix] An Endless Tower run that you rejoined after a connection drop or an update could be voided for no reason. It now keeps counting.
+
+## Beta 0.5.1 — November 8, 2026
+
+Piercing gets stronger, the Endless Tower loads your account's gear and cards, and several fixes.
+
+### Balance
+
+- [Change] Pierce: every enemy pierced is now a new roll, so one shot can pass through several in a row (it used to be one extra at most), capped at 75% with everything added up. Pierce cards give 2% (common) to 10% (legendary), double what they did.
+- [Change] Archer (and its 2nd jobs) with a bow: 20% base pierce on their shots.
+- [New] Armor and ranged weapons (bows, guns, shuriken, rods and instruments) can roll pierce among their bonuses, in the same slot as crit: +1% per tier of the map they drop on.
+
+### Fixes
+
+- [Fix] The Fan of Knives from Out of the Shadows (when leaving Hiding) only fired one pulse. It now fires the same as the skill: its 2 starting pulses plus those from cards, Deity and the tower.
+- [Fix] The maintenance notice appeared hidden behind the Endless Tower score panel. It is now placed below it.
+- [Fix] In the Endless Tower, your character sometimes went in without part of its gear or with fewer cards than it wears. The tower now counts every card on your account and the pieces you are wearing, including those from your local save from before you created the account and story rewards.
+- [Fix] Endless Tower runs from November 8 that had not counted because of the game's version change have been recovered: they add to your tower points and appear on the ladder.
+- [Fix] With the browser's automatic translation turned on, some texts came out mistranslated (the VIT Dish read "+1 years"). The game already has Spanish and English in its options, so the browser no longer translates it.
+- [Fix] With the character panel open in the square, what you received in a trade could vanish when you equipped something, moved stats or touched anything else in the panel. The panel now updates as soon as the trade is done.
+- [Fix] Some players leaving the Endless Tower came back to Prontera with a black screen and the tower frozen behind it. Leaving a run has been reworked so the tower closes completely before you enter the square, and Deity or floor cards that were open no longer carry over into the square.
+- [Fix] Maximize Power (the Merchant's final Blacksmithing talent) did nothing in the Endless Tower, since there is no zeny to spend there. In the tower, Mammonite now always gets its boosted hit without spending zeny.
+- [Fix] The 2-slot Main Gauche, Stiletto and Gladius (dropped by Poporing, Soldier Skeleton and Skeleton General) could only be worn by Thief and Ninja. They can now be worn by the same jobs as their 3-slot versions: Swordsman, Mage, Archer, Merchant, Thief and Ninja.
+- [Fix] Some hits (like the charged weapon's lightning) could kill a monster again while it was already dying: a boss dropped two pieces, its EXP counted twice and in the Endless Tower the monster scored double. Each monster now counts only once when it dies.
+- [Fix] In browsers with anti-tracking protection (such as Helium or Brave), player characters could show stray coloured pixels while monsters and NPCs looked fine. Character colours are now read straight from their images, without going through the canvas those browsers alter.
+
+## Beta 0.5 — November 8, 2026
+
+The Endless Tower arrives, along with the Librarian and the game wiki, lots of melee balance and more optimization for mobile.
+
+### Endless Tower
+
+- [New] The Endless Tower: the Tower Guardian, west of the Prontera square, opens the gate to characters with a 2nd job (earned through the Prontera Castle story). Floors last one minute, with monsters that never stop and a minimum score you need to keep climbing. Every 10 floors the scenery turns into another stage, and floors 10, 20, 30… are MVP floors. At the start you pick a Deity that ranks up every 10 floors, and before each floor an upgrade card chosen from your equipped skills and your basic attack (epic after floors 5 and 10 of each block). Nothing drops inside: the tower points from every run buy permanent upgrades that only count there. You can save a run once and continue it another day. There is a monthly ladder, overall and per 2nd job. It needs a registered account: the server checks every run and its result is the one that counts. It is still in testing, so the numbers may change.
+
+### Accounts
+
+- [Improvement] Up to 15 characters per account (was 10): the character select has one more row.
+
+### Balance
+
+- [Change] Swordsman, Thief and Merchant: their area skills deal 40% more to bosses.
+- [Change] Less HP on two MVPs: Golden Thief Bug 58,000 (was 67,500) and Sunken Ship Drake 180,000 (was 200,000).
+- [Change] Zeny Rain now marks bosses too (it did nothing to them before): without stunning them, while marked they
+  take 30% more damage from everything. Against other monsters it's unchanged (+50% for Mammonite).
+- [Change] Sword Dance grows out from you and opens in three pulses, each one reaching further: no more hole in the
+  middle, and whatever is close to you takes all three. Extra pulses from cards fit in the same opening. 9 s cooldown
+  (was 13).
+- [Improvement] Crushing Bash with extra targets: spreads its slams to reach as many different monsters as possible,
+  instead of hitting several that are stuck together.
+- [Change] Thief: Throw Stone, Fan of Knives and Caltrops scale with STR (melee ATK) like the rest of its skills,
+  instead of ranged ATK (DEX).
+- [Change] Swordsman and Merchant deal more damage with melee basic attacks: 75% more with a one-handed weapon and 125%
+  more with a two-handed one. The Thief, 35% and 50% more.
+- [Change] Bash deals much more damage from the start (300 at level 1, was 120) and grows little per level (+3%): 363 at level 8 (was 170).
+- [Change] Mammonite deals 15% more damage at level 1 (150) and each level adds a bit less (+15%).
+- [Change] Envenom's poison deals 150% more damage.
+- [Change] Wandering Shadow (Thief Shadows tree): after Shadowstep's last jump, your basic attacks keep dealing 2000% of their damage for 3 s.
+- [Change] Two-Hand Quicken (Swordsman Fury tree) gives +10 Haste per rank to basic attacks (was +6).
+- [Change] Berserk (Swordsman Fury tree) also gives +20% melee reach and +10 Haste on basic attacks.
+- [Change] Fan of Knives throws two fans in a row from level 1 (was one).
+- [Change] Ranged basic attacks (bow, gun, huuma, rod and instrument) and Arrow Repel can only gain +3 projectiles from in-run cards, and those cards are always white (+1 projectile). Deity, talents and gear add on top.
+- [Change] The Mage's infused attack no longer gets +projectile cards. Lightning Infusion now gives +2 projectiles (was +1).
+- [Change] Pierce is now a chance, and a projectile pierces at most 1 enemy (2 in total). Pierce talents give 20% across all their points: Ice Infusion and Piercing Arrow give 20%; 2-point talents give 10% per point. Cards give 1% (white) to 5% (orange) and the projectile Deity gives 10%. True Sight adds 10% while it lasts.
+- [Change] Skills that pierce everything (Arrow Repel, Huuma, Shield Bash…) are unchanged. Skills that pierce by default (Throw Shuriken) now always pierce exactly 1 enemy, no more.
+- [Improvement] Chests no longer offer upgrades your character can't use: melee reach only shows up if your basic attack or one of your skills hits in melee, and poison, burn and bleed damage (Damage over Time Elixir and Deity of Torment) only shows up once you have poisoned, burned or made an enemy bleed during the run.
+- [Change] Sword Dance Deity: the weapon stays charged with lightning for 5 s after the dance (was 2 s).
+- [Change] Frost Diver Deity: Frozen Burst deals 35% of the frozen enemy's max HP to those around it (was 15%), plus
+  1% per refine.
+
+### Interface and texts
+- [New] The Librarian, southwest of the Prontera square, next to the stylist, is the game's wiki: section by section it explains stats, how ATK and MATK scale, diminishing returns and caps, defense and status effects, every job's skills, the run (elites, hordes, chests, difficulty), gear and refining, stages, pets and more. It has a search box, stat, hit and damage-taken calculators, and charts that use the same formulas as the game. With a controller, the D-pad walks the sections, A enters them and B goes back.
+- [New] On the title screen, the «Talents» button opens a page with the talent trees of every class: the 1st jobs and the 2nd jobs, which are still in development and may change.
+- [Improvement] Fire Arrow has a new impact: the ground gets scorched with ember cracks and a fire ring that opens to the edge of the splash, instead of the burning ground that filled the screen with extra area and targets. When many land at once, the effect lightens itself.
+- [New] We have a Discord: the button on the title screen takes you to the RO Survivors server.
+- [Fix] In a party, a character can no longer go to a stage they haven't unlocked (missing the previous MVP, gearscore,
+  Job Lv or its story) just because the leader has: when the trip is proposed they answer no and the party sees in its
+  chat what they're missing.
+- [New] In a party, the leader can raise the time to pick a card from 10 to 20 seconds when proposing the trip (in the
+  difficulty window; the others see it in the proposal).
+
+- [Change] Rain no longer makes a sound: its hiss played all the time, even with the game paused.
+- [Change] New title screen: a tower under a stormy sky, with the clouds swirling above it, and monsters from the Payon Cave, plus the odd MVP, walking along the path in front.
+- [Change] The title screen has new, darker music to match the background; pressing Play brings back the Prontera theme.
+- [Change] On mobile, boss health bars no longer appear at the top of the screen: with two or three bosses they covered half of it. Each boss's health shows on the bar above its head.
+- [Fix] After switching the language to English without reloading, the talents that teach a 2nd job skill (Spear Boomerang, Sonic Blow...) kept their Spanish name.
+- [New] Buttons, tabs and checkboxes in the interface now make a sound when you press them, with a short, soft tap you barely notice. It follows the “Interface” volume in the options. Skill buttons and touch controls stay silent.
+- [Improvement] In the chest, if a card would replace what you already have in that slot (for example, another Deity when you already have one), an orange box at the bottom shows the icon and name of the one you would lose. When you pick it, the card flips over and asks whether you want to swap, with “Yes, swap” and “No” (on keyboard, the same number or Enter for yes and Esc for no).
+- [Fix] After switching the language without reloading, card qualities ("Common", "Epic"...) stayed in the previous language.
+
+### Performance
+
+- [Improvement] Lighter Mage infusions on mobile: half the trail particles, no light pool on the ground and simpler lightning arcs. They also follow the effects quality setting: medium shows half the trail and low a quarter. On desktop at high quality they look the same as before.
+- [Change] In a party, Mage infusion effects are only shown to the player who has them: teammates see their normal weapon attack. With several mages in the party the screen no longer fills up with projectiles. Damage is unchanged.
+- [Change] Square channels now hold 25 players (40 before), and there are more channels. With such a crowded square, phones ran out of memory loading everyone.
+- [Fix] Your run now saves itself every 10 seconds. If the game closes suddenly (for example, an iPhone running out of memory), you can continue from there when you come back. Before, it only saved when you quit or sent the game to the background, and a sudden close lost the whole run.
+- [Improvement] Lighter runs on mobile: the HUD uses less memory for the whole run, and the level-up cards appear without sparks or looping animations and with a smaller glow. The level-up wings load when the run starts instead of right before the cards.
+- [Improvement] A particle limit for the whole run, shared by every effect: stacking projectiles and targets (several Shield Bashes at once, infusions…) no longer throws out thousands of particles and rocks at once. Once the limit is reached, new ones wait until others fade. It is lower on mobile and at medium or low effects quality. Damage and hits are unchanged.
+- [Improvement] Lighter Shield Bash with many shields at once: the glow and trails take half the work to draw and look the same, and the rocks and dust are much lighter. On mobile, at most 8 shields are drawn at once (from the sixth on, without glow or trails); the rest still hit but are not shown. Stacked on top of each other they already looked like a single wall.
+- [Improvement] On mobile, with many infused Mage projectiles at once, from 40 on the new ones appear as a small glow, without flame, arcs or trail. Damage is unchanged.
+- [Improvement] In party runs, the leader sends much less monster data: on the other players’ screens monsters keep walking on their own between messages, and the leader only resends them when they need correcting. With lots of monsters at once, about four times less data is sent.
+- [Fix] When you went back to the square and started another run, the square and the previous runs stayed in memory, each scene adding up. Now they are released when you leave them. On mobile, especially iPhone, the second run of a session started with much less free memory than the first.
+
+## Beta 0.4.2 — November 6, 2026
+
+Bosses no longer hurt on contact, tweaks to the Thief, Swordsman and Merchant, and smaller boss bars on mobile.
+
+### Bosses
+
+- [Change] Mini-bosses and MVPs no longer hit you on contact: they only deal damage with their skills. You can stay right next to them while dodging what they throw.
+
+### Balance
+
+- [Change] Envenom stabs twice as often (every 2.5 s instead of every 5 s), hits 2.5 times harder and its poison deals double damage.
+- [Change] Bash and Mammonite hit harder from the start: Bash twice as much at level 1 and Mammonite 25% more. Each level adds less damage than before (Bash +6%, Mammonite +17%), so at level 8 they hit the same as before.
+- [Change] Treacherous Sweep (Thief Combat tree) only works with daggers or katars. With other weapons it shows as inactive in the tree, like weapon masteries; before, you could take it with a bow and it did nothing.
+- [Change] Blade Mastery (Thief Combat tree), on top of its damage, now makes your basic attack scale better with ATK when using a dagger or katar: up to 50% better at rank 5. Late in a run, the dagger no longer falls so far behind the bow.
+
+### Interface and texts
+
+- [Improvement] More compact boss bars on mobile: each boss takes one line, with its name beside the bar, and bosses of the same kind share a row with “×3” and a bar split into one piece each. Cramps no longer fill half the screen.
+- [Change] On mobile, the maintenance notice is just a small clock with the countdown, so it doesn’t cover the game. Tap it to read the full message.
+
+### Performance
+
+- [Improvement] When you enter the square, the other players and their pets load a few at a time, nearest first, instead of all at once. On mobile this spreads out the memory needed to enter a crowded square; the players furthest away take a moment longer to show up.
+
+## Beta 0.4.1 — November 6, 2026
+
+A patch for iPhone and party runs.
+
+### Performance
+
+- [Improvement] Lighter character panel: cards and pets load when you open their tab instead of when the panel opens, and only the pets you own get a portrait. It uses less memory on mobile, especially in a crowded square.
+- [Improvement] Party runs: the leader only sends the monsters that changed and goes over the full list bit by bit, instead of sending all of it every 3 seconds. With lots of monsters, the messages between players are much smaller.
+
+## Beta 0.4 — November 6, 2026
+
+Much less memory on mobile to stop the crashes on iPhone, /sit in the square and fair play for everyone.
+
+### Prontera
+
+- [New] /sit in the square chat to sit down, like in RO (or the Insert key; you stand up by walking). Everyone else sees you sitting.
+
+### Party
+
+- [Change] Stories (Sunken Ship and Prontera Castle) are played solo: in a party the captain only offers the
+  regular stages.
+
+### Accounts
+
+- [Change] Fair play for everyone: with an account, the server only accepts what you get by playing. Gear, cards,
+  levels, talents and jobs that show up without a run that gives them no longer stay on the account.
+- [Change] When you create an account with your guest progress, characters come in at the level their runs allow.
+
+### Performance
+
+- [Improvement] The game uses a lot less memory on mobile (about 100 MB less in Payon Forest): fewer unexpected closes and reloads, especially on iPhone.
+- [Improvement] The Prontera square closes far less often on mobile when it is crowded: other players' pets weigh about 10 times less.
+- [Improvement] Monster and map images are no longer kept twice in memory on mobile: about 100 MB less in a Payon Forest run.
+- [Improvement] The square no longer piles up memory as players come and go: what belonged to players who left is freed after a while.
+- [Improvement] Skill effects load when they are used instead of when the game opens: about 65 MB less on mobile. The first time an effect shows up in a run it may take a moment to appear.
+- [Improvement] Death animations of big monsters are stored smaller (barely noticeable): monsters take about a quarter less memory.
+- [Improvement] Mage infusions are much lighter to draw (they look the same): with several projectiles at once, the game no longer drags on mobile.
+- [Fix] Pets no longer keep running in place when you stop: they come up next to you and stand still.
+
+## Beta 0.3 — November 5, 2026
+
+Friends list, a stylist in the square, gamepad support, security questions for your account and a much smoother experience on mobile, especially on iPhone.
+
+### Prontera
+- [New] A Stylist in the square, left of the fountain: change your character's hairstyle, hair color and clothes
+  color whenever you like, free of charge, with a preview first. The special dyes are locked, but you can try them in
+  the preview: Blood Savage, Bronze Sentry and Black Guard will be earned in the Endless Tower and Shadow by beating
+  Shadow Niff (coming soon). It also works with a controller.
+
+### Friends
+- [Improvement] On the friend list, someone playing shows «In a run» also when playing solo, with the stage and how
+  long they have been in it (it ticks while you look at the list); back in the square their channel shows again. It
+  also says if they are in a party.
+- [Improvement] Tapping a friend's name opens their menu on top of the list without closing it.
+- [Improvement] The «Friends» button in the square shows how many of your friends are in the square right now, next
+  to the pending requests (with the number in red), styled like the key hints on the buttons next to it.
+- [New] Friend list, like in RO: a «Friends» button in the square. Add someone by their character name or from their
+  menu in the square («Add friend»); they get a request and, once they accept, you show up on each other's list
+  (also if they were offline: they see it when they log in). The list shows where everyone is (channel, in a run or
+  offline); tapping the name of someone in the square opens their menu (whisper, inspect, trade, invite to party,
+  go to their channel...). Up to 40 friends per character, account only.
+
+### Party
+- [New] In a party the damage meter has two modes, switched with the button on its blue bar: Players (each
+  member's damage, as before) and Skills (everyone's skills together, each person in their own colour with a legend
+  on top). It remembers the last one.
+- [New] In a party run you can keep talking on the Party channel: messages show at the bottom left (they fade on
+  their own) and the typing line is always visible: press Enter (on mobile, tap it) to write. Party members still in
+  the square see it too, and the other way round.
+
+### Accounts
+- [New] Optional security questions: when you create an account you can pick 5 Ragnarok answers (your favourite
+  city, monster, MVP, job and pet). If you forget your password, go to Sign in → “Forgot your password?”, answer them
+  and set a new one, with 3 tries a week. Existing accounts are offered them when they sign in. You pick them only once, and
+  turning them down is permanent, and without them a forgotten password can’t be recovered.
+- [Fix] When playing on two devices (PC and phone), one that couldn’t fully store the save it got from the server could
+  later upload it without your inventory and leave the account with no gear. That upload is now refused: you get a
+  warning and the server save is loaded again.
+- [Change] Guest character names are now reserved too: nobody else can take them, and when you create an account your
+  characters keep their names (before, you could have to rename one if another player had taken the name meanwhile).
+  After 30 days without playing as a guest, those names become free again.
+
+### Balance
+- [Change] Discovery gives less and less as it stacks: with elixirs, blessings and Deity added up, one in three or
+  four upgrades and items came out legendary. With a lot of discovery it's now around 7%. In exchange, epics are 20%
+  more common.
+
+### Interface and texts
+- [Fix] Ctrl+C to copy some text (from the chat, say) no longer opens the character window; single-letter shortcuts (C,
+  X, M, K) do nothing when pressed with Ctrl, Alt or Cmd.
+- [New] The game team (GM) stands out in the square: their name shows in gold and their chat messages are
+  highlighted in gold with a GM tag.
+- [Change] No more in-game banner with an «Update» button: when a new version arrives while you are in the square, a
+  window asks you to reload the page, and the title screen downloads it showing the progress. During a run it waits
+  until the run ends; on the title screen and character select it installs by itself, as before.
+- [Improvement] Mobile: a quick tap to walk somewhere no longer flashes the joystick; it shows up when you drag your
+  finger or keep it still for a quarter of a second.
+- [Change] Mobile, controls like Vampire Survivors: the joystick stays where it appears (the base used to follow your
+  finger) and a quick tap, without dragging, walks your character to that spot, like a mouse click (in the square,
+  tapping an NPC walks you over to talk).
+- [Change] Mobile: the camera rotate buttons are gone (they got in the way, in the square and in runs); rotate with two
+  fingers.
+- [Fix] Title screen on a phone in landscape: Downloads, News, the language and the links sit on the left half with the
+  logo, and the sign-in window uses the full height on the right (those buttons covered its top and the links its
+  bottom).
+- [Improvement] In a party, the Acolyte's support reaches teammates: Blessing blesses those nearby (with the caster's
+  level and talents), Heal heals them too, and Aqua Benedicta puddles (and the Epiclesis tree) heal everyone standing
+  in them.
+- [Improvement] Phone in landscape: every window has a slimmer title and footer, and the Chronicler and Pet Keeper lists
+  use the height that is left (the Chronicler's Upgrades barely fit one row).
+- [Fix] Mobile: interface pass. In the character panel, Status and Job now show in full on a phone in landscape (the
+  stat list and talent trees had no room left), the header takes a single row and in portrait the tabs fit in two
+  rows. On level-up, the button to reroll every card no longer ends up off screen. At the end of a run, the button to
+  go back is always visible. In the square, the prompt to talk to an NPC sits at the bottom, above the buttons, and NPC
+  names no longer pile on top of each other. On character select, the account bar is no longer under the buttons at
+  the top.
+- [Fix] In a party, the meteor shower didn't start when time ran out against the final boss: each player's countdown
+  drifted with however long their run had been paused. Everyone now follows the leader's, and the shower falls on
+  everyone at once.
+- [Fix] In a party, when several items dropped at once (a boss), after choosing Need or Greed on the first one the
+  run kept going while you decided the rest and monsters hit you. It now stays paused until you choose the last one.
+- [Improvement] In a party, everyone sees the result of each Need / Greed roll on the big loot card: who wins it and
+  everyone's roll. The run stays paused until everyone closes it (or after 6 seconds).
+- [Fix] On iPhone, leveling up turned the screen white and sent you back to the login screen.
+- [Fix] Mobile, especially iPhone: the game uses much less memory (monsters load when you enter their stage instead of
+  all at startup, and the previous map is freed when you change maps), so it no longer reloads by itself after a few
+  runs; sounds no longer all load at once on the first tap.
+- [New] You can play with a controller (Xbox, PlayStation and most generic ones): left stick to walk, right stick or
+  LB/RB to rotate the camera (up/down to zoom) and Start to pause. From the title screen (A Play!, LB/RB between
+  guest, log in and create account) to character select, where the D-pad picks a slot and A plays. In Prontera, A
+  talks to the NPC next to you, X opens your friends, Y your character and Select goes back to character select;
+  ←/→ pick the players around you (their name in red) and A opens their menu; ↑ opens the chat (with the system
+  keyboard where there is one) and ↓ the emotes, which now include quick phrases to talk without a keyboard (also
+  with the mouse); RT enters the party panel (members, make leader, kick, leave) and B leaves it. In-run windows, the character panel (equipment, inventory, cards, pets, status and talents), expeditions, the
+  shop, the blacksmith, the Chronicler, the Pet Keeper, the Stylist, friends and the options are navigated with the D-pad: the
+  selection is highlighted in red and shows its tooltip like the mouse does, A presses it, X works as right click
+  (remove a talent point, +10 to a stat) and B goes back (close buttons hide while you use the controller). Tabs
+  only with LB/RB and inner filters (item types, talent branches) with LT/RT; opening a window or switching tabs
+  starts at the first item. In expeditions, A leaves Set out selected and B goes back to the list. In the character
+  panel the D-pad walks the equipment slots (each one is picked as you
+  pass it), A or → enters its list of pieces with the comparison shown right away and A equips one; X removes the
+  piece and Y opens its card sockets, where ←/→ picks a socket (in red) and A inserts the card. Status goes row by
+  row and ←/→ lower or raise the stat; in Inventory, Cards and Pets each item shows its details as you pass it and A
+  enters its buttons. While you use the controller, the bottom right corner (the party panel moves up to make room) shows what each button does with your
+  current selection. Character creation too: stats go row by row (←/→ lower or raise them) and the name is typed
+  with the system keyboard where there is one or, without it, «Random» makes one up if it is empty (also with the
+  mouse). Trading still needs a mouse or touch screen. The buttons are listed in Options → Controls.
+- [Improvement] Rain is softer: fewer, thinner and more see-through drops in several depth layers, so it doesn't
+  clutter the screen.
+- [Change] The icon of the game installed as an app is now the golden «RO» from the logo instead of the Poring. If
+  you already have it installed, your phone or PC updates it by itself after a while (on iPhone, when you add it again).
+
+## Beta 0.2.1 — November 4, 2026
+
+Whispers, an HP bar under your character, RO-style damage numbers and clearer character creation.
+
+### Interface and texts
+- [Change] Blatant cheating (gear the game doesn't give, made-up Kafra Points, impossible levels) bans the account
+  on the spot, and the connection it came from for 30 days.
+- [Change] When creating a character each stat shows what the next point costs, like on the status sheet, and you
+  no longer have to spend them all: leftover points can be spent later on the sheet (Character, in the square).
+- [Improvement] Your character has its HP bar underneath, like in RO: green, and red below 25%, so you don't have to
+  look at the portrait in the corner mid-fight.
+- [Change] The Install button no longer floats in the square (on mobile it overlapped other things): it now sits at
+  the bottom of Options (⚙), in the square and on character select.
+- [Improvement] Playing as a guest, the whisper, trade and party invite buttons in another player's menu are greyed
+  out with a note saying an account is needed (also when the other player is the guest), and the chat line and its
+  channel button look disabled.
+- [New] Whispers in the square: messages only one other player sees, whatever channel they are on. From their menu
+  (Whisper, by tapping their character or their name in the chat) or by typing \`/w "name" message\`; \`/r message\`
+  replies to the last person who whispered to you.
+- [Improvement] Damage numbers move like in RO: they pop out big over the target's head, rise, fall in an arc to
+  the right and shrink until they vanish. «Straight damage numbers» in Options → Game brings back the old ones.
+- [Improvement] Character creation marks with ★ the stat the job deals damage with (STR, DEX or INT); the Acolyte
+  has two: INT on the way to Priest and STR on the way to Monk.
+- [Fix] The maintenance notice no longer covers anything: in the square it sits under the place name, in a run under
+  the timer, and on character select and creation, off to the side.
+- [Improvement] When creating a character, each stat explains what it does: hover it, or tap it on mobile.
+
+## Beta 0.2 — November 3, 2026
+
+Two new stages, a revamped Prontera, new bosses and a bonus of its own on every item.
+
+### Stages
+- [New] **Prontera Culverts (Lv 9–12):** between Prontera Fields and the Sunken Ship, in the sewers under the city,
+  dimly lit by lanterns and blue fog. Thief Bug, Familiar, Tarou, Plankton, Drainliar and Cramp; at minute 3 the
+  three **Angry Tarous** show up together (one charges, one poisons the ground and one burrows and calls the rats):
+  only the last one to fall drops loot, and the others get enraged. The MVP is the **Golden Thief Bug**, back where
+  it belongs.
+- [New] **Byalan Island (Lv 16–20):** the first stage of tier 2, in the sunken temple on the 5th floor of the Izlude
+  dungeon, with its colonnaded nave, its great stairway and its cloisters in deep-blue gloom. Vadon, Cornutus, Marse,
+  Obeaune, Phen, Marine Sphere and Merman; the bosses are **Deviace**, **Strouf** and **King Dramoh**, and the MVP is
+  the **Kraken**.
+- [Change] **Prontera Fields revamped (Lv 1–8):** Roda Frog, Creamy and Mandragora join in (it does not walk, as in
+  RO: it sprouts from the ground near you and lashes you with its roots from afar); the bosses are Eclipse, **Toad**
+  (spits bubbles in a fan), **Dragon Fly**, Vocal and, as MVP, a much stronger **Mastering** that splits into Porings,
+  leaps on you and makes the ground quake.
+- [Change] **Payon Forest is now Lv 21–25** and opens after beating the Kraken.
+- [Change] If you already beat the Golden Thief Bug in Prontera, Eddga or Moonlight Flower, you keep everything you
+  had unlocked.
+
+### Bosses
+- [New] **Kraken:** it barely moves and does everything with its tentacles: rows that sweep across the floor towards
+  you, cross-shaped lashes, a ring that surrounds you and then closes in, a vortex that drags you to its maw, ink
+  clouds, and tentacles that stay behind hitting you from afar until you break them (at half health they sprout
+  everywhere).
+- [New] **Penomena, a Sunken Ship boss:** shows up at minute 6 with tentacles that burst out where you stand, sinks to
+  surface under your feet, sends a venom tide around itself and sprouts Hydras.
+- [New] **Marine Sphere:** if you don't break it in time, it bursts after 10 s and hurts you within 2 m. Before that it
+  blinks red, faster and faster.
+- [Change] **Race against the final boss:** when a stage's last boss shows up, the timer counts down 2 minutes in red;
+  if it reaches 0 before you beat it, the meteor shower starts (it used to be 3 minutes with the timer still counting
+  up).
+- [Change] **Longer Sunken Ship:** Ghostring at minute 3, Penomena at 6 and Drake at 10 (it was 7), with more than
+  twice the HP.
+- [Change] **Ghostring** has almost three times the HP (28,000; it was 10,500).
+- [Change] **Drake:** Saber Slash, Whirlwind and Swell reach twice as far and give a bit less warning: you can no
+  longer fight him from range without moving.
+- [Change] **Tougher Moonlight Flower:** 1,000,000 HP, and the Cat O' Nine Tails she summons for the sealed bell has
+  175,000 (you have 20 seconds to bring it down and open the bell).
+- [Change] **Tier 1 bosses (Prontera Fields, Prontera Culverts and Sunken Ship) deal 25% less damage**, mini-bosses
+  and MVPs alike.
+
+### Gear and cards
+- [New] **Every item has its own touch:** all dropped gear comes with a bonus of its own, based on what it gives in RO
+  and marked with ★ (Apple of Archer DEX, Brooch AGI, Golden Mace more damage to undead, Fire Brand burns, Mirror
+  Shield less damage taken...). It is small, comes in every quality and grows with the tier and refine.
+- [New] **New cards:** Roda Frog, Creamy, Mandragora, Toad, Dragon Fly, Tarou, Drainliar, Cramp, Vadon, Cornutus,
+  Marse, Phen, Obeaune, Marine Sphere, Merman, Deviace, Strouf, King Dramoh and Kraken.
+- [New] Merman and Strouf drop the **Trident** (a two-handed spear for Swordsmen) and King Dramoh drops his crown.
+  Plankton now drops a Safety Ring, and Mastering can drop the Poring Hat.
+- [Change] **More gear:** normal monsters drop gear 50% more often, and mini-boss and MVP weapons drop 5% of the time
+  each (it used to be 1 to 9%).
+
+### Party
+- [Improvement] **Runs wait for everyone:** the run doesn't start until everyone is in (you can see who is still
+  loading and who is already in); then it counts down 5 seconds and starts. If someone isn't in after 45 seconds, it
+  starts without them.
+- [Improvement] **Party frame in the run:** portrait, job and HP of each party member under your buffs. A downed
+  member is marked in red and, if they are off screen, an arrow on the edge shows where they are.
+- [Improvement] **Big Need / Greed:** gear, cards and eggs show up on the big loot card, with what they give, and you
+  roll from there; the run waits until everyone has chosen. Who still has to choose is much easier to see.
+- [Change] **Fuller runs:** with 2 players ×2.5 monsters spawn and with 3, ×3.85, around every player (they used to
+  all spawn next to the leader). Normal monsters have ×1.25 HP with 2 and ×2.25 with 3; bosses and MVPs, ×1.75 and ×4.
+- [Change] **EXP and zeny:** 80% of what you earn solo with 2 players and 60% with 3, even with more monsters around.
+  Elites and chests show up just as often as solo.
+
+### Interface and texts
+- [Improvement] **Smoother updates:** when there is a new version, the title screen applies it before loading (only
+  the logo with "Updating… X%") instead of loading everything with the old one and reloading a few seconds later.
+- [Improvement] **Faster stage loading:** while you are in the square, the maps of the stages you have unlocked
+  download in the background, so the first run of each one no longer waits for the download.
+- [Improvement] **Sunken Ship (story):** Lain points out the three runes on the barrier's portal and speaks up when
+  you reach the first mechanism, when you activate it and when you activate the last one, so it's clear what to do.
+- [Improvement] **Map names:** the minimap and the loading screen show the place name ("Sunken Ship deck") instead of
+  the internal map name.
+- [Improvement] **Reports get reviewed:** player reports and anything odd on accounts are reviewed every day. Anyone
+  breaking the rules can be muted in chat or have their account suspended for a few days or for good; the game tells
+  them until when and why, and sanctions can be announced in everyone's chat.
+- [Improvement] The language buttons in Options and on the main menu are now the same size as the other buttons.
+- [Fix] Some Mage talents showed their name in Spanish.
+- [Fix] The profile bar is wider: "Create account" no longer wraps onto two lines when you have lots of Kafra Points.
+- [Fix] The player menu opened from the lobby chat no longer goes off the bottom of the screen with a larger
+  interface size.
+- [Fix] In the report window, the circle of each reason is now aligned with its text.
+- [Fix] The loading bar on the Play button keeps up with the percentage (at 9x% it used to be barely past halfway).
+
+## Beta 0.1 — November 3, 2026
+
+The first public beta: a survivors game in the world of Ragnarok Online that you play for free in your browser.
+
+### Jobs
+- **6 jobs:** Swordsman, Mage, Archer, Acolyte, Thief and Merchant, each with its own skills and effects, a Deity
+  per skill and three talent trees to make your build.
+- Taekwon, Ninja and Gunslinger will come later.
+- Create your character with the RO look: hairstyle, hair color and clothing dyes, and spend their stats.
+
+### Stages
+- **Prontera Fields** (Lv 1–10), **Sunken Ship** (11–15), **Payon Forest** (16–25) and **Payon Cave** (26–30), each
+  with its own monsters, minis and a final MVP.
+- **Story mode** with Selene, Lain and Haru on the Sunken Ship and in **Prontera Castle** (31–35), which ends with
+  your promotion to 2nd job.
+- Orc Village and Morroc Pyramids, coming soon.
+
+### The run
+- Every level you pick a card: new skills, upgrades or Deity. Chests, magnet, meat, weather and a day–night cycle.
+- Difficulty your way before heading out (number of enemies, their damage, HP, speed and events): the harder, the
+  more loot.
+- Damage meter to see what each skill brings.
+
+### Gear and progress
+- Gear from common to legendary, with tiers by map, properties and slots for monster cards.
+- Blacksmith to refine with Oridecon and Elunium, and a Kafra Points shop.
+- **24 pets:** rare eggs dropped by their monster, intimacy, accessories and evolutions with the Pet Keeper.
+- Account achievements and card roll upgrades at the Chronicler of Deeds.
+- Your gear's Gearscore opens the harder stages.
+
+### Online
+- **Accounts** with a username and password: your progress is saved on the server and you can pick it up from any
+  device. You can also play as a guest, with your progress in the browser, and move it to an account later.
+- **Online Prontera square:** chat, emotes, channels, player trading and inspecting other characters.
+- **Parties of up to 3** that head out to the stage together, with shared monsters and loot and Need / Greed rolls.
+- Chat, trading and parties are for players with an account.
+- **Report** a player from their menu in the square (insults, cheating, RMT, spam): we review reports by hand.
+
+### Also
+- In Spanish and English, with touch controls on mobile, and installable as an app.
+- Free and without ads.
+`,pV=`# 更新紀錄
+
+CHANGELOG.md 的繁體中文版（zh-TW），遊戲設定為繁體中文時會顯示在遊戲中（「最新消息」按鈕，每次發布一個分頁）。
+與西班牙文、英文檔案的段落相同：「未發布」是下一個區塊的草稿，玩家看不到；區塊上線時改名為版本與日期
+（\`## Beta 0.2 — 2026 年 11 月 20 日\`）。每個項目以標籤開頭：\`[新增]\`、\`[調整]\`、\`[改善]\` 或 \`[修正]\`（顯示為彩色標籤）。
+
+## 1.0 «The Last Ride» — 2026 年 12 月 1 日
+
+### 活動
+
+- [新] Ms008的挑戰：在普隆德拉廣場中央與 Ms008 交談。先是 45 秒的波利，菁英波利會掉落 1 z 的寶箱；第 1 分鐘時，遊戲中所有 MVP 與頭目會同時出現在地圖各處，並朝你而來。沒有時間限制與難度設定，可單人或組隊，升級可立即選擇或累積。
+- [新] 擊敗所有頭目後，每位玩家會從郵差收到一張巴風特卡片[獎品]（每個帳號一張）。挑戰中沒有戰利品，也沒有角色經驗值。
+
+## Beta 0.9.1 — 2026 年 11 月 30 日
+
+### 第 3 階：吉芬
+- [調整] 第 3 階裝備：短劍、鈍器與單手劍變少（移除 Gladius、Dirk、Flail、Rapier、Mace、Stiletto 與 Chain）。取而代之、機率相同的是 Two-Handed Sword、Tjungkuletti、Guisarme、Eagle Eyes、Glove 與 Gangster Mask。
+- [調整] 第 3 階關卡掉落的所有裝備都帶有 ★。
+- [調整] 哥布靈王（包括王座上的）改為風屬性、中型；兩種一般哥布靈互換屬性（毒與地），與 RO 相同。關卡資訊只顯示屬性，不顯示屬性等級。
+- [調整] Goblin Steamrider 卡片改由哥布靈營地的一般 Goblin Steamrider 掉落（首領版已不會在任何關卡出現）。
+- [改善] Shamanistic Totem 與 Shamanistic Caster：腳下有紫色的小首領血條，不再出現在爬不上去的土丘頂端。拉扯（Shield Bash、旋風）不再移動它們，也不再在你附近重新出現。
+- [修正] 哥布靈王座：擊敗哥布靈王後一定會出現結算畫面；「未完待續...」只作為提示疊在上面（用 Esc 或手把關掉時，遊戲會卡住）。
+- [修正] 哥布靈王座：繼續已存檔的遊戲或隊伍換房主時，怪物波次會繼續出現，哥布靈王也會從中斷處繼續下場。
+- [修正] 哥布靈王座：組隊時，哥布靈王在王座上對隊友也無法被攻擊；閃電（連鎖閃電與 Deity）不再傷害或跳到無法被攻擊的首領，鑽入地下的首領也一樣。
+
+### 寵物
+- [新增] 兩隻第 3 階寵物：綠色小龍（吉芬平原與哥布靈王座；+2 AGI、+2 冷卻縮減，飾品為星星髮夾）與哥布靈首領（哥布靈營地；傷害 +5%，飾品為漂亮徽章）。牠們的寵物蛋和其他寵物一樣掉落。「盧恩米德加茲動物園」成就仍只需要 24 隻寵物。
+
+### 商人
+- [新增] 商業：在原本高效負重的位置新增天賦「雙倍獎品」：雙重詠唱會影響露天商店的膠囊，每顆膠囊都可能出現兩次。
+- [調整] 商業：高效負重移到雙倍獎品正下方，每點讓露天商店的膠囊雙重詠唱機率提高 5%（共 3 點），不再提高拾取範圍。原本在它上面的點數會退還。
+- [調整] 手推車衝撞冷卻時間改為 8 秒（原為 7 秒）。
+
+### 職業
+- [調整] 受傷加深標記（Provoke、怒爆之焰……）不再互相覆蓋：每個技能各自上標記，效果相加，各自計時。以前只算最高的，最後上的會重置時間。
+- [調整] 盜賊：持弓時，Envenom 會射出紫色毒箭而不是刺擊，傷害、中毒與冷卻相同（每多一個目標就多一支箭）。
+- [調整] 盜賊：Shadowstep 的迴避（最高 50%）與你的迴避分開判定：任一成功就閃過，最高 80%。不再有持續時間卡片。以前會加到迴避上，連續施放就能閃過一切。
+- [調整] 魔法師：持短劍時，附加元素的斬擊會隨近戰距離變大，卡片改為距離與目標數，而不是範圍。
+- [修正] 魔法師：組隊時，每位玩家的冰凍爆發只會讓自己擊殺的敵人爆裂（以前同一隻怪會爆兩次，或隊友擊殺的也會爆裂）。
+
+### 屬性與裝備
+- [調整] 傳說裝備：普通攻擊傷害改為當作裝備上的另一個技能來抽（以前固定 25%）。
+- [調整] 珠寶商：普通攻擊的紅寶石任何職業都能用，已製作的也一樣（以前只對製作者的職業系有效，並顯示「不是你的職業」）。
+- [調整] 珠寶商：不能再製作 Shield Bash 與 Arrow Repel 的貫穿黃水晶，它們本來就會貫穿所有敵人。已有的可以粉碎換寶石粉。
+
+### 改善
+- [改善] 小地圖：標出隊友（倒下時為灰色，太遠時貼在邊緣），首領、Shamanistic Totem 與 Caster 顯示得更大，並在寶箱與磁鐵上方。
+- [改善] 傷害統計：被挑釁的怪物多承受的傷害顯示在 Provoke 那一列。
+- [改善] 雙手武器的物品資訊有「雙手」標籤。
+- [改善] 強化卡片：下方按鈕（Reroll、Banish +、Banish）變小，放不下時會換成兩行。
+
+### 修正
+- [修正] 強力擊退不再把怪物推出地圖或推進牆裡。
+
+## Beta 0.9 — 2026 年 11 月 29 日
+
+第 3 階登場：吉芬。
+
+### 第 3 階：吉芬
+- [新增] 三個第 3 階關卡：吉芬原野、哥布靈營地與哥布靈王座，有各自的怪物、裝備，每種哥布靈與狗頭人都有一張卡片。一律以 x1 進行。
+- [新增] 新首領：原野有 Argiope、狗頭人三人組與 Kobold Leader；營地有 Goblin Leader 與 Goblin King。在哥布靈王座，Goblin King 會三度走下王座，每次都多一個新技能。
+- [新增] 第 3 階關卡的難度條件：更強的首領、復仇、薩滿圖騰與薩滿施法者。每個條件讓傳說裝備的機率提高 25%，並要求更高的裝備分數（每個條件為關卡最低值的 +20%）。組隊時以隊伍中最低的裝備分數為準。
+- [新增] 聖物品質：四個條件全開時，第 3 階裝備有 1% 會掉落聖物，高於傳說，並有兩個寶石孔。
+- [新增] 珠寶商（廣場）：第 3 階關卡的頭目與小頭目會掉落祖母綠（組隊時每位玩家各一顆），第 3 階裝備除了卡片孔外還有一個寶石孔（Relic 有兩個）。在珠寶商可以把寶石粉碎成寶石粉、製作五種顏色的寶石（主要素質、技能傷害或效用、傷害或防禦屬性）並鑲嵌。鑲過寶石的裝備會綁定在你的帳號上。詳情見 Wiki 的「寶石」章節。
+- [新增] 事蹟記錄者 › 成就：16 個第 3 階成就。
+
+### 職業
+- [調整] 劍士：有連鎖斬擊時，劍舞使用近戰普攻的攻擊距離，也不會再出現它的 +範圍卡片。騎士與十字軍使用劍舞時也是全額威力。怒爆的神祇改為燃燒武器：每次怒爆後 5 秒內，普攻與其他技能會造成燃燒。雙手劍的狂暴狀態改為 +25% 攻擊距離（原本 +50%）。Provoke 新增挑釁時間卡片。
+- [調整] 弓箭手：弓的傷害卡片同時提供速度，二連矢新增齊射風暴卡片，心神凝聚的神祇在持續期間提供 +5% 暴擊。
+- [調整] 魔法師：冰凍術新增 +目標卡片（最多 +2），Firestorm 傷害 +10%，心靈爆破範圍 +15%。
+- [調整] 服事：神聖重擊祝福 8 次普攻（上限 15），有 Blessing 時瞬間賜福每級提供 +2% 暴擊。
+- [調整] 商人：武器值最大化的濺射隨攻擊距離擴大，並有自己的傷害卡片。新技能 Meltdown：普攻讓敵人在 Mammonite 下熔化，Mammonite 也讓敵人在普攻下熔化。
+- [調整] 盜賊：投擲石頭改為扇形擲出，卡片最多 +3 顆石頭與 +1 目標。使用短劍時，遊蕩暗影的最後一跳會落在敵人最多的地方。
+
+### 屬性與裝備
+- [調整] STR、INT 與 DEX 超過 50 後：加成仍會越來越少，但現在沒有上限。
+- [調整] 從局外帶來的範圍、攻擊距離與速度（裝備、卡片、天賦、寵物）全額計算，不會佔用局內獲得的曲線。
+- [調整] 神器：Hugin 提供詠唱速度，Munin 在貫穿後對下一個目標增加傷害，Loki's Nail 在閃避後提供傷害。
+- [調整] 裝備分數：雙手武器計算得更多，因為無法裝備盾牌。
+
+### 改善
+- [改善] 商人 NPC：依階級篩選（可多選）與「全部選取」按鈕。背包：依階級篩選。
+- [改善] 單人遊戲時，擊敗最後一個首領後等待戰利品期間有「結束遊戲」按鈕。
+- [改善] 本局屬性視窗會加上目前的增益效果（Blessing、Endure、冷卻縮減……）。
+- [改善] 柔和的閃電與「雨與閃電」選項。
+- [改善] 事蹟記錄者：Banish card improvement（本局剩餘時間移除某技能的一項升級），Reroll deck 與 Focus 增加等級。
+
+### 修正
+- [修正] 單人以 x2 或 x3 遊玩後，下一場組隊、故事或塔的遊戲會以 x1 開始。
+- [修正] 節慶：White Lady 倒下後，在決定稀有首領期間倒數會暫停（之前會在沒有勝利的情況下落下隕石）。
+- [修正] 組隊分配：仍在進行中的遊戲，戰利品不會再遺失。
+
+## Beta 0.8.6 — 2026 年 11 月 27 日
+
+### 關卡
+- [新增] 每個關卡都有簡單模式：怪物生命與傷害減半，戰利品較少（史詩與傳說裝備較少、頭目不掉卡片、一般怪物的卡片機率減半）。通關後同樣會開啟下一個關卡。
+- [新增] 一般模式也能選 x2 與 x3 速度：單人遊玩時在出發前的難度視窗選擇，整局固定不變。戰利品會依速度除算（x2 為一半，x3 為三分之一），所以以實際時間計算，每分鐘的收穫與 x1 相同。組隊與劇情中為 x1。
+- [調整] 站在角落或貼著牆壁、地圖邊緣時，原本會出現在地圖外或牆後的怪物，現在會在離那個位置最近的地面出現，就算是在你身邊也一樣（看得到時會冒出一團煙）。以前牠們全都從唯一的缺口遠遠地過來。
+- [新增] 燈籠節：怪物現在會和其他關卡一樣掉落燈籠節裝備：共 33 件，分配在一般怪物和頭目身上。一般怪物也會掉落自己的卡片，機率和其他關卡相同。組隊時，裝備和卡片會在本局結束時以 Need / Greed 分配，和其他關卡的掉落一樣；扭蛋則是每個人各自的。
+- [調整] 燈籠節扭蛋：不再給裝備，也不再給一般怪物的卡片。每顆扭蛋會給一件收藏中的造型，極少數情況下會給頭目的卡片：燈籠節扭蛋給小頭目的卡片，白素貞扭蛋和蛇王扭蛋給各自的卡片。已經擁有的燈籠節裝備不會改變。
+- [新增] 燈籠節：單人遊玩時也有簡單模式與 x1/x2/x3 速度。扭蛋一律 100% 掉落，不依速度除算。
+
+### 裝備與卡片
+- [新增] 角色 › 外觀：怪物掉落的頭飾、武器與盾牌現在也是外觀。取得該裝備即可解鎖，就算賣掉也會保留；已經擁有的也算。尚未取得的會上鎖，並顯示掉落的怪物。
+- [新增] 傳說裝備：每四件中有一件不再提升某一技能的傷害，改為依地圖階級 +5% 普通攻擊傷害（第 1 階級 +5%，第 2 階級 +10%……）。任何職業都適用。
+- [調整] 收益遞減：每張寶箱卡片與每個被動技能各自單獨計算，各有自己的曲線，不再全部合併後一起遞減。每張卡片顯示的數值就是實際效果。本局經驗值的上限提高。
+- [新增] 裝備：角色頭像上新增「移除所有卡片」按鈕。確認後，身上所有裝備的卡片都會回到卡冊。
+- [修正] 預設：在不同預設之間把卡片從一件裝備移到另一件時，卡片會移到該預設的裝備上，不會再顯示「缺少」。
+- [改善] 重抽牌組與重抽卡片：盡可能給出和之前不同的卡片。
+- [調整] 寶箱：使用遠程武器（弓、法杖、槍、風魔、樂器）時不再出現藥水與範圍祝福。
+
+### 一般
+- [調整] 普通攻擊神祇：連擊每 3 秒也會自動累積，第 8-10 層時變成紅色。
+- [改善] 角色選擇：顯示每個角色的遊玩時間。
+- [改善] 本局統計：「普通攻擊穿透」一欄顯示遠程普通攻擊的實際穿透。
+
+### 首領
+- [調整] Bash 對首領為 65%（原本 35%）。Envenom、Throw Stone 與 Mammonite 也是 65%。
+- [調整] 弓：普通攻擊多出的箭（每個目標除了第一支以外）對首領傷害減少 25%。
+
+### 職業
+- [調整] Bash：不再有暈眩卡片；傷害卡片每張附帶 1%（白）到 5%（傳說）的暈眩機率，上限 40%。
+- [調整] Endure：上限 50%。
+- [調整] Shield Bash：沒有神祇；對瞄準的首領 +40% 傷害。
+- [調整] Vending：每 0.5 秒對圈內的首領丟一顆膠囊，就算它們沒有攻擊機器也一樣。
+
+## Beta 0.8.5 — 2026 年 11 月 26 日
+
+### 屬性
+- [調整] STR、INT 和 DEX 在 50 以內對 ATK 和 MATK 全額計算；超過 50 後，每點的加成逐漸減少。
+- [調整] 技能卡片、寶箱和被動超過門檻後效果逐漸減少。
+- [調整] 神器：數值過高的屬性每次擲骰有各自的範圍。
+- [調整] 一轉技能：提高傷害，以彌補 STR、INT、DEX 和神器的調整。
+
+### 一般
+- [新增] 普通攻擊神祇，所有武器和職業都相同：連續攻擊會累積連擊，提供冷卻縮減並提高傷害（每次攻擊 +5%，10 次時最高 ×1.5，每個階級每次攻擊再 +1%）。連擊會顯示在增益欄並帶有計數。
+- [調整] 近戰普通攻擊：扇形內的主要目標受到 +60% 傷害，卡片最多 +3 個目標（原本 +4）。
+- [調整] 天賦：30 個一轉天賦在開局時還會給你對應的技能。
+- [調整] 如果天賦已放不進天賦樹，會依照目前的規則逐點重新配置，而不是全部退還。
+- [改善] 技能神祇隨時都能手動選擇，開啟「自動技能」或「自動寶箱」時也一樣。
+- [改善] 寶箱和被動卡片會顯示目前數值與之後的數值，和技能升級一樣。升級卡片上的 % 只計算本局的卡片。
+- [改善] 技能的範圍卡片達到上限（+200%）時，技能上會標示出來。
+- [改善] 本局統計視窗：名稱不會再被擠壓，手機橫向時改為兩欄。
+- [改善] 卡普拉預設：可以用名稱旁的鉛筆重新命名預設。
+
+### 首領
+- [調整] 弓箭手系的普通攻擊對首領為 65%，和劍士系相同。
+
+### 職業
+- [調整] Swordsman：雙手普通攻擊由 +125% 降為 +91.5%。武器的第一欄改為淬鍊之刃 → 深切 → Sword Mastery。
+- [調整] Knight 和 Crusader：技能從 ATK 獲得的威力為 ×0.8；普通攻擊不變。
+- [調整] Sword Dance：對同一敵人重複的脈衝為 80% 傷害。
+- [調整] Shield Bash：重複的盾牌為 25% 傷害，最多 3 個目標。Magnum Break：其神祇 +15%，地獄怒爆的燃燒改為 5 秒內燒完（原本 10 秒），總傷害不變。
+- [調整] 堡壘（Endure 神祇）：爆發隨範圍變大（基礎 1.5 m），並返還吸收量的兩倍。
+- [調整] Archer：弓的普通攻擊 +20%，Double Strafe −15%。
+- [調整] Acolyte：Holy Light +15%（審判也是），審判也會出現在神聖審判的光柱上。
+- [調整] Merchant：Vending 重做。機器基礎吸引 40 隻怪物（其卡片增加 +5 到 +15），並持續補上進入圈內的怪物。爆炸在圈內三分之一範圍內為全額傷害，邊緣降至 50%；有神祇時會顯示其範圍。膠囊為 30% 傷害（對首領為 25%）。
+- [調整] Merchant 和 Thief：神祇重做（彈射 60% 與 30%、不癒之傷和巨扇）。Cart Termination 改為提高 50% 推車速度，而不是 +20% 範圍。
+
+## Beta 0.8.4 — 2026 年 11 月 25 日
+
+### 普隆德拉
+- [新增] 卡普拉預設：每個角色 3 個欄位，可一次儲存並載入屬性、天賦、含卡片的裝備、外觀、染色和寵物。載入時會提示已無法裝備的東西。
+
+### 一般
+- [調整] 技能範圍：技能本身的範圍（天賦、卡片、神祇）與全域範圍合併在同一條曲線上，像冷卻縮減一樣，半徑最多 ×3。
+- [修正] Lv 20 神祇：開啟「自動技能」或「自動寶箱」時不會再沒有選擇，會自動放到升級最多的技能。
+- [修正] Lv 20 神祇：缺少神祇時，欄位上的「!」隨時都能點擊，手機上也一樣。
+- [改善] 裝備比較：只顯示兩件裝備之間得到和失去的部分。
+- [改善] 治療數字改為淺綠色並且更大。
+
+### 首領
+- [調整] 小首領和 MVP 抗性提高：50% 的組別改為 35%，60% 的組別改為 40%，Holy Light 改為 65%。脈衝範圍技能對它們為 40%，劍士系的普通攻擊為 65%（遊蕩暗影時為 20%），所有毒為 65%。表格在維基中。
+
+### 職業
+- [調整] Mage：Fire Bolt、Cold Bolt 和 Lightning Bolt 射程縮短（380 px；向更遠處搜尋時 520）。
+- [調整] 火焰箭：燃燒由命中的 150% 提高到 200%。傳染（神祇）：被火焰箭擊殺的敵人會在 1 m 內爆炸，造成其最大生命 15%（每級 +5%），並點燃所有被波及的敵人。
+- [調整] Merchant：大商人重做。Vending 膠囊傷害 +50% 並標記 10 秒；被標記的敵人死亡時掉落額外的 Zeny。
+
+### 關卡
+- [調整] 在角落或貼著邊緣時，如果怪物出現的區域大多在地圖外，它們會在放得下的地方出現：也可能在你身後，必要時更近（最多 4 m）。
+
+## Beta 0.8.3 — 2026 年 11 月 25 日
+
+### 一般
+- [修正] 在關卡中繼續遊戲：Beta 0.8.2 之前的存檔不再在神器欄位帶有技能神祇。
+- [改善] 升級卡片：沿用原本的句子，並顯示你目前已有的數值和之後的結果（「+30% → +50% 傷害」）。
+
+### 隊伍
+- [修正] 寶箱：隊友碰到的寶箱若房主沒有打開，過一會兒會再次請求，不會一直打不開。
+- [修正] 隊伍打開的寶箱不再搶走你正在選擇的卡片：等你選完後才出現。
+
+### 關卡
+- [調整] 斐揚洞窟的短劍變少：Sohee 掉落 Stiletto [4]，Poporing 掉落 Main Gauche。
+
+## Beta 0.8.2 — 2026 年 11 月 24 日
+
+### 一般
+- [調整] 神祇：不再從寶箱出現。達到 Lv 20 時，從你攜帶的所有技能中選一個神祇，之後每 10 級提升一級（Lv 30、40、50…），沒有上限。它在道具列表中有自己的欄位，Lv 20 前為鎖定。開啟「自動技能」時不會跳過選擇：欄位會顯示「!」，點擊即可選擇。無盡之塔不變。
+- [調整] 原本的屬性神祇（布理辛加曼、雷神之錘、女武神之鎧…）改名為神器。仍會從寶箱出現，放在自己的欄位。
+- [調整] 事蹟記錄者：移除「轉移神祇」特權，因為已無作用。若你已購買，點數會退還。
+- [調整] 頭目：取消每次施放最多扣 5% 生命的上限。改為小頭目與 MVP 會抵抗部分技能的傷害：狂擊、二連矢、神聖打擊、光之護佑、塗毒、投石、金錢攻擊、腳跟踢、三連射擊與追蹤各減半；火箭術、冰箭術、雷擊術、靈魂打擊與視野減 40%，聖光減 20%。完整列表見百科。
+- [調整] 狂擊神祇：移除流血；目標 +1，每 3 級再 +1（不受卡片上限限制）。
+- [調整] 金錢攻擊神祇：移除幸運一擊；目標 +1，每 3 級再 +1。
+- [調整] 劍舞神祇：充能武器的額外雷屬性傷害為 60%（每級 +5%）。
+- [調整] 盾擊神祇：一次將所有盾牌以你為中心向四周均勻擲出成一圈，不瞄準（每個目標的盾牌數）；每級傷害 +10%，移除神聖軌跡。
+- [調整] 忍耐神祇：堡壘爆開時也會免費施放一次挑釁怒吼與挑釁。
+- [調整] 火箭術神祇（餘燼）：每次施放讓燃燒傷害提高 1%，持續 4 秒，最多疊加至 20%。取代火球。
+- [調整] 冰箭術神祇（深度冰凍）：每次命中有 20% 機率（每級 +10%）以 100% 的深度冰凍命中，傷害加倍，即使敵人未被冰凍。取代冰霜累積。
+- [調整] 銳利射擊（二連矢神祇）：直線的箭固定造成一支箭 60% 的傷害；對頭目時沒有額外爆擊。
+- [調整] 火焰箭神祇：傳染每次爆炸最多點燃 2 個敵人。
+- [調整] 速度減緩神祇：沉默時，被減速的敵人受到的傷害也提高 15%。
+- [調整] 撒沙神祇：沙暴也會減速 50%，持續 3 秒。
+- [調整] 影步神祇：暗影波不再造成傷害，仍會暈眩。
+- [調整] 撒菱神祇：範圍 +50%，踩到的敵人會流血，受到攻擊 22% 的傷害。
+- [調整] 貪婪神器與智慧神器：除了金幣或經驗值，每次數值依品質再給予 4–12% 的發現率。
+- [調整] 神器重做（每次數值依品質）：記憶神器（Munin）3–5 DEX 與 1–3% 貫穿率（達到 75% 貫穿上限後仍會增加 DEX）；思想神器（Hugin）3–5 INT 與 3–5 詠唱速度；力量神器（Megingjord）3–5 STR 與 3–5% 雙重詠唱；堡壘神器（Valkyrie Armor）1 護甲與 5–10% 最大生命；生命神器（Odin's Blessing）每 5 秒 2–6 生命與 5–10% 最大生命。
+- [調整] 弓的普通攻擊：每支箭傷害提高一倍以上（13 → 30）。自從改為隨 ATK 的平方根成長後，傷害只有短劍或劍的一半。弓箭手、獵人、詩人／舞孃，以及持弓的盜賊或流氓都同樣提升。
+- [調整] 持弓的盜賊：投射物基本擁有 20% 機率貫穿，與弓箭手相同。
+- [改善] 服事：神聖打擊增加的光球會與你的光之護佑在同一個圓上、排在其光球之間旋轉，不再另成一圈。
+- [調整] Fan of Knives、Sword Dance 與 Arrow Shower：飛刀、脈衝與齊射的上限（3、4、5）現在只限制卡片給的部分。塔、天賦、Deity 或 Crazy Uproar 加的會疊在上面，到達上限後也不會再浪費。Arrow Shower 靠技能等級仍然最多 5 輪。
+
+### 裝備與卡片
+
+- [調整] 卡片：一般怪物的卡片恢復為 Beta 0.8 之前的效果（例如 Wolf +3% 傷害與 +2% 暴擊、Kobold +5% 暴擊、Goblin +8% 傷害），效果種類也與從前相同。已擁有的卡片會自動更新。
+
+### 關卡
+- [調整] 貼著牆壁、地圖邊緣或角落不再讓某些方向沒有怪物：原本該從那邊出現的怪物會沿著牆壁出現，出現頻率也不變。
+
+### 魔法師
+- [調整] 冰箭術：不再出現緩速與冰凍機率的強化。固定緩速 1.7 秒，只有冰凍天賦才會冰凍。
+- [調整] 火狩：火焰改為貼著你旋轉，範圍不再把火焰推遠，改為讓波動延伸得更遠。波動以固定速度飛出與收回，並在最遠處停留片刻。
+
+### 盜賊
+- [調整] 噴砂：傷害提高（14 → 18），距離提高（150 → 180）。
+- [調整] 施毒：毒傷害提高 10%。
+- [調整] 毒藥瓶：毒的總傷害提高 10%，並在 4.5 秒內打完（原為 6 秒）。毒雲（其 Deity）的毒提高 10%。
+- [調整] 刺客：塗毒、病毒散撥與毒刃的毒提高 10%。
+
+### 弓箭手
+- [調整] 箭雨：每一波為前一波的 90%（原為 80%）。
+- [調整] 箭矢暴雨：傷害提高 15%。
+
+### 商人
+- [調整] 手推車攻擊：冷卻從 11 秒降為 9 秒，範圍提高 50%。
+- [調整] 金幣雨：傷害提高 10%，範圍提高 15%。
+- [調整] 手推車衝撞：傷害加倍、更寬、衝得更遠，冷卻從 9 秒降為 7 秒。衝鋒時不受傷害，停下時暈眩 3 公尺內的敵人 1 秒。
+- [調整] 碾壓（天賦）：不再暈眩，改為手推車衝撞停下時每級有 20% 機率施放手推車攻擊（若已學會則套用其強化），仍會衝得更遠。
+- [調整] 露天商店：傷害提高 25%，持續 3.5 秒（原為 2 秒），冷卻從 16 秒降為 13 秒。最後的爆發會擴及看得到的圓圈，圓圈大 15% 且隨範圍變大。
+- [調整] 負重量上升：觸發時恢復最大 HP 的 20%，移動速度只降低 25%（原為 80%）。
+
+## Beta 0.8.1 — 2026 年 11 月 23 日
+
+### 綜合
+- [調整] 所有關卡的所有怪物生命值降低 5%，頭目與 MVP 也包括在內。無盡之塔不變。
+
+### 燈籠節
+- [調整] 燈籠節的怪物生命值降低：對局中段減少 25%，結尾減少 30%。傷害不變，頭目也不變。
+
+### 裝備與卡片
+- [調整] 小頭目與 MVP 的卡片恢復為 Beta 0.8 之前的效果：不再隨階級降低。
+- [改善] 裝備：新增「移除所有卡片」按鈕，一次取下一件裝備上的所有卡片，卡片會回到卡冊。在插卡視窗中，「全部移除」也有相同效果。
+
+## Beta 0.8 — 2026 年 11 月 23 日
+
+職業平衡改版：幾乎所有技能都有調整，二轉職業比其一轉強 25%，並加入屬性傷害與卡片階級。
+
+### 綜合
+- [調整] 二轉職業：ATK 與 MATK 給技能的威力降低。二轉職業改用與一轉相同的曲線，在相同能力值下比其一轉強 25%，普通攻擊也一樣（之前曲線較陡，至少 ×1.5）。一轉職業不變。
+- [新增] 屬性傷害：每個技能的屬性會與怪物的屬性相互計算。打在弱點上為 x1.5（水 > 火 > 地 > 風 > 水；聖 > 暗與不死；念 > 念），打在相同屬性上為 x0.75；無屬性維持不變。有效時傷害數字為橘色，被抵抗時為灰色，關卡選擇中每隻怪物的提示會顯示牠的弱點與抗性。
+- [調整] 神聖技能（服事、祭司、十字軍）與聖靈召喚不再對不死族造成 x2：改由屬性計算（神聖：對不死與暗屬性 x1.5；聖靈召喚：對念屬性 x1.5）。Aspersio 不變。
+- [調整] 頭目：技能每次施放最多只會扣除頭目 5% 的生命，計入該次施放的所有傷害（脈衝、每顆石頭或每把刀、其區域、雙重施放、流血、中毒與燃燒）。普通攻擊沒有上限。
+- [調整] 所有技能從局內卡片最多只能獲得 +4 目標，有脈衝或齊射的技能（Arrow Shower、Arrow Rain、金幣雨、Thunderstorm……）最多 +4 脈衝；以此為主要強化的技能，每次 +1，並以白色卡片出現。天賦、Deity、裝備與無盡之塔的強化另外計算。
+- [調整] 幸運一擊（金錢攻擊：只由金錢攻擊本身觸發，最多 4 名敵人）、Arrow Repel 的漩渦（最多 8 名）與 Oratio（Signum Crucis：每次爆發 3 名，每次為前一次的 30%）的上限現在一律適用，不再只限二轉。
+- [修正] Oratio、幸運一擊、伏擊、神聖波、Duple Light、投擲石頭的碎片與反彈、二轉最終天賦的區域與幻影軌跡，會在已經計入加成的攻擊上再次計入你的傷害、爆擊與標記。現在直接分配該次攻擊的傷害。
+- [調整] 卡片：現在有階級，即其怪物掉落關卡的階級。每張卡片的效果從一個基礎值起算，隨階級提高；有兩種效果的卡片，每種效果略低。幾乎所有卡片都會降低：例如 Wolf 為 +2.4% 傷害與 +0.9% 爆擊，Kobold 為 +2.3% 爆擊。小頭目與 MVP 卡片不變。部分原本效果重複的卡片改為其他效果：Mandragora、Familiar 與 Poison Spore 為中毒、燃燒與流血傷害；Hydra 為穿透；Skeleton Archer 為爆擊與爆擊傷害；Drainliar 為低生命時的傷害；Rocker 與 Baby Desert Wolf 為詠唱速度；Horong 為雙重施放；Roda Frog 為靜止時的回復；Condor 為尋寶率。你已有的卡片會自動更新。
+
+### 劍士
+- [調整] Bash 傷害降低 39%。粉碎狂擊不再提供 +30% 傷害，目標周圍的敵人受到 35% 的傷害（之前為 60%）。
+- [新增] Bash 有了專屬 Deity（不再有通用 Deity 的濺射）：除了 +傷害與流血，每擊中一名敵人，你在 0.5 秒內受到的傷害減少 10%（同一次 Bash 的效果會疊加）。
+- [調整] Berserk 的傷害加成改為 +20%（之前為 +40%），流血治療上限為每秒最大生命的 10%。嗜血每級使流血為命中傷害的 15%（之前為 30%）。
+- [調整] 學會地獄怒爆時，Magnum Break 命中時造成 35% 的傷害（之前為 15%）；燃燒不變。施放時，Magnum Break 會在地面短暫標示其範圍。
+- [調整] Sword Dance 傷害降低 35%，最多 4 次脈衝。
+- [調整] Increase HP Recovery 在 10 秒內每秒回復最大生命的 1%，且只能在生命低於 80% 時施放。其卡片提高回復量（依品質為 0.1% 到 0.5%）或持續時間。
+- [調整] 盾牌衝擊變為兩倍大、攻擊寬度加倍，打擊感更強：施放時畫面震動並在地面爆出衝擊波，每次命中的擊退距離超過兩倍，結束時重擊地面。有多面盾牌時全部都會顯示（最多 6 面，手機 3 面），其 Deity 的軌跡只畫一次，寬度涵蓋所有盾牌。每場最多 2 張 +盾牌卡片；+目標仍最多 4。
+
+### 魔法師
+- [調整] 火箭術、冰箭術與雷擊術傷害降低 44%，改為每 4 次強化才對每個目標多一支箭（之前每次強化都會），也不再出現傷害卡片。箭術與聖靈召喚的每個「+目標」只算 1 個（之前算 2 個）。三者瞄準方式相同：在射程內的敵人中隨機選擇，不會集中在同一批。有持續冰霜時，箭術傷害降低 40%。
+- [調整] 火箭術 Deity：火球濺射 15%（每級 +1%；之前為 30% +2%）。雷擊術 Deity：連鎖閃電每次跳躍造成 25%（每級 +2%；之前為 50% +3%）。
+- [調整] Thunderstorm 傷害提高 64%。Lord of Vermilion（其 Deity）風暴每有一次脈衝，就造成單次脈衝 15%（每級 +1%）的傷害（之前為單次脈衝的 1.5 倍）。
+- [修正] Lord of Vermilion 現在對每隻被擊中的怪物分別判定致盲；之前每次施放只判定一次，幾乎不會致盲。
+- [調整] Napalm Beat 傷害提高 25%、範圍擴大 35%，並在每次擊中後片刻留下幽靈回響，使範圍內的敵人暈眩 0.8 秒（頭目除外）。
+- [調整] 火焰之壁傷害提高 25%，火焰大 50%，牆內的怪物移動速度降低 25%。每張 +火焰卡片在牆的兩端各增加 1 道火焰，每場最多 4 張。其 Deity 改為：火牆在持續期間會繞著中心緩緩旋轉（每秒 45°）；之前火柱會在每道火焰熄滅時爆炸。
+- [調整] 火狩重製：火焰環繞你旋轉 10 秒（之前 8 秒），距離遠 25%、轉速快 50%，變為兩倍大，每 3 秒射出到中距離再返回，燒毀沿途的一切。冷卻 20 秒（之前 14 秒），從施放時開始計算。傷害提高 50%，可獲得 +火焰卡片（最多 4 張），不再出現持續時間卡片。其 Deity 火狩爆擊：每 2 秒，每道火焰釋放一次 1.5 公尺的火焰脈衝，造成其 35% 的傷害；有燃燒時也會燃燒。
+- [調整] 燃燒每級造成命中傷害的 22.5%（之前為 10%）。
+- [調整] 冰系分支重製。深度冰凍移到冰雨的位置（第 5 排，點數保留）：5 級，每級使你的冰系法術對冰凍或冰寒（被冰系法術減速，頭目也算）的敵人傷害 +20%。冰雨移除。最終天賦為冰凍爆發：冰凍中的敵人死亡時會爆裂，對 1.5 公尺內的敵人造成其最大生命 10% 的傷害（隨範圍擴大）。
+- [調整] Frost Diver 的 Deity 改為：冰凍主要目標時，免費對其施放一次 Cold Bolt（你的 Cold Bolt，含強化；若沒有則為 1 級）。
+- [修正] Stone Curse 的石化不再縮短較長的冰凍：現在只會延長。
+- [修正] 繼續有持續冰霜的對局時，火箭術與雷擊術仍維持為冰箭術，且各自保有屬性。
+- [改善] 箭術的說明會顯示從導管與持續冰霜獲得的所有加成。
+
+### 服事
+- [調整] Ruwach 重製：光球不再爆裂；如護盾般環繞你旋轉 10 秒，距離 100 px（之前 84）、大 25%、轉速快 67%，對碰到的敵人造成傷害並將其推開。冷卻 20 秒，從施放時開始計算（點亮 10 秒、熄滅 10 秒；有冷卻縮減時更短）。局內強化提供更多光球（最多 4 張卡片）、更大範圍與更快轉速；不再出現持續時間卡片。迅捷光球：光球轉速快 15%（之前為縮短冷卻）。
+- [調整] Ruwach 的 Deity「Adoramus」每次碰觸都會致盲並回復：每被光球碰到一名敵人，回復你最大生命的 0.2%，每秒最多 1%，不再依賴 MATK。
+- [調整] Retribution 的最終天賦改為「哨兵光球」（之前為光之打擊）：開局擁有神聖重擊，每命中一名敵人就增加一顆在自己光環中環繞你 6 秒的光球（同時最多 4 顆），傷害比 Ruwach 的光球高 50%。不需要攜帶 Ruwach。
+- [調整] 神聖重擊傷害提高 15%，受祝福普通攻擊的神聖波對周圍敵人造成該擊 75% 的傷害（之前為 60%）。
+- [調整] 使用鈍器、拳套或書的普通攻擊傷害提高 25%，距離增加 25%（祭司與武僧也適用）。神聖節奏每級另外提供普通攻擊 +6% 傷害。
+- [調整] 神聖之光：目標周圍的敵人受到 35% 的傷害（之前為 60%）；主要目標的傷害大致不變。神聖審判的光柱也只濺射 35%，主光柱傷害降低 14%，且現在固定落下 2 道，不論是否擁有神聖之光。審判（Judex）隨神聖之光降低。
+- [調整] 神聖之光的天賦變弱：致盲之光每級傷害 +4%（之前為 +6%），Lex Aeterna 每級對標記敵人 +5%（之前為 +8%），雙重之光改為 1 級（之前 2 級）。若你在雙重之光投入 2 級，會返還 1 點。
+- [調整] Signum Crucis 不再對不死族造成 x3：與神聖之光相同，以神聖屬性對不死與暗屬性造成 x1.5。
+- [調整] 淨化改為 2 級（之前 3 級），每級仍為 10%，現在對緩速中的敵人也適用於你的普通攻擊。
+- [調整] 緩速術的詠唱時間為 1.5 秒（之前為 5 秒），DEX 仍可縮短。
+- [調整] Aqua Benedicta 的水窪不再疊加回復量：同時站在好幾個水窪裡（生命之泉產生的），每秒只有一個會回復你。對敵人的傷害不變。
+
+### 盜賊
+- [調整] INT 會提升毒傷害：每分配 1 點 INT，物理技能的毒（Envenom、Poison Bomb、Venom Dust、Enchant Poison、Venom Knife……）+2%，毒仍由其傷害與你的 ATK 計算；裝備上的 INT 不算。沒有分配 INT 則不變。
+- [調整] 飛刀扇：每一扇傷害降低 25%，合計卡片、天賦、Deity 與無盡之塔強化最多 3 扇，每一扇比前一扇少 20%。只有第一扇會擊退。解除隱匿時也一樣。
+- [調整] 施毒的傷害提高 15%，包含攻擊與中毒。
+- [調整] 投擲石頭的基礎傷害提高 35%。精準投石每級 +30% 傷害（之前 +75%），碎片每級為命中傷害的 20%（之前 30%）：含天賦時，石頭整體傷害降低 14%。
+- [調整] 遊蕩暗影的跳躍不再發動 1000%、1500% 與 2000% 的普通攻擊：每次跳躍都會在你落下的位置留下一圈撒菱，即使你沒有這個技能。最後一次跳躍後，普通攻擊在 2 秒內造成 600% 傷害（之前為 3 秒內 2000%）。
+- [調整] 撒菱：撒成一圈而不是一排，基礎範圍擴大 20%，整個圓圈會隨範圍卡片擴大。其 Deity 改為造成流血而非中毒，每秒傷害相同。
+- [調整] 撒菱不再出現 +撒菱卡片；其卡片為傷害、範圍、冷卻與持續時間。
+- [調整] 毒性感染改為在死亡時觸發：中毒的敵人死亡時，其毒素會轉移到 2 公尺內一名未中毒的敵人身上，強度相同、持續時間完整。
+- [改善] 毒藥瓶爆開時會以一道從中心擴散的細環標出影響範圍。
+- [調整] 伏擊（流氓）：你的爆擊只會濺射離目標最近的 2 名敵人（2 公尺內），造成該擊 30% 的傷害。
+
+### 弓箭手
+- [調整] Arrow Shower 合計最多射出 5 輪（卡片、天賦與塔的強化全部算在內；之前最多 10 輪），每一輪比前一輪少 20%。範圍強化帶來的射程增加越來越少。
+- [調整] 強風（Arrow Shower 的 Deity）：每輪齊射都會放出一道風的回響，射程遠 15%，造成該輪 20% 的傷害（每次精煉 +2%）並減速 1.5 秒。之前最後一輪會留下持續 3 秒、命中 10 次的氣流。
+- [調整] Arrow Repel 傷害降低 20%；射出多支箭時，每個敵人只有第一支命中的箭造成完整傷害，同一次射擊的其他箭造成 50%。
+- [調整] 弓的普通攻擊改為隨攻擊威力的平方根成長，與其他普通攻擊相同（之前隨完整威力）。傷害約為之前的三分之一。
+- [調整] 奧術射擊最多可獲得 3 張 +目標卡片。每多一個目標就會對另一群敵人多射一次，各自有脈衝。
+- [調整] 火焰箭的傳染（Deity）直接以死亡怪物最大生命的比例爆炸，不再加上你的傷害、爆擊與標記。
+
+### 商人
+- [調整] 金幣雨每次施放對每隻怪物只暈眩一次，在第一次擊中牠的脈衝時。其 Deity 不再增加脈衝次數；保留「預付款」。
+- [新增] 天賦「腳下之雨」（交易，在持久標記旁）：金幣雨改為落在你身上，而不是落在一群敵人上，傷害降低 20%，範圍擴大 15%。
+- [調整] 金錢攻擊的傷害降低 5%。Maximize Power（鐵匠）：金錢攻擊的濺射傷害為其傷害的 15%（之前為 50%），範圍為目標周圍 1.5 公尺（之前為 3 公尺）。
+- [調整] 手推車攻擊只命中一個敵人時，Cart Termination 讓傷害 +400%（之前固定 +35%），範圍仍 +20%。
+- [調整] 露天商店（Vending）傷害提高 25%，販賣機每擺放 1 秒傷害再提高 10%，冷卻從 18 秒降為 16 秒。原本屬於 Deity 的膠囊現在固定出現。其 Deity 改為「顧客盈門」：怪物朝販賣機移動的速度加倍，吸引範圍擴大 50%。
+- [調整] 近戰普通攻擊傷害提高 10%，並獲得 +5 冷卻縮減。武器研究每級使普通攻擊傷害 +10%（之前為 +6%）。
+
+### 無盡之塔
+- [新增] 逐層模式，可以慢慢往上爬。從你上次停下的樓層開始，帶著你的 Deity 與已經擁有的卡片（進入前可以重新選擇全部），照常一層一層往上。倒下或離開後，下次會回到那一層。不計分也不計入排行榜，但每通過一層都會獲得塔點數，並計入你的最佳樓層。「重新開始」會讓你回到第 1 層、沒有卡片，已獲得的東西會保留。
+- [調整] 第 1 到 30 層的怪物生命大幅提高，並持續上升到與第 31 層銜接（一般怪物在第 1 層約 3,000，第 10 層 6,700，第 20 層 16,000，第 30 層 40,000）。從第 31 層起，生命為六倍而非三倍，且每層再多 4%，MVP 生命減少 20%。小頭目傷害提高 35%。
+- [調整] 頭目不再使用讓自己無法或幾乎無法被攻擊的技能：鑽入地下（Golden Thief Bug、Tarou、Penomena、Spring Rabbit）、Golden Thief Bug 的黃金甲殼、Wanderer 的遊蕩暗影與 Wooden Golem 的荊棘樹皮。關卡中維持不變。
+- [調整] 守護者的強化每級效果降低：「傷害」+5%（之前為 +15%），「爆擊傷害」+7.5%（之前為 +25%）。「脈衝」與「目標」最多 3 級（之前 5 級），費用增加 50%；「脈衝」不再影響火焰之壁、撒菱、火狩與 Ruwach。
+
+### 關卡
+- [調整] 普隆德拉原野、斐揚森林與柏伊亞嵐島換上新地圖：方形、開闊，沒有擋路的岩石、樹木或狹窄通道，使用 RO 原地圖的材質與植被。
+- [調整] 每個關卡的所有怪物從一開始就會混在一起出現，而不是隨進度陸續出現。難度不變：每隻怪物出現時的生命、傷害與經驗值都依當下時間計算。
+- [修正] 斐揚森林：Greatest General 不再一動也不動。牠會緩慢移動，當你進入射程時會標示你腳下的地面，並在該處噴出火柱。
+
+### 遊戲中
+- [改善] 寶箱的拾取距離和經驗值一樣遠：只要有足夠的 Zeny 開啟，寶箱進入你的拾取範圍時就會飛向你並自動開啟。
+- [新增] 能力值視窗（遊戲中物品旁的按鈕或 C 鍵）：你的基礎能力值、本局增加的數值與總計。
+- [改善] 「自動技能」與「自動寶箱」分開，各自一個按鈕。
+- [改善] 手動選擇升級卡片或寶箱物品時，你有 0.5 秒不會受到傷害，周圍會出現神聖泡泡。
+- [改善] 事蹟記錄者：購買後可以關閉「轉移神祇」。關閉時，局中選擇的神祇會固定，只會出現它的精煉。
+- [變更] 尋寶率：貪婪之神與智慧之神不再提供尋寶率，現在只提供 Zeny 和只提供經驗值，為之前的兩倍。尋寶率改由寶箱中新的尋寶藥水、掉落裝備的詞條，以及博士帽、望遠鏡、兔耳髮圈與禮服各自的 ★ 提供。
+
+### 燈籠節
+- [調整] 點香時，Evil Snake Lord 一定會出現（之前為 75% 的對局）。
+
+### 普隆德拉
+- [改善] 大廳：在大廳內與排隊中也可以選擇「只進大廳」，並釋出你的位置。
+- [改善] 選項 › 畫面：FPS 上限也可以設為 120。
+- [改善] 鑲嵌卡片：放入、取下或更換卡片欄位時，清單不再跳回最上方。
+- [改善] 鐵匠：開啟時會回到你上次選擇的物品。
+- [改善] 圖書館員：每個技能都會顯示卡片可增加的目標上限。
+- [修正] 開啟遊戲時若帳號載入失敗，會再試一次。
+- [改善] 裝備：每張鑲嵌卡片提供的效果獨立一行顯示，紫色並附有圖示。
+- [修正] 技能說明：射程計入完整攻擊範圍，爆擊包含技能本身的爆擊。
+- [修正] 組隊戰利品：組隊所得的分配會被無盡之塔的空對局卡住，許多獲得的物品沒有送達。現在可以正常分配。
+- [修正] 燈籠節：月之鐘落入湖中時不再被遮住，Stone Shooter 的火球飛行速度降低 35%。
+
+## Beta 0.7.8 — 2026 年 11 月 20 日
+
+### 角色
+- [新增] 角色選擇：「改名」按鈕，隨時可以更改名稱（舊名稱會釋出給其他人使用）。
+- [新增] 角色選擇：「移動」按鈕，可把角色換到其他欄位（若該欄位已有角色，兩者會互換位置）。用滑鼠也可以直接拖曳；用手把時，十字鍵選欄位、A 放下、B 取消。
+- [新增] 角色選擇：「排序」按鈕，依職業排列（每個一轉排在其二轉之前），同職業內由等級高到低。
+
+## Beta 0.7.7 — 2026 年 11 月 20 日
+
+### 普隆德拉
+- [新增] 廣場聊天：按住 Shift 點擊自己的裝備或卡片（背包、商店、交易⋯⋯）即可在訊息中連結，看到的人可以打開它的資訊。每則訊息最多 3 個。手機上，裝備資訊中有「分享至聊天」按鈕。
+- [新增] 電腦版廣場聊天：可放大或縮小的按鈕（四種大小，會記住你的選擇）。
+- [新增] 背包：可依評分、品質、階級或取得順序排序，並有「僅限新物品」勾選框。
+- [新增] 標題畫面：「Wiki」按鈕，不必進入廣場就能打開圖書館員的 Wiki。
+- [新增] 圖書館員：燈籠節的裝備和卡片，各自標出來自哪一種扭蛋。
+- [調整] 二轉：專精改為在每棵天賦樹上按「專精」按鈕選擇（不再以第一點決定），並可在天賦面板重置。
+
+### 遊戲
+- [新增] 選項 › 畫面 › 限制 FPS：可選在廣場和關卡中限制為 30 或 60 fps，手機更省電。關卡速度不變。
+- [改善] 寶箱也有「自動」按鈕，會自動選擇裝備，且絕不會選擇會取代同一欄位裝備的物品（若全部都會取代，寶箱會保持開啟讓你手動選擇）。
+- [改善] 寶箱中，精煉卡片會顯示裝備增加多少以及總計（例如「+5% → 25%」）。
+
+### 燈籠節
+- [調整] 蛇王出現在 20% 的關卡中（之前為 16%），點香時為 75%（之前為 50%）。
+- [調整] 每種扭蛋有各自的機率：燈籠節扭蛋 28% 外觀、71% 裝備（稀有 60% / 史詩 40%）、1% 卡片；白素貞扭蛋 35% 外觀、63% 裝備（史詩 80% / 傳說 20%）、2% 卡片；蛇王扭蛋 60% 外觀、38% 傳說裝備、2% 卡片。
+- [調整] 燈籠節收藏只計算外觀；卡片仍會在轉蛋中出現。
+
+## Beta 0.7.6 — 2026 年 11 月 19 日
+
+### 燈籠節
+- [調整] 蛇王在更多燈籠節關卡中出現：16%（之前為 12.5%）。點香時仍為 50%。
+- [調整] 扭蛋給出更多外觀：每次轉蛋 29.5%（之前為 19.5%）。裝備降為 70%（之前為 80%），卡片維持 0.5%。
+- [改善] 組隊點香：隊長提議前往燈籠節時，每位隊員可以直接在「準備好了嗎？」視窗點香，不必先去找節慶主持人。
+- [新增] 關卡開始 5 秒後（組隊時從所有人都進場起算）會顯示誰點了香。
+- [修正] 燈籠節組隊：隊員的關卡時間比隊長慢時（遊戲幀數低、停在卡片畫面，或重新連線、繼續關卡），可能拿不到隊伍已擊敗頭目的扭蛋（尤其是白素貞和蛇王）。現在以關卡開始後的實際時間為準。
+
+### 遊戲
+- [新增] 升級時的「自動」按鈕：隨機選一張卡片，之後本局的每次升級都會自動隨機選擇，遊戲不會暫停。
+
+### 隊伍
+- [修正] 組隊時，隊長離開、改由其他人主持本局後，頭目會照原本的時間出現。之前若新隊長的時間比原隊長快（分頁在背景、遊戲幀數很低），那段時間內該出現的頭目會一次全部冒出來。
+- [修正] 組隊：磁鐵現在會把寶箱吸到撿到的人身邊，而不是隊長身邊。
+
+### 交易與好友
+- [修正] 手機與平板交易：點一下裝備或卡片會打開它的資料（名稱、品質、階級、類型、屬性、詞條與卡片）以及對你職業的 GS，並可在那裡加入或移除。之前完全看不到對方提供的東西。
+- [修正] 好友：好友很多時，親密度那一行不會再蓋到下一列。
+
+### 帳號
+- [修正] iPhone、iPad 與行動網路：遊玩中連線的 IP 改變時（例如使用 iCloud 私密轉送，或在 Wi-Fi 與行動數據之間切換），不會再被當成同網路的另一個帳號。之前即使你已經在遊戲裡，也可能被擋在外面並要等 10 分鐘。
+- [調整] 暫時取消同一個網路最多 3 個帳號同時遊玩的限制，以及帳號之間需間隔 10 分鐘的等待。
+- [修正] 廣場因為你的網路已有太多帳號在玩而讓你離開時，現在會說明原因，而不是直接回到標題畫面。
+- [修正] 伺服器滿人排隊時，切換到其他分頁（例如去看天賦）不會再失去排隊位置。
+
+### 修正
+- [修正] 手把：只用手把遊玩現在也算有在操作。之前廣場過 5 分鐘就會把你判定為閒置，即使你正在玩。
+- [修正] 背包：史詩與傳說裝備的光暈不會再讓背包分頁卡頓。
+- [修正] 在 1920x1080 下選擇武器的視窗不會再超出畫面（之前無法關閉）。
+- [修正] Windows 7 與舊版瀏覽器：升級卡片恢復背景，可以正常閱讀。
+- [修正] 開始新關卡時，不會再留著上一場的狀態圖示（例如剛才另一個角色的）。
+- [修正] 傳說盾牌：弓箭手或獵人拿到時也會有技能傷害詞條。
+- [修正] 無盡之塔：繼續已儲存的挑戰時，選擇神祇的視窗不會再停在畫面上。
+- [修正] Firefox：在角色選擇畫面雙擊角色可以再次直接進入遊戲。
+- [修正] Firefox：在設定中更改選項後，按 ESC 可以再次關閉視窗，WASD 也能再次移動角色。
+- [修正] 在大螢幕上，頻道列表不會再超出畫面。
+- [修正] 造型師：如果你已經通過無盡之塔第 50 層，打開造型師時就會解鎖 Blood Savage 染色，不必先去找塔之守護者。
+
+## Beta 0.7.4 — 2026 年 11 月 18 日
+
+### 交易與好友
+- [調整] 親密度：只要一起組隊遊玩到 MVP 倒下就算數，不再需要兩人都打到 MVP。
+- [修正] 和好友組隊遊玩燈籠節時，親密度現在也會增加（之前只有其他關卡會計算）。
+
+## Beta 0.7.3 — 2026 年 11 月 17 日
+
+### 燈籠節
+- [調整] 蛇王在更多燈籠節關卡中出現：12.5%（之前為 7.5%）。點香時為 50%。
+- [新增] 香：在節慶主持人的「香」分頁用碎片製作（節慶扭蛋 20 個、白素貞 10 個或蛇王 5 個）。勾選「開始遊戲」上方的點香選項後，每場燈籠節進場時消耗一支，蛇王出現的機率從 12.5% 提高到 50%；他仍然在白素貞倒下後現身。組隊時只要一人點香就夠了。
+- [調整] 燈籠節給的角色經驗值（和職業經驗值）大幅減少：從 Lv 1 打一場，大約和第一個關卡差不多，不會再一次跳二十級。已經在那裡升的等級會保留。
+- [改善] 燈籠節兩側新增一排樹木，標示可以走到哪裡（以前會在草地中間撞到看不見的牆）。
+- [修正] 節慶主持人面板的手把操作：打開扭蛋時，選取不再跳到 ✕（再按一次 A 會關閉面板）；會等待並回到「打開」。在「收藏」中，十字鍵可以瀏覽造型與卡片並顯示說明（滑鼠移上去也會顯示）。
+- [修正] 燈籠節組隊：重新連線或繼續關卡的隊員，可能拿不到隊伍已擊敗頭目的扭蛋，因為自己的關卡時間重新計算。現在以隊長的時間為準。
+
+### 交易與好友
+- [調整] 公平交易：雙方價值相同（差距最多 10%）才能成交。每樣東西的價值是礦石商人收購價的 1.7 倍，裝備會加上鑲嵌卡片的價值，1 點卡普拉點數價值 1。交易視窗會顯示雙方的價值。
+- [調整] 從現在起在關卡中獲得、且從未裝備過的裝備與卡片可以交易：裝備後會綁定帳號（裝備前遊戲會提醒）。帳號需滿 3 天，每天 5 次交易，每次最多 5 件裝備與 10 疊卡片。組隊分配的戰利品在一小時內交給該隊伍的成員時不需要平衡。
+- [新增] 與每位好友的親密度（0–30）：一起組隊遊玩、MVP 倒下且兩人都有打到時，每天 +1。三天沒有增加不會扣分，之後每天 −1。每個等級會解除兩人之間某一類物品的平衡要求（普通裝備 2、優良 4、稀有 8、普通卡片 12、史詩 15、小頭目卡片 18、傳說 25、MVP 卡片 30）。好友列表會顯示進度條。
+- [調整] 卡普拉點數分成兩堆：原本的點數可以用在所有地方但不能交易；之後賺到的（販賣、郵差、交易）會進入可交易的那堆。花費時會先用舊的點數。
+- [改善] 無法交易的裝備在格子角落會有標記（劃掉的箭頭），在背包與裝備列表中都看得到。
+- [調整] 販賣價格：裝備的階級越高價值越高（每階 ×1.35），從 +5 起精煉會提高裝備價格，卡片依怪物種類定價（普通 150、小頭目 3,400、MVP 9,000，同樣每階 ×1.35）。
+
+### 裝備與卡片
+- [變更] 傳說裝備：武器的技能詞條現在只會是 RO 中搭配該武器的技能。弓箭手與獵人的技能（二連矢、箭雨、閃電衝擊…）只出現在弓上；音速投擲與無影之牙只出現在拳刃上；連刺攻擊、騎乘攻擊與投擲長矛攻擊只出現在槍上；回力斧與旋風斧只出現在斧頭上；奧義箭亂舞與不諧和音只出現在樂器與鞭子上。盾牌不會再出現音速投擲或無影之牙（拿盾牌就無法裝備拳刃）。如果你撿到的傳說武器沒有任何你的技能能搭配（例如拿著短劍的弓箭手），詞條會是能使用該武器的其他職業的技能。你已經擁有的裝備不會改變。
+
+### 遊戲
+- [調整] 一個帳號同一時間只能進行一場關卡：在其他分頁或裝置開始另一場時，先前那場會關閉。組隊時，如果在隊友仍在進行時離開隊伍的關卡去打另一場，或沒有進入關卡，就不會參與該隊伍的戰利品分配。
+- [調整] 怪物出現的距離固定了，不管鏡頭怎麼縮放、用什麼螢幕都一樣。以前會依鏡頭縮放和螢幕形狀出現得較近或較遠，鏡頭放低時有些怪物會出現在很近的地方。如果鏡頭看得到怪物出現的位置，牠們會伴著一陣煙霧出現。
+- [新增] 圖書館員 › 技能：每個技能會顯示能打到幾個敵人：初始目標數，以及卡片與天賦能否再增加，或是會打到範圍內或路徑上的所有敵人。所有技能的目標數都沒有上限。
+- [改進] 伺服器滿員排隊時，或遊戲視窗沒有焦點時（前面或旁邊開著別的視窗），首頁動畫會放慢：佔用較少顯示卡資源，也不會拖慢其他視窗的影片。
+- [改善] 高度較小的直式手機（iPhone SE、折疊手機的外螢幕）：升級時的卡片變得較矮，不用捲動就能看完。
+
+### 語言
+- [新增] 日文（日本語）：可在「選項 › 語言」與標題畫面的選單中選擇：遊戲文字、圖書館員，以及日本伺服器（jRO）的技能、怪物與物品名稱。瀏覽器設定為日文時，遊戲會以日文啟動。「最新消息」以英文顯示。另外新增日本語聊天頻道，和中文頻道一樣：在綜合或交易頻道用日文發言會移到那裡（可在「選項 › 語言」開啟）。
+- [修正] 語言：中文版中許多技能與天賦的名稱原本以英文或拉丁文顯示（鷹眼、天使之光、天使之護、艾斯麻、凱誣僕、永恆之語、亡命之徒、忍者的技能…），現在改為中文，與說明一致。部分騎士與魔法師的天賦說明在中文或葡萄牙文模式下原本顯示為西班牙文，也已修正。
+- [改善] 中文版的怪物（包括頭目與 MVP）、道具與卡片現在顯示台灣官方（twRO）的中文名稱；說明中的「發」也統一改為「投射物」，與卡片一致。
+
+### 修正
+- [修正] 遠距離普通攻擊的投射物為偶數時（例如 +1 投射物）：中間的兩支箭現在會射向目標。以前會往兩側散開，從遠處的怪物旁邊飛過而打不到。
+- [修正] 組隊時的金錢雨神祇：當商人不是隊長時，預付款（被標記的怪物死亡時掉落金幣，並加快 Mammonite 的冷卻）現在也會生效。以前只有隊長有效。
+- [修正] Big Ribbon、Sweet Gent 和 Diver Goggles 現在會顯示在角色頭上（之前沒有畫出來）。
+- [修正] 造型師：如果已通過無盡之塔第 50 層但 Blood Savage 染色仍然上鎖，打開塔之守護者的面板後就會為帳號解鎖。
+- [修正] 遊戲視窗較窄時（例如半個螢幕），維修公告會移到小地圖下方並以正常寬度顯示，不再是戰鬥畫面中央又窄又長的一條。
+- [修正] 手機與平板：從最小化或分割畫面回到遊戲時，畫面會重新符合螢幕大小。以前可能沿用舊的大小，導致部分畫面無法觸控。
+- [修正] 手把：交易（B 取消交易）、個人頭像、最新消息、法律聲明與安全問題現在都能用手把操作；以前會移動到後面的視窗。關卡中，Y 會打開存起來的「升級」。在沒有可按項目的視窗（寵物照顧員、事蹟記錄者……），↑/↓ 可以捲動清單。
+
+## Beta 0.7.2 — 2026 年 11 月 16 日
+
+### 燈籠節
+- [調整] 燈籠節生命提高：怪物開場不變，但生命提升得更早，最後多出 ×2.5；頭目生命 ×1.75，白素貞與蛇王 ×1.25。
+- [調整] 燈籠節的怪物變快了：Leaf Cat 135、The Paper 與 Kapha 130、Chung E 120、Iron Fist 100。
+- [修正] 燈籠節扭蛋的傳說裝備會和其他傳說裝備一樣，帶有技能的「+% 傷害」詞條。你已經擁有的也會補上（郵差會寄信通知你）。
+- [修正] 如果燈籠節的關卡比平常久（暫停、遊戲在背景執行），最後擊敗的頭目所掉的扭蛋現在會在結束時入帳。以前只會算到最後一次回報伺服器時為止。
+
+## Beta 0.7.1 — 2026 年 11 月 15 日
+
+### 燈籠節
+- [修正] 組隊時，每個人在關卡結束時領取自己的扭蛋，和單人一樣。以前領取會失敗，扭蛋最後變成郵差寄來的一封空信。
+- [調整] 燈籠節的關卡如果無法領取（遊戲關閉、斷線），扭蛋會在幾分鐘內直接放進你的帳號，不再經由郵差；重新進入時「你的上一局」會顯示是哪些。
+
+### 職業
+- [修正] 二轉職業：傷害恢復到 Beta 0.7 之前的樣子。0.7 中混進了一項還不該上線的傷害調整，最明顯的是騎士和十字軍的普通攻擊。
+
+### 關卡
+- [改善] 磁鐵也會吸引寶箱：寶箱會飛到你身邊，如果你的金幣足夠，抵達時就會打開。
+- [改善] 組隊時，在聊天中輸入的內容也會以對話框顯示在說話者頭上。
+- [修正] 「升級」按鈕現在可以用手指點按（手機與平板）或用滑鼠點擊；以前只能用 B 鍵。
+
+## Beta 0.7 — 2026 年 11 月 15 日
+
+### 戰利品
+- [調整] 戰利品：怪物掉落的東西會再次以裝備（帶有品質）或卡片的形式落在地上，靠近時就能從更遠的地方撿起（半徑增加 250%），關卡不會暫停；撿起時會告訴你那是什麼。沒撿的也還是你的。不再經由郵差寄送：如果關卡結束時無法領取，戰利品會在你重新進入時放進你的帳號，並由「你的上一局」顯示。組隊時，每個人撿自己的那一份，結束時照常分配。
+
+### 燈籠節
+- [新增] 燈籠節：季節關卡：洛陽節慶中的大廣場，有市集、燈籠、庭園，以及環繞廣場的淺水渠和雕像旁的圓形水池，都可以涉水走過，所有人都能進入，開放到聖誕季為止。和普隆德拉野外一樣有日夜、霧和雨，天黑時燈籠會亮起來。一開始和斐揚洞穴差不多，到最後會變成三倍難度。五隻頭目（Dancing Dragon、Live Peach Tree、Wanderer、Wooden Golem，以及 Rice Cake Boy 和 Spring Rabbit 二人組），MVP 是白素貞。部分場次的最後會出現蛇王。
+- [新增] 燈籠節不會掉落裝備、卡片或寵物蛋：每隻頭目會掉一顆扭蛋。五隻頭目掉節慶扭蛋；白素貞和蛇王各掉自己的扭蛋。
+- [新增] 廣場的節慶主持人：從她的面板可以進入燈籠節、打開扭蛋（一次一顆或一次 9 顆）並查看收藏。每顆扭蛋會給一件收藏中的造型（節慶扭蛋 31 件、白素貞 9 件、蛇王 9 件）或一件裝備，極少數情況會抽到燈籠節怪物的 11 張新卡片之一。裝備方面，節慶扭蛋是白、綠或藍色，白素貞是紫色，蛇王是傳說。重複的造型會在轉盤上碎掉，留下該扭蛋的一個碎片（背包裡的材料，沒有上限），可以用來製作香。裝備可以重複獲得。扭蛋得到的裝備會綁定在你的帳號。
+- [新增] 扭蛋的裝備是燈籠節專屬，其他地方都不會掉落：共 50 件第 2 階級裝備。有些和你已經認識的裝備同名，但 ★ 不同（對頭目的 Katana、帶回復的 Wooden Mail……）；其他則是全新的東方風格裝備：Red Lotus Sword、Dragon Slayer、Dragon Wing、Yin Yang Talisman、Rice Dumpling Hat……只會抽到你的角色能穿戴的裝備，說明中會標示「燈籠節」。
+- [新增] 燈籠節的七隻頭目都有了自己的技能，重點在走位和看懂地面，體型也變大了。Dancing Dragon 來回跳之字形的舞，並用鞭炮陣佈滿廣場；Live Peach Tree 放出星形樹根、桃子螺旋、桃子轟炸，以及只有綠色圓圈能躲的樹蔭；Wanderer 連續千刃斬、從影子中出刀，並在身邊拔刀（貼近他才安全）；Wooden Golem 會從遠處跳向你、用樹根追你、把地面分成四塊，還會丟出滾木；Rice Cake Boy 和 Spring Rabbit 二人組會跟著節奏搗麻糬、留下會減速的麻糬水窪，並互相傳遞巨大麻糬，其中一隻倒下時另一隻會狂怒；白素貞有玉扇、紙鶴、蓮花與玫瑰花瓣；蛇王用毒墨作畫：在地上寫書法、畫出必須在追到你前擊殺的墨蛇、必須擦掉的墨印，還有要到水中洗掉的墨染雙眼。幾乎每隻在血量降低時都有新階段。
+- [調整] 燈籠節中，每隻頭目出現後的 15 秒內不會出現新的怪物。
+- [調整] 燈籠節中，Stone Shooter 改為發射火球，不再射箭。
+- [調整] 燈籠節不再有難度選擇：它的獎勵是固定的，所以一律以 250% 怪物數量和 200% 事件進行，生命、傷害和速度維持預設。出發前只需選擇升級方式。
+- [調整] 燈籠節中，每隻頭目倒下時會掉出牠的扭蛋，撿起時就能看到（關卡結束後存入你的帳號）。燈籠節頭目的生命大幅提高，技能傷害也提高了。
+- [改善] 燈籠節兩側新增一排樹木，標示可以走到哪裡（以前會在草地中間撞到看不見的牆）。
+- [新增] 香：在節慶主持人的「香」分頁用碎片製作（節慶扭蛋 20 個、白素貞 10 個或蛇王 5 個）。勾選「開始遊戲」上方的點香選項後，每場燈籠節進場時消耗一支，蛇王出現的機率從 12.5% 提高到 50%；他仍然在白素貞倒下後現身。組隊時只要一人點香就夠了。
+- [新增] 若該場有蛇王，白素貞倒下後會進行召喚儀式：地圖轉為紫色昏暗，畫出墨圈，蛇王隨之現身。蛇王沒有時間限制；白素貞仍然是 2 分鐘。
+
+### 普隆德拉
+- [新增] 事蹟記錄者 › 成就：每個關卡首領都有擊敗 200 次的成就，獎勵相配的外觀：Eclipse 的兔子頭、Toad 的青蛙、Drake 的船長帽、Kraken 的章魚、Eddga 的老虎面具、Moonlight Flower 的帽子……（三隻 Tarou 合併計算）。之前的擊殺也算數。在「外觀」分頁會上鎖顯示，並標出目前次數。
+- [新增] 角色 › 外觀：新分頁，可以改變三個頭飾的外表，不影響屬性（屬性仍以你的裝備為準）。選擇時會先在角色身上預覽，再決定是否穿戴。現在已經可以隱藏任一頭飾。
+- [新增] 礦石商人旁邊新增武器商人：以 60 卡普拉點數販售初始武器（Sword、Rod、Bow、Club、Knife、Axe 與 Six Shooter）。每個角色只會看到自己能裝備的武器，買到的武器屬於該角色，就像一開始拿到的那把。
+
+### 語言
+- [新增] 日文（日本語）：可在「選項 › 語言」與標題畫面的選單中選擇：遊戲文字、圖書館員，以及日本伺服器（jRO）的技能、怪物與物品名稱。瀏覽器設定為日文時，遊戲會以日文啟動。「最新消息」以英文顯示。另外新增日本語聊天頻道，和中文頻道一樣：在綜合或交易頻道用日文發言會移到那裡（可在「選項 › 語言」開啟）。
+
+### 圖書館員
+- [新增] 圖書館員 › 技能：每個技能會顯示能打到幾個敵人：初始目標數，以及卡片與天賦能否再增加，或是會打到範圍內或路徑上的所有敵人。所有技能的目標數都沒有上限。
+
+### 修正
+- [修正] 語言：中文版中許多技能與天賦的名稱原本以英文或拉丁文顯示（鷹眼、天使之光、天使之護、艾斯麻、凱誣僕、永恆之語、亡命之徒、忍者的技能…），現在改為中文，與說明一致。部分騎士與魔法師的天賦說明在中文或葡萄牙文模式下原本顯示為西班牙文，也已修正。
+- [修正] 11/14 以前存下的未完成關卡，繼續時改用伺服器戰利品，會依你在該關卡擊殺的全部怪物發放。以前會沿用舊的戰利品，結束時什麼都沒有入帳。
+- [修正] 組隊：流星雨的倒數一律跟隨隊長的時鐘。以前隊長把遊戲放到背景時，他的關卡（以及所有人的怪物與頭目）會停住，但其他人的時鐘繼續走，頭目還沒出現就下起流星雨。
+- [改善] 無限塔：在塔之守護者處，將滑鼠移到或點選「脈衝」、「目標」與「投射物」強化時，下方會說明適用於哪些技能。
+- [新增] 隊伍：如果遊戲在隊伍關卡中途關閉或重新載入，只要隊伍還在遊玩，一分鐘內可以在同一個分頁從廣場回到關卡。回來時保留你的技能與強化；怪物與本局等級沿用隊伍的。
+- [修正] 摺疊 iPhone：遊戲不再用另一個螢幕的尺寸設定頁面寬度。在外螢幕上介面會超出螢幕，從其他 App 回到內螢幕時版面會跑掉。
+- [調整] 會鎖定目標的技能（金幣雨等）在任何螢幕上都會選擇同樣距離內的怪物。以前在無限塔以外只會選擇畫面上看得到的：手機直向能看到的範圍小很多，效果比電腦差。
+- [修正] 投射物（箭、飛刀、光球等）會檢查兩個畫面之間經過的整段路徑。速度快的投射物可能直接穿過小型怪物而沒有打中。
+- [修正] 魔法師：DEX 達到瞬發門檻時，雷擊術也會瞬發。它多出的 0.2 秒會和其他詠唱時間一樣隨 DEX 減少。
+- [調整] 傳說裝備：盾牌不再出現弓箭技能的加成（箭雨、二連矢等）。
+- [修正] 無限塔：長時間的關卡斷線後，尚未送出的資料會分成數批送給伺服器。一次送出可能超過伺服器能接受的量，導致該場未能確認。
+- [調整] 礦石商人：精煉不再讓裝備的收購價每級提高 25%。現在每個精煉等級會加上該等級礦石在商店價格的一半（武器與防具皆同）。
+- [修正] 商人：手推車攻擊神格的手推車，區域範圍 % 越高跳得越遠。區域很大時附近的怪物都已被打到，手推車找不到可以跳的目標。
+- [修正] 劍士：怒爆、劍舞與降低士氣的吶喊改用近戰 ATK（STR）計算，和劍士其他攻擊一樣。之前使用的是遠程 ATK。
+- [修正] 小地圖：寵物蛋與掉落的「?」現在也會顯示，和裝備、卡片一樣。
+- [修正] 選擇出現的瞬間（升級、寶箱）按右鍵，不會再打開瀏覽器選單；選擇關閉後角色也不會自己一直走、鏡頭也不會自己一直轉。
+- [修正] 手機：在有瀏海或動態島的 iPhone 上，增益效果列會跟著角色面板往下移，不會再被遮住。
+- [改善] 標題畫面更省電：怪物遊行與天空改為每秒 30 張畫面。
+- [修正] 組隊：你倒下時，新的怪物會出現在仍站著的隊友周圍，而不是你身邊，讓隊友能過來把你扶起。
+- [修正] 組隊：有「殘留冰霜」時，隊友看到你的火箭術與雷擊術也是冰箭術，和你看到的一樣。
+- [修正] 礦石商人：不再列出你其他角色的初始裝備（這個角色的背包裡也看不到）。
+
+### 頭目
+- [改善] 有技能的頭目不會再貼到你身上：牠們會停在一步之外，你穿過牠們時也不會一直轉來轉去。
+- [改善] 頭目打在地上的攻擊換了新效果：衝擊波、裂痕和飛濺的碎石，取代以往的煙霧。
+- [修正] 組隊：有引信的怪物（Marine Sphere）在隊友的畫面中也從出現時開始計時。
+
+### 技能
+- [改善] 在同一區域多次命中的技能，現在一律稱為「脈衝」：原本寫「+1 次衝擊」的強化、天賦、卡片與神格改為「+1 次脈衝」，無盡之塔的「重複」強化改名為「脈衝」。只改名稱，效果不變。
+
+### 關卡
+- [新增] 累積升級：出發前往關卡（燈籠節也一樣）前，可以選擇「立即」升級（和以前一樣）或「累積」。選擇累積時，升級和寶箱不會暫停關卡：它們會被存起來，「升級」按鈕（B 鍵）會顯示你累積了多少。按下後依序選完全部，先寶箱再等級，選到最後一個才會關閉。寶箱在撿起時付款，升級時的回復會立即生效。組隊時由隊長決定，並由隊長替所有人同時打開；隊長離開時，由下一位隊長打開。劇情與無盡之塔仍然一級一級升。
+
+## Beta 0.6.10 — 2026 年 11 月 15 日
+
+- [修正] 若關卡結束時連線中斷而無法領取，遊戲會保留當時的內容，並在恢復連線時重新送出：如果郵差已經寄出該關卡，缺少的部分（例如 MVP 的「?」）會以另一封信寄來。首領的「?」會立即通知。
+- [修正] 暫停較多的關卡（例如升級時選卡）不會再在你還在遊玩時就由郵差寄出：以前會在中途寄出，之後掉落的東西（例如 MVP 的「?」）不會算進去。
+- [調整] 盜賊與流氓可以裝備所有弓與十字弓（複合弓、獵人之弓、十字弓、弩炮、獸人弓箭手之弓……），不再只限於弓與大弓。刺客仍然無法使用弓。
+- [修正] 組隊時，若隊伍中所有人都已擁有該寵物，就不會再掉落牠的寵物蛋（之前沒有人能拿，分配結果顯示「沒有人」）。若有人還沒有，仍會掉落並分給還沒有的人，與之前相同。
+
+## Beta 0.6.9 — 2026 年 11 月 14 日
+
+### 修正
+- [修正] 掉落「?」時，遊戲會在幾秒內通知伺服器，而不是等到下一次關卡回報：若結束時無法領取（伺服器繁忙或沒有連線），這件物品已經計入郵差寄來的東西。遊戲無法領取的關卡會更快送到郵差。
+- [修正] 登入時若因伺服器沒有及時回應而顯示空白帳號，遊戲現在會每隔幾秒自動重新讀取，重新整理頁面也會從伺服器載入（以前需要改用其他網址）。
+
+## Beta 0.6.8 — 2026 年 11 月 14 日
+
+### 寵物
+- [新增] 單人遊玩時，你的寵物會對關卡發表意見：開始時用牠的 RO 音效和表情跟你打招呼，生命值低時會擔心你，連續擊殺順利時會替你加油，倒下時會難過。最多每半分鐘說一句，不會打擾你。組隊時不會說話。
+
+### 裝備與卡片
+- [修正] Big Ribbon、Sweet Gent 和 Diver Goggles 現在會顯示在角色頭上（之前沒有畫出來）。
+- [變更] 傳說裝備：武器的技能詞條現在只會是 RO 中搭配該武器的技能。弓箭手與獵人的技能（二連矢、箭雨、閃電衝擊…）只出現在弓上；音速投擲與無影之牙只出現在拳刃上；連刺攻擊、騎乘攻擊與投擲長矛攻擊只出現在槍上；回力斧與旋風斧只出現在斧頭上；奧義箭亂舞與不諧和音只出現在樂器與鞭子上。盾牌不會再出現音速投擲或無影之牙（拿盾牌就無法裝備拳刃）。如果你撿到的傳說武器沒有任何你的技能能搭配（例如拿著短劍的弓箭手），詞條會是能使用該武器的其他職業的技能。你已經擁有的裝備不會改變。
+- [新增] 關卡中的掉落回來了：怪物掉落的東西（裝備或卡片）會以帶紫色光柱的「?」出現在地上。不用去撿，已經是你的了：幾秒後會消失並顯示「找到物品！」。關卡結束時結算畫面會告訴你那是什麼。掉落機率與每局最多件數都和以前一樣；裝備與品質仍由伺服器決定。組隊時，「?」屬於全隊，結束時以 Need/Greed 分配。
+- [調整] 傳說裝備：第 2 階級以前，技能加成為能使用這件裝備的一轉職業技能；第 3 階級起，為能使用它的二轉職業技能。只有二轉職業能使用的裝備，在第 1、2 階級不再出現其一轉職業的技能（之前法杖會出現跆拳道的踢技）。第 1、2 階級的弓也可能出現盜賊技能，給使用弓的流氓。
+
+### 帳號
+- [調整] 戰利品：關卡中不再掉落裝備、卡片和寵物蛋。結束時（死亡或放棄也一樣）結算畫面會顯示你獲得的東西，已經鑑定好並放入你的帳號。
+- [調整] 現在遊玩需要連線：沒有連線就無法開始關卡。關卡中，你擊敗的怪物每隔幾分鐘會傳到伺服器；結束時，結算畫面會等戰利品存進你的帳號後才讓你返回。如果連線中斷，以已經送達的部分計算：你會回到標題畫面，戰利品會由普隆德拉的郵差送給你。
+- [調整] 隊伍：Need / Greed 改在結束時進行，所有物品一次列在結算畫面上，也能看到每個人的選擇。每位玩家每局有 2 次 Need，而且只能對自己職業能穿戴的物品選 Need（卡片和蛋所有人都可以）；用完後最多只能選 Greed。沒有及時選擇的人視為 Greed。最好的物品會排在清單最上方（傳說與史詩，接著是卡片與蛋），選擇時間也會隨著要分配的數量增加。你贏得的東西就算提早離開或連線中斷也屬於你：會由普隆德拉的郵差送給你。
+
+### 普隆德拉
+- [調整] 好友清單改為屬於帳號：你所有角色的好友清單都相同，每位好友會顯示他正在使用或最後使用的角色。原有的好友會保留，成為好友的時間也會保留。
+- [新增] 所有聊天頻道（包括隊伍、密語與交易視窗）都會限制洗頻：最多連續 3 則、每分鐘最多 15 則，60 秒內不能重複發送相同（或幾乎相同）的訊息，交易頻道為 3 分鐘。持續洗頻會被自動禁言一段時間：先 1 分鐘，再 5 分鐘，然後 15 分鐘。聊天框會告訴你訊息沒送出的原因和需要等多久。
+- [調整] 交易：被禁言的帳號在禁言期間無法交易，無論是發起或接受。若在交易進行中被禁言，交易會直接關閉，不會交換任何物品。
+- [改善] 交易：「不可交易」標籤現在也會顯示在無法給予的卡片上（若只有部分可交易，則顯示可交易的張數），以及鑲有這類卡片的裝備上。交易中其他玩家提供的物品不再顯示為「不可交易」。
+- [調整] 交易新規則。雙方帳號都需建立滿 3 天，每個帳號每天可交易 3 次。普通到史詩（白、綠、藍、紫）只能與成為好友 3 天以上的人交易。傳說與卡片只能在取得後 1 小時內，與當時同隊的隊友交易（單人遊戲取得的無法交易）。透過交易取得的物品會綁定帳號，無法再次給出。卡普拉點數與礦石綁定帳號，不再能交易，鑲有卡片的裝備也無法交易。這次調整之前擁有的所有物品都會變成不可交易。
+
+### 隊伍
+- [調整] 組隊遊戲中倒地時，角色不會獲得經驗值（基本與職業經驗都不會）。隊友將你扶起後即可重新獲得。
+
+### 修正
+- [修正] 戰利品：11/14 維護前開始、維護後才繼續或領取的關卡，會再次給予戰利品。因此遺失的東西會透過郵差補發給你（綁定）。如果你的遊戲從維護前就一直開著，必須重新整理頁面才能開始關卡。
+- [修正] 寵物：領取開始超過 6 小時的關卡時（例如遊戲一直開著），在那場關卡中從蛋孵出的寵物可能會消失。現在不會了。
+- [修正] 當你的總貫穿率已達 75% 上限時（也計入不是來自卡片的貫穿率：弓箭手的弓、法師的冰屬性附魔、天賦、Deity 與裝備），不會再出現「+% 貫穿率」卡片。之前會繼續出現，但沒有任何效果。
+- [修正] 未完成的一局：如果在選卡片或打開寶箱時關閉遊戲，繼續時會出現同樣的卡片（以前會重新抽）。按下「繼續」時會先向伺服器確認這局是否還在進行：如果已經結束（時間已到或你開始了另一局），戰利品會由郵差寄給你，並帶走已獲得的經驗，不會再繼續玩一局已經不給戰利品的遊戲。
+- [修正] 選項 › 畫面 › 特效透明度：技能留在地面上的光環與閃光（飛刀扇、怒爆、增益效果的光環……）不會變透明。現在它們和其他特效一樣跟隨透明度；施法圓圈、目標標記與首領的警示仍會完整顯示。
+- [修正] 特效透明度調低時，Moonlight Flower 的鐘幾乎看不見：紅色地面與鐘下的光圈會像一般特效一樣變透明。現在無論透明度與畫質為何都會完整顯示；倒數計時、首領喊出的技能名稱，以及首領的火焰技能留在地上的火焰（Moonlight Flower、Cat O' Nine Tails……）也一樣。
+- [修正] Windows 上的通用手把（非 Xbox、PlayStation 或 Switch）：我們針對「鏡頭自己拉近、清單自己往下捲、L2/R2 同時縮放鏡頭並觸發 Select/Start」的回報做了調整。現在靜止時不在 0 的軸不再讀取；如果 L2 和 R2 同時會移動一個軸，按下時會當成 LT/RT，該軸也不再讀取。如果你有這類手把，請試試看並告訴我們是否已經解決。選項 › 操作新增「使用手把」，不用拔掉也能關閉手把。
+- [修正] Willow、Elder Willow 或 Poporing 播放死亡動畫時，位於其後方的怪物與地上的戰利品不會再消失。
+- [修正] 組隊：如果關卡結束時 Need / Greed 擲骰還沒結束，裝備、卡片或寵物蛋會進入擲骰獲勝者的戰利品（之前會拿不到）。
+## Beta 0.6.7 — 2026 年 11 月 13 日
+
+### 裝備與卡片
+- [調整] 傳說裝備：技能傷害加成在第 2 階級以前為一轉技能，第 3 階級起為一轉或二轉技能。只有二轉職業能使用的裝備（例如刺客的 Katar of Raging Blaze）會強化其一轉職業的技能：之前掉落時沒有技能加成。你已擁有、帶有二轉技能的第 1、2 階級裝備，會改為強化一轉技能，百分比不變。
+- [修正] 從第 3 階起，你取得的傳說裝備的技能詞條也可能是你二轉職業的技能，與圖書館員的說明一致。之前只會出現一轉技能。
+- [修正] 雙手傳說武器（雙手槍、雙手劍、斧頭……）不會再出現需要盾牌的技能（盾牌衝擊、盾擊、迴旋盾擊）的「+% 傷害」詞條：雙手武器無法裝備盾牌，這個詞條沒有效果。
+- [修正] 傳說法杖不會再出現「+% 神聖重擊傷害」（神聖重擊只能搭配鈍器、拳套或書本使用），傳說盾牌也不會再出現神槍手技能的「+% 傷害」（神槍手的武器全是雙手武器，無法裝備盾牌）。神槍手撿到傳說盾牌時，詞條會是能裝備盾牌之職業的技能。
+- [調整] 你已擁有、帶有上述技能詞條的傳說裝備（雙手武器上的盾牌技能、法杖上的神聖重擊，或盾牌上的神槍手技能）會改為強化這件裝備能用的另一個技能，百分比不變。郵差會寄信通知你。
+
+### 隊伍
+- [修正] 隊伍：連線到遊戲超過 6 秒的玩家，即使看得到隊友，也會一直單人遊玩，怪物、經驗值、金幣和戰利品都是自己的。現在只要一連上，就會加入隊伍的遊戲。
+
+### 普隆德拉
+- [調整] 在廣場 5 分鐘沒有任何操作時，會離開遊戲並讓出位置。按「開始遊戲」即可回來；伺服器額滿時會進入排隊。
+
+### 介面與文字
+- [調整] 音效：開啟「背景時靜音」後，點擊其他視窗時遊戲也會靜音（不只是切換分頁時）。另外，許多音效同時響起時，音量會被壓住，不會爆音。
+
+### 修正
+- [修正] 有些對局只保存了經驗值，卻沒有保存戰利品：如果對局進行中你的帳號在伺服器上有變動（交易、郵差，或伺服器修正了你的存檔），結束時這一局的裝備與卡片會遺失。現在會加進你目前的帳號。
+- [修正] 角色選擇：如果兩個角色落在同一個欄位（伺服器較慢時建立角色造成），清單顯示的是其中一個，「開始遊戲」卻進入另一個。現在較新的角色會移到第一個空欄位，兩個都看得到；多出來的可以像其他角色一樣刪除。
+- [修正] 部分 iPhone 與 iPad 在每局結束後，回到普隆德拉之前會整頁重新載入，看起來像被登出。現在不會再重新載入。
+- [修正] 伺服器滿載時，在 iPhone 或 iPad 打完無盡之塔後，可能會像剛進來一樣被排進入場佇列。現在正在遊玩的玩家會保留自己的位置。
+
+## Beta 0.6.6 — 2026 年 11 月 13 日
+
+### 平衡
+- [調整] 難度：單人遊玩時，滑桿可以拉得更高（更多敵人、更多生命、更高傷害、更快速度與更多事件），全部拉滿時戰利品最高 ×2.5。組隊時仍然最高 ×2。
+- [調整] 組隊時出現的怪物變少：2 人時 ×2（原本 ×2.5），3 人時 ×2.75（原本 ×3.85）。作為補償，每隻一般怪物給的經驗值、金幣、卡片與寵物蛋更多。
+
+### 職業
+- [調整] 魔法師：雷擊術現在和火箭術、冰箭術一樣會從天而降：施放後約半秒才落下，每次打擊的傷害降低（基礎值由 27 改為 23）。原本它的傷害是另外兩種箭的兩倍。
+- [調整] 魔法師：三種箭的傷害與詠唱時間現在各不相同。冰箭術的基礎值由 13 提高到 19；雷擊術比冰箭術強 21%（施放頻率較低），火箭術弱 5%（18）。火箭術詠唱快 0.1 秒，雷擊術慢 0.2 秒，因此不會再總是同時施放。
+- [修正] 魔法師：火箭術、冰箭術與雷擊術不再把箭浪費在其他箭已經會打死的怪物身上：每支箭都會考慮已在落下的箭，足夠時就改打其他怪物。若目標在箭落下途中死亡，會在比以前更遠的範圍內尋找其他存活的怪物。延遲落下的打擊現在會依施放順序命中（原本最後施放的會比其他先命中）。
+
+### 帳號
+- [調整] 已無法再以訪客身分遊玩：需要帳號才能遊玩（免費、不需要電子郵件）。如果你之前以訪客身分遊玩，開啟遊戲時會請你建立帳號，你的所有角色、裝備與進度都會保留。
+- [調整] 裝備：關卡中掉落的裝備是未鑑定的：掉落時可以看到品質，但屬性要等關卡結束後才會揭曉。
+- [調整] 如果上一場的戰利品還沒存到伺服器，遊戲會先存好它，再開始下一場或跳過劇情（存不了的話，可以重試或回到廣場）。這樣那些戰利品就不會被算到新的一場。
+- [新增] 排隊進入：伺服器滿的時候，按下「開始遊戲」會進入排隊並顯示你的順位，一有空位就會自動進入。如果你本來就在遊玩，重新整理頁面也不會失去位置。
+
+### 普隆德拉
+- [調整] 在廣場 5 分鐘沒有任何操作時，會離開遊戲並讓出位置。按「開始遊戲」即可回來；伺服器額滿時會進入排隊。
+
+### 修正
+- [修正] 部分 iPhone 與 iPad 在每局結束後，回到普隆德拉之前會整頁重新載入，看起來像被登出。現在不會再重新載入。
+- [修正] 伺服器滿載時，在 iPhone 或 iPad 打完無盡之塔後，可能會像剛進來一樣被排進入場佇列。現在正在遊玩的玩家會保留自己的位置。
+- [修正] 隊伍：連線到遊戲超過 6 秒的玩家，即使看得到隊友，也會一直單人遊玩，怪物、經驗值、金幣和戰利品都是自己的。現在只要一連上，就會加入隊伍的遊戲。
+- [修正] 角色選擇：如果兩個角色落在同一個欄位（伺服器較慢時建立角色造成），清單顯示的是其中一個，「開始遊戲」卻進入另一個。現在較新的角色會移到第一個空欄位，兩個都看得到；多出來的可以像其他角色一樣刪除。
+- [修正] 無盡之塔：向塔之守護者購買強化後，清單會停在原本的位置，不會再跳回最上面。
+- [修正] 商人：露天商店（Vending）說明顯示的冷卻時間，現在包含販賣機擺放的秒數（冷卻從販賣機爆開時才開始計算）。
+- [修正] 魔法師：傳說裝備不會再出現「冰凍術傷害 +%」，因為冰凍術不造成傷害。已經有這條詞條的裝備會改為強化這件裝備能出現的另一個技能，百分比不變。
+- [修正] 手把：遊戲沒有在前景時（例如在另一個螢幕玩別的遊戲），手把不會再操控遊戲。
+- [修正] 有未完成的遊戲時登入，大廳清單不會再蓋住「繼續」的詢問，會在之後才出現。
+- [修正] iPhone 與 iPad（Safari）：靜音或音量調到 0 時，音樂會確實停止。
+- [調整] 音效：開啟「背景時靜音」後，點擊其他視窗時遊戲也會靜音（不只是切換分頁時）。另外，許多音效同時響起時，音量會被壓住，不會爆音。
+- [修正] 長矛（曼陀羅花掉落）現在會顯示在角色手上。
+- [修正] 寶箱和物品不會再掉在走不到的地方（例如怪物被推過牆、死在懸崖上）：會改掉在最近走得到的位置。
+- [調整] 在部分 iPhone 和 iPad 上，打完一場回到廣場時，頁面會重新載入並直接帶你的角色回到廣場，以釋放瀏覽器的記憶體。不會遺失任何東西：這場的內容都已經存好了。
+- [修正] 背包裡有沒有技能加成的傳說裝備時（幾乎都是 Eddga 掉落的 Katar of Raging Blaze），之後幾場的戰利品可能不會進入帳號。遊戲載入時不會再重新抽這些裝備的詞條。
+- [調整] 傳說裝備：技能傷害加成在第 2 階級以前為一轉技能，第 3 階級起為一轉或二轉技能。只有二轉職業能使用的裝備（例如刺客的 Katar of Raging Blaze）會強化其一轉職業的技能：之前掉落時沒有技能加成。已經擁有的裝備維持不變。
+
+## Beta 0.6.5 — 2026 年 11 月 12 日
+
+### 隊伍
+- [修正] 隊長斷線、由隊伍中的其他人接手時，隊長回來後不會再保留自己的怪物與經驗值：會改為看到新隊長的怪物，等級與經驗值也和其他人相同。以前每個人可能各自升級，遊戲因此更常暫停來選卡片。
+
+### 無盡之塔
+- [修正] 手機：選擇 Deity 時，卡片不再互相重疊，最後一張也不會被切掉：卡片變小，四張都放得下；若仍放不下，可以往下捲動。
+
+### 介面與文字
+- [修正] 戰鬥中的技能資訊沒有把所有貫穿加總：少了弓箭手持弓的 20%、裝備的貫穿與狙殺瞄準的貫穿。現在會顯示射擊實際使用的機率，達到 75% 時標示「上限」。額外目標也會計入天賦與無盡之塔的加成，不只卡片。
+- [改善] 手把：電腦同時偵測到多個手把時（同一個手把出現兩次、廠商的程式、Steam…），遊戲現在會使用你最後操作的那一個，而不是清單中的第一個（那一個可能完全沒有反應）。
+
+### 帳號
+- [修正] 以訪客身分在角色選擇畫面按「離開」不會再讓角色消失：會回到標題畫面，按「開始遊戲！」時角色仍在。想在其他地方玩這些角色，請使用「建立帳號」。
+
+## Beta 0.6.4 — 2026 年 11 月 11 日
+
+### 平衡
+- [調整] 組隊：掉落的卡片與寵物蛋和單人遊玩時一樣多。組隊時怪物較多，原本 3 人時掉落量幾乎是單人的四倍。菁英怪與頭目不變。
+
+## Beta 0.6.3 — 2026 年 11 月 11 日
+
+### 語言
+- [新增] 巴西葡萄牙文（Português (BR)）：可在「選項 › 語言」與標題畫面的選單中選擇，以社群成員 alıson 的翻譯為基礎：遊戲文字、圖書館員，以及巴西伺服器（bRO）的技能、怪物與物品名稱。瀏覽器設定為葡萄牙文時，遊戲會直接以葡萄牙文開啟。「最新消息」以英文顯示。
+
+### 職業
+- [調整] 魔法師：火箭術與冰箭術在附近的怪物少於目標數時，多出來的箭會射向畫面中較遠的怪物（原本會浪費掉）。詠唱中目標全部死亡時，也會在整個畫面內尋找其他目標，找不到才取消。
+- [調整] 魔法師：火箭術、冰箭術與雷擊術：原本要打在已死亡怪物身上的剩餘箭，會改打離它最近的存活怪物，不再浪費。
+- [調整] 魔法師：觸發雙重施法時，箭的複製會射向其他怪物（原本落在同一批、本來就會被第一輪打死的怪物身上）。若沒有其他怪物，則再次打向第一輪中仍存活的目標。
+- [修正] 魔法師：學會殘留冰霜後，冰箭術與它的複製（火箭術與雷擊術）也會合計緩速與冰凍機率的強化。原本每個技能只保留自己抽到的強化。
+- [修正] 技能的貫穿已達上限時，升級偶爾會出現「+0% 貫穿」的卡片。現在不會再出現，且每個技能的貫穿卡片最多到 75%（機率上限）：超過的部分原本沒有效果，現在這個位置會改出其他強化。
+
+### 普隆德拉
+- [改進] 普隆德拉廣場不再載入整座城市：只載入噴泉周圍，遠處的街道會隱沒在霧中。進入廣場和結束戰鬥回來時占用的記憶體不到原本的一半，在手機上尤其明顯。
+- [修正] 戰鬥結束後，遊戲會把整場戰鬥（地圖、怪物、畫面）留在記憶體裡，直到下一場開始，載入新的一場時兩場會同時存在。現在離開時就會釋放。
+- [新增] 圖書館員：新增「各部位卡片」章節，每個部位一個分頁（武器、盾牌、頭飾、護甲、披肩、鞋子與飾品）。每張卡片都會顯示加成，以及由哪個關卡的哪種怪物掉落。
+- [改進] 角色 › 物品欄：有卡槽的裝備即使沒穿在身上也有「卡片」按鈕，可以從這裡鑲嵌或移除卡片（移除的卡片會回到卡冊）。其他角色正穿著的裝備仍需從該角色變更。
+
+### 無盡之塔
+- [修正] 在 x2 或 x4 時，選擇卡片或 Deity 的時間也會被加速計算，伺服器可能因速度過快而作廢該場，並顯示連線中斷的訊息。現在選擇時塔會以 x1 進行；若伺服器作廢該場，結算畫面會如實顯示。
+
+## Beta 0.6.2 — 2026 年 11 月 11 日
+
+修正隊長離開時的組隊遊戲問題，以及用太短的密碼登入時的提示。
+
+### 帳號
+- [修正] 以少於 8 個字元的錯誤密碼登入時，遊戲會顯示帳號格式錯誤。現在會顯示「帳號或密碼錯誤」。帳號密碼一律為 8 個字元以上：遇到這種情況請確認密碼，或使用「忘記密碼？」。
+
+### 隊伍
+- [修正] 組隊遊戲：隊長中途離開時，接手的玩家會像剛開局一樣重新掉落一般怪物的裝備，隊伍可能拿到超過該場上限的數量，拿走的人可能在沒有作弊的情況下被封鎖。現在新隊長會沿用隊伍的計數。
+- [修正] 組隊遊戲：隊長在頭目出現過後離開時，接手的玩家會把已經出現並被打倒的頭目再召喚一次，拿走多出來的頭目裝備的人可能在沒有作弊的情況下被封鎖。現在新隊長會知道哪些頭目已經出現過。
+
+## Beta 0.6.1 — 2026 年 11 月 11 日
+
+修正更新後廣場只載入一半的問題。
+
+### 普隆德拉
+- [修正] 更新後，部分玩家在廣場上會有幾個小時看不到某些 NPC（塔之守護者），有些點擊也沒有反應，例如打開角色資料。現在遊戲一定會讀取自己版本的角色圖清單，即使缺了一個，其他 NPC 也會照常出現。
+
+## Beta 0.6 — 2026 年 11 月 11 日
+
+廣場分成多個有名字的大廳、郵差帶來遊戲內信件、已通過的塔樓層可用 x2 與 x4 速度、可跳過的劇情，以及許多修正。
+
+### 普隆德拉
+- [新增] 大廳：廣場分成幾個有名字的世界（阿斯嘉特、米德加爾特、亞爾夫海姆、華納海姆），每個都有自己的頻道、聊天和隊伍。進入普隆德拉時選擇一個：清單會顯示正常、擁擠或已滿，並標出你上次去的那個。從關卡回來時會留在同一個大廳。可以從上方的標示切換（在頻道上面）。不管好友在哪個大廳都看得到，悄悄話和好友邀請也一樣送得到。無盡之塔對所有人都是同一座。如果全部都滿了，你會離線遊玩，遊戲每分鐘會再看一次。你可以邀請在其他大廳的好友加入隊伍（好友清單裡的「邀請」按鈕）：對方接受後會換到你的大廳，離開隊伍時遊戲會問他要不要回到原本的大廳。
+- [新增] 郵差，位於噴泉廣場東南方（圖書館員對面）：遊戲的信件。團隊的通知與禮物，以及我們為你的帳號找回的物品都會寄到這裡；附件按「領取」即可收下。有新信件時會顯示「!」。需要帳號。
+- [改善] 礦石商人：新增按鈕，可一次選取某個品質的所有裝備（普通、優良、稀有、史詩或傳說），範圍為目前的類型篩選；角色身上穿戴的不會被選取。再按一次即取消選取。「取消全部選取」會清除所有標記；若要賣出的物品中有史詩或傳說裝備，確認視窗會提醒你。
+- [改善] 物品欄：每件裝備的詳細資訊新增「保護」按鈕。受保護的裝備會顯示鎖頭，無法丟棄，礦石商人也不會收購：按品質選取或逐件點選時都不會被標記。「解除保護」即可取消。若在交易中送出，對方收到時不會保留保護。
+
+### 介面與文字
+- [改善] 標題畫面：帳號已登入時不再顯示「進入」分頁（直接從第一個分頁，也就是你的帳號開始遊戲）。「開始遊戲！」下方有「離開」按鈕，可登出並回到訪客、進入與建立帳號。
+- [改善] 物品欄（電腦版）：滑鼠移到物品、卡片或材料上即可看到它的能力值，不必點選。
+- [新增] 圖書館員：兩個新章節。「各職業神祇」列出每個職業每個技能的神祇效果（可用滑桿查看各等級），以及屬性神祇。「各部位裝備」依部位列出關卡中掉落的所有裝備：它的 ★（裝備本身的加成）依階級的數值，以及在哪個關卡、由哪種怪物掉落。
+- [調整] 「刪除進度」不再放在角色選擇畫面的「刪除」旁邊：現在移到「選項 › 遊戲 › 帳號」（僅限從角色選擇畫面開啟選項時），而且必須輸入帳號名稱才能確認。若只想刪除一個角色，仍可使用「刪除」。
+- [改善] 無法交易的裝備，現在會在詳細資料與滑鼠提示中顯示「不可交易」標籤（背包、裝備、商人、交易與查看裝備）：包括初始裝備與綁定帳號的物品，例如以訪客身分取得的。
+- [修正] 標題畫面的載入卡住時（例如在瀏覽器清除網站資料之後），遊戲會移除已儲存的副本並自動重新載入，就像第一次造訪一樣。若仍無法載入，按鈕會顯示提示並可重試，而不是一直停在載入中。
+- [改善] 最新消息：在大螢幕上，各版本列在左側的欄位中並可獨立捲動，內容顯示在旁邊，切換版本時不會看不到清單。手機上維持原樣。
+
+### 隊伍
+- [新增] 隊長離開組隊對局或斷線時，會由隊伍中的另一人接手主持，其他人的對局會繼續進行，怪物也維持在原本的位置。以前對局會對所有人結束。
+- [修正] 因隊長離開而結束組隊對局時，不會再停在怪物不動的畫面好幾秒，結算畫面也會顯示「本局結束」而不是「你死了」。
+
+### 劇情
+- [新增] 若帳號中的其他角色已通關某段劇情，可以在遠征隊長那裡用「跳過劇情」跳過：會像通關一樣獲得獎勵（沉船選擇武器；普隆德拉城選擇二轉職業與徽章），但沒有經驗值。劇情會算作已通關，需要它的關卡也會開放。
+
+### 職業
+- [調整] 服事：天使之賜福在冷卻結束後就會立刻施放，即使附近沒有怪物。它是增益技能，不再等怪物靠近才施放。
+- [修正] 服事：Epiclesis（聖水的神祇）的光之樹現在會獲得與水窪相同的額外持續時間（原本固定 5 秒，提升持續時間只會延後它出現），天賦每多一個額外目標就多射一道光線，並套用強化的命中效果。
+- [修正] 服事：神聖審判（Signum Crucis）現在會沿用你的神聖之光：目標數有多少就落下多少道光柱，並套用其強化後的範圍與命中效果，傷害也照舊沿用。
+- [修正] 商人：金幣雨不再消耗大聲吶喊的充能（它是範圍技能，充能不會讓它多打一個敵人）。充能會留給下一個真正用得到的技能。
+- [修正] 魔法師：火箭術、冰箭術與雷擊術不再落在同一批怪物身上：每道箭會保留目標直到命中為止（原本詠唱結束就放開，箭還在落下時其他箭就會選同一隻）。若射程內的怪物都已是其他箭的目標，會延伸射程去找更遠的敵人；射程內還有空閒目標時則不變。
+
+### 無盡之塔
+- [調整] 塔內的 Moonlight Flower：只剩一次鐘聲，在生命 50% 時觸發，有 10 秒可以躲到鐘下，不再有封印之鐘與 Cat O' Nine Tails。原本兩次漫長的鐘聲會吃掉樓層時間，來不及擊敗她。關卡中維持不變。
+- [新增] 塔內 x2 與 x4 速度：在該角色已經通過的樓層，按計分板上的速度按鈕（或 V 鍵）即可加速。加速時畫面會降到最低；到達尚未通過的樓層時，會自動回到正常速度與你的畫面設定。這場的計分不變。較慢的裝置可能達不到 x4。
+- [修正] 塔內斷線：伺服器現在會等 10 分鐘（原本 2 分鐘）讓遊戲重新連線，斷線期間打的進度也會算數。如果斷線更久，這場會在那時結束，以伺服器收到的為準，而不是繼續打卻不算數。Blood Savage 染料會在連線中發放。
+
+### 首領
+- [修正] Moonlight Flower：鐘聲期間她隱身時，身上的中毒、出血與燃燒會暫停，等她回來後繼續，而不會在這段時間耗盡。她隱身時任何技能都不會以她為目標：影步不會再跳到她看不見的位置，把你帶出鐘的範圍。
+
+### 裝備與卡片
+- [變更] 本局寶箱：不再出現角色用不到的屬性卡片。詠唱速度只在你有需要詠唱的技能時出現（盜賊與流氓不會看到），STR 料理與力量之神只在有物理傷害時出現，INT 料理與思想之神只在有魔法或治療時出現。
+- [改善] 精煉時提示裝備可能損毀的確認視窗，現在會顯示該裝備的圖示，並以其品質顏色的格子呈現，清楚看出是哪一件。
+- [改善] 鐵匠現在會顯示每件裝備的卡片插槽（清單、詳細資料與損毀確認中），以和裝備畫面相同的菱形呈現：◆ 為已插卡，◇ 為空。這樣就不會不小心把插了卡片的裝備精煉到損毀。
+
+### 效能
+- [改善] 讓怪物彼此分開所需的計算大幅減少：怪物數量很多時（尤其是組隊），遊戲每一幀要處理的工作更少。怪物的移動方式和以前一樣。
+- [改善] 金幣雨、弓箭手的箭雨、噴砂與服事的光柱（神聖之光、神聖審判…）現在會依照「選項」中的特效品質調整：中品質時金幣、箭矢、沙粒與火花減半，低品質時只剩四分之一且沒有拖尾；在手機上再減半。傷害與命中不變。
+- [改善] 結束一場遊戲後回到普隆德拉，一次需要的記憶體大幅減少：廣場地圖不再一次整個重新載入，而是在讀取畫面後一點一點準備好，其他玩家隨後才會出現。待在廣場時下載你的關卡地圖，也不再佔用遊戲的記憶體。
+
+## Beta 0.5.4 — 2026 年 11 月 10 日
+
+修正無盡之塔的分數，並全面校對繁體中文。
+
+### 語言
+
+- [改善] 繁體中文由社群玩家 Syuan 全面校對：技能與職業改用台灣仙境傳說的官方名稱（悟靈士、神槍手、吟遊詩人……），遊戲與圖書館員的文字幾乎全部改得更自然。
+
+### 無盡之塔
+
+- [修正] 打到最高樓層的挑戰，排行榜只記下約一半的分數。現在會完整計算，先前被少算的挑戰也已恢復原本的分數。
+
+## Beta 0.5.3 — 2026 年 11 月 9 日
+
+更強大的新伺服器、可容納更多玩家並在額滿時排隊進入的廣場，以及伺服器過載時各種問題的修正。
+
+### 伺服器
+
+- [調整] 遊戲移至一台更強大的全新專用伺服器，位於德國。你的帳號、角色、裝備與進度都會原封不動地轉移過來。
+
+### 普隆德拉
+
+- [改善] 廣場現在最多可同時容納 2,000 名玩家：會依需要開啟頻道，最多 80 個。
+- [改善] 廣場已滿時不會再顯示「離線」：你會進入排隊，看到自己的順位，一有空位就會自動進入。
+
+### 裝備與卡片
+
+- [修正] 撿起裝備、卡片或蛋時不再發出升級的音效，改為專屬的音效。
+
+### 修正
+
+- [修正] 伺服器過載時，若遊戲在開始時無法向伺服器登記這局遊戲，結束時可能會用另一個關卡的上一局來領取掉落物，結果什麼都拿不到（裝備、卡片或蛋）。現在會持續嘗試登記更久，若遊戲先結束，會等登記完成後再上傳掉落物。
+- [修正] 伺服器過載時，剛獲得的裝備（尤其是沉船與城堡劇情的獎勵）若在伺服器收到這局遊戲之前就鑲上卡片，可能會消失，卡片也會跟著不見。現在裝備會連同卡片一起保留。11 月 9 日因此遺失的獎勵已經補發。
+- [修正] 介面放大或螢幕較矮時，技能列上技能（以及本局物品與增益效果）的長說明可能會顯示在螢幕下方而無法閱讀。現在一定會完整顯示：上方空間不夠時，說明會變寬、移到旁邊或稍微縮小。
+- [修正] 裝備很多的帳號與事蹟紀錄者對話時，遊戲會卡住幾秒。現在會立刻打開。
+- [修正] 鐵匠：若伺服器遲遲沒有回應精煉，而你關閉後重新打開視窗，「精煉」按鈕可能會精煉另一件裝備，而不是你選中的那件（清單上的第一件）。現在一定會精煉你看到的那件裝備，在上一次精煉有回應之前不能再精煉，風險提示也會顯示裝備的品質。
+- [修正] 伺服器過載時，遊戲可能誤顯示「你的帳號在另一台裝置上使用過」（常發生在進入廣場時），並載入較早的存檔，失去剛才的進度。現在存檔已送達伺服器但回應遺失時，下一次存檔會正常繼續。
+- [修正] 廣場人數已滿時，隊伍一進入遊戲就會斷線，回來時也可能進不了廣場並離開隊伍。現在即使廣場已滿，隊伍也能進入遊戲並回到廣場，組隊遊戲中的玩家也不再佔用廣場的名額。
+- [修正] 組隊遊戲中，一次撿起大量寶石或畫面上怪物極多時，可能會與隊伍斷線（「連線中斷」）。現在撿取的物品會一起送出，伺服器也不會再因此中斷連線。
+- [修正] 無盡之塔的遊戲若在剛結束時中斷（連線問題或伺服器過載），可能完全不被計算：沒有樓層也沒有塔點數。現在遊戲會持續向伺服器回報進度，並在結束後繼續嘗試送出結果一段時間。11 月 8 日與 9 日因此未被計算的遊戲，會依遊玩時間補回可確定完成的樓層及其塔點數。
+
+## Beta 0.5.2 — 2026 年 11 月 9 日
+
+遊戲推出繁體中文版、分頁聊天、更大的廣場，以及無盡之塔的調整。
+
+### 無盡之塔
+
+- [調整] 每一層的最低分數現在依該層能拿到的分數計算：在該層一分鐘內出現的所有怪物，不算連擊全部擊倒所得分數的 80%。以前漲得快很多，從第 21 或 31 層起要求的分數超過能達到的上限（第 31 層原本要求約 67,000，現在約 35,000）。此外，進入新區段時，出現的怪物數量與最低分數都不會再下降：會維持上一區段第 9 層的水準，再從那裡往上增加。
+- [調整] 從第 31 層開始進入第二階段，難度明顯提升：怪物生命變為三倍、傷害增加 15%，數量多 30%，而且每往上一層，每次擊倒的分數增加 5%。最低分數不計入這些額外的怪物與分數。
+- [新增] 通過第 50 層會為你所有角色解鎖 Blood Savage 染料。它會像掉落物一樣在選卡前出現，並展示你的角色換上後的樣子，到廣場的造型師那裡就能換上。
+
+### 普隆德拉
+
+- [新增] 廣場聊天改為分頁：每個頻道（頻道、一般、交易、隊伍、中文）各有自己的訊息，在開啟的分頁發言。其他分頁有新訊息時會顯示紅點；悄悄話會出現在所有分頁。
+- [新增] 選項 › 語言 › 聊天頻道：選擇要看的聊天頻道（頻道、一般、交易）。關閉「頻道」時，廣場上的對話泡泡也不會顯示。
+- [新增] 中文聊天頻道：在「一般」與「交易」中用中文寫的訊息都會移到這個頻道，只有在 選項 › 語言 › 聊天頻道 中開啟後才看得到。第一次進入普隆德拉時會邀請你開啟；沒開啟就用中文發言時，也會再提醒你。
+
+### 語言
+
+- [新增] 遊戲推出繁體中文版：在 選項 › 語言 或標題畫面的語言選單中選擇「繁體中文」。瀏覽器為中文時會預設選用。
+
+### 修正
+
+- [修正] 因斷線或更新而重新加入的無盡之塔遊戲，可能會無故被判定無效。現在會繼續計算。
+
+## Beta 0.5.1 — 2026 年 11 月 8 日
+
+貫穿變得更強，無盡之塔會載入你帳號的裝備與卡片，以及多項修正。
+
+### 平衡
+
+- [調整] 貫穿：每貫穿一個敵人都會重新判定一次，所以一發射擊可以連續穿過好幾個敵人（以前最多多一個），全部加總上限為 75%。貫穿卡片提供 2%（普通）到 10%（傳說），是以前的兩倍。
+- [調整] 使用弓的弓箭手（及其二轉）：射擊有 20% 基礎貫穿。
+- [新增] 防具與遠程武器（弓、槍、手裡劍、法杖與樂器）的屬性可能出現貫穿，與爆擊同一欄：掉落地圖每一個階級 +1%。
+
+### 修正
+
+- [修正] 從暗影中現身（離開隱匿時）的飛刀扇只射出一次脈衝。現在與技能相同：初始的 2 次脈衝，加上卡片、神祇與塔的加成。
+- [修正] 維護通知被藏在無盡之塔的分數面板後面。現在放在面板下方。
+- [修正] 在無盡之塔中，你的角色有時進塔時少了部分裝備，或卡片比身上插的少。現在塔會計算你帳號上的所有卡片與穿著的裝備，包括建立帳號前本機存檔中的與劇情獎勵。
+- [修正] 11 月 8 日因遊戲版本變更而沒有計算的無盡之塔遊戲已經找回：會加到你的塔點數並出現在排行榜上。
+- [修正] 開啟瀏覽器的自動翻譯時，有些文字會被翻錯（VIT 料理變成「+1 年」）。遊戲的選項中已經有各種語言，所以瀏覽器不再翻譯遊戲。
+- [修正] 在廣場開著角色面板時，裝備東西、調整素質或動到面板其他地方時，交易得到的東西可能會消失。現在交易一完成面板就會更新。
+- [修正] 有些玩家離開無盡之塔回到普隆德拉時畫面全黑，塔還凍結在後面。離開遊戲的流程已重做，塔會在你進入廣場前完全關閉，開著的神祇或樓層卡片也不會帶到廣場。
+- [修正] 最大化力量（商人鍛造天賦樹的最終天賦）在無盡之塔中沒有效果，因為那裡沒有 Zeny 可花。現在在塔中，金錢攻擊永遠不花 Zeny 就能打出強化的一擊。
+- [修正] 2 洞的主手短劍、細刃短劍與羅馬短劍（波波利、骷髏士兵與骷髏將軍掉落）只有盜賊與忍者能裝備。現在與 3 洞版本相同：劍士、魔法師、弓箭手、商人、盜賊與忍者都能裝備。
+- [修正] 有些攻擊（例如充電武器的閃電）可能會在怪物已經死亡時再殺一次：首領掉兩件裝備、經驗算兩次，在無盡之塔中分數加倍。現在每隻怪物死亡時只計算一次。
+- [修正] 在有反追蹤保護的瀏覽器（例如 Helium 或 Brave）中，玩家角色可能出現雜色像素，怪物與 NPC 卻正常。現在角色顏色直接從圖片讀取，不再經過這些瀏覽器會修改的 canvas。
+
+## Beta 0.5 — 2026 年 11 月 8 日
+
+無盡之塔登場，還有圖書館員與遊戲百科、大量近戰平衡，以及更多手機最佳化。
+
+### 無盡之塔
+
+- [新增] 無盡之塔：普隆德拉廣場西側的塔之守護者，會為二轉角色（透過普隆德拉城劇情取得）打開大門。每層一分鐘，怪物源源不絕，要達到最低分數才能繼續往上爬。每 10 層場景會換成另一個關卡，第 10、20、30……層是 MVP 層。開始時選擇一個神祇，每 10 層提升一級；每層開始前從你裝備的技能與普通攻擊中選一張強化卡片（每個區段的第 5 與第 10 層之後為史詩）。塔中不會掉落任何東西：每局獲得的塔點數可購買只在塔中有效的永久強化。每局可以儲存一次，改天再繼續。有每月排行榜，包括總榜與各二轉職業榜。需要已註冊的帳號：伺服器會檢查每一局，以其結果為準。仍在測試中，數值可能會調整。
+
+### 帳號
+
+- [改善] 每個帳號最多 15 個角色（原本 10 個）：角色選擇畫面多了一列。
+
+### 平衡
+
+- [調整] 劍士、盜賊與商人：範圍技能對首領的傷害提高 40%。
+- [調整] 兩隻 MVP 的 HP 降低：黃金蟲 58,000（原本 67,500），沉船的德雷克 180,000（原本 200,000）。
+- [調整] 金錢之雨現在也會標記首領（以前對首領沒有效果）：不會暈眩，但被標記期間受到的所有傷害提高 30%。對其他怪物不變（金錢攻擊 +50%）。
+- [調整] 劍舞從你身上向外擴展，分三段脈衝展開，一段比一段遠：中間不再有空洞，靠近你的敵人會吃下全部三段。卡片給的額外脈衝也在同一次展開中。冷卻 9 秒（原本 13 秒）。
+- [改善] 有額外目標的粉碎狂擊：會把重擊分散，盡量打到不同的怪物，而不是打在擠在一起的幾隻上。
+- [調整] 盜賊：投石、飛刀扇與撒菱和其他技能一樣隨 STR（近戰 ATK）成長，而不是遠程 ATK（DEX）。
+- [調整] 劍士與商人的近戰普通攻擊傷害提高：單手武器 +75%，雙手武器 +125%。盜賊 +35% 與 +50%。
+- [調整] 狂擊從一開始傷害就高很多（1 級 300，原本 120），每級成長較少（+3%）：8 級 363（原本 170）。
+- [調整] 金錢攻擊 1 級傷害提高 15%（150），每級加成稍微降低（+15%）。
+- [調整] 施毒的毒傷害提高 150%。
+- [調整] 遊蕩之影（盜賊暗影天賦樹）：影步最後一次跳躍後，你的普通攻擊在 3 秒內持續造成 2000% 的傷害。
+- [調整] 雙手劍速度激發（劍士狂怒天賦樹）每級為普通攻擊提供 +10 急速（原本 +6）。
+- [調整] 狂暴（劍士狂怒天賦樹）另外提供 +20% 近戰射程與普通攻擊 +10 急速。
+- [調整] 飛刀扇從 1 級起連續擲出兩輪（原本一輪）。
+- [調整] 遠程普通攻擊（弓、槍、風魔、法杖與樂器）與衝擊箭從本局卡片最多只能獲得 +3 投射物，這些卡片永遠是白色（+1 投射物）。神祇、天賦與裝備另外疊加。
+- [調整] 魔法師的附魔攻擊不再出現 +投射物 卡片。雷電附魔現在提供 +2 投射物（原本 +1）。
+- [調整] 貫穿現在是機率，一發投射物最多貫穿 1 個敵人（共 2 個）。貫穿天賦全部點數共提供 20%：冰霜附魔與貫穿箭提供 20%；2 點的天賦每點 10%。卡片提供 1%（白）到 5%（橘），投射物神祇提供 10%。真視期間另加 10%。
+- [調整] 會貫穿一切的技能（衝擊箭、風魔、盾擊……）不變。預設會貫穿的技能（投擲手裡劍）現在永遠剛好貫穿 1 個敵人，不會更多。
+- [改善] 寶箱不再提供你的角色用不到的強化：只有你的普通攻擊或某個技能是近戰時才會出現近戰射程；毒、燃燒與流血傷害（持續傷害靈藥與折磨之神）只有在本局中你已經讓敵人中毒、燃燒或流血後才會出現。
+- [調整] 劍舞的神祇：舞蹈結束後武器充滿雷電 5 秒（原本 2 秒）。
+- [調整] 冰凍術的神祇：冰凍爆發對周圍造成被冰凍敵人最大 HP 的 35%（原本 15%），每精煉一次 +1%。
+
+### 介面與文字
+- [新增] 圖書館員位於普隆德拉廣場西南方、造型師旁邊，是遊戲的百科：一節一節解說素質、ATK 與 MATK 如何成長、遞減與上限、防禦與狀態效果、每個職業的技能、遊戲進行（菁英、怪物群、寶箱、難度）、裝備與精煉、關卡、寵物等等。有搜尋框、素質、命中與受到傷害的計算機，以及使用與遊戲相同公式的圖表。使用手把時，十字鍵移動章節，A 進入，B 返回。
+- [新增] 在標題畫面，「天賦」按鈕會開啟所有職業天賦樹的頁面：一轉與仍在開發中、可能會調整的二轉。
+- [改善] 火焰箭有新的命中效果：地面被燒焦，出現餘燼裂痕與擴展到濺射邊緣的火環，取代以前額外範圍與目標時會佈滿畫面的燃燒地面。很多同時落下時，效果會自動減輕。
+- [新增] 我們有 Discord 了：標題畫面的按鈕會帶你到 RO Survivors 的伺服器。
+- [修正] 在隊伍中，角色不能再因為隊長已解鎖，就前往自己還沒解鎖的關卡（缺少前一個 MVP、裝備分數、職業 Lv 或劇情）：提議出發時他會回答不要，隊伍會在聊天中看到他缺什麼。
+- [新增] 在隊伍中，隊長提議出發時可以把選卡時間從 10 秒提高到 20 秒（在難度視窗中；其他人會在提議中看到）。
+- [調整] 下雨不再有聲音：它的沙沙聲一直在播，連遊戲暫停時也是。
+- [調整] 新的標題畫面：暴風雨天空下的一座塔，上方雲層翻騰，前方小路上走著斐揚洞窟的怪物，偶爾還有 MVP。
+- [調整] 標題畫面換上配合背景、更陰暗的新音樂；按下開始後會回到普隆德拉的主題曲。
+- [調整] 在手機上，首領血條不再出現在畫面上方：有兩三隻首領時會遮住半個畫面。每隻首領的血量顯示在頭上的血條。
+- [修正] 不重新整理就把語言切換成英文後，教授二轉技能的天賦（迴旋矛、音速投擲……）仍保留西班牙文名稱。
+- [新增] 介面上的按鈕、分頁與勾選框按下時會發出聲音，是幾乎察覺不到的輕柔短音。音量依選項中的「介面」。技能按鈕與觸控操作保持無聲。
+- [改善] 在寶箱中，如果一張卡片會取代你在該欄位已有的東西（例如已經有神祇時又出現另一個神祇），下方的橘色框會顯示你將失去的圖示與名稱。選擇它時，卡片會翻面詢問是否要交換，有「是，交換」與「不要」（鍵盤上同一個數字或 Enter 為是，Esc 為否）。
+- [修正] 不重新整理就切換語言後，卡片品質（「普通」、「史詩」……）仍停留在之前的語言。
+
+### 效能
+
+- [改善] 手機上的魔法師附魔更輕量：拖尾粒子減半、地面沒有光暈、閃電弧更簡單。也會依照特效品質設定：中顯示一半拖尾，低顯示四分之一。電腦上高品質時看起來和以前一樣。
+- [調整] 在隊伍中，魔法師附魔的特效只有擁有者看得到：隊友看到的是一般的武器攻擊。隊伍中有好幾個魔法師時，畫面不再佈滿投射物。傷害不變。
+- [調整] 廣場頻道現在容納 25 名玩家（以前 40 名），頻道數量增加。廣場太擁擠時，手機在載入所有人時記憶體不足。
+- [修正] 你的遊戲現在每 10 秒自動儲存一次。如果遊戲突然關閉（例如 iPhone 記憶體不足），回來時可以從那裡繼續。以前只有在離開或把遊戲切到背景時才會儲存，突然關閉會失去整局。
+- [改善] 手機上的遊戲更輕量：HUD 在整局中使用更少記憶體，升級卡片出現時沒有火花或循環動畫，光暈也更小。升級翅膀在本局開始時載入，而不是在卡片出現前。
+- [改善] 整局共用、所有特效共享的粒子上限：疊加投射物與目標（同時好幾個盾擊、附魔……）不再一次噴出數千個粒子與岩石。達到上限後，新的會等其他的消失。手機與中、低特效品質時上限較低。傷害與命中不變。
+- [改善] 同時很多盾牌時的盾擊更輕量：光暈與拖尾的繪製量減半、看起來一樣，岩石與塵土也輕得多。在手機上同時最多繪製 8 面盾牌（第六面起沒有光暈與拖尾）；其餘仍會命中，只是不顯示。它們疊在一起時本來就像一面牆。
+- [改善] 在手機上，同時有很多魔法師附魔投射物時，從第 40 個起新出現的只顯示為小光點，沒有火焰、電弧或拖尾。傷害不變。
+- [改善] 在隊伍遊戲中，隊長傳送的怪物資料大幅減少：在其他玩家的畫面上，怪物會在訊息之間自行移動，隊長只在需要修正時才重新傳送。怪物很多時，傳送的資料約減少為四分之一。
+- [修正] 回到廣場再開始另一局時，廣場與之前的遊戲會留在記憶體中，每個場景不斷累積。現在離開時就會釋放。在手機上，特別是 iPhone，一次遊玩中的第二局開始時可用記憶體比第一局少很多。
+
+## Beta 0.4.2 — 2026 年 11 月 6 日
+
+首領碰觸不再造成傷害，盜賊、劍士與商人的調整，以及手機上更小的首領血條。
+
+### 首領
+
+- [調整] 小首領與 MVP 碰觸你時不再造成傷害：只有技能會造成傷害。你可以貼在牠們旁邊閃避牠們丟出的東西。
+
+### 平衡
+
+- [調整] 施毒的刺擊頻率加倍（每 2.5 秒而不是每 5 秒），打擊傷害為 2.5 倍，毒傷害加倍。
+- [調整] 狂擊與金錢攻擊從一開始就打得更重：狂擊 1 級時為兩倍，金錢攻擊 +25%。每級增加的傷害比以前少（狂擊 +6%，金錢攻擊 +17%），所以 8 級時與以前相同。
+- [調整] 陰險橫掃（盜賊戰鬥天賦樹）只能搭配短劍或拳刃。使用其他武器時在天賦樹中顯示為未生效，就像武器精通；以前可以在用弓時點它，卻沒有任何效果。
+- [調整] 刀刃精通（盜賊戰鬥天賦樹）除了傷害外，現在使用短劍或拳刃時讓你的普通攻擊受 ATK 加成更高：5 級時最多提高 50%。在一局的後期，短劍不再遠遠落後於弓。
+
+### 介面與文字
+
+- [改善] 手機上更精簡的首領血條：每隻首領佔一行，名稱在血條旁，同種首領共用一列並顯示「×3」，血條分成每隻一段。痙攣蝦不再佔滿半個畫面。
+- [調整] 在手機上，維護通知只是一個帶倒數的小時鐘，不會遮住遊戲。點一下即可閱讀完整訊息。
+
+### 效能
+
+- [改善] 進入廣場時，其他玩家與他們的寵物會由近到遠分批載入，而不是一次全部。在手機上這能分散進入擁擠廣場所需的記憶體；最遠的玩家會稍晚出現。
+
+## Beta 0.4.1 — 2026 年 11 月 6 日
+
+iPhone 與隊伍遊戲的修補。
+
+### 效能
+
+- [改善] 更輕量的角色面板：卡片與寵物在打開其分頁時才載入，而不是打開面板時；只有你擁有的寵物才會產生頭像。在手機上使用更少記憶體，特別是在擁擠的廣場。
+- [改善] 隊伍遊戲：隊長只傳送有變化的怪物，並一點一點檢查完整列表，而不是每 3 秒傳送全部。怪物很多時，玩家之間的訊息小很多。
+
+## Beta 0.4 — 2026 年 11 月 6 日
+
+手機上的記憶體用量大幅減少，避免 iPhone 當機；廣場可以 /sit，以及對所有人公平的遊戲。
+
+### 普隆德拉
+
+- [新增] 在廣場聊天輸入 /sit 即可坐下，就像在 RO 裡（或按 Insert 鍵；走路就會站起來）。其他人都會看到你坐著。
+
+### 隊伍
+
+- [調整] 劇情（沉船與普隆德拉城）只能單人遊玩：在隊伍中隊長只會提供一般關卡。
+
+### 帳號
+
+- [調整] 對所有人公平：有帳號時，伺服器只接受你透過遊玩取得的東西。沒有對應遊戲紀錄卻出現的裝備、卡片、等級、天賦與職業不會再留在帳號上。
+- [調整] 用訪客進度建立帳號時，角色會以其遊戲紀錄允許的等級加入。
+
+### 效能
+
+- [改善] 遊戲在手機上使用的記憶體大幅減少（在斐揚森林約少 100 MB）：意外關閉與重新載入更少，特別是 iPhone。
+- [改善] 普隆德拉廣場在擁擠時於手機上關閉的情況少很多：其他玩家的寵物約輕了 10 倍。
+- [改善] 怪物與地圖的圖片在手機上不再在記憶體中存兩份：在斐揚森林的一局約少 100 MB。
+- [改善] 廣場不再隨著玩家來來去去而累積記憶體：離開的玩家佔用的資源過一段時間就會釋放。
+- [改善] 技能特效在使用時才載入，而不是開啟遊戲時：在手機上約少 65 MB。一局中某個特效第一次出現時可能會稍晚一點。
+- [改善] 大型怪物的死亡動畫以較小的尺寸儲存（幾乎看不出來）：怪物佔用的記憶體約少四分之一。
+- [改善] 魔法師的附魔繪製輕量很多（看起來一樣）：同時有多個投射物時，遊戲在手機上不再卡頓。
+- [修正] 你停下來時寵物不再原地跑步：牠們會走到你身邊並站著不動。
+
+## Beta 0.3 — 2026 年 11 月 5 日
+
+好友列表、廣場上的造型師、手把支援、帳號安全問題，以及在手機上（特別是 iPhone）流暢許多的體驗。
+
+### 普隆德拉
+- [新增] 廣場噴泉左邊的造型師：隨時免費更換角色的髮型、髮色與服裝顏色，可以先預覽。特殊染料已鎖定，但可以在預覽中試穿：Blood Savage、Bronze Sentry 與 Black Guard 將在無盡之塔取得，Shadow 則要擊敗暗影尼夫（即將推出）。也支援手把。
+
+### 好友
+- [改善] 在好友列表中，正在遊玩的人即使是單人也會顯示「遊戲中」，以及關卡與已經玩了多久（你看列表時會持續更新）；回到廣場後會再次顯示其頻道。也會顯示他們是否在隊伍中。
+- [改善] 點一下好友名稱，會在列表上方開啟其選單，而不會關閉列表。
+- [改善] 廣場上的「好友」按鈕會顯示目前有幾位好友在廣場，旁邊是待處理的申請（紅色數字），樣式與旁邊按鈕的按鍵提示相同。
+- [新增] 好友列表，就像在 RO 裡：廣場上的「好友」按鈕。輸入角色名稱或在廣場上從對方的選單（「加為好友」）新增；對方會收到申請，接受後你們會出現在彼此的列表中（對方離線也可以：登入時就會看到）。列表會顯示每個人在哪裡（頻道、遊戲中或離線）；點一下在廣場的人的名稱會開啟其選單（密語、查看、交易、邀請組隊、前往其頻道……）。每個角色最多 40 位好友，僅限帳號。
+
+### 隊伍
+- [新增] 在隊伍中傷害統計有兩種模式，用藍色列上的按鈕切換：玩家（每位隊友的傷害，與以前相同）與技能（所有人的技能合在一起，每個人有自己的顏色，上方有圖例）。會記住上次的選擇。
+- [新增] 在隊伍遊戲中可以繼續在「隊伍」頻道聊天：訊息顯示在左下角（會自行淡出），輸入列永遠可見：按 Enter（手機上點一下）即可發言。還在廣場的隊友也看得到，反之亦然。
+
+### 帳號
+- [新增] 選填的安全問題：建立帳號時可以選擇 5 個仙境傳說的答案（你最喜歡的城市、怪物、MVP、職業與寵物）。如果忘記密碼，前往 登入 → 「忘記密碼？」，回答問題並設定新密碼，每週 3 次機會。現有帳號登入時會被詢問是否設定。只能選擇一次，拒絕是永久的，沒有問題的話忘記的密碼將無法找回。
+- [修正] 在兩台裝置（電腦與手機）上遊玩時，無法完整儲存從伺服器取得的存檔的裝置，之後可能會把沒有物品欄的存檔上傳，讓帳號失去所有裝備。現在會拒絕這種上傳：你會收到警告，並重新載入伺服器的存檔。
+- [調整] 訪客角色的名稱現在也會保留：其他人無法使用，建立帳號時你的角色會保留名稱（以前若期間有其他玩家用了該名稱，可能必須改名）。以訪客身分 30 天沒有遊玩後，這些名稱會再次開放。
+
+### 平衡
+- [調整] 發現率疊加時效果遞減：靈藥、祝福與神祇加總後，每三四個強化與道具就有一個是傳說。發現率很高時現在約為 7%。作為補償，史詩多出 20%。
+
+### 介面與文字
+- [修正] 用 Ctrl+C 複製文字（例如聊天中的）不再開啟角色視窗；單一字母的快捷鍵（C、X、M、K）與 Ctrl、Alt 或 Cmd 一起按時不會有作用。
+- [新增] 遊戲團隊（GM）在廣場上很顯眼：名稱為金色，聊天訊息以金色標示並帶有 GM 標籤。
+- [調整] 遊戲中不再有附「更新」按鈕的橫幅：你在廣場時有新版本，會跳出視窗請你重新整理頁面，標題畫面會顯示下載進度。遊戲中會等到本局結束；在標題畫面與角色選擇時會和以前一樣自行安裝。
+- [改善] 手機：快速點一下走到某處時，搖桿不再閃現；拖曳手指或按住不動四分之一秒時才會出現。
+- [調整] 手機上的操作改成像吸血鬼倖存者：搖桿停在出現的位置（以前底座會跟著手指移動），快速點一下而不拖曳，角色會走到那個位置，就像滑鼠點擊（在廣場上點 NPC 會走過去交談）。
+- [調整] 手機：移除了旋轉鏡頭的按鈕（在廣場與遊戲中都會擋路）；用雙指旋轉。
+- [修正] 手機橫向時的標題畫面：下載、最新消息、語言與連結和 Logo 一起放在左半邊，登入視窗使用右邊的完整高度（那些按鈕以前會遮住它的上方，連結會遮住下方）。
+- [改善] 在隊伍中，服事的輔助能作用於隊友：天使之賜福會祝福附近的隊友（依施法者的等級與天賦），治癒術也會治療他們，聖水的水窪（以及 Epiclesis 的樹）會治療站在裡面的所有人。
+- [改善] 手機橫向：每個視窗的標題與頁尾更細，紀錄者與寵物飼育員的列表使用剩餘的高度（紀錄者的升級以前幾乎只放得下一列）。
+- [修正] 手機：介面檢查。在角色面板中，狀態與職業在手機橫向時會完整顯示（素質列表與天賦樹以前沒有空間），標題列只佔一行，直向時分頁放得進兩行。升級時，重洗所有卡片的按鈕不再跑到畫面外。本局結束時，返回按鈕永遠可見。在廣場上，與 NPC 交談的提示位於下方按鈕上方，NPC 名稱不再疊在一起。在角色選擇畫面，帳號列不再被上方的按鈕擋住。
+- [修正] 在隊伍中，對最終首領時間用完時隕石雨沒有開始：每位玩家的倒數會因各自的暫停時間而偏移。現在所有人都跟隨隊長的倒數，隕石雨會同時落在所有人身上。
+- [修正] 在隊伍中，同時掉落好幾件物品時（首領），在第一件選擇需要或貪婪後，你決定其餘物品時遊戲會繼續進行，怪物會攻擊你。現在會保持暫停，直到你選完最後一件。
+- [改善] 在隊伍中，每次需要/貪婪擲骰的結果所有人都會在大型戰利品卡片上看到：誰贏了以及每個人擲出的點數。遊戲會保持暫停，直到所有人關閉它（或 6 秒後）。
+- [修正] 在 iPhone 上，升級時畫面會變白並回到登入畫面。
+- [修正] 手機，特別是 iPhone：遊戲使用的記憶體少很多（怪物在進入其關卡時才載入，而不是啟動時全部載入；換地圖時會釋放前一張地圖），所以玩了幾局後不再自行重新載入；第一次點擊時音效不再一次全部載入。
+- [新增] 可以用手把遊玩（Xbox、PlayStation 與大部分通用手把）：左搖桿走路，右搖桿或 LB/RB 旋轉鏡頭（上下縮放），Start 暫停。從標題畫面（A 開始遊戲！LB/RB 在訪客、登入與建立帳號之間切換）到角色選擇，十字鍵選擇欄位，A 開始。在普隆德拉，A 與旁邊的 NPC 交談，X 開啟好友，Y 開啟角色，Select 回到角色選擇；←/→ 選擇你周圍的玩家（名稱變紅），A 開啟其選單；↑ 開啟聊天（有系統鍵盤時使用系統鍵盤），↓ 開啟表情，現在包含不用鍵盤就能聊天的快速短語（滑鼠也能用）；RT 進入隊伍面板（成員、設為隊長、踢出、離開），B 離開。遊戲中的視窗、角色面板（裝備、物品欄、卡片、寵物、狀態與天賦）、遠征、商店、鐵匠、紀錄者、寵物飼育員、造型師、好友與選項都用十字鍵操作：選取的項目以紅色標示並像滑鼠一樣顯示提示，A 按下，X 相當於右鍵（移除天賦點、素質 +10），B 返回（使用手把時會隱藏關閉按鈕）。分頁只用 LB/RB，內部篩選（物品類型、天賦分支）用 LT/RT；開啟視窗或切換分頁時從第一個項目開始。在遠征中，A 選取出發，B 回到列表。在角色面板中，十字鍵在裝備欄位間移動（經過時就會選取），A 或 → 進入其裝備列表並立即顯示比較，A 裝備；X 移除裝備，Y 開啟其卡槽，←/→ 選擇卡槽（紅色），A 插入卡片。狀態一列一列移動，←/→ 降低或提升素質；在物品欄、卡片與寵物中，經過每個項目都會顯示其詳細資訊，A 進入其按鈕。使用手把時，右下角（隊伍面板會往上移讓出空間）會顯示每個按鈕對目前選取項目的作用。建立角色也是：素質一列一列移動（←/→ 降低或提升），名稱用系統鍵盤輸入，沒有鍵盤時若名稱是空的，「隨機」會幫你取一個（滑鼠也能用）。交易仍需要滑鼠或觸控螢幕。按鈕列在 選項 → 操作 中。
+- [改善] 雨變得更柔和：雨滴更少、更細、更透明，分成好幾層深度，不會讓畫面雜亂。
+- [調整] 以 App 安裝的遊戲圖示現在是 Logo 中的金色「RO」，而不是波利。如果你已經安裝了，手機或電腦過一段時間會自行更新（在 iPhone 上要重新加入主畫面）。
+
+## Beta 0.2.1 — 2026 年 11 月 4 日
+
+密語、角色下方的 HP 條、RO 風格的傷害數字，以及更清楚的角色建立。
+
+### 介面與文字
+- [調整] 明顯的作弊（遊戲不會給的裝備、憑空出現的卡普拉點數、不可能的等級）會立即封鎖帳號，並封鎖其連線來源 30 天。
+- [調整] 建立角色時每項素質會顯示下一點的消耗，就像狀態表一樣，而且不必全部用完：剩下的點數之後可以在狀態表（在廣場的「角色」）分配。
+- [改善] 你的角色下方有 HP 條，就像在 RO 裡：綠色，低於 25% 變紅，戰鬥中不必看角落的頭像。
+- [調整] 安裝按鈕不再浮在廣場上（在手機上會疊到其他東西）：現在位於廣場與角色選擇畫面的選項（⚙）最下方。
+- [改善] 以訪客身分遊玩時，其他玩家選單中的密語、交易與邀請組隊按鈕會變灰，並附上需要帳號的說明（對方是訪客時也是），聊天列與其頻道按鈕看起來也是停用的。
+- [新增] 廣場上的密語：只有另一名玩家看得到的訊息，不論對方在哪個頻道。從對方的選單（密語，點一下其角色或聊天中的名稱）或輸入 \`/w "名稱" 訊息\`；\`/r 訊息\` 回覆最後一個密語你的人。
+- [改善] 傷害數字的移動方式就像在 RO 裡：在目標頭上大大地跳出、上升、向右以弧線落下並縮小直到消失。選項 → 遊戲 中的「直線傷害數字」可以換回舊的。
+- [改善] 建立角色時，會用 ★ 標示職業用來造成傷害的素質（STR、DEX 或 INT）；服事有兩個：往祭司發展用 INT，往武僧發展用 STR。
+- [修正] 維護通知不再遮住任何東西：在廣場時位於地名下方，遊戲中位於計時器下方，在角色選擇與建立畫面時位於旁邊。
+- [改善] 建立角色時，每項素質都會說明其作用：將游標移上去，或在手機上點一下。
+
+## Beta 0.2 — 2026 年 11 月 3 日
+
+兩個新關卡、改版的普隆德拉、新首領，以及每件物品都有專屬的加成。
+
+### 關卡
+- [新增] **普隆德拉下水道（Lv 9–12）：** 位於普隆德拉原野與沉船之間，在城市底下的下水道，只有燈籠與藍色霧氣微微照亮。竊蟲、使魔、Tarou、浮游生物、Drainliar 與痙攣蝦；第 3 分鐘時三隻**憤怒的牛頭怪**會一起出現（一隻衝鋒、一隻在地上下毒、一隻鑽地並召喚老鼠）：只有最後倒下的會掉寶，其他的會發怒。MVP 是**黃金蟲**，回到牠該在的地方。
+- [新增] **拜歐蘭島（Lv 16–20）：** 第 2 階級的第一個關卡，位於伊斯魯得地下城 5 樓的沉沒神殿，有列柱大殿、宏偉的階梯與籠罩在深藍幽暗中的迴廊。Vadon、Cornutus、Marse、Obeaune、Phen、Marine Sphere 與 Merman；首領是 **Deviace**、**Strouf** 與 **King Dramoh**，MVP 是**克拉肯**。
+- [調整] **普隆德拉原野改版（Lv 1–8）：** 加入了 Roda Frog、Creamy 與曼陀羅（和在 RO 裡一樣不會走路：會在你附近從地面冒出，從遠處用根鞭打你）；首領是 Eclipse、**Toad**（扇形吐泡泡）、**Dragon Fly**、Vocal，以及作為 MVP、強大許多的 **Mastering**，會分裂成波利、撲向你並讓地面震動。
+- [調整] **斐揚森林現在是 Lv 21–25**，擊敗克拉肯後開放。
+- [調整] 如果你已經在普隆德拉擊敗過黃金蟲、Eddga 或 Moonlight Flower，你解鎖的一切都會保留。
+
+### 首領
+- [新增] **克拉肯：** 幾乎不動，用觸手完成一切：橫掃地面朝你而來的觸手陣列、十字形的鞭打、包圍你再收緊的圓環、把你拖向牠口中的漩渦、墨汁雲，以及會留在原地從遠處攻擊你直到你把它打斷的觸手（剩一半血量時會到處冒出）。
+- [新增] **Penomena，沉船的首領：** 第 6 分鐘出現，觸手會從你站的位置竄出，會沉入地下再從你腳下冒出，在周圍掀起毒潮並長出九頭蛇。
+- [新增] **Marine Sphere：** 如果沒有及時打破，10 秒後會爆炸並傷害 2 公尺內的你。在那之前會閃紅光，越閃越快。
+- [調整] **與最終首領賽跑：** 關卡的最後一隻首領出現時，計時器會以紅色倒數 2 分鐘；如果在擊敗牠之前歸零，隕石雨就會開始（以前是 3 分鐘，計時器還在往上數）。
+- [調整] **更長的沉船：** 幽靈波利在第 3 分鐘，Penomena 在第 6 分鐘，德雷克在第 10 分鐘（以前是第 7 分鐘），HP 超過兩倍。
+- [調整] **幽靈波利**的 HP 將近三倍（28,000；以前是 10,500）。
+- [調整] **德雷克：** 軍刀斬、旋風與湧浪的範圍加倍，預警稍微縮短：不能再站在遠處不動就打他了。
+- [調整] **更強的 Moonlight Flower：** 1,000,000 HP，她為封印之鐘召喚的 Cat O' Nine Tails 有 175,000（你有 20 秒把牠打倒並打開鐘）。
+- [調整] **第 1 階級的首領（普隆德拉原野、普隆德拉下水道與沉船）造成的傷害降低 25%**，小首領與 MVP 都是。
+
+### 裝備與卡片
+- [新增] **每件物品都有自己的特色：** 所有掉落的裝備都有專屬的加成，依據它在 RO 中的效果，並以 ★ 標示（Apple of Archer 的 DEX、Brooch 的 AGI、Golden Mace 對不死族更多傷害、Fire Brand 會燃燒、Mirror Shield 受到的傷害更少……）。加成很小，每種品質都有，隨階級與精煉成長。
+- [新增] **新卡片：** Roda Frog、Creamy、曼陀羅、Toad、Dragon Fly、Tarou、Drainliar、痙攣蝦、Vadon、Cornutus、Marse、Phen、Obeaune、Marine Sphere、Merman、Deviace、Strouf、King Dramoh 與克拉肯。
+- [新增] Merman 與 Strouf 會掉落**三叉戟**（劍士用的雙手矛），King Dramoh 會掉落他的皇冠。浮游生物現在會掉落 Safety Ring，Mastering 可能掉落波利帽。
+- [調整] **更多裝備：** 一般怪物掉落裝備的機率提高 50%，小首領與 MVP 的武器各有 5% 機率掉落（以前是 1 到 9%）。
+
+### 隊伍
+- [改善] **遊戲會等所有人：** 所有人進入之前遊戲不會開始（你可以看到誰還在載入、誰已經進入）；然後倒數 5 秒開始。若 45 秒後還有人沒進入，就不等他直接開始。
+- [改善] **遊戲中的隊伍框：** 在你的增益下方顯示每位隊友的頭像、職業與 HP。倒下的隊友以紅色標示，如果他在畫面外，邊緣會有箭頭指出他的位置。
+- [改善] **大型需要/貪婪：** 裝備、卡片與蛋會出現在大型戰利品卡片上並顯示其效果，你從那裡擲骰；遊戲會等所有人選完。誰還沒選一目了然。
+- [調整] **更熱鬧的遊戲：** 2 名玩家時出現 ×2.5 的怪物，3 名時 ×3.85，分布在每位玩家周圍（以前全部出現在隊長旁邊）。一般怪物 2 人時 ×1.25 HP，3 人時 ×2.25；首領與 MVP 為 ×1.75 與 ×4。
+- [調整] **經驗與 Zeny：** 2 名玩家時為單人所得的 80%，3 名時為 60%，即使周圍怪物更多。菁英與寶箱出現的頻率與單人相同。
+
+### 介面與文字
+- [改善] **更順暢的更新：** 有新版本時，標題畫面會在載入前套用（只顯示 Logo 與「更新中… X%」），而不是用舊版載入全部、幾秒後再重新載入。
+- [改善] **更快的關卡載入：** 你在廣場時，已解鎖關卡的地圖會在背景下載，所以每個關卡的第一局不必再等下載。
+- [改善] **沉船（劇情）：** 萊恩會指出結界傳送門上的三個符文，並在你到達第一個機關、啟動它以及啟動最後一個時開口，讓你清楚知道該做什麼。
+- [改善] **地圖名稱：** 小地圖與載入畫面顯示地名（「沉船甲板」），而不是地圖的內部名稱。
+- [改善] **檢舉會被審查：** 玩家的檢舉與帳號上的任何異常每天都會審查。違反規則的人可能被聊天禁言，或帳號被停權幾天或永久；遊戲會告訴他們到何時以及原因，處分也可能在所有人的聊天中公告。
+- [改善] 選項與主選單中的語言按鈕現在與其他按鈕一樣大。
+- [修正] 有些魔法師天賦的名稱顯示為西班牙文。
+- [修正] 個人資料列更寬：卡普拉點數很多時，「建立帳號」不再換成兩行。
+- [修正] 從廣場聊天開啟的玩家選單，在介面放大時不再超出畫面下方。
+- [修正] 在檢舉視窗中，每個原因的圓圈現在與其文字對齊。
+- [修正] 開始按鈕上的載入條會跟上百分比（以前 9x% 時才剛過一半）。
+
+## Beta 0.1 — 2026 年 11 月 3 日
+
+第一個公開測試版：在仙境傳說世界中的倖存者遊戲，在瀏覽器中免費遊玩。
+
+### 職業
+- **6 種職業：** 劍士、魔法師、弓箭手、服事、盜賊與商人，各有自己的技能與特效、每個技能一個神祇，以及三棵打造配置的天賦樹。
+- 跆拳、忍者與槍手之後推出。
+- 以 RO 的外觀建立角色：髮型、髮色與服裝染料，並分配素質。
+
+### 關卡
+- **普隆德拉原野**（Lv 1–10）、**沉船**（11–15）、**斐揚森林**（16–25）與**斐揚洞窟**（26–30），各有自己的怪物、小首領與最終 MVP。
+- 與瑟琳娜、萊恩與哈魯一起在沉船與**普隆德拉城**（31–35）進行的**劇情模式**，最後以二轉作結。
+- 獸人村落與夢羅克金字塔，即將推出。
+
+### 遊戲進行
+- 每次升級選一張卡片：新技能、強化或神祇。寶箱、磁鐵、肉、天氣與日夜循環。
+- 出發前依你的喜好調整難度（敵人數量、傷害、HP、速度與事件）：越難，戰利品越多。
+- 傷害統計，看看每個技能的貢獻。
+
+### 裝備與進度
+- 從普通到傳說的裝備，依地圖分階級，有屬性與怪物卡片插槽。
+- 用神之金屬與鋁精煉的鐵匠，以及卡普拉點數商店。
+- **24 隻寵物：** 由對應怪物掉落的稀有蛋、親密度、配件，以及在寵物飼育員處進化。
+- 帳號成就，以及在事蹟紀錄者處升級卡片抽選。
+- 你裝備的裝備分數會開放更難的關卡。
+
+### 線上
+- 有帳號名稱與密碼的**帳號**：你的進度儲存在伺服器上，可以在任何裝置繼續。也可以用訪客身分遊玩，進度存在瀏覽器中，之後再轉移到帳號。
+- **線上普隆德拉廣場：** 聊天、表情、頻道、玩家交易與查看其他角色。
+- **最多 3 人的隊伍**一起前往關卡，共享怪物與戰利品，並以需要/貪婪擲骰。
+- 聊天、交易與隊伍僅限有帳號的玩家。
+- 從廣場上的選單**檢舉**玩家（辱罵、作弊、RMT、洗版）：我們會人工審查檢舉。
+
+### 其他
+- 西班牙文與英文介面，手機有觸控操作，可以安裝成 App。
+- 免費且沒有廣告。
+`;

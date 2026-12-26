@@ -24,6 +24,9 @@ const DELAYS = { idle: 175, walk: 75, ready: 100, attack: 100, attack2: 100, att
 // Where a missing drawing is borrowed from. Everything ends at idle, the only one required.
 const BORROW = { walk: "idle", ready: "idle", attack: "ready", attack2: "attack", attack3: "attack", cast: "attack",
   sit: "idle", hurt: "idle", pickup: "idle", freeze: "idle", dead: "hurt" };
+// Seen in battle around the player's shots and targets, with the default time per frame.
+const BATTLE = { arrow: 44, "arrow-launch": 37, "arrow-hit": 45, "enemy-hit": 34 };
+const EFFECTS = new Set(["aura", "front", "hit", "battle"]);
 const STILL = new Set(["sit", "hurt", "pickup", "freeze", "dead"]);
 
 function checkId(id) {
@@ -116,18 +119,23 @@ function face(cell, scale) {
   return png;
 }
 
-// ---- Output. `design` holds { name, gender, scale, actions: {name: {delay, dirs: [[cell]]}}, glow?, aura?, hit?, portrait }.
+// ---- Output. `design` holds { name, gender, scale, actions: {name: {delay, dirs: [[cell]]}}, glow?, aura?, front?, hit?, battle?, ground?, portrait }.
 function write(id, design) {
   const temp = mkdtempSync(join(tmpdir(), "ro-costume-")), out = join(MOD, "art", id);
   const info = {}, files = new Map();
   try {
     const encode = (name, png) => {
-      const input = join(temp, `${name}.png`), target = join(temp, `${name}.webp`);
+      const input = join(temp, `${name}.png`);
       writeFileSync(input, PNG.sync.write(png));
       // Near-lossless keeps crisp pixel edges and exact transparency at about half the size.
-      try { execFileSync("cwebp", ["-quiet", "-near_lossless", "40", "-m", "4", input, "-o", target]); }
-      catch (error) { throw error.code === "ENOENT" ? Error("cwebp is missing. Install it with: brew install webp") : error; }
-      files.set(`${name}.webp`, readFileSync(target));
+      // Soft effects may use ordinary compression instead, whichever is smaller.
+      const tries = [["-near_lossless", "40"], ...(EFFECTS.has(name) ? [["-q", "75", "-alpha_q", "40"]] : [])].map((quality, i) => {
+        const target = join(temp, `${name}-${i}.webp`);
+        try { execFileSync("cwebp", ["-quiet", ...quality, "-m", "4", input, "-o", target]); }
+        catch (error) { throw error.code === "ENOENT" ? Error("cwebp is missing. Install it with: brew install webp") : error; }
+        return readFileSync(target);
+      });
+      files.set(`${name}.webp`, tries.reduce((best, bytes) => bytes.length < best.length ? bytes : best));
       console.log(`  ${name.padEnd(8)} ${png.width}x${png.height}  ${Math.ceil(files.get(`${name}.webp`).length / 1024)} KB`);
     };
     // Collect the cells of nested frame lists and replace each one with its index.
@@ -143,10 +151,21 @@ function write(id, design) {
     const body = sheet("body", design.scale, names.map(name => design.actions[name].dirs));
     info.actions = Object.fromEntries(names.map((name, i) => [name, { delay: design.actions[name].delay, dirs: body[i] }]));
     if (design.glow) sheet("glow", design.scale, names.map(name => design.glow[name]));
-    if (design.aura) info.aura = { ...(({ delay, scale, dirs }) => ({ delay, dirs: sheet("aura", scale, dirs) }))(design.aura), ...info.aura };
+    for (const name of ["aura", "front"]) if (design[name]) {
+      const { delay, scale, dirs } = design[name], layout = sheet(name, scale, dirs);
+      info[name] = { delay, dirs: layout, ...info[name] };
+    }
     if (design.hit) {
-      const { delay, scale, basic, skill } = design.hit, [a, b] = sheet("hit", scale, [basic, skill]);
-      Object.assign(info.hit, { delay, basic: a, skill: b });
+      const { delay, delays, scale, basic, skill } = design.hit, [a, b] = sheet("hit", scale, [basic, skill]);
+      Object.assign(info.hit, { delay, basic: a, skill: b }, delays && { delays });
+    }
+    if (design.battle) {
+      const { scale, parts } = design.battle, names = Object.keys(parts), rows = sheet("battle", scale, names.map(name => parts[name].frames));
+      names.forEach((name, i) => { info.battle[name] = { delay: parts[name].delay, frames: rows[i] }; });
+    }
+    if (design.ground) {
+      encode("ground", design.ground.png);
+      info.ground = { image: "ground.webp", ...design.ground.sizes };
     }
     if (Buffer.isBuffer(design.portrait)) files.set("portrait.webp", design.portrait);
     else encode("portrait", design.portrait);
@@ -231,11 +250,36 @@ export function readDesign(folder) {
   const result = { name: readName(design.name), gender, scale: base.scale, actions };
   const aura = readSheet(folder, "aura", settings(design.aura));
   if (aura) result.aura = { ...aura, delay: speed("aura", 90) };
-  const hits = ["hit", "hit2", "hit3", "skill"].map(name => readSheet(folder, name, settings(design.hit)));
+  const front = readSheet(folder, "aura-front", settings(design.aura));
+  if (front) result.front = { ...front, delay: speed("aura", 90) };
+  const hitNames = ["hit", "hit2", "hit3", "skill"], hits = hitNames.map(name => readSheet(folder, name, settings(design.hit)));
   const basic = hits.slice(0, 3).filter(Boolean);
   if (basic.length || hits[3]) {
     const some = hits.find(Boolean);
-    result.hit = { scale: some.scale, delay: speed("hit", 100), basic: basic.map(hit => hit.dirs), skill: (hits[3] ?? basic[0]).dirs };
+    const delay = speed("hit", 100);
+    result.hit = { scale: some.scale, delay, basic: basic.map(hit => hit.dirs), skill: (hits[3] ?? basic[0]).dirs };
+    // One speed per drawing, in the order they are listed: the basic attacks, then the skill.
+    const own = [...hitNames.slice(0, 3).filter((_, i) => hits[i]), hits[3] ? "skill" : hitNames[hits.findIndex(Boolean)]];
+    if (own.some(name => name !== "hit" && design.speed?.[name] !== undefined)) result.hit.delays = own.map(name => speed(name, delay));
+  }
+  const parts = {};
+  let battleScale;
+  for (const [name, delay] of Object.entries(BATTLE)) {
+    const own = settings(design[name]), art = readSheet(folder, name, own);
+    if (!art) continue;
+    if (art.dirs.length > 1) throw Error(`${name}.png must have a single row`);
+    if ((battleScale ??= own.scale) !== own.scale) throw Error(`design.json: ${Object.keys(BATTLE).join(", ")} must use the same "scale"`);
+    parts[name] = { delay: speed(name, delay), frames: art.dirs[0] };
+  }
+  if (battleScale) result.battle = { scale: battleScale, parts };
+  const circle = join(folder, "ground.png");
+  if (existsSync(circle)) {
+    const sizes = design.ground ?? {}, size = name => {
+      const value = sizes[name] ?? 0;
+      if (!Number.isInteger(value) || value < 0 || value > 1000) throw Error(`design.json: ground.${name} must be a width from 0 to 1000`);
+      return value;
+    };
+    result.ground = { png: PNG.sync.read(readFileSync(circle)), sizes: { basic: hitNames.slice(0, 3).map(size), skill: size("skill") } };
   }
   const portrait = join(folder, "portrait.png");
   result.portrait = existsSync(portrait) ? PNG.sync.read(readFileSync(portrait)) : face(actions.idle.dirs[0][0], base.scale);

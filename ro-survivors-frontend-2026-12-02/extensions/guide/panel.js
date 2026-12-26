@@ -75,6 +75,8 @@ export function createConversation() {
   const input = form.querySelector("textarea"), send = form.querySelector("button");
   const status = form.querySelector(".guide-quota");
   let request = false, open = true, server, page, scroll = 0;
+  // What "那隻" and "不是這個" refer to: the last questions and the entries they led to.
+  const history = [];
 
   function update() {
     input.disabled = !open;
@@ -152,10 +154,15 @@ export function createConversation() {
     let content;
     try {
       // Read the save for every question: gear and progress change between them.
-      const result = await post("ask", { question, progress: sanitizeProgress(page.character()) }, signal);
+      const result = await post("ask", { question, progress: sanitizeProgress(page.character()), history }, signal);
       if (!["answered", "refused", "unknown"].includes(result.status) || typeof result.answer !== "string") throw Error("Invalid answer");
       content = renderAnswer(result, (section, at) => page.open(section, at));
+      if (typeof result.asked === "string") content.prepend(element("p", "guide-asked", `我理解的問題：${result.asked}`));
       reply.dataset.status = result.status;
+      if (result.status !== "refused") {
+        history.push({ question: typeof result.asked === "string" ? result.asked : question, about: (result.sources ?? []).filter(source => source?.section !== "save").map(source => source?.title).filter(title => typeof title === "string").slice(0, 3) });
+        if (history.length > 3) history.shift();
+      }
     } catch (error) {
       console.warn("[guide]", error);
       content = document.createDocumentFragment();

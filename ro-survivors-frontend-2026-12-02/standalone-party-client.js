@@ -9,6 +9,7 @@ const messages = {
   shared_boss_full:"世界王的地圖目前坐不下整隊，隊伍尚未進場，請稍後再出發。",
   shared_boss_mates_full:"隊友所在的地圖目前滿了，請稍後再試。",
   pk_arena_closed:"PK 場目前未開放。",
+  pk_arena_hours:"PK 場的公開場現在沒有開放。填房號隨時可以進場，或等開放後再出發，時段請問 PK 場管理員。",
   pk_arena_full:"這個 PK 場房間坐不下整隊，隊伍尚未進場。請換一個房號，或稍後再出發。",
   pk_arena_team_full:"PK 場一隊最多 3 人。",
   pk_arena_level:"你的戰力高於隊友這一場的級別，請等他們回來後再一起出發。",

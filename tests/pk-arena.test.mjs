@@ -13,8 +13,11 @@ import { aimAtLocked, playerAt } from "../ro-survivors-frontend-2026-12-02/exten
 import { bestUpgrade, ordered, savedChoice, saveChoice, savedRoom, saveRoom, skillPlan, stillFits, upgradeHands } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/picks.js";
 import { PARTY_LIMIT, PARTY_PK_ARENA_TRIP, partyHuntTrip, partyTripLimit, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { openParty } from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
+import { mountNews, pkCall, pkCalls } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/news.js";
+import { closingText, hoursText, nextOpening } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/hours.js";
+import { arenaOpen, arenaStatus } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/service.js";
 import { pkArena as mod } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/index.js";
-import { WAR_JOBS, WAR_TALENTS, targetNid } from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import { HALL, WAR_JOBS, WAR_MAP, WAR_TALENTS, targetNid } from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import { createPkArena, pkNetwork, pkWalkable } from "../server/pk-arena.mjs";
 import { pkKit } from "../server/pk-arena-kit.mjs";
 import { AFFIXES, CARDS, ITEMS, PETS } from "../server/pk-arena-data.mjs";
@@ -32,8 +35,15 @@ const plain = (over = {}) => ({ level: 80, stats: POINTS, talents: {}, spec: nul
 const kitFor = (over, who = look) => pkKit(who, plain(over));
 const PICKS = Array(P.PK_PICKS).fill(0);
 
+// Milliseconds since 1970 at a time of the day in Taiwan. The clock of these tests starts at 21:00,
+// while the public rooms are open. Tests with the real clock keep them open all day.
+const taiwan = (hour, minute = 0, day = 1) => (day * 24 + hour - 8) * 36e5 + minute * 6e4;
+const setHours = (arena, openFrom, openUntil) => { const { version } = arena.manage("gm", { mode: "read" }); return arena.manage("gm", { mode: "now", version, rules: { openFrom, openUntil } }); };
+const allDay = options => { const arena = createPkArena(options); setHours(arena, 0, 0); return arena; };
+const ALL_DAY = { open: true, from: 0, until: 0, left: null };
+
 function setup({ cap = 16, random = () => .5, file = null } = {}) {
-  const clock = { at: 1e6 }, arena = createPkArena({ now: () => clock.at, random, cap, file });
+  const clock = { at: taiwan(21) }, arena = createPkArena({ now: () => clock.at, random, cap, file });
   // power and mhp replace what the gear is worth, for tests about rooms.
   function enter(name, { code = null, ticket = null, power, mhp, who = look, gear = {}, skills, picks = PICKS, stay = false, token = TOKEN(name), address = null } = {}) {
     const client = { name, ticket, out: [], closed: null }, kit = kitFor(gear, who);
@@ -58,24 +68,26 @@ function setup({ cap = 16, random = () => .5, file = null } = {}) {
   }
   const run = (ms, each) => { for (let t = 0; t < ms; t += P.PK_TICK_MS) { clock.at += P.PK_TICK_MS; each?.(); arena.tick(); } };
   // Everyone in one spot, past the protection after entering.
-  const gather = (...clients) => { run(P.PK_PROTECT_MS + 100); clients.forEach((c, i) => Object.assign(c.p, { x: 1200 + i * 12, y: 560 })); };
+  const gather = (...clients) => { run(P.PK_PROTECT_MS + 100); clients.forEach((c, i) => Object.assign(c.p, { x: 2000 + i * 12, y: 1616 })); };
   return { clock, arena, enter, party, run, gather };
 }
 
 test("spawn points are open cells of the arena map and reach each other", () => {
   const root = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
   const map = JSON.parse(readFileSync(new URL(`maps/${P.PK_MAP.map}/map.json`, root))), walk = readFileSync(new URL(`maps/${P.PK_MAP.map}/walk.bin`, root));
-  assert.deepEqual([map.collision.w, map.collision.h], [P.PK_SIZE, P.PK_SIZE]);
+  assert.equal(map.collision.w, P.PK_WIDTH); assert.equal(walk.length, map.collision.w * map.collision.h);
+  // The guild war's hall, on the same map.
+  assert.deepEqual([P.PK_MAP.map, { ...P.PK_HALL }], [WAR_MAP, { ...HALL }]);
   assert.equal(JSON.parse(readFileSync(new URL("manifest.json", root))).maps[P.PK_MAP.map], `maps/${P.PK_MAP.map}/map.json`);
-  const cell = ([x, y]) => Math.floor(y / P.PK_CELL) * P.PK_SIZE + Math.floor(x / P.PK_CELL);
+  const cell = ([x, y]) => Math.floor(y / P.PK_CELL) * P.PK_WIDTH + Math.floor(x / P.PK_CELL);
   const seen = new Set([cell(P.PK_SPAWNS[0])]), queue = [...seen];
   while (queue.length) {
     const at = queue.pop();
-    for (const next of [at - 1, at + 1, at - P.PK_SIZE, at + P.PK_SIZE]) if (walk[next] === 1 && !seen.has(next)) { seen.add(next); queue.push(next); }
+    for (const next of [at - 1, at + 1, at - P.PK_WIDTH, at + P.PK_WIDTH]) if (!seen.has(next) && pkWalkable(next % P.PK_WIDTH * P.PK_CELL, Math.floor(next / P.PK_WIDTH) * P.PK_CELL)) { seen.add(next); queue.push(next); }
   }
   for (const spawn of P.PK_SPAWNS) assert.ok(seen.has(cell(spawn)), String(spawn));
-  // Nobody can walk to the spectators' ring.
-  assert.equal(seen.has(5 * P.PK_SIZE + 5), false);
+  // The way out of the hall is open on the map, and closed here.
+  const out = [70 * P.PK_CELL, 101 * P.PK_CELL]; assert.equal(walk[cell(out)], 1); assert.equal(pkWalkable(...out), false);
 });
 
 test("room codes ignore case and spaces, and refuse markup", () => {
@@ -171,7 +183,7 @@ test("many players share one room, and a full room opens another", () => {
   const { arena, enter } = setup({ cap: 4 });
   const crowd = Array.from({ length: 5 }, (_, i) => enter("P" + i, { power: 0 }));
   assert.deepEqual(crowd.map(c => c.p.room.id), [1, 1, 1, 1, 2]);
-  assert.deepEqual(arena.status(), { cap: 4, rooms: 2, players: 5, levels: [5, 0, 0], respawn: [7, 3, 30] });
+  assert.deepEqual(arena.status(), { v: P.PK_PROTOCOL, cap: 4, rooms: 2, players: 5, levels: [5, 0, 0], respawn: [7, 3, 30], hours: { open: true, from: 1230, until: 1380, left: 120 * 6e4 } });
   assert.equal(crowd[3].of("welcome")[0].players.length, 4);
   assert.equal(crowd[0].of("join").length, 3);
   assert.deepEqual(crowd[0].of("welcome")[0].players[0][2], look, "gear and pet are part of the look");
@@ -195,7 +207,7 @@ test("public rooms are split by power, room codes are not", () => {
   assert.deepEqual(crowd.map(c => c.p.room.level), [0, 1, 2, 0, 1, 2]);
   assert.equal(new Set(crowd.map(c => c.p.room)).size, 3); assert.equal(crowd[0].p.room, crowd[3].p.room);
   assert.deepEqual(crowd[4].of("welcome")[0].room, { id: 2, code: null, level: 1 });
-  assert.deepEqual(arena.status(), { cap: 4, rooms: 3, players: 6, levels: [2, 2, 2], respawn: [7, 3, 30] });
+  assert.deepEqual(arena.status(), { v: P.PK_PROTOCOL, cap: 4, rooms: 3, players: 6, levels: [2, 2, 2], respawn: [7, 3, 30], hours: { open: true, from: 1230, until: 1380, left: 120 * 6e4 } });
   // A full level opens another room of the same level, however empty the others are.
   const more = [2100, 2200, 2300].map((power, i) => enter("M" + i, { power }));
   assert.deepEqual(more.map(c => [c.p.room.id, c.p.room.level]), [[2, 1], [2, 1], [4, 1]]);
@@ -345,7 +357,7 @@ test("the service works out hits; allies, protected and distant players stay unh
   assert.ok(c.of("f").some(m => m.c?.some(([from, , shot]) => from === a.p.id && (shot?.e?.includes(P.pkNid(b.p.id)) || shot?.r))));
   // The answer to a browser that fires too early: its real cooldowns.
   assert.ok(Object.values(a.of("wait").at(-1).cooldowns).every(ms => ms > 0));
-  Object.assign(b.p, { x: 1200 + 1000 }); b.p.hp = b.p.mhp; run(8000); a.fight(b); assert.equal(lost(b), 0, "out of range");
+  Object.assign(b.p, { y: 1616 + 1000 }); b.p.hp = b.p.mhp; run(8000); a.fight(b); assert.equal(lost(b), 0, "out of range");
 });
 
 test("firing faster, inventing skills or aiming at an old life does nothing", () => {
@@ -365,7 +377,7 @@ test("the locked player is hit first; out of reach, a skill takes somebody near"
   a.p.levels = {}; // no upgrades that hit several at once
   a.fight(locked, ["atk_sword"]); assert.ok(lost(locked) > 0); assert.equal(lost(near), 0);
   run(3000); for (const c of [near, locked]) c.p.hp = c.p.mhp;
-  locked.p.x = 2000; a.fight(locked, ["atk_sword"]); assert.ok(lost(near) > 0); assert.equal(lost(locked), 0);
+  locked.p.y = 1616 + 800; a.fight(locked, ["atk_sword"]); assert.ok(lost(near) > 0); assert.equal(lost(locked), 0);
 });
 
 test("nobody takes more than the guild war's limit from one attacker", () => {
@@ -389,17 +401,17 @@ test("a fight takes a while, better gear wins it, and a crowd is faster", () => 
 test("walking follows the map: no walls, no leaps, no running ahead", () => {
   const { enter, run, clock } = setup(); const a = enter("A"); run(1000);
   const at = () => [a.p.x, a.p.y], step = (dx, dy) => { clock.at += 85; a.move(a.p.x + dx, a.p.y + dy); };
-  Object.assign(a.p, { x: 1200, y: 560, moveCredit: 48, lastMove: clock.at });
-  step(20, 0); assert.deepEqual(at(), [1220, 560]);
-  const start = a.p.x; for (let i = 0; i < 40; i++) step(60, 0);
-  assert.ok(a.p.x - start <= 220 + 40 * 85 * .55, "no faster than the guild war allows"); assert.ok(pkWalkable(a.p.x, a.p.y));
+  Object.assign(a.p, { x: 2000, y: 1616, moveCredit: 48, lastMove: clock.at });
+  step(20, 0); assert.deepEqual(at(), [2020, 1616]);
+  let far = 0; for (let i = 0; i < 40; i++) { const { x } = a.p; step(x > 2200 ? -60 : 60, 0); far += Math.abs(a.p.x - x); }
+  assert.ok(far > 200 && far <= 220 + 40 * 85 * .55, `no faster than the guild war allows: ${far}`); assert.ok(pkWalkable(a.p.x, a.p.y));
   // A leap is refused and the browser is told where it really is.
-  Object.assign(a.p, { x: 1200, y: 560 }); clock.at += 1000; a.move(2000, 1300); assert.deepEqual(at(), [1200, 560]); assert.deepEqual(a.of("put").at(-1), { t: "put", x: 1200, y: 560 });
+  Object.assign(a.p, { x: 2000, y: 1616 }); clock.at += 1000; a.move(2800, 2600); assert.deepEqual(at(), [2000, 1616]); assert.deepEqual(a.of("put").at(-1), { t: "put", x: 2000, y: 1616 });
   // From every spawn point outwards: never into a wall, whatever is asked for.
   for (const [x, y] of P.PK_SPAWNS) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) {
     Object.assign(a.p, { x, y }); for (let i = 0; i < 60; i++) { clock.at += 400; a.move(a.p.x + dx * 150, a.p.y + dy * 150); assert.ok(pkWalkable(a.p.x, a.p.y)); }
   }
-  for (const [x, y] of [[0, 0], [2559, 2559], [-5, 5], [1e9, 5]]) { a.move(x, y); assert.ok(pkWalkable(a.p.x, a.p.y)); }
+  for (const [x, y] of [[0, 0], [11007, 7423], [-5, 5], [1e9, 5], [2250, 3240]]) { a.move(x, y); assert.ok(pkWalkable(a.p.x, a.p.y)); }
 });
 
 test("a defeat gives a point, and the guild war's wait grows with every one", () => {
@@ -436,7 +448,7 @@ test("healing is the service's too, and reaches the team only", () => {
 
 test("a dropped player keeps HP, gear and score; leaving a fight counts as a defeat", () => {
   const { arena, enter, run, gather } = setup();
-  const a = enter("A"), b = enter("B"), c = enter("C"); gather(a, b); Object.assign(c.p, { x: 1950, y: 1300 });
+  const a = enter("A"), b = enter("B"), c = enter("C"); gather(a, b); Object.assign(c.p, { x: 2800, y: 2600 });
   a.fight(b); const mhp = b.p.mhp;
   arena.leave(b.p); run(1000);
   assert.ok(b.p.room.players.has(b.p.id), "still on the map"); assert.ok(a.of("f").at(-1));
@@ -475,7 +487,7 @@ function dash(a, clock, each = () => {}) {
   let far = 0; const from = clock.at; a.p.moveCredit = 0; a.p.lastMove = from;
   while (clock.at - from < 10000) {
     clock.at += P.PK_SEND_MS; each();
-    for (const step of [80, 60, 40, 30, 20, 10, 5]) { const { x, y } = a.p, dx = x > 1200 ? -step : step; a.move(x + dx, y); if (a.p.x !== x) { far += step; break; } }
+    for (const step of [80, 60, 40, 30, 20, 10, 5]) { const { x, y } = a.p, dx = x > 2200 ? -step : step; a.move(x + dx, y); if (a.p.x !== x) { far += step; break; } }
   }
   return far / 10;
 }
@@ -490,11 +502,11 @@ test("nobody walks faster than the character does in the game", () => {
 });
 
 test("a player whose step was refused is put right after a second", () => {
-  const { clock, enter, gather } = setup(), a = enter("A"); gather(a); Object.assign(a.p, { x: 1294, y: 640 });
-  // Behind the obstacle at 1321–1390, nearer than the distance that corrects at once.
-  const step = () => { clock.at += P.PK_SEND_MS; a.move(1425, 640); };
-  for (let i = 0; i < 8; i++) step(); assert.equal(a.p.x, 1294); assert.equal(a.of("put").length, 0);
-  for (let i = 0; i < 8; i++) step(); assert.deepEqual(a.of("put"), [{ t: "put", x: 1294, y: 640 }]);
+  const { clock, enter, gather } = setup(), a = enter("A"); gather(a); Object.assign(a.p, { x: 1770, y: 2256 });
+  // Behind the wall at 1792–1823, nearer than the distance that corrects at once.
+  const step = () => { clock.at += P.PK_SEND_MS; a.move(1850, 2256); };
+  for (let i = 0; i < 8; i++) step(); assert.equal(a.p.x, 1770); assert.equal(a.of("put").length, 0);
+  for (let i = 0; i < 8; i++) step(); assert.deepEqual(a.of("put"), [{ t: "put", x: 1770, y: 2256 }]);
 });
 
 test("a browser that ignores a slow is held to it; a stun stops skills, not walking", () => {
@@ -543,7 +555,7 @@ test("administrators change the limits while the arena is running", () => {
   assert.deepEqual([read.rules.pvp, read.rules.pvpBurst, read.rules.pvpRefill, read.rules.respawn], [WAR.pvp, WAR.pvpBurst, WAR.pvpRefill, WAR.respawn]);
   const save = (rules, version = arena.manage("gm", { mode: "read" }).version) => arena.manage("gm", { mode: "now", version, rules: { ...read.rules, ...rules } });
   assert.equal(arena.manage("", { mode: "read" }).error, "denied");
-  for (const bad of [{ pvpBurst: 0 }, { pvpBurst: 10001 }, { pvpRefill: 1.5 }, { pvp: "3" }, { pvp: 0 }, { respawn: 31 }, { perAddress: 0 }, { extra: 1 }]) assert.equal(save(bad).error, "invalid", JSON.stringify(bad));
+  for (const bad of [{ pvpBurst: 0 }, { pvpBurst: 10001 }, { pvpRefill: 1.5 }, { pvp: "3" }, { pvp: 0 }, { respawn: 31 }, { perAddress: 0 }, { openFrom: -1 }, { openFrom: 1440 }, { openUntil: 60.5 }, { openUntil: null }, { extra: 1 }]) assert.equal(save(bad).error, "invalid", JSON.stringify(bad));
   for (const mode of [undefined, "next", "cancel"]) assert.equal(arena.manage("gm", { mode, version: read.version, rules: read.rules }).error, "invalid");
   // Two players of the same strength: the only difference is the rule.
   const taken = () => { const a = enter("A" + Math.random()), b = enter("B" + Math.random(), { mhp: 1e6 }); gather(a, b); a.p.stats.attack = 1e6; const hp = b.p.hp; a.fight(b); const lost = hp - b.p.hp; arena.leave(a.p, true); arena.leave(b.p, true); return lost; };
@@ -574,6 +586,86 @@ test("the changed limits are still there after a restart, and an unreadable file
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
+test("opening hours: across midnight, all day, and how long until the next change", () => {
+  const at = (from, until, hour, minute, day) => { const { open, left } = P.pkHours(from, until, taiwan(hour, minute, day)); return [open, left === null ? null : left / 6e4]; };
+  assert.deepEqual(at(1230, 1380, 20, 29), [false, 1]); assert.deepEqual(at(1230, 1380, 20, 30), [true, 150]);
+  assert.deepEqual(at(1230, 1380, 22, 59, 20000), [true, 1]); assert.deepEqual(at(1230, 1380, 23, 0, 20000), [false, 1290]);
+  assert.deepEqual(at(1230, 1380, 0, 0), [false, 1230]); assert.deepEqual(at(1230, 1380, 8, 0, 0), [false, 750]);
+  assert.deepEqual(at(1320, 60, 23, 0), [true, 120]); assert.deepEqual(at(1320, 60, 0, 30), [true, 30]); assert.deepEqual(at(1320, 60, 1, 0), [false, 1260]);
+  assert.deepEqual(at(600, 600, 3, 0), [true, null]); assert.deepEqual(at(0, 1439, 23, 59), [false, 1]);
+  const next = (from, hour, minute = 0) => nextOpening(P.pkHours(from, (from + 60) % 1440, taiwan(hour, minute)));
+  assert.deepEqual([next(1230, 12), next(1230, 0), next(1230, 23), next(600, 9), next(600, 12)], ["今晚 20:30", "今晚 20:30", "明晚 20:30", "今天 10:00", "明天 10:00"]);
+  assert.match(hoursText({ from: 1230, until: 0, left: 1 }), /每天 20:30–24:00 開放/); assert.equal(closingText({ from: 1230, until: 1380, left: 1 }), "，開放到 23:00");
+  // A service from before there were hours is open.
+  for (const none of [undefined, ALL_DAY]) { assert.match(hoursText(none), /全天/); assert.equal(closingText(none), ""); }
+});
+
+test("outside the hours nobody new comes into a public room, and nobody inside has to go", () => {
+  const { clock, arena, enter, gather, party, run } = setup(), fresh = name => ({ token: TOKEN(name) });
+  clock.at = taiwan(23) - 5000;
+  const a = enter("A"), b = enter("B"), dropped = enter("C"), left = enter("D"); gather(a, b); assert.equal(a.p.room, b.p.room);
+  const { tickets } = arena.reserve("late", 2), [m, n] = party("MN", { owner: "p" });
+  arena.leave(dropped.p); clock.at = taiwan(23); arena.leave(left.p, true);
+  assert.deepEqual(arena.status().hours, { open: false, from: 1230, until: 1380, left: 1290 * 6e4 });
+  assert.equal(enter("E").error, "hours"); assert.equal(enter("D").error, "hours", "who chose to leave is outside"); assert.deepEqual(arena.reserve("new", 2), { error: "hours" });
+  // The fight goes on, and a lost connection is not a farewell, however long it takes.
+  const { hp } = b.p; a.fight(b); assert.ok(b.p.hp < hp);
+  run(P.PK_OFFLINE_MS + 2000); assert.equal(dropped.p.gone, true); assert.equal(enter("C").error, undefined);
+  arena.leave(a.p); assert.equal(enter("A").p, a.p);
+  // A party that left in time arrives, and its members find back to each other.
+  assert.equal(enter("X", { ticket: tickets[0] }).p.team, enter("Y", { ticket: tickets[1] }).p.team);
+  arena.leave(n.p, true); assert.equal(enter("N", { ticket: arena.renew("p", n.ticket).ticket, ...fresh("N2") }).p.room, m.p.room);
+  // Friends with a code meet at any hour.
+  assert.equal(enter("F", { code: "ROOM" }).p.room, enter("G", { code: "ROOM" }).p.room); assert.ok(arena.reserve("friends", 2, "ROOM").tickets);
+  // The hours belong to the administrators, and count at once.
+  assert.deepEqual([setHours(arena, 1380, 60).rules.openFrom, arena.status().hours.open], [1380, true]); assert.equal(enter("H").error, undefined);
+  clock.at = taiwan(1, 0, 2); assert.equal(enter("I").error, "hours");
+  setHours(arena, 0, 0); assert.equal(enter("J").error, undefined); assert.deepEqual(arena.status().hours, ALL_DAY);
+});
+
+test("an admin page from before the hours changes its own rules only", () => {
+  const { arena } = setup(), { rules, version } = arena.manage("gm", { mode: "read" }), { openFrom, openUntil, ...older } = rules;
+  assert.deepEqual([openFrom, openUntil], [1230, 1380]); setHours(arena, 600, 660);
+  assert.equal(arena.manage("gm", { mode: "now", version: version + 1, rules: { ...older, pvpBurst: 500 } }).error, undefined);
+  assert.deepEqual(arena.manage("gm", { mode: "read" }).rules, { ...older, pvpBurst: 500, openFrom: 600, openUntil: 660 });
+  for (const rules of [null, undefined, "x", 5]) assert.equal(arena.manage("gm", { mode: "now", version: version + 2, rules }).error, "invalid");
+});
+
+test("the south gate calls players together before opening, after a guild war and before closing", async () => {
+  const MIN = 6e4, at = (hour, minute, war = null, hours = [1230, 1380]) => pkCalls({ hours: P.pkHours(...hours, taiwan(hour, minute)), war }).map(({ kind, wait }) => [kind, wait / MIN]);
+  assert.deepEqual(at(20, 0), [["soon", 20], ["open", 30]]); assert.deepEqual(at(20, 25), [["open", 5]]);
+  assert.deepEqual(at(21, 0, 30 * MIN), [["war", 30.25], ["last", 90]]);
+  assert.deepEqual(at(22, 0, 30 * MIN), [["warLast", 30.25]], "one call for both"); assert.deepEqual(at(22, 45), []);
+  assert.deepEqual(at(20, 0, 5 * MIN), [["soon", 20], ["open", 30]], "a war that ends while the arena is closed calls nobody");
+  assert.deepEqual(at(21, 0, 30 * MIN, [0, 0]), [["war", 30.25]]); assert.deepEqual(pkCalls({}), []);
+  const say = (kind, hour, minute, players) => pkCall(kind, { hours: P.pkHours(1230, 1380, taiwan(hour, minute)), players });
+  assert.deepEqual(say("soon", 20, 20, 0), ["PK 場快開放了", "公開場 20:30 開放，剩 10 分鐘"]);
+  assert.deepEqual(say("open", 20, 30, 0), ["PK 場開放了", "找 PK 場管理員報名，開放到 23:00"]);
+  assert.deepEqual(say("war", 21, 31, 3), ["公會戰結束，PK 場集合", "目前 3 人在場內，找 PK 場管理員報名，開放到 23:00"]);
+  assert.match(say("warLast", 22, 30, 1)[0], /公會戰結束，PK 場最後半小時/); assert.equal(say("last", 22, 30, 1)[0], "PK 場最後半小時");
+  assert.equal(say("soon", 20, 31), null); assert.equal(say("war", 23, 1), null, "closed earlier than planned");
+});
+
+test("the gate asks the service again at each call and stops with the visit", async context => {
+  context.mock.timers.enable({ apis: ["setTimeout", "Date"], now: taiwan(20, 0) });
+  const said = []; let asked = 0, broken = false, players = 0;
+  const stop = mountNews({ random: () => .5, announce: (title, detail) => said.push([new Date(Date.now() + 288e5).toISOString().slice(11, 16), title, detail]),
+    load: async () => { asked++; if (broken) throw Error("404"); return { players, hours: P.pkHours(1230, 1380, Date.now()), war: Date.now() >= taiwan(21) && Date.now() < taiwan(21, 30) ? taiwan(21, 30) - Date.now() : null }; } });
+  const pass = async minutes => { for (let i = 0; i < minutes * 6; i++) { context.mock.timers.tick(1e4); for (let n = 0; n < 5; n++) await Promise.resolve(); } };
+  await pass(35); assert.deepEqual(said.map(([time, title]) => [time, title]), [["20:20", "PK 場快開放了"], ["20:30", "PK 場開放了"]]);
+  assert.ok(asked < 14, "a question every few minutes: " + asked); players = 4;
+  await pass(60); assert.deepEqual(said[2], ["21:30", "公會戰結束，PK 場集合", "目前 4 人在場內，找 PK 場管理員報名，開放到 23:00"]);
+  // Away for a moment: nothing to say, and back to work afterwards.
+  broken = true; await pass(20); broken = false; await pass(45);
+  assert.deepEqual(said.slice(3).map(([time, title]) => [time, title]), [["22:30", "PK 場最後半小時"]]);
+  stop(); const before = asked; await pass(20); assert.equal(asked, before);
+});
+
+test("only the south gate has announcements", () => {
+  const { town } = mod.hooks;
+  assert.equal(town({ map: "prontera_plaza", announce() {} }), undefined); assert.equal(town({ map: "prt_fild08" }), undefined, "an engine without them");
+});
+
 test("malformed messages are refused", () => {
   const { enter } = setup(); const a = enter("A"), at = { t: "move", x: 1, y: 1, f: 0, life: 1 };
   for (const bad of [{ ...at, x: "1" }, { ...at, y: null }, { ...at, x: Infinity }, { ...at, f: 9 }, { ...at, life: 1.5 }, { ...at, a: {} }, { ...at, a: [[5, null, null]] }, { ...at, a: [["bash", null]] }, { ...at, a: Array(P.PK_MAX_ACTIONS + 1).fill(["bash", null, null]) }, { t: "nothing" }, {}])
@@ -584,10 +676,10 @@ test("malformed messages are refused", () => {
 const until = async (check, ms = 4000) => { const end = Date.now() + ms; while (!check()) { if (Date.now() > end) throw Error("Timed out: " + check); await new Promise(resolve => setTimeout(resolve, 10)); } };
 
 test("the battle service runs the arena on its own address", async t => {
-  const pkArena = createPkArena({}), app = createPartyServer({ pkArena }), url = await app.listen();
+  const pkArena = allDay({}), app = createPartyServer({ pkArena }), url = await app.listen();
   t.after(() => app.close());
-  assert.deepEqual(await (await fetch(url + "/pk-arena")).json(), { cap: 16, rooms: 0, players: 0, levels: [0, 0, 0], respawn: [7, 3, 30] });
-  assert.deepEqual((await (await fetch(url + "/health")).json()).pkArena, { cap: 16, rooms: 0, players: 0, levels: [0, 0, 0], respawn: [7, 3, 30] });
+  assert.deepEqual(await (await fetch(url + "/pk-arena")).json(), { v: P.PK_PROTOCOL, cap: 16, rooms: 0, players: 0, levels: [0, 0, 0], respawn: [7, 3, 30], hours: ALL_DAY, war: null });
+  assert.deepEqual((await (await fetch(url + "/health")).json()).pkArena, { v: P.PK_PROTOCOL, cap: 16, rooms: 0, players: 0, levels: [0, 0, 0], respawn: [7, 3, 30], hours: ALL_DAY });
   const open = (hello, name) => {
     const ws = new WebSocket(url.replace("http", "ws") + "/pk-arena/socket", { headers: { origin: "http://127.0.0.1:8080" } }), c = { ws, out: [], reason: null };
     ws.on("open", () => ws.send(JSON.stringify({ t: "hello", v: P.PK_PROTOCOL, token: TOKEN(name ?? "x"), kit: plain(), profile: { name: name ?? "xx", look }, ...hello })));
@@ -610,7 +702,7 @@ test("the battle service runs the arena on its own address", async t => {
 
 test("only an administrator reaches the settings, and players notice a change at once", async t => {
   const origin = "https://admin.example.test", passes = new Set(), pass = () => { const id = randomUUID(); passes.add(id); return id; };
-  const pkArena = createPkArena({}), app = createPartyServer({ pkArena, guildWar: { arena: createGuildWar({}), adminOrigin: origin, redeemAdmin: id => passes.delete(id) ? "operator" : null } });
+  const pkArena = allDay({}), app = createPartyServer({ pkArena, guildWar: { arena: createGuildWar({}), adminOrigin: origin, redeemAdmin: id => passes.delete(id) ? "operator" : null } });
   t.after(() => app.close()); const url = await app.listen();
   const post = (data, from = origin) => fetch(url + "/pk-arena/control", { method: "POST", headers: { origin: from, "content-type": "application/json" }, body: JSON.stringify(data) });
   assert.equal((await post({ mode: "read", pass: pass() }, "https://elsewhere.invalid")).status, 403);
@@ -622,6 +714,8 @@ test("only an administrator reaches the settings, and players notice a change at
   assert.equal((await post({ mode: "now", version: state.version, rules, pass: pass() })).status, 200);
   assert.equal((await post({ mode: "now", version: state.version, rules: state.rules, pass: pass() })).status, 409);
   const seen = await (await fetch(url + "/pk-arena")).json(); assert.deepEqual(seen.respawn, [5, 1, 9]); assert.ok(!JSON.stringify(seen).includes("operator"));
+  // While a guild war is on, the gate learns when it will be over.
+  assert.ok(seen.war > 0 && seen.war <= 36e5, String(seen.war));
   // One place per network now: the socket passes on where a player comes from.
   const open = name => { const ws = new WebSocket(url.replace("http", "ws") + "/pk-arena/socket", { headers: { origin: "http://127.0.0.1:8080" } }), c = { ws, seat: false, reason: null };
     ws.on("open", () => ws.send(JSON.stringify({ t: "hello", v: P.PK_PROTOCOL, token: TOKEN(name), kit: plain(), profile: { name, look } }))); ws.on("message", () => { c.seat = true; }); ws.on("close", (_, reason) => { c.reason = String(reason); }); return c; };
@@ -641,7 +735,7 @@ test("the arena is a destination for a south gate party", () => {
 
 test("the leader takes the party in, and everyone keeps the party", async t => {
   class LocalSocket extends WebSocket { constructor(address) { super(address, { origin: "http://127.0.0.1" }); } }
-  const pkArena = createPkArena({ cap: 4 }), app = createPartyServer({ pkArena }), url = await app.listen(); t.after(() => app.close());
+  const pkArena = allDay({ cap: 4 }), app = createPartyServer({ pkArena }), url = await app.listen(); t.after(() => app.close());
   const hunts = [[], [], [], []], errors = [[], [], [], []], names = ["甲甲", "乙乙", "丙丙", "丁丁"], clients = [];
   const make = async (i, code) => {
     const client = await openParty({ serverUrl: url, profile: { name: names[i], look }, code, seats: code ? 0 : 5, storage: null, WebSocketImpl: LocalSocket, onHunt: hunt => hunts[i].push(hunt), onError: reason => errors[i].push(reason) });
@@ -687,6 +781,15 @@ test("the leader takes the party in, and everyone keeps the party", async t => {
   pkArena.leave(pair[1], true); clients[2].huntOver(); await until(() => !lead.room.members[1].hunting);
   clients[2].rejoinHunt(2500); await until(() => errors[2].length === 2); assert.equal(errors[2][1], "pk_arena_level");
   clients[2].rejoinHunt(2450); await until(() => hunts[2].length === 3);
+  // Closing time: the member still finds the way back to the team, but the party cannot leave anew.
+  pkArena.leave(enter(2, hunts[2][2].ticket), true); clients[2].huntOver(); await until(() => !lead.room.members[1].hunting);
+  const minute = Math.floor((Date.now() / 6e4 + 480) % 1440); setHours(pkArena, (minute + 60) % 1440, (minute + 120) % 1440);
+  clients[2].rejoinHunt(2450); await until(() => hunts[2].length === 4); assert.equal(enter(2, hunts[2][3].ticket).team, "A");
+  for (const i of [0, 2]) { pkArena.leave([...pkArena.rooms.values()].flatMap(room => [...room.players.values()]).find(p => p.name === names[i]), true); clients[i].huntOver(); }
+  await until(() => lead.room.members.every(m => !m.hunting));
+  lead.ready(true, false, 1700); clients[2].ready(true, false, 2450); await until(() => lead.room.members.every(m => m.ready));
+  lead.start(); await until(() => errors[0].length === 3); assert.equal(errors[0][2], "pk_arena_hours");
+  assert.ok(lead.room.members.every(m => m.ready && !m.hunting), "nobody left");
 });
 
 test("a battle service without the arena keeps the party at the gate", async t => {
@@ -789,4 +892,22 @@ test("the upgrade hands are the service's, card for card", () => {
   const b = enter("B", { skills, picks: hands.taken }); assert.ok(b.p.ready); assert.deepEqual(b.p.training, hands.taken);
   assert.equal(bestUpgrade([{ id: "atk", rarity: 1 }, { id: "bash", rarity: 1 }, { id: "bash", rarity: 0 }], "atk"), 1);
   assert.equal(bestUpgrade([{ id: "atk", rarity: 3 }, { id: "bash", rarity: 2 }], "atk"), 0);
+});
+
+test("the NPC is away while the service is closed or has another version", async context => {
+  let answer; const config = { enabled: true, serverUrl: "https://party.example/v2" };
+  context.mock.method(globalThis, "fetch", async url => String(url).endsWith("standalone-party-config.json") ? Response.json(config) : answer(String(url)));
+  const npc = mod.townNpcs[0], { arena } = setup();
+  let asked; answer = url => { asked = url; return Response.json(arena.status()); };
+  assert.equal(await npc.available(), true); assert.equal(asked, "https://party.example/v2/pk-arena");
+  // The service before this one did not name its version.
+  for (const other of [undefined, P.PK_PROTOCOL - 1, P.PK_PROTOCOL + 1]) {
+    answer = () => Response.json({ ...arena.status(), v: other }); assert.equal(await npc.available(), false);
+    await assert.rejects(arenaStatus("https://party.example/v2/pk-arena"), /version/);
+  }
+  answer = () => Response.json({ error: "disabled" }, { status: 404 }); assert.equal(await arenaOpen(), false);
+  // A bad connection is not a closed arena: the window says what is wrong.
+  answer = () => Response.json({ error: "rate" }, { status: 429 }); assert.equal(await arenaOpen(), true);
+  answer = () => { throw TypeError("Failed to fetch"); }; assert.equal(await arenaOpen(), true);
+  config.enabled = false; assert.equal(await arenaOpen(), false);
 });

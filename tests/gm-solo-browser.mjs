@@ -293,8 +293,7 @@ try {
           const sample=run.gmMotion.point(enemy.view);
           if(!sample.pose?.count) throw Error("Missing enemy draw list");
           const batchData=()=>JSON.stringify(world.allBatches.flatMap(group=>[...group.values()].map(batch=>
-            [batch.count,...["center","rect","uv","color","bias"].map((key,i)=>
-              batch[key].slice(0,batch.count*[3,4,4,4,1][i]))])));
+            [batch.count,batch.buffer.stride,batch.buffer.array.slice(0,batch.count*batch.buffer.stride)])));
           const cached=batchData();
           sample.pose.frame=0;
           run.renderScene();

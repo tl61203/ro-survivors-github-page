@@ -1,7 +1,13 @@
-import { GmMotion } from "../gm-motion.js";
-import { GmHunt } from "../gm-hunt.js";
+// These two modules are only used in combat. Warm them on first interaction
+// and wait for them before creating a run, including direct starts and resumes.
+let GmMotion, GmHunt, gmBattleModules;
+function loadGmBattleModules(){
+  return gmBattleModules??=Promise.all([import("../gm-motion.js"),import("../gm-hunt.js")])
+    .then(([motion,hunt])=>{GmMotion=motion.GmMotion;GmHunt=hunt.GmHunt})
+    .catch(error=>{gmBattleModules=null;throw error});
+}
 import { uiText } from "../standalone-pt-br.js";
-import { MAYA_WORLD_LOOT } from "../standalone-world-boss-protocol.js";
+import { BOSSES } from "../standalone-world-boss-protocol.js";
 import { SKILL_TEST, practiceStage, practiceBattle, openPractice, mountPractice } from "../standalone-skill-test.js";
 import { extendStealth, buffKey, effectiveBuff, visibleBuffs } from "../standalone-stealth.js";
 import { XMAS_STAGE, XMAS_STAGE_ENTRY, XMAS_NPC, XMAS_BALLS, XMAS_BALL_IDS, XMAS_PANEL, XMAS_STOCKING, XMAS_BLIND, xmasBlindStep, extendFestivalTables, applyXmasWeather, drawXmasSnow, xmasIceStep, xmasIceFriction, addXmasIce, XMAS_GARM_EGG, XMAS_GARM_PET } from "../standalone-xmas.js";
@@ -20,7 +26,7 @@ import {openPvpBuildEditor} from "../standalone-pvp-build-ui.js";
 import { mountPvpBattle } from "../standalone-pvp.js";
 import { BIOLAB_AURA } from "../standalone-biolab-aura.js";
 import { DOPPELGANGER_FRENZY, expireDoppelgangerFrenzy, activateBossFury, bossAttackRate, captureBossFury, restoreBossFury, limitFuryDamage as nativeFuryLimit, inFuryBurst } from "../standalone-boss-fury.js";
-import { TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop } from "../standalone-time-stop.js";
+import { TIME_STOP, petrify, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop } from "../standalone-time-stop.js";
 import { BIOLAB_ID, BIOLAB_NAME, BIOLAB_PREREQUISITE, BIOLAB_STORY_ID, BIOLAB_TRAITS, createLabHeal, resumeBiolab, spawnBiolabPair } from "../standalone-biolab.js";
 import { ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_BOSS_HIT, RAID_BLINK, abyssLevel, ABYSS_RAID_NAME, ABYSS_ID, ABYSS_NAME, ABYSS_TRAITS, ABYSS_HINT, FIRE_BREATH, DARK_BREATH, DRAGON_FEAR, HEADS, headAngles, pushProgress, abyssCardDamage, abyssMagicWard, abyssCardCounter } from "../standalone-abyss-lake.js";
 import { SPHINX_ID, SPHINX_NAME, SPHINX_TRAITS, SPHINX_HINT, SUN_RAYS, sunRayVolleys, sphinxCardDamage } from "../standalone-sphinx.js";
@@ -39,10 +45,11 @@ import { bossSummonPower, empowerSummon, applyReceivedSummonPower } from "../sta
 import { installPartyInvitationHint } from "../standalone-party-invite.js";
 import { loadStandaloneReleaseNotes, standaloneReleaseNotes, standaloneLatestRelease, renderSplashRelease } from "../standalone-news.js";
 import { capturePyramidPlayer, restorePyramidPlayer, restorePyramidDeityChoice, finishPyramidDeityChoice } from "../standalone-pyramid-player.js";
-import { BOSS_MODES, bossStrength, MAYA_CARD, WORLD_BOSS_BURROW_BONUS, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, worldBossPoints } from "../standalone-world-boss-protocol.js";
+import { BOSS_MODES, bossOf, bossStrength, isBossCard, worldBossGear, worldBossBurrowItem, WORLD_BOSS_LOOT_TIER, WORLD_BOSS_LOOT_LEVEL, WORLD_BOSS_RELIC_QUALITY, WORLD_BOSS_BURROW_BONUS, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, worldBossPoints } from "../standalone-world-boss-protocol.js";
 import { partyErrorText } from "../standalone-party-client.js";
-import { worldBossPlayerId, worldBossServer, askWorldBoss, createWorldBossRun, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun, closeWorldBossRun, currentWorldBossRun, worldBossRunArmed, mountWorldBossHud, mountWorldBossResult, worldBossAvailability, worldBossPanelHtml, bossTitle, bossModeName, arenaEndings, mayaPrizesHtml, saveMayaRewards } from "../standalone-world-boss.js";
-import { ANT_NEST_STAGE, ANT_NEST_WORLD_LAYOUT, soloAntNestScript, ANT_HELL_TRAITS, MAYA_ENRAGED_SPRITE, MAYA_PHASES, MAYA_ENRAGE, MAYA_EGGS, MAYA_PET, mayaWorldGear, mayaPhase, mayaEggSpots, mayaBurrowItem, MAYA_WORLD_LOOT_TIER, MAYA_WORLD_LOOT_LEVEL, MAYA_RELIC_QUALITY } from "../standalone-ant-hell.js";
+import { worldBossPlayerId, worldBossServer, askWorldBoss, createWorldBossRun, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun, closeWorldBossRun, currentWorldBossRun, worldBossRunArmed, mountWorldBossHud, mountWorldBossResult, worldBossAvailability, worldBossPanelHtml, bossText, bossTitle, bossModeName, arenaEndings, worldBossPrizesHtml, noPrizes, saveWorldBossRewards } from "../standalone-world-boss.js";
+import { ANT_NEST_STAGE, ANT_NEST_WORLD_LAYOUT, soloAntNestScript, ANT_HELL_TRAITS, MAYA_ENRAGED_SPRITE, MAYA_PHASES, MAYA_ENRAGE, MAYA_EGGS, MAYA_PET, mayaPhase, mayaEggSpots } from "../standalone-ant-hell.js";
+import { SOGRAT_STAGE, SOGRAT_WORLD_LAYOUT, SOGRAT_TRAITS, PHREEONI_PET, createPhreeoniSkills, phreeoniMouth } from "../standalone-phreeoni.js";
 import { usesSweptMovement, canPyramidMeleeHit, canPyramidStep, pyramidClearance, keepPyramidPlayerOnSide, pyramidSummonId, pyramidChargeDistance, pyramidLootProtected, capturePyramidResource, restorePyramidResource, pyramidMoveDistance, updatePyramidPartyFlow, pyramidPartyChaseTarget } from "../standalone-pyramid.js";
 import { capturePyramidCombat, restorePyramidCombat, capturePyramidModifiers, restorePyramidModifiers } from "../standalone-stage-state.js";
 import { INVISIBLE_SHIELD, equipmentBaseStats, offhandTypes as dI, ActiveWeapon, talentRowRequirement, playMonkFury, playVermilionBurst, isRangedPhysicalSkill } from "./soul_linker-JI7_ZzFw.js";
@@ -60,7 +67,7 @@ import { installSaveTransfer } from "../save-transfer.js";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-raid-menu.js";
-import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, PARTY_LIMIT, PARTY_STAGES, PARTY_SHARED_BOSS_STAGE, costumeFields, withoutCostume, partyHuntTrip, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
+import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, PARTY_LIMIT, PARTY_STAGES, PARTY_WORLD_BOSS_STAGE, PARTY_SHARED_BOSS_STAGE, costumeFields, withoutCostume, partyHuntTrip, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
 import { quickPartyTrip, QUICK_PARTY_STAGES } from "../standalone-town-quick-party.js";
 import { partySpawnExtras, partyBossTimers, restorePartyWaveStats, mayaReplicaHp, capturePendingPartyDamage, takePendingPartyDamage, createSharedPartyLoot, createPartyEggs, partyExtraGemChance, partyBossRewards, syncPartyBossRewards, recordPartyJewel, partyAwayHostText } from "../standalone-party-combat.js";
 import { showPartyLootDrop, clearPartyLootDrops } from "../standalone-party-loot-feed.js";
@@ -71,6 +78,7 @@ import { towerSkillSelection } from "../standalone-tower-skills.js";
 import { createStandaloneTowerStore, StandaloneTowerError } from "../standalone-tower.js";
 import { createStandaloneTowerRuntime } from "../standalone-tower-runtime.js";
 import { battlePace } from "../standalone-battle-pace.js";
+import { FlowField } from "../standalone-flow-field.js";
 import { DARK_SET_CARDS, darkSetText } from "../standalone-glast-heim.js";
 import { createIdlePause } from "../standalone-idle-ticker.js";
 import { createStandaloneCollectionStore, showStandaloneCollection, createStandaloneWikiSection } from "../standalone-content.js";
@@ -359,6 +367,7 @@ for(let level=1,bonus=0;level<=GM_REFINE_LIMIT;level++){
 function ed(level){return refineMultipliers[refineLevel(level)]}
 function Ri(a){var t;const e=ed(a.refine);return[...((t=Ae[a.itemId])==null?void 0:t.bonuses)??[],...ng(a.itemId,En(a)),...Vv(a.affixes)].map(s=>vL(s,e))}function ea(a){const e=to(a.itemId,vh(a.affixes));return a.refine?`+${a.refine} ${e}`:e}function D_(a){const e=a.refine??0;if(!au(Ae[a.itemId])||!Number.isInteger(e)||e<0||e>=refineLimit())return!1;const t=Math.random()*100<ic(e+1);return t&&(a.refine=e+1),t}const bw="ro-survivors.pets.v1",Fo=[];function Ft(a,e,t,s,n,o){Fo.push({id:a,egg:e,acc:t,bonuses:s,from:n,...o})}Ft("poring",9001,10013,[eg(3),ar(.01)]);Ft("lunatic",9004,10007,[ar(.02),wh(.02)]);Ft("drops",9002,10013,[wh(.04)]);Ft("picky",9005,10012,[sg(2),wh(.02)]);Ft("savage_babe",9009,10015,[ag(2),Zf(40)]);Ft("baby_desert_wolf",9010,10003,[dl(2),Uv(.02)]);Ft("rocker",9011,10014,[Gv(.5),Zf(25)]);Ft("familiar",9138,10031,[dl(3)]);Ft("mastering",9069,void 0,[eg(4),ar(.02),Wv(.02)],"poring");Ft("whisper",9045,10027,[Wv(.05)]);Ft("spore",9012,10017,[tg(3)]);Ft("poison_spore",9013,10017,[sg(2),dl(2)]);Ft("poporing",9003,10013,[eg(2),Hv(.03)]);Ft("smokie",9015,10019,[Kv(2),Wv(.02)]);Ft("dokebi",9019,10005,[dl(2),kL(.03)]);Ft("nine_tail",9095,10040,[ar(.02),tg(2)]);Ft("willow",9103,10023,[dl(3)]);Ft("angeling",9088,void 0,[xL(.05),SL(.15)],"mastering");Ft("munak",9018,10008,[ML(2),dl(2)]);Ft("bon_gun",9025,10020,[ag(3),Zf(20)]);Ft("sohee",9020,10016,[sg(2),tg(2)]);Ft("hyegun",9093,void 0,[ag(4),Hv(.04)],"bon_gun");Ft("cat_o_nine_tail",9096,void 0,[ar(.04),Gv(.6)],"nine_tail");Ft("moonlight",9112,void 0,[ar(.04),$L(.6),SE(.03)]);Ft("petite",9022,10011,[Kv(2),Uv(.02)]);Ft("goblin_leader",9046,10028,[wh(.05)]);Ft("dark_snake_lord",9148,void 0,[wh(.04),ar(.03),SE(.03)],void 0,{secret:!0,scale:.55});
 if(isStandaloneGame())Ft("maya",9149,void 0,[ML(3),xL(.08),Gv(8)],void 0,MAYA_PET);
+if(isStandaloneGame())Ft("phreeoni",BOSSES.phreeoni.egg,void 0,[wh(.03),ar(.02)],void 0,PHREEONI_PET);
 if(isStandaloneGame()){
   const aliceBonuses = [ML(2), Hv(.02)];
   const alizaHealing = {
@@ -682,7 +691,7 @@ function checkGlastStoryEntry(character) {
 // The festival climbs far past its monsters' levels: show a recommended level
 // instead. `levels` still sets the stage's item level (Ch), so it stays.
 function stageLevelLabel(p){return p.recommend?d("Rec. Nv {n}+",{n:p.recommend}):d("Nv {n}",{n:p.levels})}
-function Ch(a){var t,s;const e=((t=We.find(n=>n.id===a||n.story===a))==null?void 0:t.levels)??"";return Number(((s=e.match(/\d+/g))==null?void 0:s.pop())??10)}function xn(a){var e;return((e=We.find(t=>t.id===a||t.story===a))==null?void 0:e.tier)??1}function En(a){var t;if(a.tier)return a.tier;const e=fI(a);return((t=We.find(s=>!s.season&&Ch(s.id)>=e))==null?void 0:t.tier)??We.filter(s=>!s.season).pop().tier}const gy=new Map;function fI(a){var e;if(a.ilvl)return a.ilvl;if(!gy.size)for(const t of[...We].reverse()){const s=[...t.monsters,...t.minis.map(o=>o.id),t.mvp.id].flatMap(o=>(qi[o]??[]).map(i=>i.id)),n=(e=pt[t.id])==null?void 0:e.reward;for(const o of n?[...s,n]:s)gy.set(o,Ch(t.id))}return gy.get(a.itemId)??10}function gI(a){return typeof a=="number"&&a>=1&&a<=99?Math.round(a):void 0}function Th(a="prontera"){if(a===DARK_LORD_RAID)return RAID_NAME;if(a==="endless")return d("Endless Tower");if(a===Ou)return d("Desafío de Ms008");if(a===ANT_NEST_STAGE)return d("Nido de hormigas");const e=We.find(s=>s.id===a);if(e)return e.name;const t=We.find(s=>s.story===a);return t?d("{stage} (historia)",{stage:t.name}):a}const ix=["nigger*","nigga*","niggas","negrata*","sudaca*","chink*","spic","spics","kike","kikes","wetback*","gook*","paki","pakis","raghead*","beaner*","coon","coons","faggot*","fag","fags","maricon*","maricones","bollera*","tranny*","trannies","travelo*","kys","kill yourself","go die","suicidate","suicidaos","matate","ojala te mueras","ojala mueras","heil hitler","sieg heil","hitler did nothing wrong","gas the jews","gora eta","gora eta militarra","viva eta","rape","rapist*","violador*","te voy a violar"],yI=["puta*","puto*","putas","hijoputa*","hijodeputa*","hdp","mierda*","joder","jodete","jodeos","jodido*","jodida*","coño","cabron*","cabrona*","gilipolla*","gilipoya*","imbecil*","idiota*","estupido*","estupida*","pendejo*","pendeja*","verga*","polla*","pollas","cojones","cojon","follar*","follando","follame","zorra*","perra","perras","marica","maricas","mamon*","mamona*","capullo*","culo","culos","chinga*","chingada*","subnormal*","retrasado*","retrasada*","mongolo*","mongola*","malparido*","malparida*","hijueputa*","ptm","ctm","csm","conchetumadre*","conchatumadre*","carajo","mamaguevo*","pinche","pinches","cagon*","me cago en","me cago en tus muertos","me cago en tu madre","me cago en tu puta madre","hijo de puta","hija de puta","hijos de puta","tu puta madre","muerete","la concha de tu madre","cerdo asqueroso","payaso de mierda","fuck*","fck","fcking","fuk","fuking","motherfuck*","shit*","bullshit*","bitch*","bastard*","asshole*","dumbass*","jackass*","dick","dicks","dickhead*","cock","cocks","cocksucker*","cunt*","pussy","pussies","whore*","slut*","wtf","stfu","retard*","idiot*","moron*","prick","pricks","twat*","wanker*","bollocks","piss off","pissed","douche*","son of a bitch","screw you"],bI={0:"o",1:"i",3:"e",4:"a",5:"s",7:"t",8:"b","@":"a",$:"s","!":"i","|":"i"};function Q5(a){return[...a.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")].map(e=>bI[e]??e).join("").replace(/[^a-z]/g,"")}function rx(a){return a.map(e=>{const t=e.endsWith("*"),n=[...Q5(e.replace(/\*$/,""))].map(o=>`${o}+`).join("");return{re:new RegExp(`^${n}${t?"":"$"}`),words:e.replace(/\*$/,"").trim().split(/\s+/).length}})}const vI={light:rx(ix),strict:rx([...ix,...yI])};function wI(a){const e=[];for(const t of a.matchAll(/[\p{L}\p{N}@$!|]+/gu))e.push({start:t.index,end:t.index+t[0].length,n:Q5(t[0])});return e.filter(t=>t.n)}function Z5(a,e){const t=vI[e],s=wI(a),n=[],o=t.filter(r=>r.words===1),i=t.filter(r=>r.words>1);for(let r=0;r<s.length;r++){o.some(c=>c.re.test(s[r].n))&&n.push([s[r].start,s[r].end]);let l=s[r].n;for(let c=r+1;c<Math.min(s.length,r+6);c++)l+=s[c].n,i.some(u=>u.re.test(l))&&n.push([s[r].start,s[c].end]);if(s[r].n.length===1){let c=r,u="";for(;c<s.length&&s[c].n.length===1;)u+=s[c++].n;c-r>=3&&t.some(h=>h.re.test(u))&&n.push([s[r].start,s[c-1].end])}}return n}function eC(a,e){const t=Z5(a,e);if(!t.length)return a;let s=a;for(const[n,o]of t)s=s.slice(0,n)+s.slice(n,o).replace(/[^\s]/g,"*")+s.slice(o);return s}function tC(a,e){return Z5(a,e).length>0}const Sw="ro-survivors.run.v1.";function kI(a,e){try{ds.setItem(xa(Sw+a),JSON.stringify(e))}catch{}}function Ah(a){try{const e=ds.getItem(xa(Sw+a)),t=e?JSON.parse(e):null;return(t==null?void 0:t.v)===1?t:null}catch{return null}}function td(a){try{ds.removeItem(xa(Sw+a))}catch{}}function xI(a){return{time:a.time,level:a.level,kills:a.kills,bossKills:a.bossKills,mvps:a.mvpsKilled??[],stage:a.stage??"prontera",win:!1,loot:a.runLoot,cards:a.runCards,eggs:a.runEggs??[],jewels:a.runJewels,balls:festivalBallsFromSave(a),baseExp:a.charExp.base,jobExp:a.charExp.job,killsBy:Object.fromEntries(a.killsBy??[])}}const Mw="ro-survivors.achievements.v1";function aC(){try{const a=ds.getItem(xa(Mw));return a?JSON.parse(a):null}catch{return null}}function ad(a){try{ds.setItem(xa(Mw),JSON.stringify(a))}catch{}}const wu=(a,e)=>[...new Set([...a,...e])];function wa(){const a=js().filter(s=>s.id!=="dev"),e=hallChronicle(aC()),t={kills:(e==null?void 0:e.kills)??{},totalKills:(e==null?void 0:e.totalKills)??a.reduce((s,n)=>s+n.record.totalKills,0),runs:(e==null?void 0:e.runs)??a.reduce((s,n)=>s+n.record.runs,0),wins:(e==null?void 0:e.wins)??a.reduce((s,n)=>s+n.record.wins,0),stages:(e==null?void 0:e.stages)??[],promotions:(e==null?void 0:e.promotions)??[],jobs:(e==null?void 0:e.jobs)??[],maxLevel:(e==null?void 0:e.maxLevel)??0,maxJobLevel:(e==null?void 0:e.maxJobLevel)??0,perks:(e==null?void 0:e.perks)??{},perksOff:(e==null?void 0:e.perksOff)??[],seen:(e==null?void 0:e.seen)??[],deedAdjustment:Number.isSafeInteger(e?.deedAdjustment)?e.deedAdjustment:0,dyes:(e==null?void 0:e.dyes)??[]};t.stages=wu(t.stages,a.flatMap(s=>s.stagesCleared??[])),t.promotions=wu(t.promotions,a.flatMap(s=>s.promotion?[s.promotion]:[])),t.jobs=wu(t.jobs,a.filter(s=>s.record.runs>0).map(s=>s.job)),t.maxLevel=Math.max(t.maxLevel,...a.map(s=>s.level)),t.maxJobLevel=Math.max(t.maxJobLevel,...a.map(s=>s.jobLevel));for(const s of a)for(const n of s.mvpsDefeated??[])t.kills[n]=Math.max(t.kills[n]??0,1);return e||ad(t),t}function SI(a,e,previous){var s;if(a.id==="dev")return;const t=wa();
+function Ch(a){var t,s;const e=((t=We.find(n=>n.id===a||n.story===a))==null?void 0:t.levels)??"";return Number(((s=e.match(/\d+/g))==null?void 0:s.pop())??10)}function xn(a){var e;return((e=We.find(t=>t.id===a||t.story===a))==null?void 0:e.tier)??1}function En(a){var t;if(a.tier)return a.tier;const e=fI(a);return((t=We.find(s=>!s.season&&Ch(s.id)>=e))==null?void 0:t.tier)??We.filter(s=>!s.season).pop().tier}const gy=new Map;function fI(a){var e;if(a.ilvl)return a.ilvl;if(!gy.size)for(const t of[...We].reverse()){const s=[...t.monsters,...t.minis.map(o=>o.id),t.mvp.id].flatMap(o=>(qi[o]??[]).map(i=>i.id)),n=(e=pt[t.id])==null?void 0:e.reward;for(const o of n?[...s,n]:s)gy.set(o,Ch(t.id))}return gy.get(a.itemId)??10}function gI(a){return typeof a=="number"&&a>=1&&a<=99?Math.round(a):void 0}function Th(a="prontera"){if(a===DARK_LORD_RAID)return RAID_NAME;if(a==="endless")return d("Endless Tower");if(a===Ou)return d("Desafío de Ms008");if(huntPlaces[a])return d(huntPlaces[a]);const e=We.find(s=>s.id===a);if(e)return e.name;const t=We.find(s=>s.story===a);return t?d("{stage} (historia)",{stage:t.name}):a}const ix=["nigger*","nigga*","niggas","negrata*","sudaca*","chink*","spic","spics","kike","kikes","wetback*","gook*","paki","pakis","raghead*","beaner*","coon","coons","faggot*","fag","fags","maricon*","maricones","bollera*","tranny*","trannies","travelo*","kys","kill yourself","go die","suicidate","suicidaos","matate","ojala te mueras","ojala mueras","heil hitler","sieg heil","hitler did nothing wrong","gas the jews","gora eta","gora eta militarra","viva eta","rape","rapist*","violador*","te voy a violar"],yI=["puta*","puto*","putas","hijoputa*","hijodeputa*","hdp","mierda*","joder","jodete","jodeos","jodido*","jodida*","coño","cabron*","cabrona*","gilipolla*","gilipoya*","imbecil*","idiota*","estupido*","estupida*","pendejo*","pendeja*","verga*","polla*","pollas","cojones","cojon","follar*","follando","follame","zorra*","perra","perras","marica","maricas","mamon*","mamona*","capullo*","culo","culos","chinga*","chingada*","subnormal*","retrasado*","retrasada*","mongolo*","mongola*","malparido*","malparida*","hijueputa*","ptm","ctm","csm","conchetumadre*","conchatumadre*","carajo","mamaguevo*","pinche","pinches","cagon*","me cago en","me cago en tus muertos","me cago en tu madre","me cago en tu puta madre","hijo de puta","hija de puta","hijos de puta","tu puta madre","muerete","la concha de tu madre","cerdo asqueroso","payaso de mierda","fuck*","fck","fcking","fuk","fuking","motherfuck*","shit*","bullshit*","bitch*","bastard*","asshole*","dumbass*","jackass*","dick","dicks","dickhead*","cock","cocks","cocksucker*","cunt*","pussy","pussies","whore*","slut*","wtf","stfu","retard*","idiot*","moron*","prick","pricks","twat*","wanker*","bollocks","piss off","pissed","douche*","son of a bitch","screw you"],bI={0:"o",1:"i",3:"e",4:"a",5:"s",7:"t",8:"b","@":"a",$:"s","!":"i","|":"i"};function Q5(a){return[...a.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")].map(e=>bI[e]??e).join("").replace(/[^a-z]/g,"")}function rx(a){return a.map(e=>{const t=e.endsWith("*"),n=[...Q5(e.replace(/\*$/,""))].map(o=>`${o}+`).join("");return{re:new RegExp(`^${n}${t?"":"$"}`),words:e.replace(/\*$/,"").trim().split(/\s+/).length}})}const vI={light:rx(ix),strict:rx([...ix,...yI])};function wI(a){const e=[];for(const t of a.matchAll(/[\p{L}\p{N}@$!|]+/gu))e.push({start:t.index,end:t.index+t[0].length,n:Q5(t[0])});return e.filter(t=>t.n)}function Z5(a,e){const t=vI[e],s=wI(a),n=[],o=t.filter(r=>r.words===1),i=t.filter(r=>r.words>1);for(let r=0;r<s.length;r++){o.some(c=>c.re.test(s[r].n))&&n.push([s[r].start,s[r].end]);let l=s[r].n;for(let c=r+1;c<Math.min(s.length,r+6);c++)l+=s[c].n,i.some(u=>u.re.test(l))&&n.push([s[r].start,s[c].end]);if(s[r].n.length===1){let c=r,u="";for(;c<s.length&&s[c].n.length===1;)u+=s[c++].n;c-r>=3&&t.some(h=>h.re.test(u))&&n.push([s[r].start,s[c-1].end])}}return n}function eC(a,e){const t=Z5(a,e);if(!t.length)return a;let s=a;for(const[n,o]of t)s=s.slice(0,n)+s.slice(n,o).replace(/[^\s]/g,"*")+s.slice(o);return s}function tC(a,e){return Z5(a,e).length>0}const Sw="ro-survivors.run.v1.";function kI(a,e){try{ds.setItem(xa(Sw+a),JSON.stringify(e))}catch{}}function Ah(a){try{const e=ds.getItem(xa(Sw+a)),t=e?JSON.parse(e):null;return(t==null?void 0:t.v)===1?t:null}catch{return null}}function td(a){try{ds.removeItem(xa(Sw+a))}catch{}}function xI(a){return{time:a.time,level:a.level,kills:a.kills,bossKills:a.bossKills,mvps:a.mvpsKilled??[],stage:a.stage??"prontera",win:!1,loot:a.runLoot,cards:a.runCards,eggs:a.runEggs??[],jewels:a.runJewels,balls:festivalBallsFromSave(a),baseExp:a.charExp.base,jobExp:a.charExp.job,killsBy:Object.fromEntries(a.killsBy??[])}}const Mw="ro-survivors.achievements.v1";function aC(){try{const a=ds.getItem(xa(Mw));return a?JSON.parse(a):null}catch{return null}}function ad(a){try{ds.setItem(xa(Mw),JSON.stringify(a))}catch{}}const wu=(a,e)=>[...new Set([...a,...e])];function wa(){const a=js().filter(s=>s.id!=="dev"),e=hallChronicle(aC()),t={kills:(e==null?void 0:e.kills)??{},totalKills:(e==null?void 0:e.totalKills)??a.reduce((s,n)=>s+n.record.totalKills,0),runs:(e==null?void 0:e.runs)??a.reduce((s,n)=>s+n.record.runs,0),wins:(e==null?void 0:e.wins)??a.reduce((s,n)=>s+n.record.wins,0),stages:(e==null?void 0:e.stages)??[],promotions:(e==null?void 0:e.promotions)??[],jobs:(e==null?void 0:e.jobs)??[],maxLevel:(e==null?void 0:e.maxLevel)??0,maxJobLevel:(e==null?void 0:e.maxJobLevel)??0,perks:(e==null?void 0:e.perks)??{},perksOff:(e==null?void 0:e.perksOff)??[],seen:(e==null?void 0:e.seen)??[],deedAdjustment:Number.isSafeInteger(e?.deedAdjustment)?e.deedAdjustment:0,dyes:(e==null?void 0:e.dyes)??[]};t.stages=wu(t.stages,a.flatMap(s=>s.stagesCleared??[])),t.promotions=wu(t.promotions,a.flatMap(s=>s.promotion?[s.promotion]:[])),t.jobs=wu(t.jobs,a.filter(s=>s.record.runs>0).map(s=>s.job)),t.maxLevel=Math.max(t.maxLevel,...a.map(s=>s.level)),t.maxJobLevel=Math.max(t.maxJobLevel,...a.map(s=>s.jobLevel));for(const s of a)for(const n of s.mvpsDefeated??[])t.kills[n]=Math.max(t.kills[n]??0,1);return e||ad(t),t}function SI(a,e,previous){var s;if(a.id==="dev")return;const t=wa();
   // Rw has already saved this run to the character. Use the counters captured
   // before settlement, while retaining newly merged stages, jobs and rewards.
   if(previous){
@@ -1377,7 +1386,7 @@ void main() {
   for (let n=0; n<s.length; n++) {
     const boss=e[n];
     if (!s[n] || !boss) continue;
-    const shared=boss.def.id==="maya"?this.game.wbRun?.arena:null;
+    const shared=BOSSES[boss.def.id]?this.game.wbRun?.arena:null;
     s[n].style.width=`${Math.max(0,(shared?.live()?shared.bar:boss.hp/boss.maxHp)*100)}%`;
     if (boss.def.id !== "doppelganger") continue;
     const label = t.children[n].querySelector(".boss-frenzy");
@@ -1517,7 +1526,7 @@ function zB(a){
   }
   if (en()) et("POST","presets/forget",{char:a}).catch(()=>{});
 }
-let Wr=Promise.resolve(),Wb=null;function Xb(a,e){window.setTimeout(()=>{if(se!==a||Wb===a)return;if($g())return Xb(a,e);const t=!!Jc()["account.v1"],s=Kt(a.id).rev;fl().then(()=>{se===a&&(Wb=a,t&&Kt(a.id).rev!==s&&location.reload())}).catch(n=>{(!(n instanceof Rt)||n.status>=500)&&Xb(a,e+1)})},Math.min(6e4,5e3*2**(e-1))*(.75+Math.random()*.5))}function HB(){const a=Eg(Vw);a!=null&&a.token&&Number.isInteger(a.id)&&a.name?(se=a,cg(a.id),Sg(a.id),Wr=aT(a).then(fl).then(()=>{Wb=a}).catch(e=>{(!(e instanceof Rt)||e.status>=500)&&Xb(a,1),e instanceof Rt&&e.status===401?Zo():Hc(e)&&(Zo(),alert(qh(e.body)))})):Wr=Yw(),window.setInterval(()=>{$g()&&Date.now()-gf<D4||Ys(!1,!0)},Ww),window.addEventListener("pagehide",()=>void Ys(!0)),document.addEventListener("visibilitychange",()=>{document.hidden&&Ys(!0)})}function $d(){return Wr}const pT=12e4,GB=10*6e4;let xc=!1,dr=0;const UB=3e4;async function KB(a=!1){if(!se||se.guest)return{ok:!0};try{const e=await et("POST","enter",{});return dr=0,"ok"in e&&(xc=!0),e}catch(e){if(e instanceof Rt&&e.status<500)return dr=0,xc=!0,{ok:!0};if(e instanceof Rt&&!a){const t=Date.now();if(!dr)dr=t;else if(t-dr>=UB)return dr=0,xc=!0,{ok:!0}}else dr=0;return{offline:!0}}}function VB(){if(!xc||!se||document.hidden)return;const a=$g();!a&&Date.now()-mw>GB||Date.now()-gf<pT||et("POST","enter",a?{beat:!0,run:!0}:{beat:!0}).catch(()=>{})}{const a=T5;window.addEventListener("pointerdown",a,{passive:!0,capture:!0}),window.addEventListener("keydown",a,{passive:!0,capture:!0}),window.addEventListener("pointermove",a,{passive:!0,capture:!0}),window.addEventListener("wheel",a,{passive:!0,capture:!0}),window.setInterval(VB,pT)}function WB(){xc&&(xc=!1,se&&!se.guest&&et("POST","enter",{leave:!0}).catch(()=>{}))}function XB(){return Date.now()-mw}nj(tT);async function YB(a,e){await mT("login",{name:a,password:e})}async function mT(a,e){let t;try{t=await et("POST",a,e)}catch(s){throw new Error(Zs(s))}yf({token:t.token,id:t.id,name:t.name}),Yi=t.recovery??null;try{await fl()}catch(s){throw Zo(),new Error(Zs(s))}}async function JB(a,e,t,s){if(se!=null&&se.guest&&t){const i=se;await Ys().catch(()=>{});let r;try{r=await et("POST","register",{name:a,password:e,...s?{answers:s}:{declined:!0}})}catch(l){throw new Error(Zs(l))}se===i&&(se=null),Gc(Ph,null),yf({token:r.token,id:r.id,name:r.name}),Qo(r.id,r.rev,r.doc),Yi=r.recovery??null;return}const n=t?zb(Kx):{};let o;try{const i=t?e1(!1):null;o=await et("POST","register",{name:a,password:e,doc:n,...i?{guest:i}:{},...s?{answers:s}:{declined:!0}})}catch(i){throw new Error(Zs(i))}if(t)for(const i of[...Object.keys(n).map(r=>Kx+r),Fb])Gc(i,null);yf({token:o.token,id:o.id,name:o.name}),Qo(o.id,o.rev,o.doc),Yi=o.recovery??null}async function QB(a,e){try{return(await et("POST","recover/check",{name:a,answers:e})).ticket}catch(t){throw new Error(Zs(t))}}function ZB(a,e){return mT("recover",{ticket:a,password:e})}function eD(){return se&&!se.guest?Yi:null}async function tD(){try{await et("POST","questions/decline",{})}catch(a){throw new Error(Zs(a))}Yi="declined"}async function aD(a){try{await et("POST","questions",{answers:a})}catch(e){throw new Error(Zs(e))}Yi="set"}async function t2(){!se||se.guest||(await Ys().catch(()=>{}),et("POST","logout").catch(()=>{}),Zo())}const sD=5,nD=10,oD=10,iD=30,rD=50;let kf=0,Ly=-1e9,n1=0,xf=0,Sf=0,Mf=0,fT=0,il=!1,lD=0,a2=!1,lh=new Set,Ni=0,Tg=0,Ag=0,o1=0;const cD=3e4,dD=1200,uD=20,hD=.05,pD=200;let i1=!1,gT=0;const mD=1200,fD=3e3,gD={KeyW:0,KeyA:1,KeyS:2,KeyD:3,ArrowUp:4,ArrowLeft:5,ArrowDown:6,ArrowRight:7},Em=new Float64Array(8).fill(-1),jy=new Uint8Array(8);let Xr=0,Lg=0,jg=0;const $f=24,s2=1;let r1=NaN,l1=NaN,c1="",Kc=0,Pg=0,Sc=0,ch=0;const yD=20,bD=2,vD=20;let Yb=!1;function yT(){Yb||Xr<yD||Lg!==Xr||Sc<bD||Sc*vD<Kc||(Yb=!0,b6([`h${Xr}`,`l${jg}`,`c${Sc}_${Kc}`,`j${Pg}`]))}function wD(a){a.pointerType==="mouse"&&a.isTrusted&&(r1=a.clientX,l1=a.clientY)}function kD(a,e){if(!il||!a.isTrusted||a.detail===0||(a.pointerType||c1)!=="mouse")return;Kc++;const s=a.clientX,n=a.clientY;Math.abs(s-r1)<=$f&&Math.abs(n-l1)<=$f||Pg++;const o=e.getBoundingClientRect();Math.abs(s-(o.left+o.width/2))<=s2&&Math.abs(n-(o.top+o.height/2))<=s2&&(Sc++,yT())}const n2=2;let o2=!1,i2=!1;function xD(a,e,t,s){if(!il||kf||a.isTrusted&&a.detail===0)return;const n=!a.isTrusted;if(n?o2:i2)return;n?o2=!0:i2=!0;const o=a.pointerType||c1||"none",i=e.getBoundingClientRect(),r=Math.abs(a.clientX-(i.left+i.width/2))<=n2&&Math.abs(a.clientY-(i.top+i.height/2))<=n2,l=!(Math.abs(a.clientX-r1)<=$f&&Math.abs(a.clientY-l1)<=$f),c=[a.isTrusted?"trusted":"script",`p_${o.replace(/\W/g,"")||"none"}`,r?"center":"off",l?"jump":"still",`ms${Math.round(s)}`,`card${t+1}`];x6(c,n?dh():"",n)}function SD(a,e){const t=gD[a.code];if(t===void 0){a.code==="F8"&&a.type==="keydown"&&!a.repeat&&ch++;return}if(a.type==="keydown"){a.altKey&&t===1&&!a.repeat&&ch++,a.repeat?jy[t]=1:(Em[t]=e,jy[t]=0);return}const s=Em[t];if(Em[t]=-1,s<0)return;const n=e-s;n<mD||(Xr++,!jy[t]&&(Lg++,n>=fD&&jg++,yT()))}const rl={hidden:!1,frames:0};function d1(a){kf++;try{a()}finally{kf--}}function MD(a){return a instanceof HTMLElement?a instanceof HTMLTextAreaElement||a.isContentEditable?!0:a instanceof HTMLInputElement&&!/^(checkbox|radio|button|submit|reset|range|color|file|image)$/.test(a.type):!1}function $D(a){if(!il)return;if(a.isTrusted){n1++,Ly=performance.now(),a.type==="keydown"||a.type==="keyup"?SD(a,Ly):a.type==="pointerdown"&&(c1=a.pointerType);return}if(kf||performance.now()-Ly<rD)return;const e=a.type;if(e==="click")Py===null&&(Py=dh()),++Mf===nD&&f6(Py);else if(e==="keydown"||e==="keyup"){if(MD(a.target))return;if(xf++,e==="keydown"){const t=a.key;t&&t.length===1&&t>="1"&&t<="9"&&(qy===null&&(qy=dh()),++fT===oD&&g6(qy))}}else Sf++}let Py=null,qy=null;const ED=40;function CD(){y6(dh())}function dh(){const a=Error,e=a.stackTraceLimit;try{return a.stackTraceLimit=ED,String(new Error().stack??"")}catch{return""}finally{a.stackTraceLimit=e}}function TD(a){return typeof a!="function"||Ow(a)}function Ef(){const a=[["raf",window.requestAnimationFrame],["getContext",typeof HTMLCanvasElement<"u"?HTMLCanvasElement.prototype.getContext:null],["gl.drawArrays",typeof WebGLRenderingContext<"u"?WebGLRenderingContext.prototype.drawArrays:null],["gl2.drawArrays",typeof WebGL2RenderingContext<"u"?WebGL2RenderingContext.prototype.drawArrays:null],["gl2.drawElements",typeof WebGL2RenderingContext<"u"?WebGL2RenderingContext.prototype.drawElements:null]];for(const[e,t]of a)TD(t)||lh.add(e);lh.has("raf")&&LD()}let r2=!1;const AD=2e4;function LD(){if(r2)return;r2=!0;const a=window.requestAnimationFrame;let e="";try{e=xg(a).slice(0,AD)}catch{}try{a.call(window,()=>wx(dh(),e))}catch{wx("",e)}}function jD(){if(a2)return;a2=!0;const a={capture:!0,passive:!0};for(const e of["keydown","keyup","pointerdown","pointerup","mousedown","click"])vx(window,e,$D,a);vx(window,"pointermove",wD,a),rl.hidden=document.hidden,document.addEventListener("visibilitychange",()=>{rl.hidden=document.hidden,document.hidden&&window.setTimeout(Ef,3e3)}),Ef()}function PD(){il=!0,n1=xf=Sf=Mf=fT=0,rl.frames=0,lh=new Set,Ni=Tg=Ag=o1=0,Xr=Lg=jg=0,Kc=Pg=Sc=ch=0,Yb=i1=!1,Em.fill(-1),Ef()}function qD(a,e){if(!il||!(a>=0)||a>cD)return;const t=Math.round(a);Ni++,Tg+=t,Ag+=t*t,t<dD&&o1++,gT=e,!i1&&Ni>=uD&&_D()}function _D(){const a=Tg/Ni,e=Math.sqrt(Math.max(0,Ag/Ni-a*a));if(!a||e/a>=hD)return;i1=!0;const t=Math.max(0,Math.round(a-gT));v6([`n${Ni}`,`m${Math.round(a)}`,`cv${Math.round(e/a*1e3)}`,`f${t}`],t>=pD)}function ID(){if(!Ni&&!Xr&&!Kc&&!ch)return;const a=e=>Math.min(e,9999);return`${a(Ni)},${Tg},${Ag},${a(o1)},${a(Xr)},${a(Lg)},${a(jg)},${a(Kc)},${a(Pg)},${a(Sc)},${a(ch)}`}function bT(a,e){!il||(il=!1,Ef(),xf+Sf+Mf<sD&&rl.frames<iD&&!lh.size)||ZC({k:"r",seq:++lD,stage:a,secs:Math.round(e),n:n1,uk:xf,up:Sf,uc:Mf,hf:rl.frames,nat:[...lh]})}const _t={move:{x:0,y:0},look:{x:0,y:0}},Mc=.2,hp=.55,RD=380,BD=130,_y=0,pp=1,l2=2,c2=3,d2=4,u2=5,vT=6,Jb=7,DD=8,Qb=9,h2=12,p2=13,m2=14,f2=15,ND=["#options","#account-popup","#legal-popup","#news-popup","#drop-reveal","#picker","#npc-dialog","#player-menu","#emote-panel","#friends","#trade","#story","#gameover","#pause","#cp-sock","#charpanel","#stages","#shop","#smith","#chronicle","#petkeeper","#festival","#mailbox","#wiki","#towerkeeper","#stylist","#charcreate","#inspect","#portrait-picker","#charselect","#splash .sp-card"],wT='.tab-btn, .sp-tabs [role="tab"]',kT=".inv-filters .inv-chip, .tree-tabs .tree-tab",u1='button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',OD=a=>a.onclick!==null||a.oncontextmenu!==null||a.ondblclick!==null,$u=a=>a instanceof HTMLElement&&!a.matches(":disabled")&&!a.matches(wT)&&!a.matches(kT)&&(a.matches(u1)||OD(a))&&!a.closest('[aria-hidden="true"]'),Zb=a=>(a.matches("input, select")?a.closest("label, .opt-row")??a:a).getBoundingClientRect(),Jt=a=>{if(a.classList.contains("hidden")||a.closest(".hidden"))return!1;const e=Zb(a);return e.width>0&&e.height>0&&getComputedStyle(a).visibility!=="hidden"};function FD(){const a=[];for(const e of ND){const t=document.querySelector(e);t&&Jt(t)&&a.push(t)}return Rr&&Jt(Rr)?a.push(Rr):Rr=null,a}let Rr=null;function xT(a){const e=[...a.querySelectorAll("*")].filter($u),t=new Set(e);return e.filter(s=>{if(!s.matches(u1)){let n=0;for(const o of s.querySelectorAll("*"))if(t.has(o)&&++n>=2)return!1;if(getComputedStyle(s).pointerEvents==="none")return!1}return Jt(s)})}function g2(a,e){const t=ev(e);if(!(a.querySelector(".pk-card")&&!(t!=null&&t.classList.contains("pk-card"))))return t}const ev=a=>a.find(e=>e.classList.contains("pk-card"))??a.find(e=>e.classList.contains("sel")||e.classList.contains("selected"))??a.find(e=>e.classList.contains("primary"))??a[0],rs="pad-hover",y2=new WeakSet;function ST(a){const e=[];let t=0,s=0;for(let n=0;n<a.length;n++){const o=a[n];o==="("||o==="["?t++:o===")"||o==="]"?t--:o===","&&!t&&(e.push(a.slice(s,n)),s=n+1)}return e.push(a.slice(s)),e.map(n=>n.trim())}function zD(a){const e=ST(a).filter(t=>/:hover|:focus-visible/.test(t)).map(t=>t.replace(/:hover|:focus-visible/g,`.${rs}`));return e.length?[...new Set(e)].join(", "):null}const b2=new RegExp("(?<=^|[\\s>+~(])(input|select)((\\[[^\\]]*\\])|([.:#][\\w-]+(\\([^)]*\\))?))*");function HD(a){const e=ST(a).filter(t=>b2.test(t)&&!t.includes(`.${rs}`)).map(t=>t.replace(b2,s=>`${s}.${rs}`));return e.length?e.join(", "):null}const GD=typeof CSS<"u"&&CSS.supports("color","oklch(from red l c h)"),v2=a=>GD?`oklch(from ${a} l calc(c * 1.6) 29)`:`color-mix(in oklab, ${a} 35%, #c0392b)`,UD=/^(var|rgba?|hsla?|color-mix|oklch|oklab|lab|lch|color)\(/i;function MT(a){var s;let e="",t=0;for(;t<a.length;){const n=a.slice(t);if(UD.test(n)&&(t===0||/[\s,(]/.test(a[t-1]))){let i=0,r=t;for(;r<a.length;r++)if(a[r]==="(")i++;else if(a[r]===")"&&--i===0)break;const l=a.slice(t,r+1),c=(s=/^var\((--[\w-]+)/.exec(l))==null?void 0:s[1],u=c?getComputedStyle(document.documentElement).getPropertyValue(c).trim():"";e+=u&&/gradient\(|,/.test(u)?MT(u):v2(l),t=r+1;continue}const o=/^#[0-9a-f]{3,8}\b/i.exec(n);if(o){e+=v2(o[0]),t+=o[0].length;continue}e+=a[t],t++}return e}const KD=/^(color|background(-color|-image)?|border(-(top|right|bottom|left))?(-color)?|outline(-color)?|box-shadow|text-shadow|accent-color|fill|stroke|caret-color|text-decoration(-color)?)$/;function w2(a,e){return a.split(/;(?![^(]*\))/).map(t=>{const s=t.indexOf(":");if(s<0)return"";const n=t.slice(0,s).trim(),o=KD.test(n);if(e&&!o)return"";const i=/!important\s*$/.test(t),r=t.slice(s+1).replace(/!important\s*$/,"").trim();return`${n}: ${o?MT(r):r}${i?" !important":""}`}).filter(Boolean).join("; ")}const VD={".ro-btn.primary":`.ro-btn.${rs}:not(:disabled)`,'.prim-btn[data-d="1"]':`.prim-row.${rs} .prim-btn:not(:disabled)`,".prim-name":`.prim-row.${rs} .prim-name`,".sock.sel":`.sock.${rs}`,".lobby-name.npc":`.lobby-name.other.${rs}`};function $T(a){for(let e=a.cssRules.length-1;e>=0;e--){const t=a.cssRules[e];if(t instanceof CSSStyleRule){const s=VD[t.selectorText.replace(/'/g,'"')];if(s)try{a.insertRule(`${s} { ${w2(t.style.cssText,!1)} }`,e+1)}catch{}const n=zD(t.selectorText),o=n??HD(t.selectorText);if(!o)continue;const i=w2(t.style.cssText,!n);if(!i)continue;try{a.insertRule(`${o} { ${i} }`,e+1)}catch{}}else t instanceof CSSGroupingRule&&$T(t)}}function ET(){for(const a of document.styleSheets)if(!y2.has(a)){y2.add(a);try{$T(a)}catch{}}}let tv=null;function yn(a,e=!0){const t=a.getBoundingClientRect();return{clientX:t.left+t.width/2,clientY:t.top+t.height/2,bubbles:e,cancelable:!0,view:window}}function WD(a){a.dispatchEvent(new PointerEvent("pointerover",{...yn(a),pointerType:"mouse"})),a.dispatchEvent(new PointerEvent("pointerenter",{...yn(a,!1),pointerType:"mouse"})),a.dispatchEvent(new MouseEvent("mouseover",yn(a))),a.dispatchEvent(new MouseEvent("mouseenter",yn(a,!1))),a.dispatchEvent(new MouseEvent("mousemove",yn(a))),tv=a}function XD(){const a=tv;tv=null,a&&(a.dispatchEvent(new PointerEvent("pointerout",{...yn(a),pointerType:"mouse"})),a.dispatchEvent(new PointerEvent("pointerleave",{...yn(a,!1),pointerType:"mouse"})),a.dispatchEvent(new MouseEvent("mouseout",yn(a))),a.dispatchEvent(new MouseEvent("mouseleave",yn(a,!1))))}function Cf(a,e=!1){if(e)return a.dispatchEvent(new MouseEvent("contextmenu",{...yn(a),button:2,buttons:2}));if(a.matches("input, select, a[href]"))return a.click();a.dispatchEvent(new MouseEvent("click",{...yn(a),detail:1}))}function Tf(){XD();for(const a of document.querySelectorAll(`.${rs}`))a.classList.remove(rs)}let Ro=null;function h1(a){var n,o;if(a.id)return`#${a.id}`;const e=[...a.classList].filter(i=>!/^(sel|active|pad-hover|has-new|worn|equipped|filled)$/.test(i)).join("."),t=Object.entries(a.dataset).map(([i,r])=>`${i}=${r}`).join(",");return`${((o=(n=a.parentElement)==null?void 0:n.closest("[id]"))==null?void 0:o.id)??""}>${a.tagName}.${e}[${t}]`}function Ks(a){!a.matches(u1)&&!a.hasAttribute("tabindex")&&a.setAttribute("tabindex","-1"),a.focus({preventScroll:!0}),a.scrollIntoView({block:"nearest",inline:"nearest"}),ET(),Tf();for(let t=a;t&&t!==document.body;t=t.parentElement)t.classList.add(rs);WD(a);const e=a.getBoundingClientRect();Ro={key:h1(a),x:e.left+e.width/2,y:e.top+e.height/2},Cm=!0}function k2(a){if(!Ro||!a.length)return null;const e=a.find(n=>h1(n)===Ro.key);if(e)return e;let t=null,s=1/0;for(const n of a){const o=n.getBoundingClientRect(),i=Math.hypot(o.left+o.width/2-Ro.x,o.top+o.height/2-Ro.y);i<s&&(s=i,t=n)}return t}const YD=8e3;let mp=0;function JD(a,e){if(!Ro)return!1;let t=!1;for(const s of a.querySelectorAll(":disabled"))if(h1(s)===Ro.key&&Jt(s)){t=!0;break}return t?(mp||(mp=e),e-mp<YD):(mp=0,!1)}function CT(a){const e=[...a.querySelectorAll(wT)].filter(t=>Jt(t)&&!t.disabled);return e.filter(t=>{var s;return t.parentElement===((s=e[0])==null?void 0:s.parentElement)})}function TT(a){const e=[...a.querySelectorAll(kT)].filter(t=>Jt(t)&&!t.disabled);return e.filter(t=>{var s;return t.parentElement===((s=e[0])==null?void 0:s.parentElement)})}function x2(a,e){const t=TT(a);if(t.length<2)return;const s=Math.max(0,t.findIndex(n=>n.classList.contains("active")));Cf(t[(s+e+t.length)%t.length])}function S2(a,e){const t=CT(a);if(t.length<2)return!1;const s=Math.max(0,t.findIndex(n=>n.classList.contains("active")));return Cf(t[(s+e+t.length)%t.length]),!0}function QD(a,e,t,s){const n=p1(a,e,t,s);n&&Ks(n)}function p1(a,e,t,s){const n=Zb(e),o=n.left+n.width/2,i=n.top+n.height/2;let r=null,l=1/0,c=!1;for(const u of a){if(u===e)continue;const h=Zb(u),m=h.left+h.width/2-o,f=h.top+h.height/2-i,g=m*t+f*s;if(g<=4)continue;const y=Math.abs(m*s-f*t),p=t?h.top<n.bottom&&h.bottom>n.top:h.left<n.right&&h.right>n.left;if(!p&&y>g*(t?.5:2.5)||c&&!p)continue;const b=g+y*2.5;(p&&!c||b<l)&&(l=b,r=u,c=p)}return r}const Af=new Map;function ro(a,e,t){Af.set(a,e),t?uh.set(a,t):uh.delete(a)}function av(a){Af.delete(a),uh.delete(a)}const uh=new Map;let wi=null,sv="";function Jl(a){const e=a!=null&&a.length?a.map(t=>t.join(":")).join("|"):"";e!==sv&&(sv=e,wi||(wi=document.createElement("div"),wi.id="pad-hints",document.body.appendChild(wi)),wi.classList.toggle("hidden",!e),wi.innerHTML=(a??[]).map(([t,s])=>`<span><kbd>${d(t)}</kbd>${d(s)}</span>`).join("")),ZD()}function ZD(){const a=document.getElementById("party-frame");if(!a||document.documentElement.classList.contains("touch"))return;let e="";if(wi&&sv&&Jt(a)){const t=parseFloat(getComputedStyle(a).zoom)||1;e=`${Math.round((window.innerHeight-wi.getBoundingClientRect().top+8)/t)}px`}a.style.bottom!==e&&(a.style.bottom=e)}function AT(a){const e=[];return a instanceof HTMLInputElement&&a.type==="range"?e.push(["←/→","Ajustar"]):a instanceof HTMLSelectElement?e.push(["←/→","Cambiar"]):a&&e.push(["A",a instanceof HTMLInputElement&&a.type==="checkbox"?"Marcar":"Elegir"]),e.push(["B","Atrás"]),e}function eN(a,e){const t=e.filter(([i])=>i!=="LB/RB"&&i!=="LT/RT"),s=[];CT(a).length>=2&&s.push(["LB/RB","Pestañas"]);const n=TT(a);n.length>=2&&s.push(["LT/RT",n[0].classList.contains("tree-tab")?"Rama":"Filtro"]);const o=t.findIndex(([i])=>i==="B");return o<0?[...t,...s]:[...t.slice(0,o),...s,...t.slice(o)]}function Ct(a){a&&Ks(a)}const Un=p1;let ji=null;function M2(a){ji&&ji!==a&&ji.classList.remove(rs),ji=a,a&&(ET(),a.classList.add(rs))}function tN(a,e){if(!e)return!1;if(a instanceof HTMLInputElement&&a.type==="range"){const t=Number(a.min||0),s=Number(a.max||100),n=Number(a.step)||1,o=Math.max(n,Math.round((s-t)/20/n)*n);a.value=String(Math.min(s,Math.max(t,Number(a.value)+e*o)))}else if(a instanceof HTMLSelectElement){const t=a.selectedIndex+e;if(t<0||t>=a.options.length)return!0;a.selectedIndex=t}else return!1;return a.dispatchEvent(new Event("input",{bubbles:!0})),a.dispatchEvent(new Event("change",{bubbles:!0})),!0}const $2=a=>a.scrollHeight>a.clientHeight+2&&/auto|scroll/.test(getComputedStyle(a).overflowY);function E2(a,e){for(let t=a;t&&e.contains(t);t=t.parentElement)if($2(t))return t;return[...e.querySelectorAll("*")].find($2)??null}function fp(a){window.dispatchEvent(new KeyboardEvent("keydown",{key:a,bubbles:!0})),window.dispatchEvent(new KeyboardEvent("keyup",{key:a,bubbles:!0}))}const C2=a=>Math.abs(a)<Mc?0:a,Os={x:0,y:0};function aN(a,e){const t=Math.hypot(a,e);if(t<Mc){Os.x=Os.y=0;return}const s=Math.min(1,(t-Mc)/(1-Mc))/t;Os.x=a*s,Os.y=e*s}const nv=[],T2=.3,sN=.9,LT=1.05,nN=2e3;function oN(a,e){let t=nv[a];if(!t||t.id!==e.id||t.axes.length!==e.axes.length||t.pressed.length!==e.buttons.length){const s=e.axes.length,n=e.buttons.length;t=nv[a]={id:e.id,off:new Uint8Array(s),zeroAt:new Float64Array(s),trig:new Uint8Array(s),btn:new Int8Array(n),btnAxis:new Int8Array(n),tentative:new Uint8Array(n),axes:new Float32Array(s),pressed:new Uint8Array(n),seen:!1}}return t}function iN(a,e,t){const s=a.axes,n=a.buttons;if(!e.seen){e.seen=!0;for(let o=0;o<s.length;o++)e.axes[o]=s[o],e.off[o]=Math.abs(s[o])>Mc?1:0;for(let o=0;o<n.length;o++)e.pressed[o]=n[o].pressed?1:0;return}for(let o=0;o<n.length;o++){const i=n[o].pressed?1:0;if(i!==e.pressed[o]){if(e.pressed[o]=i,i){if(e.btn[o])continue;for(let r=0;r<s.length;r++){const l=s[r]-e.axes[r];if(!(Math.abs(l)<T2||Math.abs(s[r])<sN||Math.abs(s[r])>LT)){e.btn[o]=l<0?-1:1,e.btnAxis[o]=r,e.tentative[o]=1,e.trig[r]++;break}}}else if(e.tentative[o]){e.tentative[o]=0;const r=e.btnAxis[o];Math.abs(s[r]-e.axes[r])<T2&&(e.btn[o]=0,e.trig[r]--)}}}for(let o=0;o<s.length;o++)e.axes[o]=s[o],e.off[o]&&(e.zeroAt[o]=Math.abs(s[o])<.05?e.zeroAt[o]||t:0)}function ru(a,e,t,s){const n=a.axes[t]??0;if(!e||t>=e.off.length)return n;if(e.trig[t]||Math.abs(n)>LT)return 0;if(e.off[t]){if(!e.zeroAt[t]||s-e.zeroAt[t]<nN)return 0;e.off[t]=0}return n}let bs=new Uint8Array(32),Lf=new Uint8Array(32),ov=!1;function rN(a,e){const t=Lf;Lf=bs,bs=t,bs.fill(0),ov=!1;const s=Math.min(a.buttons.length,bs.length);for(let n=0;n<s;n++){if(!a.buttons[n].pressed)continue;ov=!0;const o=e&&n<e.btn.length?e.btn[n]:0;bs[o?o<0?vT:Jb:n]=1}}let Iy=-1,gp="",A2=0,Cm=!1,yp=null,Ry=!1,li=null;const lN=1500;let L2=new Set;const By=new Map;let iv=0,Ed=-1;const j2=[];function cN(a,e,t){for(let s=0;s<a.buttons.length;s++)if(a.buttons[s].pressed)return!0;for(let s=0;s<a.axes.length;s++)if(Math.abs(ru(a,e,s,t))>Mc)return!0;return!1}function dN(){var o;const a=(o=navigator.getGamepads)==null?void 0:o.call(navigator);if(!a)return null;const e=performance.now();let t=null,s=null;for(let i=0;i<a.length;i++){const r=a[i];if(!r||!r.connected||r.buttons.length<=Qb){Ed===i&&(Ed=-1);continue}const l=r.mapping==="standard"?null:oN(i,r);(r.timestamp!==j2[i]||l&&!l.seen)&&(j2[i]=r.timestamp,l&&iN(r,l,e),cN(r,l,e)&&(Ed=i)),!t&&r.mapping==="standard"&&(t=r),s??(s=r)}return(Ed>=0?a[Ed]:null)??t??s}function jT(){requestAnimationFrame(jT),d1(PT)}function PT(){var M,E,$,C,L;iv=performance.now();const a=Be.gamepad?dN():null;if(!a){_t.move.x=_t.move.y=_t.look.x=_t.look.y=0,bs.fill(0),Iy=-1,!Be.gamepad&&document.body.classList.contains("pad-nav")&&(document.body.classList.remove("pad-nav"),Tf(),Cm=!1),Jl(null);return}const e=a.mapping==="standard"?null:nv[a.index]??null;if(rN(a,e),e&&a.index!==Iy&&Lf.set(bs),Iy=a.index,!document.hasFocus()){_t.move.x=_t.move.y=_t.look.x=_t.look.y=0;return}const t=T=>bs[T]===1&&Lf[T]===0,s=iv;aN(ru(a,e,0,s),ru(a,e,1,s));const n=C2(ru(a,e,2,s)),o=C2(ru(a,e,3,s));(ov||Os.x||Os.y||n||o)&&(document.body.classList.add("pad-nav"),T5());const i=FD(),r=i[0]??null,l=i.filter(T=>!L2.has(T));L2=new Set(i);for(const T of l)By.delete(T);if(!r){Cm&&(Tf(),Cm=!1);const T=document.getElementById("chat-input");if(T&&document.activeElement===T){_t.move.x=_t.move.y=_t.look.x=_t.look.y=0,t(_y)&&((M=T.form)==null||M.requestSubmit()),t(pp)&&T.blur(),Jl(document.body.classList.contains("pad-nav")?[["A","Enviar"],["B","Cerrar chat"]]:null);return}_t.move.x=Os.x,_t.move.y=Os.y,_t.look.x=n+(bs[u2]?1:0)-(bs[d2]?1:0),_t.look.y=o,t(Qb)&&fp("Escape"),ji!=null&&ji.isConnected&&document.body.classList.contains("pad-nav")&&ji.classList.add(rs);const q=Af.get("town"),j=(O,A=0)=>(q==null?void 0:q({kind:O,dx:A,dy:0,focused:null}))??!1;t(m2)&&j("move",-1),t(f2)&&j("move",1),t(pp)&&j("B");const N=document.getElementById("chat-emote");t(h2)&&T&&Jt(T)&&!T.disabled&&T.focus(),t(p2)&&N&&Jt(N)&&N.click();const D=document.getElementById("lobby-prompt");t(_y)&&!j("A")&&D&&Jt(D)&&D.click();const R=document.getElementById("bank-btn");t(c2)&&(R&&!R.disabled&&Jt(R)?R.click():fp("c"));const B=document.getElementById("party-frame");t(Jb)&&B&&Jt(B)&&(Rr=B);const U=document.getElementById("lobby-friends"),z=document.getElementById("lobby-switch");t(l2)&&U&&Jt(U)&&U.click(),t(DD)&&z&&Jt(z)&&z.click();const Y=document.getElementById("lobby-ui"),G=[...((E=uh.get("town"))==null?void 0:E(null))??[]];D&&Jt(D)&&!G.some(([O])=>O==="A")&&G.push(["A","Hablar"]),T&&Jt(T)&&!T.disabled&&G.push(["↑","Chat"]),N&&Jt(N)&&G.push(["↓","Emotes"]),U&&Jt(U)&&G.push(["X","Amigos"]),G.push(["Y","Personaje"]),B&&Jt(B)&&G.push(["RT","Grupo"]),z&&Jt(z)&&G.push(["Select","Cambiar personaje"]),G.push(["Start","Opciones"]),Jl(document.body.classList.contains("pad-nav")&&Y&&Jt(Y)?G:null);return}_t.move.x=_t.move.y=_t.look.x=_t.look.y=0,r!==yp&&(yp&&By.set(yp,Ro),Ro=By.get(r)??null),yp=r;const c=Af.get(r.id),u=(T,q=0,j=0)=>{if(!c)return!1;const N=document.activeElement;return c({kind:T,dx:q,dy:j,focused:N instanceof HTMLElement&&r.contains(N)?N:null})};let h=null;const m=()=>h??(h=xT(r)),f=document.activeElement,g=f&&r.contains(f)&&$u(f)&&Jt(f)?f:null,y=document.body.classList.contains("pad-nav"),p=T=>{if(h=null,u("enter"))return;const q=T(m());q&&Ks(q)};if(y&&l.includes(r))if(Ry=!0,li={menu:r,until:performance.now()+lN,own:!1},h=null,u("enter"))li.own=!0;else{const T=g2(r,m());T&&Ks(T)}else if(y&&(li==null?void 0:li.menu)===r&&!li.own&&performance.now()<li.until){const T=g2(r,m());T&&document.activeElement!==T&&Ks(T)}else!g&&y&&m().length&&!JD(r,performance.now())?Ks(k2(m())??ev(m())):g&&y&&!g.classList.contains(rs)&&Ks(g);if(t(_y)&&!u("A")&&(g?Cf(g):m().length||fp(" ")),t(l2)&&!u("X")&&g&&Cf(g,!0),t(c2)&&u("Y"),t(vT)&&!u("LT")&&x2(r,-1),t(Jb)&&!u("RT")&&x2(r,1),(t(d2)&&S2(r,-1)||t(u2)&&S2(r,1))&&p(T=>T[0]),t(pp)&&r===Rr?Rr=null:(t(pp)&&!u("B")||t(Qb))&&fp("Escape"),o&&(($=E2(g??r,r))==null||$.scrollBy(0,o*18)),y){const T=document.activeElement instanceof HTMLElement&&r.contains(document.activeElement)?document.activeElement:null;Jl(eN(r,((C=uh.get(r.id))==null?void 0:C(T))??AT(T&&$u(T)?T:null)))}else Jl(null);const b=bs[m2]||Os.x<-hp?-1:bs[f2]||Os.x>hp?1:0,v=bs[h2]||Os.y<-hp?-1:bs[p2]||Os.y>hp?1:0,x=b||v?`${b},${v}`:"",k=performance.now();if(!x)gp="",Ry=!1;else if(!Ry){if(x!==gp||k>=A2){li=null,A2=k+(x!==gp?RD:BD),gp=x;const T=document.activeElement,q=T&&r.contains(T)&&$u(T)?T:null;u("move",v?0:b,v)||(q?tN(q,v?0:b)||QD(m(),q,v?0:b,v):m().length?Ks(k2(m())??ev(m())):v&&((L=E2(r,r))==null||L.scrollBy(0,v*90)))}}}let P2=!1;const uN={towerkeeper:{nav:"#tk-nav",detail:"#tk-detail"},wiki:{nav:"#wk-nav",detail:"#wk-detail"}};function hN(a,e,t){const s=()=>[...document.querySelectorAll(`${e} .stg-card`)].filter(Jt),n=()=>s().find(o=>o.classList.contains("sel"))??s()[0];ro(a,o=>{const i=o.focused;if(o.kind==="enter"){const r=n();return r&&Ks(r),!!r}if(i!=null&&i.closest(e)){if(o.kind==="move"&&o.dy){const r=p1(s(),i,0,o.dy);return r?(r.click(),Ks(n()??r),!0):!1}if(o.kind==="A"||o.kind==="move"&&o.dx>0){const r=document.querySelector(t),l=r?xT(r)[0]:void 0;return l&&Ks(l),!0}return o.kind==="move"}if(i!=null&&i.closest(t)&&o.kind==="B"){const r=n();return r&&Ks(r),!!r}return!1},o=>o!=null&&o.closest(e)?[["↑/↓","Secciones"],["A","Entrar"],["B","Cerrar"]]:o!=null&&o.closest(t)?[["A","Elegir"],["B","Volver"]]:null)}function pN(){if(P2||!("getGamepads"in navigator))return;P2=!0;for(const[n,{nav:o,detail:i}]of Object.entries(uN))hN(n,o,i);ro("trade",n=>{var o;return n.kind!=="B"?!1:((o=document.getElementById("tr-cancel"))==null||o.click(),!0)},n=>[...AT(n&&$u(n)?n:null).filter(([o])=>o!=="B"),["B","Cancelar"]]);const a=n=>{!n.isTrusted||!document.body.classList.contains("pad-nav")||(document.body.classList.remove("pad-nav"),Tf(),Jl(null))};let e=NaN,t=NaN;const s=n=>{if(!n.isTrusted)return;const o=n.screenX===e&&n.screenY===t;e=n.screenX,t=n.screenY,!o&&(n.movementX||n.movementY)&&a(n)};window.addEventListener("mousemove",s,{passive:!0}),window.addEventListener("pointerdown",a,{passive:!0}),window.addEventListener("keydown",a),requestAnimationFrame(jT),setInterval(()=>{performance.now()-iv>200&&d1(PT)},100)}const ur=32,mN=.12;class qT{constructor(e,t,s,n){w(this,"canvas");w(this,"world");w(this,"target");w(this,"layer",new be);w(this,"cursor");w(this,"action","a0");w(this,"sx",0);w(this,"sy",0);w(this,"inside",!1);w(this,"holding",!1);w(this,"followIn",0);w(this,"cleanup",[]);this.canvas=e,this.world=t,this.target=n,this.cursor=new cs(re.sheet("ui_cursor"),"a0"),this.cursor.loop=!0,this.layer.addChild(this.cursor),this.layer.visible=!1,s.addChild(this.layer),e.classList.add("ro-cursor");const o=c=>{if(c.pointerType!=="mouse")return;const u=e.getBoundingClientRect();this.sx=c.clientX-u.left,this.sy=c.clientY-u.top,this.inside=!0},i=()=>{this.inside=!1},m=c=>{if(!this.holding||c.pointerType!=="mouse")return;const u=e.getBoundingClientRect();this.sx=c.clientX-u.left,this.sy=c.clientY-u.top},r=c=>{var u,h;c.pointerType!=="mouse"||c.button!==0||(o(c),!((h=(u=this.target).pick)!=null&&h.call(u,c.clientX,c.clientY))&&(this.holding=!0,this.followIn=0,this.go()))},l=c=>{c.button===0&&(this.holding=!1)};e.addEventListener("pointermove",o),e.addEventListener("pointerleave",i),e.addEventListener("pointerdown",r),window.addEventListener("pointerup",l),window.addEventListener("pointermove",m),this.cleanup.push(()=>{window.removeEventListener("pointermove",m),e.removeEventListener("pointermove",o),e.removeEventListener("pointerleave",i),e.removeEventListener("pointerdown",r),window.removeEventListener("pointerup",l)})}release(){this.holding=!1}go(){const e=this.world.pickGround(this.sx,this.sy);e&&this.target.moveTo(e.x,e.y)}update(e,t){const s=this.target.rotating()?"a4":"a0";s!==this.action&&(this.action=s,this.cursor.play(s),this.cursor.loop=!0),this.cursor.update(e*1e3),this.layer.visible=this.inside,this.layer.position.set(this.sx,this.sy);const n=this.inside&&t?this.world.pickGround(this.sx,this.sy):null;n?this.world.setCellCursor(Io("tex_grid"),Math.floor(n.x/ur)*ur,Math.floor(n.y/ur)*ur,ur,!0):this.world.setCellCursor(Io("tex_grid"),0,0,ur,!1),this.holding&&t&&(this.followIn-=e,this.followIn<=0&&(this.followIn=mN,this.go()))}destroy(){this.cleanup.forEach(e=>e()),this.canvas.classList.remove("ro-cursor"),this.world.setCellCursor(void 0,0,0,ur,!1),this.layer.destroy({children:!0})}}const fN=.45;class _T{constructor(e){w(this,"emitters",[]);const t=e.ambient;if(!t)return;const s=dt/e.zoom,n=e.width*e.zoom,o=e.height*e.zoom;for(const i of t.emitters)this.emitters.push({id:t.ids[i.s],x:(n/2+i.pos[0])*s,y:(o/2-i.pos[2])*s,vol:i.vol,range:i.range*s,cycle:Math.max(1,i.cycle),timer:Math.random()*i.cycle})}update(e,t,s,n,o){for(const i of this.emitters){if(i.timer-=e,i.timer>0)continue;i.timer=i.cycle*(.85+Math.random()*.3);const r=Math.hypot(i.x-t,i.y-s);if(r>=i.range)continue;const l=1-r/i.range,c=Math.max(-1,Math.min(1,(n(i.x,i.y)-o/2)/(o/2)));H.playAt(i.id,Math.min(1,i.vol)*l*l*fN,c*.8,3,"ambient")}}}const gN={109:["str_bubble1","str_bubble2","str_bubble3","str_bubble4"]},q2=1100;class yN{constructor(e){w(this,"points",[]);const t=dt/e.zoom,s=e.width*e.zoom,n=e.height*e.zoom;for(const o of e.effects){const i=gN[o.id];i&&this.points.push({ids:i,x:(s/2+o.pos[0])*t,y:(n/2-o.pos[2])*t,timer:Math.random()*3})}}update(e,t,s,n){for(const o of this.points){if(o.timer-=e,o.timer>0||(o.timer=1.5+Math.random()*2.5,Math.abs(o.x-t)>q2||Math.abs(o.y-s)>q2))continue;const i=xt(o.ids[Math.floor(Math.random()*o.ids.length)],o.x,o.y);i&&n(i)}}}const ta=dt/2,ci=65535,Lr=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],bN=Lr.map(a=>a[0]),vN=Lr.map(a=>a[1]);class IT{constructor(e,t,s){w(this,"w");w(this,"h");w(this,"mask");w(this,"dist");w(this,"queue");w(this,"flowCell",-1);w(this,"links",new Map);w(this,"warpCells",null);w(this,"warpTo",[]);w(this,"warpFrom",[]);w(this,"closed",new Set);w(this,"lastWarp",-1);w(this,"pathDist",null);w(this,"clearance",null);this.w=e,this.h=t,this.mask=s,this.dist=new Uint16Array(e*t).fill(ci),this.queue=new Int32Array(e*t)}cellOf(e,t){const s=Math.floor(e/ta),n=Math.floor(t/ta);return s<0||n<0||s>=this.w||n>=this.h?-1:n*this.w+s}setWarps(e){const{w:t,h:s,mask:n}=this;this.warpFrom=e.map(r=>r.from);const o=(r,l,c)=>Math.max(Math.abs(r.from[0]-l),Math.abs(r.from[1]-c))<=1.5,i=(r,l)=>e.some(c=>o(c,r,l));this.warpTo=e.map(r=>{if(!i(r.to[0],r.to[1]))return r.to;for(let l=1;l<6;l++)for(let c=-l;c<=l;c++)for(let u=-l;u<=l;u++){const h=r.to[0]+u,m=r.to[1]+c;if(!(Math.max(Math.abs(u),Math.abs(c))!==l||h<0||m<0||h>=t||m>=s)&&n[m*t+h]&&!i(h,m))return[h,m]}return r.to}),this.buildWarps()}buildWarps(){const{w:e,h:t,mask:s}=this;this.warpCells=new Uint8Array(e*t),this.links.clear(),this.warpFrom.forEach((n,o)=>{if(this.closed.has(o))return;const i=[];for(let l=Math.ceil(n[1]-1.5);l<=n[1]+1.5;l++)for(let c=Math.ceil(n[0]-1.5);c<=n[0]+1.5;c++)c<0||l<0||c>=e||l>=t||!s[l*e+c]||(this.warpCells[l*e+c]=o+1,i.push(l*e+c));const r=this.warpTo[o][1]*e+this.warpTo[o][0];this.links.set(r,[...this.links.get(r)??[],...i])}),this.flowCell=-1}setWarpOpen(e,t){e<0||t===!this.closed.has(e)||(t?this.closed.delete(e):this.closed.add(e),this.buildWarps())}warpOpen(e){return!this.closed.has(e)}warpAt(e,t){const s=this.warpCells?this.cellOf(e,t):-1,n=s>=0?this.warpCells[s]:0;if(!n)return null;this.lastWarp=n-1;const[o,i]=this.warpTo[n-1];return[(o+.5)*ta,(i+.5)*ta]}walkable(e,t){const s=this.cellOf(e,t);return s>=0&&this.mask[s]===1}resolve(e,t,s,n){const r=(this.pyramidCorners?canPyramidStep(this,e,t,s,n,ta):this.walkable(s,n))||!this.walkable(e,t)?[s,n]:this.walkable(s,t)?[s,t]:this.walkable(e,n)?[e,n]:[e,t];return this.pyramidCorners?pyramidClearance(this,r[0],r[1],ta):r}resolveSwept(e,t,s,n){if(!this.walkable(e,t))return this.nearestWalkable(s,n);const o=s-e,i=n-t,r=Math.ceil(Math.max(Math.abs(o),Math.abs(i))/(ta*.5));if(r<=1)return this.resolve(e,t,s,n);const l=o/r,c=i/r;let u=e,h=t;for(let m=0;m<r;m++){const f=u+l,g=h+c;if(this.pyramidCorners?canPyramidStep(this,u,h,f,g,ta):this.walkable(f,g))u=f,h=g;else if(this.walkable(f,h))u=f;else if(this.walkable(u,g))h=g;else break}return this.pyramidCorners?pyramidClearance(this,u,h,ta):[u,h]}nearestWalkable(e,t){if(this.walkable(e,t))return[e,t];const s=Math.floor(e/ta),n=Math.floor(t/ta);for(let o=1;o<Math.max(this.w,this.h);o++)for(let i=-o;i<=o;i++)for(let r=-o;r<=o;r++){if(Math.max(Math.abs(r),Math.abs(i))!==o)continue;const l=s+r,c=n+i;if(l>=0&&c>=0&&l<this.w&&c<this.h&&this.mask[c*this.w+l])return[(l+.5)*ta,(c+.5)*ta]}return[e,t]}updateFlow(e,t){const s=this.cellOf(e,t);if(s<0||s===this.flowCell)return;this.flowCell=s;const{w:n,h:o,mask:i,dist:r,queue:l}=this;r.fill(ci);let c=0,u=0;for(r[s]=0,l[u++]=s;c<u;){const h=l[c++],m=h%n,f=(h-m)/n,g=r[h]+1;for(let p=0;p<8;p++){const b=bN[p],v=vN[p],x=m+b,k=f+v;if(x<0||k<0||x>=n||k>=o)continue;const M=k*n+x;!i[M]||r[M]<=g||b&&v&&(!i[f*n+x]||!i[k*n+m])||(r[M]=g,l[u++]=M)}const y=this.links.get(h);if(y)for(const p of y)r[p]<=g||(r[p]=g,l[u++]=p)}}lineClear(e,t,s,n){const distance=ye(s-e,n-t),steps=Math.max(1,Math.ceil(distance/(ta/3)));let previousX=e,previousY=t;for(let index=1;index<=steps;index++){const progress=index/steps,x=e+(s-e)*progress,y=t+(n-t)*progress;if(this.pyramidCorners?!canPyramidStep(this,previousX,previousY,x,y,ta):!this.walkable(x,y))return!1;previousX=x,previousY=y}return!0}pathTo(e,t,s,n){this.pyramidCorners&&([s,n]=pyramidClearance(this,s,n,ta));const o=this.cellOf(e,t),i=this.cellOf(s,n);if(o<0||i<0||!this.mask[i])return null;if(this.lineClear(e,t,s,n))return[{x:s,y:n}];const{w:r,h:l,mask:c,queue:u}=this,h=this.pathDist??(this.pathDist=new Uint16Array(r*l));h.fill(ci);let m=0,f=0;for(h[i]=0,u[f++]=i;m<f&&h[o]===ci;){const x=u[m++],k=x%r,M=(x-k)/r,E=h[x]+1;for(const[$,C]of Lr){const L=k+$,T=M+C;if(L<0||T<0||L>=r||T>=l)continue;const q=T*r+L;!c[q]||h[q]<=E||$&&C&&(!c[M*r+L]||!c[T*r+k])||(h[q]=E,u[f++]=q)}}if(h[o]===ci)return null;const g=[];let y=o;for(;y!==i;){const x=y%r,k=(y-x)/r;let M=y;for(const[$,C]of Lr){const L=x+$,T=k+C;if(L<0||T<0||L>=r||T>=l)continue;const q=T*r+L;!c[q]||h[q]>=h[M]||$&&C&&(!c[k*r+L]||!c[T*r+x])||(M=q)}if(M===y)break;y=M;const E=y%r;g.push({x:(E+.5)*ta,y:((y-E)/r+.5)*ta})}g.length&&(g[g.length-1]={x:s,y:n});const p=[];let b={x:e,y:t},v=0;for(;v<g.length;){let x=g.length-1;for(;x>v&&!this.lineClear(b.x,b.y,g[x].x,g[x].y);)x--;p.push(g[x]),b=g[x],v=x+1}return p}getClearance(){if(this.clearance)return this.clearance;const{w:e,h:t,mask:s,queue:n}=this,o=this.clearance=new Uint8Array(e*t).fill(255);let i=0,r=0;for(let l=0;l<e*t;l++)s[l]||(o[l]=0,n[r++]=l);for(;i<r;){const l=n[i++],c=l%e,u=(l-c)/e;for(const[h,m]of Lr){const f=c+h,g=u+m;if(f<0||g<0||f>=e||g>=t)continue;const y=g*e+f;o[y]<=o[l]+1||(o[y]=o[l]+1,n[r++]=y)}}for(let l=0;l<t;l++)for(let c=0;c<e;c++){const u=Math.min(c,l,e-1-c,t-1-l)+1;o[l*e+c]>u&&(o[l*e+c]=u)}return o}route(e,t,s,n){[e,t]=this.nearestWalkable(e,t),[s,n]=this.nearestWalkable(s,n);const o=this.cellOf(e,t),i=this.cellOf(s,n);if(o<0||i<0)return null;const{w:r,h:l,mask:c}=this,u=this.getClearance(),h=this.warpCells,m=new Float64Array(r*l).fill(1/0),f=new Int32Array(r*l).fill(-1),g=[],y=[],p=(M,E)=>{let $=g.length;for(g.push(M),y.push(E);$>0;){const C=$-1>>1;if(y[C]<=E)break;g[$]=g[C],y[$]=y[C],$=C}g[$]=M,y[$]=E},b=()=>{const M=g[0],E=g.pop(),$=y.pop();if(g.length){let C=0;for(;;){let L=2*C+1;if(L>=g.length||(L+1<g.length&&y[L+1]<y[L]&&L++,y[L]>=$))break;g[C]=g[L],y[C]=y[L],C=L}g[C]=E,y[C]=$}return M};for(m[i]=0,p(i,0);g.length;){const M=y[0],E=b();if(M>m[E])continue;if(E===o)break;const $=E%r,C=(E-$)/r;for(const[T,q]of Lr){const j=$+T,N=C+q;if(j<0||N<0||j>=r||N>=l)continue;const D=N*r+j;if(!c[D]||h!=null&&h[D]||T&&q&&(!c[C*r+j]||!c[N*r+$]))continue;const R=Math.max(0,4-u[D]),B=M+(T&&q?Math.SQRT2:1)*(1+.6*R*R);B>=m[D]||(m[D]=B,f[D]=E,p(D,B))}const L=this.links.get(E);if(L)for(const T of L)M>=m[T]||(m[T]=M,f[T]=E,p(T,M))}if(m[o]===1/0)return null;const v=M=>{const E=M%r;return{x:(E+.5)*ta,y:((M-E)/r+.5)*ta}},x=[];let k=[{x:e,y:t}];for(let M=o,E=0;M!==i&&E<r*l;E++){const $=h==null?void 0:h[M];if($){const[C,L]=this.warpFrom[$-1];k.push({x:(C+.5)*ta,y:(L+.5)*ta}),x.push(k),M=f[M],k=[v(M)];continue}if(M=f[M],M<0)return null;h!=null&&h[M]||k.push(M===i?{x:s,y:n}:v(M))}return x.push(k),x.map(M=>M.map((E,$)=>{if($===0||$===M.length-1)return E;let[C,L,T]=[0,0,0];for(let q=Math.max(0,$-3);q<=Math.min(M.length-1,$+3);q++)[C,L,T]=[C+M[q].x,L+M[q].y,T+1];return{x:C/T,y:L/T}}))}get warpsKey(){return[...this.closed].join(",")}reachable(e,t){const s=this.cellOf(e,t);return s>=0&&this.dist[s]!==ci}nearestReachable(e,t,s=24){if(this.reachable(e,t))return[e,t];const n=Math.floor(e/ta),o=Math.floor(t/ta),{w:i,h:r,dist:l}=this;for(let c=1;c<=s;c++)for(let u=-c;u<=c;u++){const h=u===-c||u===c;for(let m=-c;m<=c;m+=h?1:2*c){const f=n+m,g=o+u;if(f>=0&&g>=0&&f<i&&g<r&&l[g*i+f]!==ci)return[(f+.5)*ta,(g+.5)*ta]}}return null}flowDir(e,t){const s=this.cellOf(e,t);if(s<0||this.dist[s]===ci)return null;const{w:n,h:o,mask:i,dist:r}=this,l=s%n,c=(s-l)/n;let u=r[s],h=0,m=0;for(const[p,b]of Lr){const v=l+p,x=c+b;if(v<0||x<0||v>=n||x>=o)continue;const k=x*n+v;!i[k]||r[k]>=u||p&&b&&(!i[c*n+v]||!i[x*n+l])||(u=r[k],h=(v+.5)*ta,m=(x+.5)*ta)}if(u===r[s])return null;const f=h-e,g=m-t,y=ye(f,g)||1;return[f/y,g/y]}}const Br=[{key:"bossUp",name:"Jefes más fuertes",desc:"Los jefes tienen más vida y daño, lanzan sus skills más seguido y tienen un ataque nuevo."},{key:"revenge",name:"Venganza",desc:"Al morir, un monstruo puede curar y dar fuerza a los de su alrededor."},{key:"totem",name:"Shamanistic Totem",desc:"Un tótem en algún punto del mapa da fuerza a todos los monstruos cada 10 s."},{key:"caster",name:"Shamanistic Caster",desc:"Un chamán en algún punto del mapa te lanza skills sin parar."}];for(const a of Br)Yv(a,["name","desc"]);const wN=.2,Eu=(a,e)=>Math.ceil(a*(1+wN*e)),Oi=3;function Cu(a){return(a.bossUp===1?1:0)+(a.revenge===1?1:0)+(a.totem===1?1:0)+(a.caster===1?1:0)}function kN(a){return(a.bossUp===1?1:0)|(a.revenge===1?2:0)|(a.totem===1?4:0)|(a.caster===1?8:0)}function xN(a){return{...a,bossUp:0,revenge:0,totem:0,caster:0}}const hh=[1,2,3];
+let Wr=Promise.resolve(),Wb=null;function Xb(a,e){window.setTimeout(()=>{if(se!==a||Wb===a)return;if($g())return Xb(a,e);const t=!!Jc()["account.v1"],s=Kt(a.id).rev;fl().then(()=>{se===a&&(Wb=a,t&&Kt(a.id).rev!==s&&location.reload())}).catch(n=>{(!(n instanceof Rt)||n.status>=500)&&Xb(a,e+1)})},Math.min(6e4,5e3*2**(e-1))*(.75+Math.random()*.5))}function HB(){const a=Eg(Vw);a!=null&&a.token&&Number.isInteger(a.id)&&a.name?(se=a,cg(a.id),Sg(a.id),Wr=aT(a).then(fl).then(()=>{Wb=a}).catch(e=>{(!(e instanceof Rt)||e.status>=500)&&Xb(a,1),e instanceof Rt&&e.status===401?Zo():Hc(e)&&(Zo(),alert(qh(e.body)))})):Wr=Yw(),window.setInterval(()=>{$g()&&Date.now()-gf<D4||Ys(!1,!0)},Ww),window.addEventListener("pagehide",()=>void Ys(!0)),document.addEventListener("visibilitychange",()=>{document.hidden&&Ys(!0)})}function $d(){return Wr}const pT=12e4,GB=10*6e4;let xc=!1,dr=0;const UB=3e4;async function KB(a=!1){if(!se||se.guest)return{ok:!0};try{const e=await et("POST","enter",{});return dr=0,"ok"in e&&(xc=!0),e}catch(e){if(e instanceof Rt&&e.status<500)return dr=0,xc=!0,{ok:!0};if(e instanceof Rt&&!a){const t=Date.now();if(!dr)dr=t;else if(t-dr>=UB)return dr=0,xc=!0,{ok:!0}}else dr=0;return{offline:!0}}}function VB(){if(!xc||!se||document.hidden)return;const a=$g();!a&&Date.now()-mw>GB||Date.now()-gf<pT||et("POST","enter",a?{beat:!0,run:!0}:{beat:!0}).catch(()=>{})}{const a=T5;window.addEventListener("pointerdown",a,{passive:!0,capture:!0}),window.addEventListener("keydown",a,{passive:!0,capture:!0}),window.addEventListener("pointermove",a,{passive:!0,capture:!0}),window.addEventListener("wheel",a,{passive:!0,capture:!0}),window.setInterval(VB,pT)}function WB(){xc&&(xc=!1,se&&!se.guest&&et("POST","enter",{leave:!0}).catch(()=>{}))}function XB(){return Date.now()-mw}nj(tT);async function YB(a,e){await mT("login",{name:a,password:e})}async function mT(a,e){let t;try{t=await et("POST",a,e)}catch(s){throw new Error(Zs(s))}yf({token:t.token,id:t.id,name:t.name}),Yi=t.recovery??null;try{await fl()}catch(s){throw Zo(),new Error(Zs(s))}}async function JB(a,e,t,s){if(se!=null&&se.guest&&t){const i=se;await Ys().catch(()=>{});let r;try{r=await et("POST","register",{name:a,password:e,...s?{answers:s}:{declined:!0}})}catch(l){throw new Error(Zs(l))}se===i&&(se=null),Gc(Ph,null),yf({token:r.token,id:r.id,name:r.name}),Qo(r.id,r.rev,r.doc),Yi=r.recovery??null;return}const n=t?zb(Kx):{};let o;try{const i=t?e1(!1):null;o=await et("POST","register",{name:a,password:e,doc:n,...i?{guest:i}:{},...s?{answers:s}:{declined:!0}})}catch(i){throw new Error(Zs(i))}if(t)for(const i of[...Object.keys(n).map(r=>Kx+r),Fb])Gc(i,null);yf({token:o.token,id:o.id,name:o.name}),Qo(o.id,o.rev,o.doc),Yi=o.recovery??null}async function QB(a,e){try{return(await et("POST","recover/check",{name:a,answers:e})).ticket}catch(t){throw new Error(Zs(t))}}function ZB(a,e){return mT("recover",{ticket:a,password:e})}function eD(){return se&&!se.guest?Yi:null}async function tD(){try{await et("POST","questions/decline",{})}catch(a){throw new Error(Zs(a))}Yi="declined"}async function aD(a){try{await et("POST","questions",{answers:a})}catch(e){throw new Error(Zs(e))}Yi="set"}async function t2(){!se||se.guest||(await Ys().catch(()=>{}),et("POST","logout").catch(()=>{}),Zo())}const sD=5,nD=10,oD=10,iD=30,rD=50;let kf=0,Ly=-1e9,n1=0,xf=0,Sf=0,Mf=0,fT=0,il=!1,lD=0,a2=!1,lh=new Set,Ni=0,Tg=0,Ag=0,o1=0;const cD=3e4,dD=1200,uD=20,hD=.05,pD=200;let i1=!1,gT=0;const mD=1200,fD=3e3,gD={KeyW:0,KeyA:1,KeyS:2,KeyD:3,ArrowUp:4,ArrowLeft:5,ArrowDown:6,ArrowRight:7},Em=new Float64Array(8).fill(-1),jy=new Uint8Array(8);let Xr=0,Lg=0,jg=0;const $f=24,s2=1;let r1=NaN,l1=NaN,c1="",Kc=0,Pg=0,Sc=0,ch=0;const yD=20,bD=2,vD=20;let Yb=!1;function yT(){Yb||Xr<yD||Lg!==Xr||Sc<bD||Sc*vD<Kc||(Yb=!0,b6([`h${Xr}`,`l${jg}`,`c${Sc}_${Kc}`,`j${Pg}`]))}function wD(a){a.pointerType==="mouse"&&a.isTrusted&&(r1=a.clientX,l1=a.clientY)}function kD(a,e){if(!il||!a.isTrusted||a.detail===0||(a.pointerType||c1)!=="mouse")return;Kc++;const s=a.clientX,n=a.clientY;Math.abs(s-r1)<=$f&&Math.abs(n-l1)<=$f||Pg++;const o=e.getBoundingClientRect();Math.abs(s-(o.left+o.width/2))<=s2&&Math.abs(n-(o.top+o.height/2))<=s2&&(Sc++,yT())}const n2=2;let o2=!1,i2=!1;function xD(a,e,t,s){if(!il||kf||a.isTrusted&&a.detail===0)return;const n=!a.isTrusted;if(n?o2:i2)return;n?o2=!0:i2=!0;const o=a.pointerType||c1||"none",i=e.getBoundingClientRect(),r=Math.abs(a.clientX-(i.left+i.width/2))<=n2&&Math.abs(a.clientY-(i.top+i.height/2))<=n2,l=!(Math.abs(a.clientX-r1)<=$f&&Math.abs(a.clientY-l1)<=$f),c=[a.isTrusted?"trusted":"script",`p_${o.replace(/\W/g,"")||"none"}`,r?"center":"off",l?"jump":"still",`ms${Math.round(s)}`,`card${t+1}`];x6(c,n?dh():"",n)}function SD(a,e){const t=gD[a.code];if(t===void 0){a.code==="F8"&&a.type==="keydown"&&!a.repeat&&ch++;return}if(a.type==="keydown"){a.altKey&&t===1&&!a.repeat&&ch++,a.repeat?jy[t]=1:(Em[t]=e,jy[t]=0);return}const s=Em[t];if(Em[t]=-1,s<0)return;const n=e-s;n<mD||(Xr++,!jy[t]&&(Lg++,n>=fD&&jg++,yT()))}const rl={hidden:!1,frames:0};function d1(a){kf++;try{a()}finally{kf--}}function MD(a){return a instanceof HTMLElement?a instanceof HTMLTextAreaElement||a.isContentEditable?!0:a instanceof HTMLInputElement&&!/^(checkbox|radio|button|submit|reset|range|color|file|image)$/.test(a.type):!1}function $D(a){if(!il)return;if(a.isTrusted){n1++,Ly=performance.now(),a.type==="keydown"||a.type==="keyup"?SD(a,Ly):a.type==="pointerdown"&&(c1=a.pointerType);return}if(kf||performance.now()-Ly<rD)return;const e=a.type;if(e==="click")Py===null&&(Py=dh()),++Mf===nD&&f6(Py);else if(e==="keydown"||e==="keyup"){if(MD(a.target))return;if(xf++,e==="keydown"){const t=a.key;t&&t.length===1&&t>="1"&&t<="9"&&(qy===null&&(qy=dh()),++fT===oD&&g6(qy))}}else Sf++}let Py=null,qy=null;const ED=40;function CD(){y6(dh())}function dh(){const a=Error,e=a.stackTraceLimit;try{return a.stackTraceLimit=ED,String(new Error().stack??"")}catch{return""}finally{a.stackTraceLimit=e}}function TD(a){return typeof a!="function"||Ow(a)}function Ef(){const a=[["raf",window.requestAnimationFrame],["getContext",typeof HTMLCanvasElement<"u"?HTMLCanvasElement.prototype.getContext:null],["gl.drawArrays",typeof WebGLRenderingContext<"u"?WebGLRenderingContext.prototype.drawArrays:null],["gl2.drawArrays",typeof WebGL2RenderingContext<"u"?WebGL2RenderingContext.prototype.drawArrays:null],["gl2.drawElements",typeof WebGL2RenderingContext<"u"?WebGL2RenderingContext.prototype.drawElements:null]];for(const[e,t]of a)TD(t)||lh.add(e);lh.has("raf")&&LD()}let r2=!1;const AD=2e4;function LD(){if(r2)return;r2=!0;const a=window.requestAnimationFrame;let e="";try{e=xg(a).slice(0,AD)}catch{}try{a.call(window,()=>wx(dh(),e))}catch{wx("",e)}}function jD(){if(a2)return;a2=!0;const a={capture:!0,passive:!0};for(const e of["keydown","keyup","pointerdown","pointerup","mousedown","click"])vx(window,e,$D,a);vx(window,"pointermove",wD,a),rl.hidden=document.hidden,document.addEventListener("visibilitychange",()=>{rl.hidden=document.hidden,document.hidden&&window.setTimeout(Ef,3e3)}),Ef()}function PD(){il=!0,n1=xf=Sf=Mf=fT=0,rl.frames=0,lh=new Set,Ni=Tg=Ag=o1=0,Xr=Lg=jg=0,Kc=Pg=Sc=ch=0,Yb=i1=!1,Em.fill(-1),Ef()}function qD(a,e){if(!il||!(a>=0)||a>cD)return;const t=Math.round(a);Ni++,Tg+=t,Ag+=t*t,t<dD&&o1++,gT=e,!i1&&Ni>=uD&&_D()}function _D(){const a=Tg/Ni,e=Math.sqrt(Math.max(0,Ag/Ni-a*a));if(!a||e/a>=hD)return;i1=!0;const t=Math.max(0,Math.round(a-gT));v6([`n${Ni}`,`m${Math.round(a)}`,`cv${Math.round(e/a*1e3)}`,`f${t}`],t>=pD)}function ID(){if(!Ni&&!Xr&&!Kc&&!ch)return;const a=e=>Math.min(e,9999);return`${a(Ni)},${Tg},${Ag},${a(o1)},${a(Xr)},${a(Lg)},${a(jg)},${a(Kc)},${a(Pg)},${a(Sc)},${a(ch)}`}function bT(a,e){!il||(il=!1,Ef(),xf+Sf+Mf<sD&&rl.frames<iD&&!lh.size)||ZC({k:"r",seq:++lD,stage:a,secs:Math.round(e),n:n1,uk:xf,up:Sf,uc:Mf,hf:rl.frames,nat:[...lh]})}const _t={move:{x:0,y:0},look:{x:0,y:0}},Mc=.2,hp=.55,RD=380,BD=130,_y=0,pp=1,l2=2,c2=3,d2=4,u2=5,vT=6,Jb=7,DD=8,Qb=9,h2=12,p2=13,m2=14,f2=15,ND=["#options","#account-popup","#legal-popup","#news-popup","#drop-reveal","#picker","#npc-dialog","#player-menu","#emote-panel","#friends","#trade","#story","#gameover","#pause","#cp-sock","#charpanel","#stages","#shop","#smith","#chronicle","#petkeeper","#festival","#mailbox","#wiki","#towerkeeper","#stylist","#charcreate","#inspect","#portrait-picker","#charselect","#splash .sp-card"],wT='.tab-btn, .sp-tabs [role="tab"]',kT=".inv-filters .inv-chip, .tree-tabs .tree-tab",u1='button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',OD=a=>a.onclick!==null||a.oncontextmenu!==null||a.ondblclick!==null,$u=a=>a instanceof HTMLElement&&!a.matches(":disabled")&&!a.matches(wT)&&!a.matches(kT)&&(a.matches(u1)||OD(a))&&!a.closest('[aria-hidden="true"]'),Zb=a=>(a.matches("input, select")?a.closest("label, .opt-row")??a:a).getBoundingClientRect(),Jt=a=>{if(a.classList.contains("hidden")||a.closest(".hidden"))return!1;const e=Zb(a);return e.width>0&&e.height>0&&getComputedStyle(a).visibility!=="hidden"};function FD(){const a=[];for(const e of ND){const t=document.querySelector(e);t&&Jt(t)&&a.push(t)}return Rr&&Jt(Rr)?a.push(Rr):Rr=null,a}let Rr=null;function xT(a){const e=[...a.querySelectorAll("*")].filter($u),t=new Set(e);return e.filter(s=>{if(!s.matches(u1)){let n=0;for(const o of s.querySelectorAll("*"))if(t.has(o)&&++n>=2)return!1;if(getComputedStyle(s).pointerEvents==="none")return!1}return Jt(s)})}function g2(a,e){const t=ev(e);if(!(a.querySelector(".pk-card")&&!(t!=null&&t.classList.contains("pk-card"))))return t}const ev=a=>a.find(e=>e.classList.contains("pk-card"))??a.find(e=>e.classList.contains("sel")||e.classList.contains("selected"))??a.find(e=>e.classList.contains("primary"))??a[0],rs="pad-hover",y2=new WeakSet;function ST(a){const e=[];let t=0,s=0;for(let n=0;n<a.length;n++){const o=a[n];o==="("||o==="["?t++:o===")"||o==="]"?t--:o===","&&!t&&(e.push(a.slice(s,n)),s=n+1)}return e.push(a.slice(s)),e.map(n=>n.trim())}function zD(a){const e=ST(a).filter(t=>/:hover|:focus-visible/.test(t)).map(t=>t.replace(/:hover|:focus-visible/g,`.${rs}`));return e.length?[...new Set(e)].join(", "):null}const b2=new RegExp("(?<=^|[\\s>+~(])(input|select)((\\[[^\\]]*\\])|([.:#][\\w-]+(\\([^)]*\\))?))*");function HD(a){const e=ST(a).filter(t=>b2.test(t)&&!t.includes(`.${rs}`)).map(t=>t.replace(b2,s=>`${s}.${rs}`));return e.length?e.join(", "):null}const GD=typeof CSS<"u"&&CSS.supports("color","oklch(from red l c h)"),v2=a=>GD?`oklch(from ${a} l calc(c * 1.6) 29)`:`color-mix(in oklab, ${a} 35%, #c0392b)`,UD=/^(var|rgba?|hsla?|color-mix|oklch|oklab|lab|lch|color)\(/i;function MT(a){var s;let e="",t=0;for(;t<a.length;){const n=a.slice(t);if(UD.test(n)&&(t===0||/[\s,(]/.test(a[t-1]))){let i=0,r=t;for(;r<a.length;r++)if(a[r]==="(")i++;else if(a[r]===")"&&--i===0)break;const l=a.slice(t,r+1),c=(s=/^var\((--[\w-]+)/.exec(l))==null?void 0:s[1],u=c?getComputedStyle(document.documentElement).getPropertyValue(c).trim():"";e+=u&&/gradient\(|,/.test(u)?MT(u):v2(l),t=r+1;continue}const o=/^#[0-9a-f]{3,8}\b/i.exec(n);if(o){e+=v2(o[0]),t+=o[0].length;continue}e+=a[t],t++}return e}const KD=/^(color|background(-color|-image)?|border(-(top|right|bottom|left))?(-color)?|outline(-color)?|box-shadow|text-shadow|accent-color|fill|stroke|caret-color|text-decoration(-color)?)$/;function w2(a,e){return a.split(/;(?![^(]*\))/).map(t=>{const s=t.indexOf(":");if(s<0)return"";const n=t.slice(0,s).trim(),o=KD.test(n);if(e&&!o)return"";const i=/!important\s*$/.test(t),r=t.slice(s+1).replace(/!important\s*$/,"").trim();return`${n}: ${o?MT(r):r}${i?" !important":""}`}).filter(Boolean).join("; ")}const VD={".ro-btn.primary":`.ro-btn.${rs}:not(:disabled)`,'.prim-btn[data-d="1"]':`.prim-row.${rs} .prim-btn:not(:disabled)`,".prim-name":`.prim-row.${rs} .prim-name`,".sock.sel":`.sock.${rs}`,".lobby-name.npc":`.lobby-name.other.${rs}`};function $T(a){for(let e=a.cssRules.length-1;e>=0;e--){const t=a.cssRules[e];if(t instanceof CSSStyleRule){const s=VD[t.selectorText.replace(/'/g,'"')];if(s)try{a.insertRule(`${s} { ${w2(t.style.cssText,!1)} }`,e+1)}catch{}const n=zD(t.selectorText),o=n??HD(t.selectorText);if(!o)continue;const i=w2(t.style.cssText,!n);if(!i)continue;try{a.insertRule(`${o} { ${i} }`,e+1)}catch{}}else t instanceof CSSGroupingRule&&$T(t)}}function ET(){for(const a of document.styleSheets)if(!y2.has(a)){y2.add(a);try{$T(a)}catch{}}}let tv=null;function yn(a,e=!0){const t=a.getBoundingClientRect();return{clientX:t.left+t.width/2,clientY:t.top+t.height/2,bubbles:e,cancelable:!0,view:window}}function WD(a){a.dispatchEvent(new PointerEvent("pointerover",{...yn(a),pointerType:"mouse"})),a.dispatchEvent(new PointerEvent("pointerenter",{...yn(a,!1),pointerType:"mouse"})),a.dispatchEvent(new MouseEvent("mouseover",yn(a))),a.dispatchEvent(new MouseEvent("mouseenter",yn(a,!1))),a.dispatchEvent(new MouseEvent("mousemove",yn(a))),tv=a}function XD(){const a=tv;tv=null,a&&(a.dispatchEvent(new PointerEvent("pointerout",{...yn(a),pointerType:"mouse"})),a.dispatchEvent(new PointerEvent("pointerleave",{...yn(a,!1),pointerType:"mouse"})),a.dispatchEvent(new MouseEvent("mouseout",yn(a))),a.dispatchEvent(new MouseEvent("mouseleave",yn(a,!1))))}function Cf(a,e=!1){if(e)return a.dispatchEvent(new MouseEvent("contextmenu",{...yn(a),button:2,buttons:2}));if(a.matches("input, select, a[href]"))return a.click();a.dispatchEvent(new MouseEvent("click",{...yn(a),detail:1}))}function Tf(){XD();for(const a of document.querySelectorAll(`.${rs}`))a.classList.remove(rs)}let Ro=null;function h1(a){var n,o;if(a.id)return`#${a.id}`;const e=[...a.classList].filter(i=>!/^(sel|active|pad-hover|has-new|worn|equipped|filled)$/.test(i)).join("."),t=Object.entries(a.dataset).map(([i,r])=>`${i}=${r}`).join(",");return`${((o=(n=a.parentElement)==null?void 0:n.closest("[id]"))==null?void 0:o.id)??""}>${a.tagName}.${e}[${t}]`}function Ks(a){!a.matches(u1)&&!a.hasAttribute("tabindex")&&a.setAttribute("tabindex","-1"),a.focus({preventScroll:!0}),a.scrollIntoView({block:"nearest",inline:"nearest"}),ET(),Tf();for(let t=a;t&&t!==document.body;t=t.parentElement)t.classList.add(rs);WD(a);const e=a.getBoundingClientRect();Ro={key:h1(a),x:e.left+e.width/2,y:e.top+e.height/2},Cm=!0}function k2(a){if(!Ro||!a.length)return null;const e=a.find(n=>h1(n)===Ro.key);if(e)return e;let t=null,s=1/0;for(const n of a){const o=n.getBoundingClientRect(),i=Math.hypot(o.left+o.width/2-Ro.x,o.top+o.height/2-Ro.y);i<s&&(s=i,t=n)}return t}const YD=8e3;let mp=0;function JD(a,e){if(!Ro)return!1;let t=!1;for(const s of a.querySelectorAll(":disabled"))if(h1(s)===Ro.key&&Jt(s)){t=!0;break}return t?(mp||(mp=e),e-mp<YD):(mp=0,!1)}function CT(a){const e=[...a.querySelectorAll(wT)].filter(t=>Jt(t)&&!t.disabled);return e.filter(t=>{var s;return t.parentElement===((s=e[0])==null?void 0:s.parentElement)})}function TT(a){const e=[...a.querySelectorAll(kT)].filter(t=>Jt(t)&&!t.disabled);return e.filter(t=>{var s;return t.parentElement===((s=e[0])==null?void 0:s.parentElement)})}function x2(a,e){const t=TT(a);if(t.length<2)return;const s=Math.max(0,t.findIndex(n=>n.classList.contains("active")));Cf(t[(s+e+t.length)%t.length])}function S2(a,e){const t=CT(a);if(t.length<2)return!1;const s=Math.max(0,t.findIndex(n=>n.classList.contains("active")));return Cf(t[(s+e+t.length)%t.length]),!0}function QD(a,e,t,s){const n=p1(a,e,t,s);n&&Ks(n)}function p1(a,e,t,s){const n=Zb(e),o=n.left+n.width/2,i=n.top+n.height/2;let r=null,l=1/0,c=!1;for(const u of a){if(u===e)continue;const h=Zb(u),m=h.left+h.width/2-o,f=h.top+h.height/2-i,g=m*t+f*s;if(g<=4)continue;const y=Math.abs(m*s-f*t),p=t?h.top<n.bottom&&h.bottom>n.top:h.left<n.right&&h.right>n.left;if(!p&&y>g*(t?.5:2.5)||c&&!p)continue;const b=g+y*2.5;(p&&!c||b<l)&&(l=b,r=u,c=p)}return r}const Af=new Map;function ro(a,e,t){Af.set(a,e),t?uh.set(a,t):uh.delete(a)}function av(a){Af.delete(a),uh.delete(a)}const uh=new Map;let wi=null,sv="";function Jl(a){const e=a!=null&&a.length?a.map(t=>t.join(":")).join("|"):"";e!==sv&&(sv=e,wi||(wi=document.createElement("div"),wi.id="pad-hints",document.body.appendChild(wi)),wi.classList.toggle("hidden",!e),wi.innerHTML=(a??[]).map(([t,s])=>`<span><kbd>${d(t)}</kbd>${d(s)}</span>`).join("")),ZD()}function ZD(){const a=document.getElementById("party-frame");if(!a||document.documentElement.classList.contains("touch"))return;let e="";if(wi&&sv&&Jt(a)){const t=parseFloat(getComputedStyle(a).zoom)||1;e=`${Math.round((window.innerHeight-wi.getBoundingClientRect().top+8)/t)}px`}a.style.bottom!==e&&(a.style.bottom=e)}function AT(a){const e=[];return a instanceof HTMLInputElement&&a.type==="range"?e.push(["←/→","Ajustar"]):a instanceof HTMLSelectElement?e.push(["←/→","Cambiar"]):a&&e.push(["A",a instanceof HTMLInputElement&&a.type==="checkbox"?"Marcar":"Elegir"]),e.push(["B","Atrás"]),e}function eN(a,e){const t=e.filter(([i])=>i!=="LB/RB"&&i!=="LT/RT"),s=[];CT(a).length>=2&&s.push(["LB/RB","Pestañas"]);const n=TT(a);n.length>=2&&s.push(["LT/RT",n[0].classList.contains("tree-tab")?"Rama":"Filtro"]);const o=t.findIndex(([i])=>i==="B");return o<0?[...t,...s]:[...t.slice(0,o),...s,...t.slice(o)]}function Ct(a){a&&Ks(a)}const Un=p1;let ji=null;function M2(a){ji&&ji!==a&&ji.classList.remove(rs),ji=a,a&&(ET(),a.classList.add(rs))}function tN(a,e){if(!e)return!1;if(a instanceof HTMLInputElement&&a.type==="range"){const t=Number(a.min||0),s=Number(a.max||100),n=Number(a.step)||1,o=Math.max(n,Math.round((s-t)/20/n)*n);a.value=String(Math.min(s,Math.max(t,Number(a.value)+e*o)))}else if(a instanceof HTMLSelectElement){const t=a.selectedIndex+e;if(t<0||t>=a.options.length)return!0;a.selectedIndex=t}else return!1;return a.dispatchEvent(new Event("input",{bubbles:!0})),a.dispatchEvent(new Event("change",{bubbles:!0})),!0}const $2=a=>a.scrollHeight>a.clientHeight+2&&/auto|scroll/.test(getComputedStyle(a).overflowY);function E2(a,e){for(let t=a;t&&e.contains(t);t=t.parentElement)if($2(t))return t;return[...e.querySelectorAll("*")].find($2)??null}function fp(a){window.dispatchEvent(new KeyboardEvent("keydown",{key:a,bubbles:!0})),window.dispatchEvent(new KeyboardEvent("keyup",{key:a,bubbles:!0}))}const C2=a=>Math.abs(a)<Mc?0:a,Os={x:0,y:0};function aN(a,e){const t=Math.hypot(a,e);if(t<Mc){Os.x=Os.y=0;return}const s=Math.min(1,(t-Mc)/(1-Mc))/t;Os.x=a*s,Os.y=e*s}const nv=[],T2=.3,sN=.9,LT=1.05,nN=2e3;function oN(a,e){let t=nv[a];if(!t||t.id!==e.id||t.axes.length!==e.axes.length||t.pressed.length!==e.buttons.length){const s=e.axes.length,n=e.buttons.length;t=nv[a]={id:e.id,off:new Uint8Array(s),zeroAt:new Float64Array(s),trig:new Uint8Array(s),btn:new Int8Array(n),btnAxis:new Int8Array(n),tentative:new Uint8Array(n),axes:new Float32Array(s),pressed:new Uint8Array(n),seen:!1}}return t}function iN(a,e,t){const s=a.axes,n=a.buttons;if(!e.seen){e.seen=!0;for(let o=0;o<s.length;o++)e.axes[o]=s[o],e.off[o]=Math.abs(s[o])>Mc?1:0;for(let o=0;o<n.length;o++)e.pressed[o]=n[o].pressed?1:0;return}for(let o=0;o<n.length;o++){const i=n[o].pressed?1:0;if(i!==e.pressed[o]){if(e.pressed[o]=i,i){if(e.btn[o])continue;for(let r=0;r<s.length;r++){const l=s[r]-e.axes[r];if(!(Math.abs(l)<T2||Math.abs(s[r])<sN||Math.abs(s[r])>LT)){e.btn[o]=l<0?-1:1,e.btnAxis[o]=r,e.tentative[o]=1,e.trig[r]++;break}}}else if(e.tentative[o]){e.tentative[o]=0;const r=e.btnAxis[o];Math.abs(s[r]-e.axes[r])<T2&&(e.btn[o]=0,e.trig[r]--)}}}for(let o=0;o<s.length;o++)e.axes[o]=s[o],e.off[o]&&(e.zeroAt[o]=Math.abs(s[o])<.05?e.zeroAt[o]||t:0)}function ru(a,e,t,s){const n=a.axes[t]??0;if(!e||t>=e.off.length)return n;if(e.trig[t]||Math.abs(n)>LT)return 0;if(e.off[t]){if(!e.zeroAt[t]||s-e.zeroAt[t]<nN)return 0;e.off[t]=0}return n}let bs=new Uint8Array(32),Lf=new Uint8Array(32),ov=!1;function rN(a,e){const t=Lf;Lf=bs,bs=t,bs.fill(0),ov=!1;const s=Math.min(a.buttons.length,bs.length);for(let n=0;n<s;n++){if(!a.buttons[n].pressed)continue;ov=!0;const o=e&&n<e.btn.length?e.btn[n]:0;bs[o?o<0?vT:Jb:n]=1}}let Iy=-1,gp="",A2=0,Cm=!1,yp=null,Ry=!1,li=null;const lN=1500;let L2=new Set;const By=new Map;let iv=0,Ed=-1;const j2=[];function cN(a,e,t){for(let s=0;s<a.buttons.length;s++)if(a.buttons[s].pressed)return!0;for(let s=0;s<a.axes.length;s++)if(Math.abs(ru(a,e,s,t))>Mc)return!0;return!1}function dN(){var o;const a=(o=navigator.getGamepads)==null?void 0:o.call(navigator);if(!a)return null;const e=performance.now();let t=null,s=null;for(let i=0;i<a.length;i++){const r=a[i];if(!r||!r.connected||r.buttons.length<=Qb){Ed===i&&(Ed=-1);continue}const l=r.mapping==="standard"?null:oN(i,r);(r.timestamp!==j2[i]||l&&!l.seen)&&(j2[i]=r.timestamp,l&&iN(r,l,e),cN(r,l,e)&&(Ed=i)),!t&&r.mapping==="standard"&&(t=r),s??(s=r)}return(Ed>=0?a[Ed]:null)??t??s}function jT(){requestAnimationFrame(jT),d1(PT)}function PT(){var M,E,$,C,L;iv=performance.now();const a=Be.gamepad?dN():null;if(!a){_t.move.x=_t.move.y=_t.look.x=_t.look.y=0,bs.fill(0),Iy=-1,!Be.gamepad&&document.body.classList.contains("pad-nav")&&(document.body.classList.remove("pad-nav"),Tf(),Cm=!1),Jl(null);return}const e=a.mapping==="standard"?null:nv[a.index]??null;if(rN(a,e),e&&a.index!==Iy&&Lf.set(bs),Iy=a.index,!document.hasFocus()){_t.move.x=_t.move.y=_t.look.x=_t.look.y=0;return}const t=T=>bs[T]===1&&Lf[T]===0,s=iv;aN(ru(a,e,0,s),ru(a,e,1,s));const n=C2(ru(a,e,2,s)),o=C2(ru(a,e,3,s));(ov||Os.x||Os.y||n||o)&&(document.body.classList.add("pad-nav"),T5());const i=FD(),r=i[0]??null,l=i.filter(T=>!L2.has(T));L2=new Set(i);for(const T of l)By.delete(T);if(!r){Cm&&(Tf(),Cm=!1);const T=document.getElementById("chat-input");if(T&&document.activeElement===T){_t.move.x=_t.move.y=_t.look.x=_t.look.y=0,t(_y)&&((M=T.form)==null||M.requestSubmit()),t(pp)&&T.blur(),Jl(document.body.classList.contains("pad-nav")?[["A","Enviar"],["B","Cerrar chat"]]:null);return}_t.move.x=Os.x,_t.move.y=Os.y,_t.look.x=n+(bs[u2]?1:0)-(bs[d2]?1:0),_t.look.y=o,t(Qb)&&fp("Escape"),ji!=null&&ji.isConnected&&document.body.classList.contains("pad-nav")&&ji.classList.add(rs);const q=Af.get("town"),j=(O,A=0)=>(q==null?void 0:q({kind:O,dx:A,dy:0,focused:null}))??!1;t(m2)&&j("move",-1),t(f2)&&j("move",1),t(pp)&&j("B");const N=document.getElementById("chat-emote");t(h2)&&T&&Jt(T)&&!T.disabled&&T.focus(),t(p2)&&N&&Jt(N)&&N.click();const D=document.getElementById("lobby-prompt");t(_y)&&!j("A")&&D&&Jt(D)&&D.click();const R=document.getElementById("bank-btn");t(c2)&&(R&&!R.disabled&&Jt(R)?R.click():fp("c"));const B=document.getElementById("party-frame");t(Jb)&&B&&Jt(B)&&(Rr=B);const U=document.getElementById("lobby-friends"),z=document.getElementById("lobby-switch");t(l2)&&U&&Jt(U)&&U.click(),t(DD)&&z&&Jt(z)&&z.click();const Y=document.getElementById("lobby-ui"),G=[...((E=uh.get("town"))==null?void 0:E(null))??[]];D&&Jt(D)&&!G.some(([O])=>O==="A")&&G.push(["A","Hablar"]),T&&Jt(T)&&!T.disabled&&G.push(["↑","Chat"]),N&&Jt(N)&&G.push(["↓","Emotes"]),U&&Jt(U)&&G.push(["X","Amigos"]),G.push(["Y","Personaje"]),B&&Jt(B)&&G.push(["RT","Grupo"]),z&&Jt(z)&&G.push(["Select","Cambiar personaje"]),G.push(["Start","Opciones"]),Jl(document.body.classList.contains("pad-nav")&&Y&&Jt(Y)?G:null);return}_t.move.x=_t.move.y=_t.look.x=_t.look.y=0,r!==yp&&(yp&&By.set(yp,Ro),Ro=By.get(r)??null),yp=r;const c=Af.get(r.id),u=(T,q=0,j=0)=>{if(!c)return!1;const N=document.activeElement;return c({kind:T,dx:q,dy:j,focused:N instanceof HTMLElement&&r.contains(N)?N:null})};let h=null;const m=()=>h??(h=xT(r)),f=document.activeElement,g=f&&r.contains(f)&&$u(f)&&Jt(f)?f:null,y=document.body.classList.contains("pad-nav"),p=T=>{if(h=null,u("enter"))return;const q=T(m());q&&Ks(q)};if(y&&l.includes(r))if(Ry=!0,li={menu:r,until:performance.now()+lN,own:!1},h=null,u("enter"))li.own=!0;else{const T=g2(r,m());T&&Ks(T)}else if(y&&(li==null?void 0:li.menu)===r&&!li.own&&performance.now()<li.until){const T=g2(r,m());T&&document.activeElement!==T&&Ks(T)}else!g&&y&&m().length&&!JD(r,performance.now())?Ks(k2(m())??ev(m())):g&&y&&!g.classList.contains(rs)&&Ks(g);if(t(_y)&&!u("A")&&(g?Cf(g):m().length||fp(" ")),t(l2)&&!u("X")&&g&&Cf(g,!0),t(c2)&&u("Y"),t(vT)&&!u("LT")&&x2(r,-1),t(Jb)&&!u("RT")&&x2(r,1),(t(d2)&&S2(r,-1)||t(u2)&&S2(r,1))&&p(T=>T[0]),t(pp)&&r===Rr?Rr=null:(t(pp)&&!u("B")||t(Qb))&&fp("Escape"),o&&(($=E2(g??r,r))==null||$.scrollBy(0,o*18)),y){const T=document.activeElement instanceof HTMLElement&&r.contains(document.activeElement)?document.activeElement:null;Jl(eN(r,((C=uh.get(r.id))==null?void 0:C(T))??AT(T&&$u(T)?T:null)))}else Jl(null);const b=bs[m2]||Os.x<-hp?-1:bs[f2]||Os.x>hp?1:0,v=bs[h2]||Os.y<-hp?-1:bs[p2]||Os.y>hp?1:0,x=b||v?`${b},${v}`:"",k=performance.now();if(!x)gp="",Ry=!1;else if(!Ry){if(x!==gp||k>=A2){li=null,A2=k+(x!==gp?RD:BD),gp=x;const T=document.activeElement,q=T&&r.contains(T)&&$u(T)?T:null;u("move",v?0:b,v)||(q?tN(q,v?0:b)||QD(m(),q,v?0:b,v):m().length?Ks(k2(m())??ev(m())):v&&((L=E2(r,r))==null||L.scrollBy(0,v*90)))}}}let P2=!1;const uN={towerkeeper:{nav:"#tk-nav",detail:"#tk-detail"},wiki:{nav:"#wk-nav",detail:"#wk-detail"}};function hN(a,e,t){const s=()=>[...document.querySelectorAll(`${e} .stg-card`)].filter(Jt),n=()=>s().find(o=>o.classList.contains("sel"))??s()[0];ro(a,o=>{const i=o.focused;if(o.kind==="enter"){const r=n();return r&&Ks(r),!!r}if(i!=null&&i.closest(e)){if(o.kind==="move"&&o.dy){const r=p1(s(),i,0,o.dy);return r?(r.click(),Ks(n()??r),!0):!1}if(o.kind==="A"||o.kind==="move"&&o.dx>0){const r=document.querySelector(t),l=r?xT(r)[0]:void 0;return l&&Ks(l),!0}return o.kind==="move"}if(i!=null&&i.closest(t)&&o.kind==="B"){const r=n();return r&&Ks(r),!!r}return!1},o=>o!=null&&o.closest(e)?[["↑/↓","Secciones"],["A","Entrar"],["B","Cerrar"]]:o!=null&&o.closest(t)?[["A","Elegir"],["B","Volver"]]:null)}function pN(){if(P2||!("getGamepads"in navigator))return;P2=!0;for(const[n,{nav:o,detail:i}]of Object.entries(uN))hN(n,o,i);ro("trade",n=>{var o;return n.kind!=="B"?!1:((o=document.getElementById("tr-cancel"))==null||o.click(),!0)},n=>[...AT(n&&$u(n)?n:null).filter(([o])=>o!=="B"),["B","Cancelar"]]);const a=n=>{!n.isTrusted||!document.body.classList.contains("pad-nav")||(document.body.classList.remove("pad-nav"),Tf(),Jl(null))};let e=NaN,t=NaN;const s=n=>{if(!n.isTrusted)return;const o=n.screenX===e&&n.screenY===t;e=n.screenX,t=n.screenY,!o&&(n.movementX||n.movementY)&&a(n)};window.addEventListener("mousemove",s,{passive:!0}),window.addEventListener("pointerdown",a,{passive:!0}),window.addEventListener("keydown",a),requestAnimationFrame(jT),setInterval(()=>{performance.now()-iv>200&&d1(PT)},100)}const ur=32,mN=.12;class qT{constructor(e,t,s,n){w(this,"canvas");w(this,"world");w(this,"target");w(this,"layer",new be);w(this,"cursor");w(this,"action","a0");w(this,"sx",0);w(this,"sy",0);w(this,"inside",!1);w(this,"holding",!1);w(this,"followIn",0);w(this,"cleanup",[]);this.canvas=e,this.world=t,this.target=n,this.cursor=new cs(re.sheet("ui_cursor"),"a0"),this.cursor.loop=!0,this.layer.addChild(this.cursor),this.layer.visible=!1,s.addChild(this.layer),e.classList.add("ro-cursor");const o=c=>{if(c.pointerType!=="mouse")return;const u=e.getBoundingClientRect();this.sx=c.clientX-u.left,this.sy=c.clientY-u.top,this.inside=!0},i=()=>{this.inside=!1},m=c=>{if(!this.holding||c.pointerType!=="mouse")return;const u=e.getBoundingClientRect();this.sx=c.clientX-u.left,this.sy=c.clientY-u.top},r=c=>{var u,h;c.pointerType!=="mouse"||c.button!==0||(o(c),!((h=(u=this.target).pick)!=null&&h.call(u,c.clientX,c.clientY))&&(this.holding=!0,this.followIn=0,this.go()))},l=c=>{c.button===0&&(this.holding=!1)};e.addEventListener("pointermove",o),e.addEventListener("pointerleave",i),e.addEventListener("pointerdown",r),window.addEventListener("pointerup",l),window.addEventListener("pointermove",m),this.cleanup.push(()=>{window.removeEventListener("pointermove",m),e.removeEventListener("pointermove",o),e.removeEventListener("pointerleave",i),e.removeEventListener("pointerdown",r),window.removeEventListener("pointerup",l)})}release(){this.holding=!1}go(){const e=this.world.pickGround(this.sx,this.sy);e&&this.target.moveTo(e.x,e.y)}update(e,t){const s=this.target.rotating()?"a4":"a0";s!==this.action&&(this.action=s,this.cursor.play(s),this.cursor.loop=!0),this.cursor.update(e*1e3),this.layer.visible=this.inside,this.layer.position.set(this.sx,this.sy);const n=this.inside&&t?this.world.pickGround(this.sx,this.sy):null;n?this.world.setCellCursor(Io("tex_grid"),Math.floor(n.x/ur)*ur,Math.floor(n.y/ur)*ur,ur,!0):this.world.setCellCursor(Io("tex_grid"),0,0,ur,!1),this.holding&&t&&(this.followIn-=e,this.followIn<=0&&(this.followIn=mN,this.go()))}destroy(){this.cleanup.forEach(e=>e()),this.canvas.classList.remove("ro-cursor"),this.world.setCellCursor(void 0,0,0,ur,!1),this.layer.destroy({children:!0})}}const fN=.45;class _T{constructor(e){w(this,"emitters",[]);const t=e.ambient;if(!t)return;const s=dt/e.zoom,n=e.width*e.zoom,o=e.height*e.zoom;for(const i of t.emitters)this.emitters.push({id:t.ids[i.s],x:(n/2+i.pos[0])*s,y:(o/2-i.pos[2])*s,vol:i.vol,range:i.range*s,cycle:Math.max(1,i.cycle),timer:Math.random()*i.cycle})}update(e,t,s,n,o){for(const i of this.emitters){if(i.timer-=e,i.timer>0)continue;i.timer=i.cycle*(.85+Math.random()*.3);const r=Math.hypot(i.x-t,i.y-s);if(r>=i.range)continue;const l=1-r/i.range,c=Math.max(-1,Math.min(1,(n(i.x,i.y)-o/2)/(o/2)));H.playAt(i.id,Math.min(1,i.vol)*l*l*fN,c*.8,3,"ambient")}}}const gN={109:["str_bubble1","str_bubble2","str_bubble3","str_bubble4"]},q2=1100;class yN{constructor(e){w(this,"points",[]);const t=dt/e.zoom,s=e.width*e.zoom,n=e.height*e.zoom;for(const o of e.effects){const i=gN[o.id];i&&this.points.push({ids:i,x:(s/2+o.pos[0])*t,y:(n/2-o.pos[2])*t,timer:Math.random()*3})}}update(e,t,s,n){for(const o of this.points){if(o.timer-=e,o.timer>0||(o.timer=1.5+Math.random()*2.5,Math.abs(o.x-t)>q2||Math.abs(o.y-s)>q2))continue;const i=xt(o.ids[Math.floor(Math.random()*o.ids.length)],o.x,o.y);i&&n(i)}}}const ta=dt/2,ci=65535,Lr=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];class IT{constructor(e,t,s){w(this,"w");w(this,"h");w(this,"mask");w(this,"flow");w(this,"queue");w(this,"flowCell",-1);w(this,"links",new Map);w(this,"warpCells",null);w(this,"warpTo",[]);w(this,"warpFrom",[]);w(this,"closed",new Set);w(this,"lastWarp",-1);w(this,"pathDist",null);w(this,"clearance",null);this.w=e,this.h=t,this.mask=s,this.flow=new FlowField(e,t,s),this.queue=new Int32Array(e*t)}get dist(){return this.flow.complete()}cellOf(e,t){const s=Math.floor(e/ta),n=Math.floor(t/ta);return s<0||n<0||s>=this.w||n>=this.h?-1:n*this.w+s}setWarps(e){const{w:t,h:s,mask:n}=this;this.warpFrom=e.map(r=>r.from);const o=(r,l,c)=>Math.max(Math.abs(r.from[0]-l),Math.abs(r.from[1]-c))<=1.5,i=(r,l)=>e.some(c=>o(c,r,l));this.warpTo=e.map(r=>{if(!i(r.to[0],r.to[1]))return r.to;for(let l=1;l<6;l++)for(let c=-l;c<=l;c++)for(let u=-l;u<=l;u++){const h=r.to[0]+u,m=r.to[1]+c;if(!(Math.max(Math.abs(u),Math.abs(c))!==l||h<0||m<0||h>=t||m>=s)&&n[m*t+h]&&!i(h,m))return[h,m]}return r.to}),this.buildWarps()}buildWarps(){this.flow.complete();const{w:e,h:t,mask:s}=this;this.warpCells=new Uint8Array(e*t),this.links.clear(),this.warpFrom.forEach((n,o)=>{if(this.closed.has(o))return;const i=[];for(let l=Math.ceil(n[1]-1.5);l<=n[1]+1.5;l++)for(let c=Math.ceil(n[0]-1.5);c<=n[0]+1.5;c++)c<0||l<0||c>=e||l>=t||!s[l*e+c]||(this.warpCells[l*e+c]=o+1,i.push(l*e+c));const r=this.warpTo[o][1]*e+this.warpTo[o][0];this.links.set(r,[...this.links.get(r)??[],...i])}),this.flowCell=-1}setWarpOpen(e,t){e<0||t===!this.closed.has(e)||(t?this.closed.delete(e):this.closed.add(e),this.buildWarps())}warpOpen(e){return!this.closed.has(e)}warpAt(e,t){const s=this.warpCells?this.cellOf(e,t):-1,n=s>=0?this.warpCells[s]:0;if(!n)return null;this.lastWarp=n-1;const[o,i]=this.warpTo[n-1];return[(o+.5)*ta,(i+.5)*ta]}walkable(e,t){const s=this.cellOf(e,t);return s>=0&&this.mask[s]===1}resolve(e,t,s,n){const r=(this.pyramidCorners?canPyramidStep(this,e,t,s,n,ta):this.walkable(s,n))||!this.walkable(e,t)?[s,n]:this.walkable(s,t)?[s,t]:this.walkable(e,n)?[e,n]:[e,t];return this.pyramidCorners?pyramidClearance(this,r[0],r[1],ta):r}resolveSwept(e,t,s,n){if(!this.walkable(e,t))return this.nearestWalkable(s,n);const o=s-e,i=n-t,r=Math.ceil(Math.max(Math.abs(o),Math.abs(i))/(ta*.5));if(r<=1)return this.resolve(e,t,s,n);const l=o/r,c=i/r;let u=e,h=t;for(let m=0;m<r;m++){const f=u+l,g=h+c;if(this.pyramidCorners?canPyramidStep(this,u,h,f,g,ta):this.walkable(f,g))u=f,h=g;else if(this.walkable(f,h))u=f;else if(this.walkable(u,g))h=g;else break}return this.pyramidCorners?pyramidClearance(this,u,h,ta):[u,h]}nearestWalkable(e,t){if(this.walkable(e,t))return[e,t];const s=Math.floor(e/ta),n=Math.floor(t/ta);for(let o=1;o<Math.max(this.w,this.h);o++)for(let i=-o;i<=o;i++)for(let r=-o;r<=o;r++){if(Math.max(Math.abs(r),Math.abs(i))!==o)continue;const l=s+r,c=n+i;if(l>=0&&c>=0&&l<this.w&&c<this.h&&this.mask[c*this.w+l])return[(l+.5)*ta,(c+.5)*ta]}return[e,t]}updateFlow(e,t){const s=this.cellOf(e,t);if(s<0||s===this.flowCell)return;this.flowCell=s;this.flow.start(s,this.links)}lineClear(e,t,s,n){const distance=ye(s-e,n-t),steps=Math.max(1,Math.ceil(distance/(ta/3)));let previousX=e,previousY=t;for(let index=1;index<=steps;index++){const progress=index/steps,x=e+(s-e)*progress,y=t+(n-t)*progress;if(this.pyramidCorners?!canPyramidStep(this,previousX,previousY,x,y,ta):!this.walkable(x,y))return!1;previousX=x,previousY=y}return!0}pathTo(e,t,s,n){this.pyramidCorners&&([s,n]=pyramidClearance(this,s,n,ta));const o=this.cellOf(e,t),i=this.cellOf(s,n);if(o<0||i<0||!this.mask[i])return null;if(this.lineClear(e,t,s,n))return[{x:s,y:n}];const{w:r,h:l,mask:c,queue:u}=this,h=this.pathDist??(this.pathDist=new Uint16Array(r*l));h.fill(ci);let m=0,f=0;for(h[i]=0,u[f++]=i;m<f&&h[o]===ci;){const x=u[m++],k=x%r,M=(x-k)/r,E=h[x]+1;for(const[$,C]of Lr){const L=k+$,T=M+C;if(L<0||T<0||L>=r||T>=l)continue;const q=T*r+L;!c[q]||h[q]<=E||$&&C&&(!c[M*r+L]||!c[T*r+k])||(h[q]=E,u[f++]=q)}}if(h[o]===ci)return null;const g=[];let y=o;for(;y!==i;){const x=y%r,k=(y-x)/r;let M=y;for(const[$,C]of Lr){const L=x+$,T=k+C;if(L<0||T<0||L>=r||T>=l)continue;const q=T*r+L;!c[q]||h[q]>=h[M]||$&&C&&(!c[k*r+L]||!c[T*r+x])||(M=q)}if(M===y)break;y=M;const E=y%r;g.push({x:(E+.5)*ta,y:((y-E)/r+.5)*ta})}g.length&&(g[g.length-1]={x:s,y:n});const p=[];let b={x:e,y:t},v=0;for(;v<g.length;){let x=g.length-1;for(;x>v&&!this.lineClear(b.x,b.y,g[x].x,g[x].y);)x--;p.push(g[x]),b=g[x],v=x+1}return p}getClearance(){if(this.clearance)return this.clearance;const{w:e,h:t,mask:s,queue:n}=this,o=this.clearance=new Uint8Array(e*t).fill(255);let i=0,r=0;for(let l=0;l<e*t;l++)s[l]||(o[l]=0,n[r++]=l);for(;i<r;){const l=n[i++],c=l%e,u=(l-c)/e;for(const[h,m]of Lr){const f=c+h,g=u+m;if(f<0||g<0||f>=e||g>=t)continue;const y=g*e+f;o[y]<=o[l]+1||(o[y]=o[l]+1,n[r++]=y)}}for(let l=0;l<t;l++)for(let c=0;c<e;c++){const u=Math.min(c,l,e-1-c,t-1-l)+1;o[l*e+c]>u&&(o[l*e+c]=u)}return o}route(e,t,s,n){[e,t]=this.nearestWalkable(e,t),[s,n]=this.nearestWalkable(s,n);const o=this.cellOf(e,t),i=this.cellOf(s,n);if(o<0||i<0)return null;const{w:r,h:l,mask:c}=this,u=this.getClearance(),h=this.warpCells,m=new Float64Array(r*l).fill(1/0),f=new Int32Array(r*l).fill(-1),g=[],y=[],p=(M,E)=>{let $=g.length;for(g.push(M),y.push(E);$>0;){const C=$-1>>1;if(y[C]<=E)break;g[$]=g[C],y[$]=y[C],$=C}g[$]=M,y[$]=E},b=()=>{const M=g[0],E=g.pop(),$=y.pop();if(g.length){let C=0;for(;;){let L=2*C+1;if(L>=g.length||(L+1<g.length&&y[L+1]<y[L]&&L++,y[L]>=$))break;g[C]=g[L],y[C]=y[L],C=L}g[C]=E,y[C]=$}return M};for(m[i]=0,p(i,0);g.length;){const M=y[0],E=b();if(M>m[E])continue;if(E===o)break;const $=E%r,C=(E-$)/r;for(const[T,q]of Lr){const j=$+T,N=C+q;if(j<0||N<0||j>=r||N>=l)continue;const D=N*r+j;if(!c[D]||h!=null&&h[D]||T&&q&&(!c[C*r+j]||!c[N*r+$]))continue;const R=Math.max(0,4-u[D]),B=M+(T&&q?Math.SQRT2:1)*(1+.6*R*R);B>=m[D]||(m[D]=B,f[D]=E,p(D,B))}const L=this.links.get(E);if(L)for(const T of L)M>=m[T]||(m[T]=M,f[T]=E,p(T,M))}if(m[o]===1/0)return null;const v=M=>{const E=M%r;return{x:(E+.5)*ta,y:((M-E)/r+.5)*ta}},x=[];let k=[{x:e,y:t}];for(let M=o,E=0;M!==i&&E<r*l;E++){const $=h==null?void 0:h[M];if($){const[C,L]=this.warpFrom[$-1];k.push({x:(C+.5)*ta,y:(L+.5)*ta}),x.push(k),M=f[M],k=[v(M)];continue}if(M=f[M],M<0)return null;h!=null&&h[M]||k.push(M===i?{x:s,y:n}:v(M))}return x.push(k),x.map(M=>M.map((E,$)=>{if($===0||$===M.length-1)return E;let[C,L,T]=[0,0,0];for(let q=Math.max(0,$-3);q<=Math.min(M.length-1,$+3);q++)[C,L,T]=[C+M[q].x,L+M[q].y,T+1];return{x:C/T,y:L/T}}))}get warpsKey(){return[...this.closed].join(",")}reachable(e,t){const s=this.cellOf(e,t);return s>=0&&this.flow.at(s)!==ci}nearestReachable(e,t,s=24){if(this.reachable(e,t))return[e,t];const n=Math.floor(e/ta),o=Math.floor(t/ta),{w:i,h:r,flow:l}=this;for(let c=1;c<=s;c++)for(let u=-c;u<=c;u++){const h=u===-c||u===c;for(let m=-c;m<=c;m+=h?1:2*c){const f=n+m,g=o+u;if(f>=0&&g>=0&&f<i&&g<r&&l.at(g*i+f)!==ci)return[(f+.5)*ta,(g+.5)*ta]}}return null}flowDir(e,t){const s=this.cellOf(e,t);if(s<0||this.flow.at(s)===ci)return null;const{w:n,h:o,mask:i}=this,r=this.flow.steps,l=s%n,c=(s-l)/n;let u=r[s],h=0,m=0;for(const[p,b]of Lr){const v=l+p,x=c+b;if(v<0||x<0||v>=n||x>=o)continue;const k=x*n+v;!i[k]||r[k]>=u||p&&b&&(!i[c*n+v]||!i[x*n+l])||(u=r[k],h=(v+.5)*ta,m=(x+.5)*ta)}if(u===r[s])return null;const f=h-e,g=m-t,y=ye(f,g)||1;return[f/y,g/y]}}const Br=[{key:"bossUp",name:"Jefes más fuertes",desc:"Los jefes tienen más vida y daño, lanzan sus skills más seguido y tienen un ataque nuevo."},{key:"revenge",name:"Venganza",desc:"Al morir, un monstruo puede curar y dar fuerza a los de su alrededor."},{key:"totem",name:"Shamanistic Totem",desc:"Un tótem en algún punto del mapa da fuerza a todos los monstruos cada 10 s."},{key:"caster",name:"Shamanistic Caster",desc:"Un chamán en algún punto del mapa te lanza skills sin parar."}];for(const a of Br)Yv(a,["name","desc"]);const wN=.2,Eu=(a,e)=>Math.ceil(a*(1+wN*e)),Oi=3;function Cu(a){return(a.bossUp===1?1:0)+(a.revenge===1?1:0)+(a.totem===1?1:0)+(a.caster===1?1:0)}function kN(a){return(a.bossUp===1?1:0)|(a.revenge===1?2:0)|(a.totem===1?4:0)|(a.caster===1?8:0)}function xN(a){return{...a,bossUp:0,revenge:0,totem:0,caster:0}}const hh=[1,2,3];
 const stageEnemyDefinitions=new WeakMap;
 function stageEnemyDefinition(script,id){
   const original=Xe[id];
@@ -2755,7 +2764,38 @@ function pharaohSunRays(game, boss, { aim }) {
 }
 
 const BOSS_METEOR_STORM = K("Meteoros oscuros", 10, 700, bossMeteorStorm);
+// Phreeoni's skills (standalone-phreeoni.js) with the pieces of the game they use.
+const phreeoniNative = {
+  skill: K, warn: ke, hit: ue, zone: ei, inside: id, sink: N2, turn: Ze, solo: hr,
+  fx: () => new be,
+  dust: (game, x, y, radius, quiet) => Fe(game, "dust", x, y, radius, quiet),
+  lane: (game, boss, ang, reach, w) => bossLane(game, boss, ang, reach, w),
+  // Sand thrown up along the tongue, from his mouth to its tip.
+  streak(game, line) {
+    for (let at = 60, n = 0; at < line.len; at += 60, n++) game.schedule(n * .02, () =>
+      Fe(game, "dust", line.x + ee(line.ang) * at, line.y + Q(line.ang) * at, line.w * .5, n > 0));
+  },
+  slow(game, secs) { if (!game.player.dead && game.buffValue("slow") <= .85) game.addBuff("slow", .85, secs); },
+  // Whoever is protected from Timeholder's dial is protected from this stare too.
+  petrify(game, secs) {
+    if (game.player.dead || game.buffValue("immune") > 0 || game.pickShieldUntil > game.time) return false;
+    petrify(game, secs);
+    stoneCurseHit(game);
+    return true;
+  },
+  swirl(game, wind) {
+    const ang = wind.ang + (oa() * 2 - 1) * wind.half, far = wind.r * (.5 + oa() * .5);
+    gO(game, wind.x + ee(ang) * far, wind.y + Q(ang) * far, wind.x, wind.y, 800, [14272634, 12888166, 15259850]);
+  },
+  playerSpeed: game => game.classDef.speed * pm * game.stats.speedMult * (1 + game.buffValue("speed")) * (1 - game.buffValue("slow")),
+  sound(name) {
+    if (name === "dig") H.play("hammerfall", .35, 2);
+    else H.play(name === "whirl" ? "wx_wind2" : "sograt_desert_phreeoni_attack", .4, 2);
+  },
+};
+const phreeoniMoves = createPhreeoniSkills(phreeoniNative);
 const Ec={
+  phreeoni:phreeoniMoves.skills,
   maya:[K("Mandíbulas de la reina",6,260,aa(250,.7,950,2.6)),K("Temblor del hormiguero",11,650,Za(10,72,1100,.18,240,1.7,"dust")),K("Asalto subterráneo",14,650,hr(xp(2,95,1100,2.2))),K("¡Soldados, a mí!",18,700,Vt("soldier_andre",3)),antQueenFrom(2,K("Puesta de huevos",20,700,antQueenEggs(MAYA_EGGS.count,MAYA_EGGS.hatchSecs,MAYA_EGGS.hatchInto))),antQueenFrom(3,K("Carga de la reina",9,700,Qa(640,120,1e3,2.4,"dust",{acidTrail:{secs:3,mult:1.2}})))],
   whisper_boss: [
     K("Alarido espectral", 7, 255, ba(230, 1350, 1.9, "sound")),
@@ -2855,7 +2895,7 @@ const Ec={
   nightmare_lord:[K("Paso de pesadilla",7,650,wp(155,1200,2.2)), K("Noche sin luna",9,260,ba(215,1400,2.4,"dark"))],
   mighty_deviruchi:[K("Tridente oscuro",5,330,aa(325,.65,1100,2.2,"dark")), K("Llamada infernal",14,700,Vt("deviruchi",4))],
   doppelganger:[K("Tajo espectral",5,290,aa(285,.85,1050,2.2)), DOPPELGANGER_FRENZY, K("Paso espectral",9,680,wp(165,1300,2.4))],
-eclipse:[K("Salto lunar",7,460,Na(95,1300,2.2)),K("Embestida",8,420,Qa(420,80,1100,2)),K("Luna llena",11,650,Za(5,62,1050,.35,140,1.6,"holy"))],vocal:[K("Canto ensordecedor",9,210,ba(175,1500,2.2,"sound")),K("Saltos de grillo",10,460,es(3,1.05,Na(78,900,1.6))),K("Chirrido",7,330,aa(320,.42,1100,2,"sound"))],toad:[K("Chorro de burbujas",8,420,es(2,1.35,uO(420,.32,900,1.6))),K("Salto del sapo",10,480,es(2,1.15,Na(90,950,1.9,"water"))),K("Croar",11,210,ba(185,1400,2.2,"sound")),K("¡Ranas!",18,700,Vt("roda_frog",4))],dragon_fly:[K("Picado",9,480,es(3,.85,Qa(400,70,750,1.6))),K("Zumbido",10,200,ba(175,1300,2.1,"sound")),K("Aguijonazo",7,280,aa(260,.45,850,1.9)),K("Enjambre",16,700,Vt("chonchon",6))],mastering:[K("Rebote gelatinoso",8,480,es(3,1.1,Na(92,1e3,1.9))),K("Lluvia de Porings",10,650,Za(8,60,1100,.2,180,1.6,"jelly")),K("Aplastamiento",7,200,ba(160,1400,2.4)),K("Gran salto",11,650,Na(140,1500,2.8)),K("Ondas de gelatina",14,600,Fy([160,320,480],1.3,2400,2.2)),K("¡Me parto en Porings!",20,700,Vt("poring",8))],tarou_bite:[K("Mordisco",5,220,aa(200,.5,700,1.5,"slash")),K("Carrera rabiosa",9,480,es(3,.9,Qa(420,80,800,1.7)))],tarou_plague:[K("Mordisco",5,220,aa(200,.5,700,1.5,"slash")),K("Peste de cloaca",9,650,O2(4,75,1e3,.35,160,1.4,6,.3))],tarou_burrow:[K("Mordisco",5,220,aa(200,.5,700,1.5,"slash")),K("Madriguera",11,650,hr(xp(2,85,950,1.8,!1))),K("¡Ratas!",16,700,Vt("tarou",3))],golden_thief_bug:[K("Excavación dorada",14,650,hr(xp(3,95,1100,2.2))),K("Caparazón de oro",18,700,hr(bO(4.5,230,2.6))),K("Codicia",13,650,vO(5,95,1e3,1.05,1.6)),K("Embestida dorada",10,520,es(3,1.25,Qa(480,100,900,2,"gold",{streak:!0}))),K("Mandíbulas de oro",6,250,aa(235,.65,900,2.4,"gold")),K("Enjambre",22,700,Vt("thief_bug",4))],angeling:[K("Luz sagrada",8,650,Za(4,72,1e3,.6,0,1.8,"holy")),K("Salto angelical",8,460,Na(95,1200,2.2,"holy")),K("Juicio del cielo",11,210,ba(170,1500,2.4,"holy"))],deviling:[K("Bola oscura",8,650,Za(6,64,1050,.25,160,1.7,"dark")),K("Salto diabólico",8,460,Na(95,1150,2.2,"dark")),K("Carga infernal",9,460,Qa(460,90,1e3,2.2,"dark"))],dark_lord:[K("Golpe del señor",6,300,aa(290,.7,950,2.9,"dark")),BOSS_METEOR_STORM,K("Ola de oscuridad",12,300,ba(270,1700,2.9,"dark")),K("Teletransporte",9,520,wp(150,1100,2.4,"dark")),K("¡Almas en pena!",16,700,Vt("wraith",4)),K("¡Caballeros, levantaos!",20,700,Vt("khalitzburg",3)),K("Silencio de área",15,DARK_LORD_SILENCE_RADIUS,darkLordAreaSilence,1.8)],abysmal_knight:[K("Tajo abismal",6,260,aa(260,.6,900,2.4,"dark")),K("Carga del caballero",8,560,Qa(560,100,1e3,2.4)),K("Torbellino",11,240,ba(220,1500,2.4)),K("¡Caballeros, a mí!",18,700,Vt("khalitzburg",2))],ghostring:[K("Lamento",9,220,ba(185,1500,2.3,"dark")),K("Toque fantasma",9,650,Za(5,66,1e3,.3,150,1.7,"dark")),K("Desvanecerse",8,650,wp(150,1100,2.2,"dark"))],penomena:[K("Tentáculos",7,650,Za(5,70,1e3,.3,160,1.7,"water")),K("Raíces del fondo",11,650,hr(xp(3,95,1e3,2))),K("Marea venenosa",10,600,Fy([180,360,540],1.4,2600,2)),K("Brotes de Hydra",18,700,Vt("hydra",4))],drake:[K("Sablazo",6,500,aa(480,.5,750,2.4)),K("Remolino",16,680,Fy([170,340,510,680],1.6,3300,2.6)),K("Oleaje",13,720,D2(4,700,3,1500,2.2)),K("¡A mí la tripulación!",18,700,Vt("pirate_skel",4))],deviace:[K("Mordisco voraz",5,230,aa(210,.5,750,1.6,"water")),K("Embestida abisal",9,480,es(3,.9,Qa(420,80,800,1.7,"water"))),K("Remolino",11,220,ba(190,1400,2.2,"water"))],strouf:[K("Coletazo",6,260,aa(240,.65,900,2,"water")),K("Thunderstorm",9,650,Za(3,105,1100,.35,230,2,"thunder")),K("Marejada",13,650,D2(3,620,3,1500,2)),K("¡Banco de peces!",18,700,Vt("phen",4))],king_dramoh:[K("Pinzazo",6,260,aa(250,.6,950,2.2,"water")),K("Carga del rey",9,520,Qa(500,100,1e3,2.2,"water")),K("Burbujas",10,650,Za(6,64,1050,.3,160,1.7,"water")),K("Pinzas de hierro",12,240,ba(215,1500,2.4,"water")),K("¡Mis súbditos!",18,700,Vt("vadon",4))],kraken:[K("Hileras de tentáculos",8,700,pO(3,.4,6,95,52,.18,900,1.8)),K("Latigazo cruzado",7,650,mO(760,90,1100,.7,2.2)),K("Nube de tinta",12,650,O2(4,80,1e3,.35,170,1.4,6,.3,!0)),K("Abrazo del Kraken",13,650,yO(95,230,1300,900,2)),K("Vórtice del abismo",17,600,WT(3.2,650,110,230,3)),K("¡Tentáculos del Kraken!",22,700,Vt("kraken_leg",3))],vagabond_wolf:[K("Dentelladas",6,230,es(3,.5,aa(210,.5,650,1.3))),K("Salto del lobo",9,480,es(2,1.1,Na(90,1e3,2.2))),K("Carrera salvaje",9,520,Qa(520,90,900,2.2)),K("Golpe de tierra",11,230,ba(210,1400,2.4)),K("Aullido de la manada",18,700,Vt("wolf",4))],skeleton_general:[K("Tajo del general",6,250,aa(240,.6,900,2.2)),K("¡A la carga!",9,500,Qa(500,90,1e3,2.2)),K("¡Arqueros, disparad!",11,650,Za(7,60,1100,.2,170,1.5,"dust")),K("¡A formar!",18,700,Vt("skel_soldier",3)),K("¡Arqueros, a mí!",22,700,Vt("skel_archer",2))],cat_o_nine_tail:[K("Zarpazos",6,240,es(2,.55,aa(220,.55,700,1.5,"blaze"))),K("Fuego de zorro",10,650,kp(6,60,1050,.25,170,1.5,2,520)),K("Paso de zorro",9,650,wp(150,1e3,2.2,"blaze")),K("Nueve colas",12,240,ba(220,1400,2.4,"blaze")),K("¡Hermanas!",20,700,Vt("nine_tail",3))],hyegun:[K("Saltos del vampiro",9,520,es(4,.9,Na(80,850,1.7,"dark"))),K("Talismanes",10,650,Za(5,66,1e3,.35,150,1.6,"dark")),K("Abrazo de la muerte",10,220,ba(190,1300,2.4,"dark")),K("Gran salto",8,480,Na(110,1200,2.4,"dark")),K("¡Despertad!",18,700,Vt("bon_gun",4))],moonlight:[K("Fuego fatuo",10,650,kp(7,66,1100,.24,190,1.7,2.5,600)),K("Paso de la luna",9,650,wp(160,1050,2.4,"blaze")),K("Danza lunar",13,650,es(3,1.1,wp(130,900,1.8,"blaze"))),K("Abanico de llamas",7,280,aa(280,.6,1e3,2.4,"blaze")),K("Luna de fuego",12,260,ba(250,1600,2.7,"blaze")),K("Las nueve colas",20,700,Vt("nine_tail",3))],dancing_dragon:[K("Danza del dragón",9,520,dO(4,230,.75,80,1400,220,1.8)),K("Petardos",10,650,Za(8,60,1e3,.18,210,1.5,"fire")),K("Aliento de fuego",6,270,aa(260,.5,900,2,"blaze")),K("Coletazo",11,260,ba(240,1200,2,"blaze")),K("Red de petardos",15,750,wO([{dir:"v",shift:0},{dir:"h",shift:0},{dir:"v",shift:.5}],240,90,1e3,1100,1.1,1.8))],live_peach_tree:[K("Raíces en estrella",9,650,YT(6,560,70,900,[{rot:0,at:0},{rot:Math.PI/6,at:1.3}],.09,1.8)),K("Espiral de melocotones",11,650,kO(2,12,58,900,.16,38,.5,1.6)),K("Sombra del melocotonero",16,600,MO(4,85,560,2600,2.35)),K("Bombardeo de melocotones",12,700,SO(6,8,100,50,2e3,1.9)),K("¡Brotad!",18,700,Vt("leaf_cat",4))],wanderer:[K("Mil cortes",9,650,$O(5,760,60,900,.12,.28,1.6)),K("Sombras errantes",11,650,hr(CO(3,190,260,.45,900,.5,1.8))),K("Desenvaine",13,300,TO(110,430,1500,1.9)),K("Cruz giratoria",8,650,AO(900,70,900,.75,1.8))],wooden_golem:[K("Salto del tronco",8,900,Na(130,1100,2.4,"wood")),K("Raíces que te siguen",10,900,LO(9,70,800,.32,1.6)),K("Terremoto por cuadrantes",13,500,jO(2,480,1e3,.45,2.2)),K("Tronco rodante",9,850,PO(820,120,1e3,420,.55,2.2)),K("Corteza espinosa",18,600,hr(qO(5,1.2,230,700,1.6)))],rice_cake_boy:[K("Mochitsuki",10,320,IO(4,170,390,750,.8,2)),K("Mochi pegajoso",11,700,BO(5,85,1100,.18,230,5,.45,1.6)),K("Lluvia de pasteles",9,650,Za(7,62,1e3,.2,200,1.6,"flour")),K("Pase de mochi",12,900,NO(3,110,1e3,.9,2))],spring_rabbit:[K("Saltos de primavera",9,650,DO(5,95,900,.32,1.8)),K("Madriguera",12,700,hr(xp(3,90,900,1.9,!1))),K("Patada giratoria",7,260,ba(220,900,1.8))],bacsojin:[K("Abanico de jade",7,420,FO(3,360,.45,800,.4,2.2)),K("Grullas de papel",12,800,zO([0,Math.PI/4,Math.PI/2],230,85,900,1e3,1.25,2)),K("Reflejo del lago",10,420,HO(430,900,.65,2.4)),K("Flor de loto",13,650,GO(3,55,900,.5,2)),K("¡Guardias!",20,700,Vt("chung_e",4))],dark_snake_lord:[K("Trazos venenosos",10,800,KO(3,430,230,85,900,450,6e3,.7,2,.25)),K("Caligrafía de la serpiente",14,800,VO(300,70,1100,260,.33,900,2.2)),K("Pinceladas serpenteantes",10,800,WO(3,4,230,10,100,70,75,900,700,3e3,2.2,.2)),K("Pintura viviente",16,800,XO(3,220)),K("Sellos de tinta",22,800,YO(4,230,70,8,1.5,.025,1.8)),K("Tinta en los ojos",15,700,JO(150,900,10,.12))],eddga:[K("Zarpazo ígneo",6,260,aa(240,.7,900,2.4,"blaze")),K("Embestida ardiente",9,560,Qa(560,100,1e3,2.4,"fire",{trailFire:{secs:3.5,mult:.35}})),K("Salto del tigre",9,480,Na(115,1200,2.6,"blaze")),K("Rugido infernal",12,250,ba(245,1600,2.6,"blaze")),K("Lluvia de brasas",13,700,kp(8,72,1300,.22,220,1.8,3)),K("¡A mí, Bigfoot!",20,700,Vt("bigfoot",3))],gef_dragon_fly:[K("Picado",8,480,es(3,.8,Qa(420,75,700,1.7))),K("Zumbido",9,210,ba(185,1250,2.2,"sound")),K("Aguijonazo",6,280,aa(270,.45,800,2)),K("Vuelo rasante",12,620,Qa(620,90,950,2.2,"dust",{streak:!0})),K("Sombra en picado",11,650,oF(1900,700,110,2.6)),K("Aleteo",9,320,iF(320,.62,750,300,.6))],gef_argiope:[K("Mordisco tóxico",6,280,kF(2,260,.55,750,400,2.2,.15,3)),K("Escupitajo venenoso",9,600,xF(3,95,75,1e3,5,2,.25)),K("Telaraña",11,600,SF(3,.35,80,1300,4,.35)),K("Saco de huevos",18,700,MF(3,.012,8,2,130,1.8))],kobold_axe:[K("Hachazo",5,240,aa(230,.55,750,1.8)),K("Grieta",9,600,$F(9,70,64,260,.35,450,1.9)),K("Carga en formación",14,600,EF(600,90,75,950,2))],kobold_hammer:[K("Martillazo",6,230,aa(220,.5,850,2)),K("Ondas sísmicas",10,400,CF(3,105,70,.55,900,.6,2))],kobold_mace:[K("Mazazo",5,240,aa(230,.55,750,1.8)),K("Guardia",11,300,TF(3,200,650,2.6)),K("¡Arqueros!",16,700,Vt("kobold_archer",3))],kobold_leader:[K("Gran tajo",7,480,AF(3,470,.32,750,.55,2.2)),K("Torbellino de acero",12,420,PF(3,95,120,700,.5,1.4)),K("Triple corte",9,520,qF(3,520,60,.38,850,2.2)),K("Espada giratoria",11,620,cF(520,56,900,480,650,8,300,700,450,2)),K("Estandarte de la tribu",25,900,uF(.03,650,.3,.004)),K("¡A mí, kobolds!",20,700,Vt("kobold",4))],t3_caster:[K("Tormenta chamánica",9,4e3,kp(9,115,1400,.25,600,.25,0,800,!0)),K("Racimo chamánico",7,4e3,Za(10,95,1250,.1,340,.15,"shaman")),K("Rejilla chamánica",8,4e3,JT([Math.PI/4,-Math.PI/4],220,80,1e3,1200,.9,.35,!0))],goblin_steamrider:[K("Embestida de vapor",7,560,es(2,1,Qa(560,100,900,2.3,"fire",{trailFire:{secs:3,mult:.3}}))),K("Derrape",12,650,mF(230,14,80,1100,110,3.5,2)),K("Tablero de vapor",11,650,fF(130,1e3,.85,4,2.1))],goblin_leader:[spinningSpearSkill("Lanza giratoria",8,2.4),K("Garfio",9,520,gF(520,46,750,450,150,750,.8,2.6)),K("Red de captura",12,600,yF(95,950,1.3,115,.6,2.6)),K("Lanzas arrojadizas",10,650,BF(3,75,750,.45,2)),K("¡A mí, goblins!",18,700,Vt("goblin_1",4))],goblin_king:[K("Tridente relámpago",8,560,V2(500,54,850,3,150,80,600,.45,2.2,1.8)),K("Tridente giratorio",13,650,G2(3,330,48,1e3,3.2,1.15,.5,1.6)),K("Tesoro del rey",12,700,U2(16,1.75,30,260,62,1e3,.13,2.2)),K("Cerco real",14,700,W2(260,44,130,900,2500,2.4)),K("¡A mí, arqueros!",20,700,Vt("goblin_archer",4)),K("Barrido del tridente",3.5,270,J2(250,.6,750,1.5))],goblin_king_t:[K("Barrido del tridente",3.5,270,J2(250,.6,750,1.5)),K("Tridente relámpago",8,560,V2(500,54,850,3,150,80,600,.45,2.2,1.8)),K("Tridente giratorio",13,650,G2(3,330,48,1e3,3.2,1.15,.5,1.6)),K("Tesoro del rey",12,700,U2(16,1.75,30,260,62,1e3,.13,2.2)),K("Cerco real",14,700,W2(260,44,130,900,2500,2.4)),K("Estocadas del rey",9,520,GF(3,340,70,650,.15,2.3)),K("Foso electrificado",16,2e3,UF(4,1100,1.4,2.4)),K("Tormenta real",15,2e3,KF(7,.55,75,900,2)),K("Furia del rey",18,2e3,XF(5,2.8,196,56,.9,2.6))],orc_hero:[K("Hachazo",6,270,aa(260,.6,1e3,2.6)),K("Grito de guerra",11,260,ba(230,1600,2.4,"sound")),K("Carga orca",8,520,Qa(520,110,1e3,2.4)),K("Salto del héroe",9,480,Na(110,1300,2.6)),K("Tajo sísmico",12,650,Za(8,72,1100,.18,220,2,"dust")),K("Grieta del héroe",10,600,$F(10,74,70,240,.35,450,2.1)),K("Pisotón de guerra",11,400,CF(3,110,72,.55,900,.6,2.2)),K("Piel de hierro",10,1/0,TF(3,210,650,2.6)),K("Estocada espiral",9,520,orcHeroSpiralPierce(520,60,800,5,.1,2.2,.85,.9)),K("¡Orcos, al asalto!",18,700,Vt("orc_warrior",4))],osiris:[K("Garra de la momia",6,270,aa(260,.6,950,2.4,"dark")),K("Maldición de la momia",9,650,Za(8,66,1100,.22,200,1.7,"dark")),K("Arenas del desierto",11,260,ba(225,1600,2.4)),K("Teletransporte",8,480,Na(100,1100,2.4,"dark")),K("Tormenta de arena",13,650,Za(10,70,1100,.15,240,1.6,"dust")),K("¡Levantaos, momias!",18,700,Vt("zombie",4))],baphomet:[K("Tormenta oscura",10,700,Za(12,76,1200,.15,250,1.8,"thunder")),K("Guadaña",6,290,aa(280,.75,950,2.8)),K("Embestida",8,700,Qa(700,140,1e3,2.6,"dark",{darkTrail:{secs:3.5,mult:.35}})),K("Terremoto",12,290,ba(260,1700,2.8)),K("Teletransporte",9,520,wp(150,1100,2.4,"dark")),K("¡Hijos míos!",18,700,Vt("baphomet_jr",3))],xmas_jakk:[K("Bombas de regalo",15,750,wO([{dir:"v",shift:0},{dir:"h",shift:0},{dir:"v",shift:.5}],240,90,1e3,1100,1.1,1.8)),K("Caja sorpresa",9,480,es(3,1.05,Na(90,950,1.9,"dust"))),K("Calabazas explosivas",10,650,Za(7,62,1e3,.2,200,1.6,"fire")),K("Carcajada",11,260,ba(220,1200,2,"blaze"))],ice_titan:[K("Carámbanos",9,650,Za(8,64,1100,.2,220,1.7,"water")),K("Pisotón helado",12,600,xmasIceStomp(150,1100,2,10)),K("Grietas en el hielo",13,500,jO(2,480,1e3,.45,2.2)),K("Aliento gélido",7,300,aa(280,.55,1e3,2,"water"))],snowier:[K("Bola de nieve",9,850,PO(820,120,1e3,420,.55,2.2)),K("Remolino de nieve",16,600,MO(4,85,560,2600,2.35)),K("Saltos en la nieve",9,520,es(3,.9,Na(80,850,1.7,"flour"))),K("Rugido helado",11,260,ba(220,1300,2.2,"flour"))],antonio:[K("Regalos explosivos",10,650,Za(8,60,1e3,.18,210,1.5,"fire")),K("Reparto de regalos",14,650,xmasPresents(6,62,1e3,.2,200,1.5,260)),K("Huida navideña",9,480,es(3,.9,Na(80,850,1.6,"flour"))),K("Sacudida del saco",11,260,ba(210,1200,2,"gold"))],xmas_goblin:[K("Pase de regalo",12,900,NO(3,110,1e3,.9,2)),K("Bolas de nieve pegajosas",11,700,BO(5,85,1100,.18,230,5,.45,1.6)),K("Saltitos",9,650,DO(5,95,900,.32,1.8))],xmas_orc:[K("Pase de regalo",12,900,NO(3,110,1e3,.9,2)),K("Hachazo navideño",6,270,aa(260,.6,1e3,2.4)),K("Golpes al compás",10,320,IO(4,170,390,750,.8,2)),K("Pisotón",11,260,ba(220,1300,2.2,"flour"))],knight_of_windstorm:[K("Storm Gust",10,700,xmasStormGust(9,72,1100,.16,230,1.7,.45,2.5)),K("Tormenta de cuchillas",13,300,TO(110,430,1500,1.9)),K("Carga del vendaval",9,560,Qa(560,110,1e3,2.4,"water",{streak:!0})),K("Viento cortante",7,290,aa(300,.6,1e3,2.4,"slash")),K("¡Soldados de juguete!",20,700,Vt("cruiser",4))],garm:[K("Aliento helado",9,340,xmasFrostBreath(340,.5,1e3,2.2,8)),K("Mordisco del lobo",6,280,aa(280,.6,900,2.4,"slash")),K("Embestida helada",9,560,Qa(560,110,1e3,2.4,"water",{streak:!0})),K("¡Cachorros!",16,700,Vt("garm_pup",4)),K("Ceguera de la nieve",18,900,xmasSnowBlind()),K("Aullido helado",11,260,ba(240,1400,2.4,"flour"))]},Uy={maya:(a,e)=>worldBossQueen(a,e),bacsojin:(a,e)=>a.fx3d(e.x,e.y,new GN({r:120,follow:()=>e.dead||e.removed?null:e})),kobold_axe:rF(.9,.6),goblin_king_t:YF()},JF=new Set(["festival","xmas"]),QF={maya:[{at:MAYA_PHASES.eggs,name:"Época de puesta",run:antQueenEggs(MAYA_EGGS.opening,MAYA_EGGS.hatchSecs,MAYA_EGGS.hatchInto)},{at:MAYA_PHASES.enraged,name:"Furia de la reina",run:antQueenFury(),haste:MAYA_ENRAGE.haste}],kobold_leader:[{at:.6,name:"Llamada a las armas",run:hF(4,3,720,165,.4,.05,6)},{at:.3,name:"Duelo del líder",run:pF(20,340,1),haste:.6}],orc_hero:[{at:.6,name:"Saltos del héroe",run:es(3,.95,Na(115,1100,2.4))},{at:.3,name:"Grito del caudillo",run:CF(5,100,72,.45,850,.5,2.4),haste:.6}],wooden_golem:[{at:.5,name:"Bosque caído",run:_O(5,820,110,1200,.45,2.2),haste:.6}],wanderer:[{at:.5,name:"Espíritu errante",run:JT([Math.PI/4,-Math.PI/4],230,70,950,1100,1.3,2),haste:.6}],live_peach_tree:[{at:.5,name:"Floración",run:YT(4,600,80,800,Array.from({length:8},(a,e)=>({rot:e*.32,at:e*.45})),0,1.8),haste:.6}],kraken:[{at:.5,name:"Furia del abismo",run:Vt("kraken_leg",5)}],bacsojin:[{at:.66,name:"Remolino del lago",run:WT(3.2,620,100,220,2.6,"rose")},{at:.33,name:"Crecida del lago",run:UO([760,600,450,300],1e3,.7,2.6),haste:.6}],dark_snake_lord:[{at:.66,name:"Marco de tinta",run:QO(15,760,380,.35)},{at:.33,name:"Obra maestra",run:ZO(2),haste:.6},{at:.1,name:"Último trazo",run:eF(7,150,165,420,.5)}],moonlight:[{at:.66,name:"Campana de la luna",run:hv(9)},{at:.33,name:"Campana sellada",run:_g(hv(23,{id:"cat_o_nine_tail",secs:20,hp:175e3}),"cat_o_nine_tail")}],garm:[{at:.66,name:"La manada",run:Vt("garm_pup",7)},{at:.33,name:"Invierno eterno",run:xmasEndlessWinter(Fy([180,360,540,720],1.4,2800,2.4)),haste:.6}],xmas_jakk:[{at:.5,name:"Tablero de regalos",run:wO([{dir:"v",shift:0},{dir:"h",shift:.5},{dir:"v",shift:.5},{dir:"h",shift:0}],240,90,1e3,900,1.1,1.8),haste:.6}],ice_titan:[{at:.5,name:"Avalancha",run:_O(5,820,110,1200,.45,2.2),haste:.6}],snowier:[{at:.5,name:"Alud",run:Fy([170,340,510],1.3,2400,2.2),haste:.6}],antonio:[{at:.33,name:"¡Feliz Navidad!",run:Vt("cookie_xmas",4),haste:.6}],knight_of_windstorm:[{at:.66,name:"Frente de tormenta",run:Fy([180,360,540,720],1.4,2800,2.4)},{at:.33,name:"Ojo de la tormenta",run:WT(3.2,650,110,230,3,"water"),haste:.6}]},ZF={moonlight:[{at:.5,name:"Campana de la luna",run:hv(10)}]},aA=(a,e)=>(a.endless?ZF[e]:void 0)??QF[e]??[];function ez(a){for(const e of Ec[a]??[])if(ph.has(e.run))return Dh.get(e.run)??null;return null}// Maya, the ant queen (standalone-ant-hell.js). Eggs ring the queen and hatch
+eclipse:[K("Salto lunar",7,460,Na(95,1300,2.2)),K("Embestida",8,420,Qa(420,80,1100,2)),K("Luna llena",11,650,Za(5,62,1050,.35,140,1.6,"holy"))],vocal:[K("Canto ensordecedor",9,210,ba(175,1500,2.2,"sound")),K("Saltos de grillo",10,460,es(3,1.05,Na(78,900,1.6))),K("Chirrido",7,330,aa(320,.42,1100,2,"sound"))],toad:[K("Chorro de burbujas",8,420,es(2,1.35,uO(420,.32,900,1.6))),K("Salto del sapo",10,480,es(2,1.15,Na(90,950,1.9,"water"))),K("Croar",11,210,ba(185,1400,2.2,"sound")),K("¡Ranas!",18,700,Vt("roda_frog",4))],dragon_fly:[K("Picado",9,480,es(3,.85,Qa(400,70,750,1.6))),K("Zumbido",10,200,ba(175,1300,2.1,"sound")),K("Aguijonazo",7,280,aa(260,.45,850,1.9)),K("Enjambre",16,700,Vt("chonchon",6))],mastering:[K("Rebote gelatinoso",8,480,es(3,1.1,Na(92,1e3,1.9))),K("Lluvia de Porings",10,650,Za(8,60,1100,.2,180,1.6,"jelly")),K("Aplastamiento",7,200,ba(160,1400,2.4)),K("Gran salto",11,650,Na(140,1500,2.8)),K("Ondas de gelatina",14,600,Fy([160,320,480],1.3,2400,2.2)),K("¡Me parto en Porings!",20,700,Vt("poring",8))],tarou_bite:[K("Mordisco",5,220,aa(200,.5,700,1.5,"slash")),K("Carrera rabiosa",9,480,es(3,.9,Qa(420,80,800,1.7)))],tarou_plague:[K("Mordisco",5,220,aa(200,.5,700,1.5,"slash")),K("Peste de cloaca",9,650,O2(4,75,1e3,.35,160,1.4,6,.3))],tarou_burrow:[K("Mordisco",5,220,aa(200,.5,700,1.5,"slash")),K("Madriguera",11,650,hr(xp(2,85,950,1.8,!1))),K("¡Ratas!",16,700,Vt("tarou",3))],golden_thief_bug:[K("Excavación dorada",14,650,hr(xp(3,95,1100,2.2))),K("Caparazón de oro",18,700,hr(bO(4.5,230,2.6))),K("Codicia",13,650,vO(5,95,1e3,1.05,1.6)),K("Embestida dorada",10,520,es(3,1.25,Qa(480,100,900,2,"gold",{streak:!0}))),K("Mandíbulas de oro",6,250,aa(235,.65,900,2.4,"gold")),K("Enjambre",22,700,Vt("thief_bug",4))],angeling:[K("Luz sagrada",8,650,Za(4,72,1e3,.6,0,1.8,"holy")),K("Salto angelical",8,460,Na(95,1200,2.2,"holy")),K("Juicio del cielo",11,210,ba(170,1500,2.4,"holy"))],deviling:[K("Bola oscura",8,650,Za(6,64,1050,.25,160,1.7,"dark")),K("Salto diabólico",8,460,Na(95,1150,2.2,"dark")),K("Carga infernal",9,460,Qa(460,90,1e3,2.2,"dark"))],dark_lord:[K("Golpe del señor",6,300,aa(290,.7,950,2.9,"dark")),BOSS_METEOR_STORM,K("Ola de oscuridad",12,300,ba(270,1700,2.9,"dark")),K("Teletransporte",9,520,wp(150,1100,2.4,"dark")),K("¡Almas en pena!",16,700,Vt("wraith",4)),K("¡Caballeros, levantaos!",20,700,Vt("khalitzburg",3)),K("Silencio de área",15,DARK_LORD_SILENCE_RADIUS,darkLordAreaSilence,1.8)],abysmal_knight:[K("Tajo abismal",6,260,aa(260,.6,900,2.4,"dark")),K("Carga del caballero",8,560,Qa(560,100,1e3,2.4)),K("Torbellino",11,240,ba(220,1500,2.4)),K("¡Caballeros, a mí!",18,700,Vt("khalitzburg",2))],ghostring:[K("Lamento",9,220,ba(185,1500,2.3,"dark")),K("Toque fantasma",9,650,Za(5,66,1e3,.3,150,1.7,"dark")),K("Desvanecerse",8,650,wp(150,1100,2.2,"dark"))],penomena:[K("Tentáculos",7,650,Za(5,70,1e3,.3,160,1.7,"water")),K("Raíces del fondo",11,650,hr(xp(3,95,1e3,2))),K("Marea venenosa",10,600,Fy([180,360,540],1.4,2600,2)),K("Brotes de Hydra",18,700,Vt("hydra",4))],drake:[K("Sablazo",6,500,aa(480,.5,750,2.4)),K("Remolino",16,680,Fy([170,340,510,680],1.6,3300,2.6)),K("Oleaje",13,720,D2(4,700,3,1500,2.2)),K("¡A mí la tripulación!",18,700,Vt("pirate_skel",4))],deviace:[K("Mordisco voraz",5,230,aa(210,.5,750,1.6,"water")),K("Embestida abisal",9,480,es(3,.9,Qa(420,80,800,1.7,"water"))),K("Remolino",11,220,ba(190,1400,2.2,"water"))],strouf:[K("Coletazo",6,260,aa(240,.65,900,2,"water")),K("Thunderstorm",9,650,Za(3,105,1100,.35,230,2,"thunder")),K("Marejada",13,650,D2(3,620,3,1500,2)),K("¡Banco de peces!",18,700,Vt("phen",4))],king_dramoh:[K("Pinzazo",6,260,aa(250,.6,950,2.2,"water")),K("Carga del rey",9,520,Qa(500,100,1e3,2.2,"water")),K("Burbujas",10,650,Za(6,64,1050,.3,160,1.7,"water")),K("Pinzas de hierro",12,240,ba(215,1500,2.4,"water")),K("¡Mis súbditos!",18,700,Vt("vadon",4))],kraken:[K("Hileras de tentáculos",8,700,pO(3,.4,6,95,52,.18,900,1.8)),K("Latigazo cruzado",7,650,mO(760,90,1100,.7,2.2)),K("Nube de tinta",12,650,O2(4,80,1e3,.35,170,1.4,6,.3,!0)),K("Abrazo del Kraken",13,650,yO(95,230,1300,900,2)),K("Vórtice del abismo",17,600,WT(3.2,650,110,230,3)),K("¡Tentáculos del Kraken!",22,700,Vt("kraken_leg",3))],vagabond_wolf:[K("Dentelladas",6,230,es(3,.5,aa(210,.5,650,1.3))),K("Salto del lobo",9,480,es(2,1.1,Na(90,1e3,2.2))),K("Carrera salvaje",9,520,Qa(520,90,900,2.2)),K("Golpe de tierra",11,230,ba(210,1400,2.4)),K("Aullido de la manada",18,700,Vt("wolf",4))],skeleton_general:[K("Tajo del general",6,250,aa(240,.6,900,2.2)),K("¡A la carga!",9,500,Qa(500,90,1e3,2.2)),K("¡Arqueros, disparad!",11,650,Za(7,60,1100,.2,170,1.5,"dust")),K("¡A formar!",18,700,Vt("skel_soldier",3)),K("¡Arqueros, a mí!",22,700,Vt("skel_archer",2))],cat_o_nine_tail:[K("Zarpazos",6,240,es(2,.55,aa(220,.55,700,1.5,"blaze"))),K("Fuego de zorro",10,650,kp(6,60,1050,.25,170,1.5,2,520)),K("Paso de zorro",9,650,wp(150,1e3,2.2,"blaze")),K("Nueve colas",12,240,ba(220,1400,2.4,"blaze")),K("¡Hermanas!",20,700,Vt("nine_tail",3))],hyegun:[K("Saltos del vampiro",9,520,es(4,.9,Na(80,850,1.7,"dark"))),K("Talismanes",10,650,Za(5,66,1e3,.35,150,1.6,"dark")),K("Abrazo de la muerte",10,220,ba(190,1300,2.4,"dark")),K("Gran salto",8,480,Na(110,1200,2.4,"dark")),K("¡Despertad!",18,700,Vt("bon_gun",4))],moonlight:[K("Fuego fatuo",10,650,kp(7,66,1100,.24,190,1.7,2.5,600)),K("Paso de la luna",9,650,wp(160,1050,2.4,"blaze")),K("Danza lunar",13,650,es(3,1.1,wp(130,900,1.8,"blaze"))),K("Abanico de llamas",7,280,aa(280,.6,1e3,2.4,"blaze")),K("Luna de fuego",12,260,ba(250,1600,2.7,"blaze")),K("Las nueve colas",20,700,Vt("nine_tail",3))],dancing_dragon:[K("Danza del dragón",9,520,dO(4,230,.75,80,1400,220,1.8)),K("Petardos",10,650,Za(8,60,1e3,.18,210,1.5,"fire")),K("Aliento de fuego",6,270,aa(260,.5,900,2,"blaze")),K("Coletazo",11,260,ba(240,1200,2,"blaze")),K("Red de petardos",15,750,wO([{dir:"v",shift:0},{dir:"h",shift:0},{dir:"v",shift:.5}],240,90,1e3,1100,1.1,1.8))],live_peach_tree:[K("Raíces en estrella",9,650,YT(6,560,70,900,[{rot:0,at:0},{rot:Math.PI/6,at:1.3}],.09,1.8)),K("Espiral de melocotones",11,650,kO(2,12,58,900,.16,38,.5,1.6)),K("Sombra del melocotonero",16,600,MO(4,85,560,2600,2.35)),K("Bombardeo de melocotones",12,700,SO(6,8,100,50,2e3,1.9)),K("¡Brotad!",18,700,Vt("leaf_cat",4))],wanderer:[K("Mil cortes",9,650,$O(5,760,60,900,.12,.28,1.6)),K("Sombras errantes",11,650,hr(CO(3,190,260,.45,900,.5,1.8))),K("Desenvaine",13,300,TO(110,430,1500,1.9)),K("Cruz giratoria",8,650,AO(900,70,900,.75,1.8))],wooden_golem:[K("Salto del tronco",8,900,Na(130,1100,2.4,"wood")),K("Raíces que te siguen",10,900,LO(9,70,800,.32,1.6)),K("Terremoto por cuadrantes",13,500,jO(2,480,1e3,.45,2.2)),K("Tronco rodante",9,850,PO(820,120,1e3,420,.55,2.2)),K("Corteza espinosa",18,600,hr(qO(5,1.2,230,700,1.6)))],rice_cake_boy:[K("Mochitsuki",10,320,IO(4,170,390,750,.8,2)),K("Mochi pegajoso",11,700,BO(5,85,1100,.18,230,5,.45,1.6)),K("Lluvia de pasteles",9,650,Za(7,62,1e3,.2,200,1.6,"flour")),K("Pase de mochi",12,900,NO(3,110,1e3,.9,2))],spring_rabbit:[K("Saltos de primavera",9,650,DO(5,95,900,.32,1.8)),K("Madriguera",12,700,hr(xp(3,90,900,1.9,!1))),K("Patada giratoria",7,260,ba(220,900,1.8))],bacsojin:[K("Abanico de jade",7,420,FO(3,360,.45,800,.4,2.2)),K("Grullas de papel",12,800,zO([0,Math.PI/4,Math.PI/2],230,85,900,1e3,1.25,2)),K("Reflejo del lago",10,420,HO(430,900,.65,2.4)),K("Flor de loto",13,650,GO(3,55,900,.5,2)),K("¡Guardias!",20,700,Vt("chung_e",4))],dark_snake_lord:[K("Trazos venenosos",10,800,KO(3,430,230,85,900,450,6e3,.7,2,.25)),K("Caligrafía de la serpiente",14,800,VO(300,70,1100,260,.33,900,2.2)),K("Pinceladas serpenteantes",10,800,WO(3,4,230,10,100,70,75,900,700,3e3,2.2,.2)),K("Pintura viviente",16,800,XO(3,220)),K("Sellos de tinta",22,800,YO(4,230,70,8,1.5,.025,1.8)),K("Tinta en los ojos",15,700,JO(150,900,10,.12))],eddga:[K("Zarpazo ígneo",6,260,aa(240,.7,900,2.4,"blaze")),K("Embestida ardiente",9,560,Qa(560,100,1e3,2.4,"fire",{trailFire:{secs:3.5,mult:.35}})),K("Salto del tigre",9,480,Na(115,1200,2.6,"blaze")),K("Rugido infernal",12,250,ba(245,1600,2.6,"blaze")),K("Lluvia de brasas",13,700,kp(8,72,1300,.22,220,1.8,3)),K("¡A mí, Bigfoot!",20,700,Vt("bigfoot",3))],gef_dragon_fly:[K("Picado",8,480,es(3,.8,Qa(420,75,700,1.7))),K("Zumbido",9,210,ba(185,1250,2.2,"sound")),K("Aguijonazo",6,280,aa(270,.45,800,2)),K("Vuelo rasante",12,620,Qa(620,90,950,2.2,"dust",{streak:!0})),K("Sombra en picado",11,650,oF(1900,700,110,2.6)),K("Aleteo",9,320,iF(320,.62,750,300,.6))],gef_argiope:[K("Mordisco tóxico",6,280,kF(2,260,.55,750,400,2.2,.15,3)),K("Escupitajo venenoso",9,600,xF(3,95,75,1e3,5,2,.25)),K("Telaraña",11,600,SF(3,.35,80,1300,4,.35)),K("Saco de huevos",18,700,MF(3,.012,8,2,130,1.8))],kobold_axe:[K("Hachazo",5,240,aa(230,.55,750,1.8)),K("Grieta",9,600,$F(9,70,64,260,.35,450,1.9)),K("Carga en formación",14,600,EF(600,90,75,950,2))],kobold_hammer:[K("Martillazo",6,230,aa(220,.5,850,2)),K("Ondas sísmicas",10,400,CF(3,105,70,.55,900,.6,2))],kobold_mace:[K("Mazazo",5,240,aa(230,.55,750,1.8)),K("Guardia",11,300,TF(3,200,650,2.6)),K("¡Arqueros!",16,700,Vt("kobold_archer",3))],kobold_leader:[K("Gran tajo",7,480,AF(3,470,.32,750,.55,2.2)),K("Torbellino de acero",12,420,PF(3,95,120,700,.5,1.4)),K("Triple corte",9,520,qF(3,520,60,.38,850,2.2)),K("Espada giratoria",11,620,cF(520,56,900,480,650,8,300,700,450,2)),K("Estandarte de la tribu",25,900,uF(.03,650,.3,.004)),K("¡A mí, kobolds!",20,700,Vt("kobold",4))],t3_caster:[K("Tormenta chamánica",9,4e3,kp(9,115,1400,.25,600,.25,0,800,!0)),K("Racimo chamánico",7,4e3,Za(10,95,1250,.1,340,.15,"shaman")),K("Rejilla chamánica",8,4e3,JT([Math.PI/4,-Math.PI/4],220,80,1e3,1200,.9,.35,!0))],goblin_steamrider:[K("Embestida de vapor",7,560,es(2,1,Qa(560,100,900,2.3,"fire",{trailFire:{secs:3,mult:.3}}))),K("Derrape",12,650,mF(230,14,80,1100,110,3.5,2)),K("Tablero de vapor",11,650,fF(130,1e3,.85,4,2.1))],goblin_leader:[spinningSpearSkill("Lanza giratoria",8,2.4),K("Garfio",9,520,gF(520,46,750,450,150,750,.8,2.6)),K("Red de captura",12,600,yF(95,950,1.3,115,.6,2.6)),K("Lanzas arrojadizas",10,650,BF(3,75,750,.45,2)),K("¡A mí, goblins!",18,700,Vt("goblin_1",4))],goblin_king:[K("Tridente relámpago",8,560,V2(500,54,850,3,150,80,600,.45,2.2,1.8)),K("Tridente giratorio",13,650,G2(3,330,48,1e3,3.2,1.15,.5,1.6)),K("Tesoro del rey",12,700,U2(16,1.75,30,260,62,1e3,.13,2.2)),K("Cerco real",14,700,W2(260,44,130,900,2500,2.4)),K("¡A mí, arqueros!",20,700,Vt("goblin_archer",4)),K("Barrido del tridente",3.5,270,J2(250,.6,750,1.5))],goblin_king_t:[K("Barrido del tridente",3.5,270,J2(250,.6,750,1.5)),K("Tridente relámpago",8,560,V2(500,54,850,3,150,80,600,.45,2.2,1.8)),K("Tridente giratorio",13,650,G2(3,330,48,1e3,3.2,1.15,.5,1.6)),K("Tesoro del rey",12,700,U2(16,1.75,30,260,62,1e3,.13,2.2)),K("Cerco real",14,700,W2(260,44,130,900,2500,2.4)),K("Estocadas del rey",9,520,GF(3,340,70,650,.15,2.3)),K("Foso electrificado",16,2e3,UF(4,1100,1.4,2.4)),K("Tormenta real",15,2e3,KF(7,.55,75,900,2)),K("Furia del rey",18,2e3,XF(5,2.8,196,56,.9,2.6))],orc_hero:[K("Hachazo",6,270,aa(260,.6,1e3,2.6)),K("Grito de guerra",11,260,ba(230,1600,2.4,"sound")),K("Carga orca",8,520,Qa(520,110,1e3,2.4)),K("Salto del héroe",9,480,Na(110,1300,2.6)),K("Tajo sísmico",12,650,Za(8,72,1100,.18,220,2,"dust")),K("Grieta del héroe",10,600,$F(10,74,70,240,.35,450,2.1)),K("Pisotón de guerra",11,400,CF(3,110,72,.55,900,.6,2.2)),K("Piel de hierro",10,1/0,TF(3,210,650,2.6)),K("Estocada espiral",9,520,orcHeroSpiralPierce(520,60,800,5,.1,2.2,.85,.9)),K("¡Orcos, al asalto!",18,700,Vt("orc_warrior",4))],osiris:[K("Garra de la momia",6,270,aa(260,.6,950,2.4,"dark")),K("Maldición de la momia",9,650,Za(8,66,1100,.22,200,1.7,"dark")),K("Arenas del desierto",11,260,ba(225,1600,2.4)),K("Teletransporte",8,480,Na(100,1100,2.4,"dark")),K("Tormenta de arena",13,650,Za(10,70,1100,.15,240,1.6,"dust")),K("¡Levantaos, momias!",18,700,Vt("zombie",4))],baphomet:[K("Tormenta oscura",10,700,Za(12,76,1200,.15,250,1.8,"thunder")),K("Guadaña",6,290,aa(280,.75,950,2.8)),K("Embestida",8,700,Qa(700,140,1e3,2.6,"dark",{darkTrail:{secs:3.5,mult:.35}})),K("Terremoto",12,290,ba(260,1700,2.8)),K("Teletransporte",9,520,wp(150,1100,2.4,"dark")),K("¡Hijos míos!",18,700,Vt("baphomet_jr",3))],xmas_jakk:[K("Bombas de regalo",15,750,wO([{dir:"v",shift:0},{dir:"h",shift:0},{dir:"v",shift:.5}],240,90,1e3,1100,1.1,1.8)),K("Caja sorpresa",9,480,es(3,1.05,Na(90,950,1.9,"dust"))),K("Calabazas explosivas",10,650,Za(7,62,1e3,.2,200,1.6,"fire")),K("Carcajada",11,260,ba(220,1200,2,"blaze"))],ice_titan:[K("Carámbanos",9,650,Za(8,64,1100,.2,220,1.7,"water")),K("Pisotón helado",12,600,xmasIceStomp(150,1100,2,10)),K("Grietas en el hielo",13,500,jO(2,480,1e3,.45,2.2)),K("Aliento gélido",7,300,aa(280,.55,1e3,2,"water"))],snowier:[K("Bola de nieve",9,850,PO(820,120,1e3,420,.55,2.2)),K("Remolino de nieve",16,600,MO(4,85,560,2600,2.35)),K("Saltos en la nieve",9,520,es(3,.9,Na(80,850,1.7,"flour"))),K("Rugido helado",11,260,ba(220,1300,2.2,"flour"))],antonio:[K("Regalos explosivos",10,650,Za(8,60,1e3,.18,210,1.5,"fire")),K("Reparto de regalos",14,650,xmasPresents(6,62,1e3,.2,200,1.5,260)),K("Huida navideña",9,480,es(3,.9,Na(80,850,1.6,"flour"))),K("Sacudida del saco",11,260,ba(210,1200,2,"gold"))],xmas_goblin:[K("Pase de regalo",12,900,NO(3,110,1e3,.9,2)),K("Bolas de nieve pegajosas",11,700,BO(5,85,1100,.18,230,5,.45,1.6)),K("Saltitos",9,650,DO(5,95,900,.32,1.8))],xmas_orc:[K("Pase de regalo",12,900,NO(3,110,1e3,.9,2)),K("Hachazo navideño",6,270,aa(260,.6,1e3,2.4)),K("Golpes al compás",10,320,IO(4,170,390,750,.8,2)),K("Pisotón",11,260,ba(220,1300,2.2,"flour"))],knight_of_windstorm:[K("Storm Gust",10,700,xmasStormGust(9,72,1100,.16,230,1.7,.45,2.5)),K("Tormenta de cuchillas",13,300,TO(110,430,1500,1.9)),K("Carga del vendaval",9,560,Qa(560,110,1e3,2.4,"water",{streak:!0})),K("Viento cortante",7,290,aa(300,.6,1e3,2.4,"slash")),K("¡Soldados de juguete!",20,700,Vt("cruiser",4))],garm:[K("Aliento helado",9,340,xmasFrostBreath(340,.5,1e3,2.2,8)),K("Mordisco del lobo",6,280,aa(280,.6,900,2.4,"slash")),K("Embestida helada",9,560,Qa(560,110,1e3,2.4,"water",{streak:!0})),K("¡Cachorros!",16,700,Vt("garm_pup",4)),K("Ceguera de la nieve",18,900,xmasSnowBlind()),K("Aullido helado",11,260,ba(240,1400,2.4,"flour"))]},Uy={maya:(a,e)=>worldBossHunt(a,e),phreeoni:(a,e)=>worldBossHunt(a,e),bacsojin:(a,e)=>a.fx3d(e.x,e.y,new GN({r:120,follow:()=>e.dead||e.removed?null:e})),kobold_axe:rF(.9,.6),goblin_king_t:YF()},JF=new Set(["festival","xmas"]),QF={phreeoni:phreeoniMoves.phases,maya:[{at:MAYA_PHASES.eggs,name:"Época de puesta",run:antQueenEggs(MAYA_EGGS.opening,MAYA_EGGS.hatchSecs,MAYA_EGGS.hatchInto)},{at:MAYA_PHASES.enraged,name:"Furia de la reina",run:antQueenFury(),haste:MAYA_ENRAGE.haste}],kobold_leader:[{at:.6,name:"Llamada a las armas",run:hF(4,3,720,165,.4,.05,6)},{at:.3,name:"Duelo del líder",run:pF(20,340,1),haste:.6}],orc_hero:[{at:.6,name:"Saltos del héroe",run:es(3,.95,Na(115,1100,2.4))},{at:.3,name:"Grito del caudillo",run:CF(5,100,72,.45,850,.5,2.4),haste:.6}],wooden_golem:[{at:.5,name:"Bosque caído",run:_O(5,820,110,1200,.45,2.2),haste:.6}],wanderer:[{at:.5,name:"Espíritu errante",run:JT([Math.PI/4,-Math.PI/4],230,70,950,1100,1.3,2),haste:.6}],live_peach_tree:[{at:.5,name:"Floración",run:YT(4,600,80,800,Array.from({length:8},(a,e)=>({rot:e*.32,at:e*.45})),0,1.8),haste:.6}],kraken:[{at:.5,name:"Furia del abismo",run:Vt("kraken_leg",5)}],bacsojin:[{at:.66,name:"Remolino del lago",run:WT(3.2,620,100,220,2.6,"rose")},{at:.33,name:"Crecida del lago",run:UO([760,600,450,300],1e3,.7,2.6),haste:.6}],dark_snake_lord:[{at:.66,name:"Marco de tinta",run:QO(15,760,380,.35)},{at:.33,name:"Obra maestra",run:ZO(2),haste:.6},{at:.1,name:"Último trazo",run:eF(7,150,165,420,.5)}],moonlight:[{at:.66,name:"Campana de la luna",run:hv(9)},{at:.33,name:"Campana sellada",run:_g(hv(23,{id:"cat_o_nine_tail",secs:20,hp:175e3}),"cat_o_nine_tail")}],garm:[{at:.66,name:"La manada",run:Vt("garm_pup",7)},{at:.33,name:"Invierno eterno",run:xmasEndlessWinter(Fy([180,360,540,720],1.4,2800,2.4)),haste:.6}],xmas_jakk:[{at:.5,name:"Tablero de regalos",run:wO([{dir:"v",shift:0},{dir:"h",shift:.5},{dir:"v",shift:.5},{dir:"h",shift:0}],240,90,1e3,900,1.1,1.8),haste:.6}],ice_titan:[{at:.5,name:"Avalancha",run:_O(5,820,110,1200,.45,2.2),haste:.6}],snowier:[{at:.5,name:"Alud",run:Fy([170,340,510],1.3,2400,2.2),haste:.6}],antonio:[{at:.33,name:"¡Feliz Navidad!",run:Vt("cookie_xmas",4),haste:.6}],knight_of_windstorm:[{at:.66,name:"Frente de tormenta",run:Fy([180,360,540,720],1.4,2800,2.4)},{at:.33,name:"Ojo de la tormenta",run:WT(3.2,650,110,230,3,"water"),haste:.6}]},ZF={moonlight:[{at:.5,name:"Campana de la luna",run:hv(10)}]},aA=(a,e)=>(a.endless?ZF[e]:void 0)??QF[e]??[];function ez(a){for(const e of Ec[a]??[])if(ph.has(e.run))return Dh.get(e.run)??null;return null}// Maya, the ant queen (standalone-ant-hell.js). Eggs ring the queen and hatch
 // into Soldier Andre unless broken in time; the host or solo player spawns them,
 // party members only see the cast, like every summon.
 function antQueenEggs(count,hatchSecs,hatchInto){
@@ -2905,20 +2945,24 @@ function antQueenFrom(phase,skill){skill.can=(game,boss)=>mayaPhase(boss.worldSh
 function worldBossStandard(game){const o=game.difficulty??{};return Fi.every(f=>(o[f.key]??1)===1)&&o.easy!==1&&o.pace===WORLD_BOSS_PACE&&Br.every(b=>o[b.key]!==1)}
 // Use the normal quiet pickup path for personal rewards. This runs once,
 // immediately before the regular battle save, never through the party channel.
-function collectMayaRewards(game,run,rankReward){
+// What a hunt with its prizes turned off never drops: anything kept after the run.
+const HUNT_ITEMS=new Set(["loot","card","egg","drop","mystery","ball"]);
+function collectWorldBossRewards(game,run,rankReward){
   if(!game.localStageLoot||run.collected)return;
   run.collected=true;
-  const gear=(id,quality)=>game.collect({kind:"loot",ref:id,quality,src:"maya"},undefined,true);
-  if(run.lastHitReward===MAYA_CARD){
-    game.collect({kind:"card",ref:MAYA_CARD,quality:Gn},undefined,true);
-  }else if(run.lastHitReward)gear(run.lastHitReward,MAYA_RELIC_QUALITY);
+  if(!run.prizes)return;
+  const src=BOSS_MODES[run.mode].boss,boss=bossOf(run.mode);
+  const gear=(id,quality)=>game.collect({kind:"loot",ref:id,quality,src},undefined,true);
+  if(run.lastHitReward===boss.card){
+    game.collect({kind:"card",ref:boss.card,quality:Gn},undefined,true);
+  }else if(run.lastHitReward)gear(run.lastHitReward,WORLD_BOSS_RELIC_QUALITY);
   if(run.ended!=="defeated"||!run.joined||run.replaced)return;
-  if(mg("maya")){
-    run.participation=mayaWorldGear(ge);
+  if(mg(src)){
+    run.participation=worldBossGear(boss,ge);
     gear(run.participation,game.rollT3GearQuality(Fr));
   }else{
-    run.participation=$n.maya.egg;
-    game.noEgg.add("maya");
+    run.participation=boss.egg;
+    game.noEgg.add(src);
     game.collect({kind:"egg",ref:run.participation,quality:Gn},undefined,true);
   }
   if(rankReward){
@@ -2928,12 +2972,12 @@ function collectMayaRewards(game,run,rankReward){
 }
 
 // These beams are visual only. No item on the ground can be picked up twice.
-function mayaVictoryEffect(game,boss,run){
+function worldBossVictoryEffect(game,boss,run){
   if(run.victoryShown)return;
   run.victoryShown=true;
-  const card=run.lastHitReward===MAYA_CARD;
+  const card=isBossCard(run.lastHitReward);
   const beams=[game.world3d.addBeam(boss.x-18,boss.y+12,0x89e1ff)];
-  if(run.lastHitReward)beams.push(game.world3d.addBeam(boss.x+18,boss.y+12,card?0xffcf40:Ue[MAYA_RELIC_QUALITY].color));
+  if(run.lastHitReward)beams.push(game.world3d.addBeam(boss.x+18,boss.y+12,card?0xffcf40:Ue[WORLD_BOSS_RELIC_QUALITY].color));
   if(card)game.addFx(hd(ze("fx_angelwing",boss.x,boss.y,{ms:1200,scale:1.4,tint:0xffd963}),54));
   H.play(card?"ef_angelus":"bs_refinesuccess",.55);
   game.schedule(3,()=>{for(const beam of beams)game.world3d.removeBeam(beam)});
@@ -2992,12 +3036,15 @@ function mountHuntPartyChat(game,run,client){
     frame(){bubbles.bubbles.size&&FU.prototype.placeBubbles.call(bubbles)},
     destroy(){clearBubbles();client.rebind();chat.destroy()}};
 }
-function worldBossQueen(game,boss){
+// The layout of a hunt, by the stage of its boss.
+const huntLayouts={[ANT_NEST_STAGE]:ANT_NEST_WORLD_LAYOUT,[SOGRAT_STAGE]:SOGRAT_WORLD_LAYOUT};
+const huntPlaces={[ANT_NEST_STAGE]:"Nido de hormigas",[SOGRAT_STAGE]:"Desierto de Sograt"}, huntBanners={[ANT_NEST_STAGE]:"ant_hell",[SOGRAT_STAGE]:SOGRAT_STAGE};
+function worldBossHunt(game,boss){
   // In a party every copy of the fight comes here: the host from her brain, the
   // members from her arrival over the network. Each player scores only the damage
   // they dealt; the host (whoever it is at the moment) decides her burrows and the
   // end of the run, and the members follow.
-  if(game.stageId!==ANT_NEST_STAGE||game.script?.gmSoloNest||boss.wbInit)return;
+  if(game.stageId!==BOSSES[boss.def.id].stage||game.script?.gmSoloNest||boss.wbInit)return;
   if(game.coop&&game.difficulty?.world!==1)return;
   if(!worldBossStandard(game)){disarmWorldBossRun();return}
   const run=claimWorldBossRun(game);if(!run)return;
@@ -3028,6 +3075,7 @@ function worldBossQueen(game,boss){
     if(run.arenaSeat.client)run.partyChat=mountHuntPartyChat(game,run,run.arenaSeat.client);
   }
   mountWorldBossHud(run,S);
+  const lines=bossText(run.mode,S);
   // Every copy keeps her alive at 1 HP: members' own hits must not kill her either.
   boss.hpFloor=1;boss.worldShare=run.share();boss.wbNet=0;boss.wbHeal=!0;
   let last=boss.hp,reportedAt=performance.now(),leaving=false,checking=false;
@@ -3035,20 +3083,21 @@ function worldBossQueen(game,boss){
   // of the open event before accepting a victory for this run.
   let ended=!!run.state&&!run.open()&&!run.joined;
   if(ended)boss.hpFloor=0;
-  else game.events.onAnnounce(party?bossTitle(run.mode,S)+" · "+S("cada uno suma el daño que hace a la Maya de todos","everyone's own damage counts towards everyone's Maya","隊伍裡每個人的傷害各自計入全服血量","o dano de cada um conta para a Maya de todos","各自のダメージが全員のマヤーに加算される"):bossTitle(run.mode,S)+" · "+S("tu daño cuenta para la Maya de todos","your damage counts towards everyone's Maya","你的傷害會計入全服血量","seu dano conta para a Maya de todos","あなたのダメージが全員のマヤーに加算される"));
+  else game.events.onAnnounce(bossTitle(run.mode,S)+" · "+(party?lines.startParty:lines.startSolo));
   run.flush();
   // A member's own damage, as it goes to the host (sendHits).
   boss.wbOwn=dealt=>{ended||run.add(worldBossPoints(dealt,boss.maxHp),dealt)};
-  const burrowSays=n=>game.events.onAnnounce(S("¡Maya se esconde en el nido! +{n} puntos","Maya burrows into the nest! +{n} points","蟻后鑽回地底！+{n} 討伐點","Maya se esconde no ninho! +{n} pontos","マヤーが巣に潜った！ +{n} ポイント").replace("{n}",Math.round(n)));
-  // Every burrow drops a chest for the run and, by chance, an item from her world
-  // table. The host drops them, as for any kill. They are tier 4 gear (MAYA_WORLD_LOOT_TIER, picked up
+  const burrowSays=n=>game.events.onAnnounce(lines.burrowed.replace("{n}",Math.round(n)));
+  // Every burrow drops a chest for the run and, by chance, an item from its gear
+  // table. The host drops them, as for any kill. They are tier 4 gear (WORLD_BOSS_LOOT_TIER, picked up
   // in collect), so the quality roll is the tier 3+ one.
   const burrowLoot=()=>{
     game.dropPickup("chest",boss.x+(ge()-.5)*90,boss.y+30+ge()*20,0);
-    const item=mayaBurrowItem(BOSS_MODES[run.mode].rewards.burrowLoot,ge);
+    if(!run.prizes)return;
+    const item=worldBossBurrowItem(bossOf(run.mode),BOSS_MODES[run.mode].rewards.burrowLoot,ge);
     if(item===null)return;
-    game.dropPickup("loot",boss.x+(ge()-.5)*70,boss.y+50+ge()*20,0,item,game.rollT3GearQuality(Fr),"maya");
-    game.events.onAnnounce(S("¡Maya ha soltado un botín!","Maya dropped loot!","蟻后掉落了戰利品！","Maya deixou cair um espólio!","マヤーが戦利品を落とした！"));
+    game.dropPickup("loot",boss.x+(ge()-.5)*70,boss.y+50+ge()*20,0,item,game.rollT3GearQuality(Fr),BOSS_MODES[run.mode].boss);
+    game.events.onAnnounce(lines.dropped);
   };
   const resurface=()=>game.schedule(2,()=>{if(boss.dead||boss.removed||leaving||checking)return;boss.view.alpha=1,boss.sprite.y=0,boss.hiddenUntil=host()?0:boss.hiddenUntil,Fe(game,"dust",boss.x,boss.y,boss.def.radius*2),host()&&boss.setState("attack")});
   // She burrows (the same dig as her bursts out of the ground) and leaves; the
@@ -3060,7 +3109,7 @@ function worldBossQueen(game,boss){
     boss.hiddenUntil=game.time+60;
     N2(game,boss,700);H.play("hammerfall",.35,2);game.shake(.25,5);
     game.fadeMobs();
-    game.events.onAnnounce(arenaEndings(S)[why]??(why==="escaped"?S("Se acabó el tiempo: Maya vuelve al fondo del nido","Time is up: Maya retreats into the nest","時間到：蟻后退回巢穴深處","Acabou o tempo: Maya volta ao fundo do ninho","時間切れ：マヤーは巣の奥へ退いた"):S("¡Fin de la partida! Maya se esconde en el nido","Run over! Maya burrows back into the nest","本場結束！蟻后鑽回地底","Fim da partida! Maya se esconde no ninho","今回はここまで！ マヤーは地中に潜った")));
+    game.events.onAnnounce(arenaEndings(S)[why]??(why==="escaped"?lines.escaped:lines.runOver));
     game.schedule(.8,()=>{boss.dead||boss.removed||game.vanishEnemy(boss)});
     const close=()=>{if(game.state==="over"||!party&&game.player.dead)return;game.state="over";game.events.onGameOver(!0)};
     game.schedule(2.4,close);
@@ -3077,7 +3126,7 @@ function worldBossQueen(game,boss){
     game.mvpUntil=fr;
     boss.hiddenUntil=0;boss.view.alpha=1;boss.sprite.y=0;
     game.fadeMobs();
-    mayaVictoryEffect(game,boss,run);
+    worldBossVictoryEffect(game,boss,run);
     if(host()&&!boss.dead&&!boss.removed){
       boss.hpFloor=0;
       boss.hp=0;
@@ -3486,7 +3535,7 @@ else if(!e&&trainerAutoTower(this.g)){
     float a = leaf * vBright * alpha;
     vec3 col = mix(vec3(0.4, 0.95, 0.45), vec3(1.0, 1.0, 0.75), core);
     gl_FragColor = vec4(col * a, a);
-  }`,yS={transparent:!0,depthWrite:!1,blending:iw,blendSrc:ow,blendDst:nw};class RH{constructor(e,t,s,n){w(this,"group",new eo);w(this,"mat");w(this,"leafGeo");w(this,"leafMat");w(this,"leaves",[]);w(this,"acc",0);w(this,"g");w(this,"x");w(this,"y");w(this,"r");this.g=e,this.x=t,this.y=s,this.r=n;const o=[],i=[],r=[];for(let h=0;h<=_p;h++){const m=h/_p*Math.PI*2;for(let f=0;f<=jl;f++){const g=f/jl*n,y=t+Math.cos(m)*g,p=s+Math.sin(m)*g;if(o.push(y,e.world3d.heightAt(y,p)+1.5,p),i.push(h/_p,f/jl),h<_p&&f<jl){const b=h*(jl+1)+f,v=b+jl+1;r.push(b,b+1,v,b+1,v+1,v)}}}const l=new _i;l.setAttribute("position",new Ic(o,3)),l.setAttribute("uv",new Ic(i,2)),l.setIndex(r),this.mat=new ls({vertexShader:PH,fragmentShader:qH,uniforms:{time:{value:0},alpha:{value:0},radius:{value:n}},...yS,side:vn,polygonOffset:!0,polygonOffsetFactor:-3,polygonOffsetUnits:-3});const c=new Va(l,this.mat);c.frustumCulled=!1,c.renderOrder=1,this.leafGeo=new _i,this.leafGeo.setAttribute("position",new fn(new Float32Array(Qy*3),3));for(const h of["size","bright","spin"])this.leafGeo.setAttribute(h,new fn(new Float32Array(Qy),1));this.leafMat=new ls({vertexShader:_H,fragmentShader:IH,uniforms:{viewH:{value:window.innerHeight},alpha:{value:0}},...yS});const u=new Ku(this.leafGeo,this.leafMat);u.frustumCulled=!1,u.renderOrder=7,this.group.add(c,u),e.world3d.scene.add(this.group)}contains(e,t){return Math.hypot(e-this.x,t-this.y)<=this.r}update(e,t){if(this.mat.uniforms.time.value+=e,this.mat.uniforms.alpha.value=t,this.leafMat.uniforms.alpha.value=t,this.leafMat.uniforms.viewH.value=window.innerHeight,t>.2){for(this.acc+=e*26;this.acc>=1&&this.leaves.length<Qy;)this.acc-=1,this.leaves.push({a:Math.random()*Math.PI*2,r:Math.sqrt(Math.random())*this.r*.95,h:3,vh:22+Math.random()*30,swirl:.6+Math.random()*.8,spin:Math.random()*6.28,vs:(Math.random()-.5)*6,life:0,max:1.4+Math.random()*1.2,size:9+Math.random()*7});this.acc>1&&(this.acc=1)}const s=this.leafGeo.attributes.position,n=this.leafGeo.attributes.size,o=this.leafGeo.attributes.bright,i=this.leafGeo.attributes.spin;for(let r=this.leaves.length-1;r>=0;r--){const l=this.leaves[r];if(l.life+=e,l.life>=l.max){this.leaves.splice(r,1);continue}l.h+=l.vh*e,l.a+=l.swirl*e,l.spin+=l.vs*e}this.leaves.forEach((r,l)=>{const c=r.life/r.max,u=this.x+Math.cos(r.a)*r.r,h=this.y+Math.sin(r.a)*r.r;s.setXYZ(l,u,this.g.world3d.heightAt(u,h)+r.h,h),n.setX(l,r.size),o.setX(l,Math.min(1,c*5)*(1-c)),i.setX(l,r.spin)});for(const r of[s,n,o,i])r.needsUpdate=!0;this.leafGeo.setDrawRange(0,this.leaves.length)}dispose(){this.g.world3d.scene.remove(this.group),this.group.traverse(e=>{(e instanceof Va||e instanceof Ku)&&e.geometry.dispose()}),this.mat.dispose(),this.leafMat.dispose()}}const BH=28,bS=.25,DH=200,NH=90,Zy=3200,vS=300,OH=62,FH=96,zH=18,HH=5,GH=28,UH=45,KH={maya:"ant_hell_maya_move",poring:"poring_move",drops:"poring_move",poporing:"poring_move",angeling:"poring_move",mastering:"poring_move",lunatic:"lunatic_attack",picky:"picky_hop",savage_babe:"savage_babe_move",baby_desert_wolf:"desert_wolf_b_stand",rocker:"metaller_step1",whisper:"whisper_move",spore:"spore_move1",poison_spore:"spore_move1",dokebi:"dokebi_move",munak:"munak_stand",bon_gun:"bon_gun_stand",hyegun:"bon_gun_stand",sohee:"sohee_stand",nine_tail:"nine_tail_move",cat_o_nine_tail:"moonlight_move",moonlight:"moonlight_move",willow:"elder_wilow_attack",familiar:"farmiliar_stand1"},VH=()=>[d("¡Vamos allá!"),d("¡Yo te cubro! Bueno, te miro."),d("¿Hay galletas al final?"),d("¡Hoy huele a botín!")],WH=()=>[d("¡Eh, que te están pegando!"),d("¿Una poción, quizá?"),d("¡Corre, corre!"),d("No me dejes aquí solo…")],XH=()=>[d("¡Nooo! ¿Y ahora quién me da de comer?"),d("Te guardo el sitio en Prontera…"),d("La próxima sale mejor, seguro."),d("¿Eso era parte del plan?")],YH=()=>[d("¡Imparable!"),d("¡Eso, eso! ¡Otra vez!"),d("Ni un rasguño. ¡Presumido!"),d("¡Qué bien se te da esto!")];class JH{constructor(e,t,s){w(this,"off",!0);w(this,"lastAt",-1e9);w(this,"lastStreakAt",-1e9);w(this,"streak",0);w(this,"sound");w(this,"box",new be);w(this,"bg",new no);w(this,"text",new pw({text:"",style:{fontFamily:"Nunito, Segoe UI, sans-serif",fontSize:13,fontWeight:"700",fill:4864556,wordWrap:!0,wordWrapWidth:170,align:"center"},resolution:2}));w(this,"live",null);w(this,"at");const petId=fg(s)??s;
+  }`,yS={transparent:!0,depthWrite:!1,blending:iw,blendSrc:ow,blendDst:nw};class RH{constructor(e,t,s,n){w(this,"group",new eo);w(this,"mat");w(this,"leafGeo");w(this,"leafMat");w(this,"leaves",[]);w(this,"acc",0);w(this,"g");w(this,"x");w(this,"y");w(this,"r");this.g=e,this.x=t,this.y=s,this.r=n;const o=[],i=[],r=[];for(let h=0;h<=_p;h++){const m=h/_p*Math.PI*2;for(let f=0;f<=jl;f++){const g=f/jl*n,y=t+Math.cos(m)*g,p=s+Math.sin(m)*g;if(o.push(y,e.world3d.heightAt(y,p)+1.5,p),i.push(h/_p,f/jl),h<_p&&f<jl){const b=h*(jl+1)+f,v=b+jl+1;r.push(b,b+1,v,b+1,v+1,v)}}}const l=new _i;l.setAttribute("position",new Ic(o,3)),l.setAttribute("uv",new Ic(i,2)),l.setIndex(r),this.mat=new ls({vertexShader:PH,fragmentShader:qH,uniforms:{time:{value:0},alpha:{value:0},radius:{value:n}},...yS,side:vn,polygonOffset:!0,polygonOffsetFactor:-3,polygonOffsetUnits:-3});const c=new Va(l,this.mat);c.frustumCulled=!1,c.renderOrder=1,this.leafGeo=new _i,this.leafGeo.setAttribute("position",new fn(new Float32Array(Qy*3),3));for(const h of["size","bright","spin"])this.leafGeo.setAttribute(h,new fn(new Float32Array(Qy),1));this.leafMat=new ls({vertexShader:_H,fragmentShader:IH,uniforms:{viewH:{value:window.innerHeight},alpha:{value:0}},...yS});const u=new Ku(this.leafGeo,this.leafMat);u.frustumCulled=!1,u.renderOrder=7,this.group.add(c,u),e.world3d.scene.add(this.group)}contains(e,t){return Math.hypot(e-this.x,t-this.y)<=this.r}update(e,t){if(this.mat.uniforms.time.value+=e,this.mat.uniforms.alpha.value=t,this.leafMat.uniforms.alpha.value=t,this.leafMat.uniforms.viewH.value=window.innerHeight,t>.2){for(this.acc+=e*26;this.acc>=1&&this.leaves.length<Qy;)this.acc-=1,this.leaves.push({a:Math.random()*Math.PI*2,r:Math.sqrt(Math.random())*this.r*.95,h:3,vh:22+Math.random()*30,swirl:.6+Math.random()*.8,spin:Math.random()*6.28,vs:(Math.random()-.5)*6,life:0,max:1.4+Math.random()*1.2,size:9+Math.random()*7});this.acc>1&&(this.acc=1)}const s=this.leafGeo.attributes.position,n=this.leafGeo.attributes.size,o=this.leafGeo.attributes.bright,i=this.leafGeo.attributes.spin;for(let r=this.leaves.length-1;r>=0;r--){const l=this.leaves[r];if(l.life+=e,l.life>=l.max){this.leaves.splice(r,1);continue}l.h+=l.vh*e,l.a+=l.swirl*e,l.spin+=l.vs*e}this.leaves.forEach((r,l)=>{const c=r.life/r.max,u=this.x+Math.cos(r.a)*r.r,h=this.y+Math.sin(r.a)*r.r;s.setXYZ(l,u,this.g.world3d.heightAt(u,h)+r.h,h),n.setX(l,r.size),o.setX(l,Math.min(1,c*5)*(1-c)),i.setX(l,r.spin)});for(const r of[s,n,o,i])r.needsUpdate=!0;this.leafGeo.setDrawRange(0,this.leaves.length)}dispose(){this.g.world3d.scene.remove(this.group),this.group.traverse(e=>{(e instanceof Va||e instanceof Ku)&&e.geometry.dispose()}),this.mat.dispose(),this.leafMat.dispose()}}const BH=28,bS=.25,DH=200,NH=90,Zy=3200,vS=300,OH=62,FH=96,zH=18,HH=5,GH=28,UH=45,KH={maya:"ant_hell_maya_move",phreeoni:"sograt_desert_phreeoni_move",poring:"poring_move",drops:"poring_move",poporing:"poring_move",angeling:"poring_move",mastering:"poring_move",lunatic:"lunatic_attack",picky:"picky_hop",savage_babe:"savage_babe_move",baby_desert_wolf:"desert_wolf_b_stand",rocker:"metaller_step1",whisper:"whisper_move",spore:"spore_move1",poison_spore:"spore_move1",dokebi:"dokebi_move",munak:"munak_stand",bon_gun:"bon_gun_stand",hyegun:"bon_gun_stand",sohee:"sohee_stand",nine_tail:"nine_tail_move",cat_o_nine_tail:"moonlight_move",moonlight:"moonlight_move",willow:"elder_wilow_attack",familiar:"farmiliar_stand1"},VH=()=>[d("¡Vamos allá!"),d("¡Yo te cubro! Bueno, te miro."),d("¿Hay galletas al final?"),d("¡Hoy huele a botín!")],WH=()=>[d("¡Eh, que te están pegando!"),d("¿Una poción, quizá?"),d("¡Corre, corre!"),d("No me dejes aquí solo…")],XH=()=>[d("¡Nooo! ¿Y ahora quién me da de comer?"),d("Te guardo el sitio en Prontera…"),d("La próxima sale mejor, seguro."),d("¿Eso era parte del plan?")],YH=()=>[d("¡Imparable!"),d("¡Eso, eso! ¡Otra vez!"),d("Ni un rasguño. ¡Presumido!"),d("¡Qué bien se te da esto!")];class JH{constructor(e,t,s){w(this,"off",!0);w(this,"lastAt",-1e9);w(this,"lastStreakAt",-1e9);w(this,"streak",0);w(this,"sound");w(this,"box",new be);w(this,"bg",new no);w(this,"text",new pw({text:"",style:{fontFamily:"Nunito, Segoe UI, sans-serif",fontSize:13,fontWeight:"700",fill:4864556,wordWrap:!0,wordWrapWidth:170,align:"center"},resolution:2}));w(this,"live",null);w(this,"at");const petId=fg(s)??s;
 this.lines=$n[petId]?.lines?.(S);
 this.g=e,this.sound=KH[petId],this.at={get x(){return t.x},get y(){return t.y}},this.text.anchor.set(.5,1),this.box.addChild(this.bg,this.text)}start(){const e=this.g;this.off=!!e.coop||e.deterministic,!(this.off||e.player.dead)&&(this.sound&&H.play(this.sound,.45,1),this.say(this.lines?.start??VH(),zH))}hurt(e,t,s){this.off||(this.streak=0,t>0&&t<s*bS&&e>=s*bS&&this.ready()&&this.say(this.lines?.hurt??WH(),HH))}death(){this.off||this.say(this.lines?.death??XH(),GH)}kill(){if(this.off||++this.streak<DH)return;const e=this.g.time;!this.ready()||e-this.lastStreakAt<NH||(this.streak=0,this.lastStreakAt=e,this.say(this.lines?.streak??YH(),UH))}ready(){return this.g.time-this.lastAt>=BH&&!this.g.player.dead&&this.g.state!=="cutscene"}say(e,t){const s=this.g;this.lastAt=s.time;const n=e[Math.floor(oa()*e.length)];if(this.text.text!==n){this.text.text=n;const c=this.text.width+18,u=this.text.height+10;this.bg.clear().roundRect(-c/2,-u-3,c,u,8).fill({color:16776694,alpha:.95}).stroke({color:13218958,width:1.5}).poly([-5,-4,5,-4,0,3]).fill({color:16776694,alpha:.95}),this.text.y=-8}const o=aw(t,this.at.x,this.at.y,OH,1600);if(o.anchor=this.at,s.addFx(o),this.live){this.live.age=0;return}const i=new be;i.addChild(this.box);const r=this.box,l={view:i,upright:!0,lift:FH,anchor:this.at,age:0,update:c=>(l.age+=c,i.alpha=l.age<Zy-vS?1:Math.max(0,(Zy-l.age)/vS),l.age<Zy?!1:(i.removeChild(r),this.live=null,!0))};this.live=l,s.addFx(l)}destroy(){this.live||this.box.destroy({children:!0})}}const Pd=46,QH=420,ZH=600;class M1{constructor(e,t,s){w(this,"view",new be);w(this,"sprite");w(this,"x");w(this,"y");w(this,"moving",!1);w(this,"faceX",0);w(this,"faceY",1);
   const n=fg(e)??e,o=Xe[n],pet=$n[n],gap=pet?.extraGap??0;
@@ -3496,7 +3545,7 @@ this.g=e,this.sound=KH[petId],this.at={get x(){return t.x},get y(){return t.y}},
   const i=Math.min((o==null?void 0:o.radius)??14,18),r=rw(new no().ellipse(0,0,i,i*.4).fill({color:0,alpha:.3}),"shadow",0,.35);this.sprite=new cs(re.sheet(Wo(e)),"idle"),this.sprite.scale.set(pet?.scale??.9),this.view.addChild(r,this.sprite),this.view.position.set(this.x,this.y)}update(e,t,s,n){
   const o=t-this.x,i=s-this.y,r=Math.hypot(o,i),distance=this.followDistance;
   if(r>QH)this.x=t-this.spawnOffset,this.y=s+10;
-  else if(r>distance||this.moving&&r>=distance*.8){const l=140+Math.max(0,r-distance)*3,c=Math.min(r-distance*.7,l*e),u=this.x+o/r*c,h=this.y+i/r*c;if([this.x,this.y]=n?n(this.x,this.y,u,h):[u,h],this.faceX=o,this.faceY=i,!this.moving){this.moving=!0,this.sprite.play("walk");const m=this.sprite.duration;this.sprite.speed=m>0?m/ZH:1}}else this.moving&&r<distance*.8&&(this.moving=!1,this.sprite.play("idle"),this.sprite.speed=1);this.sprite.dir=nr(this.faceX,this.faceY),this.sprite.update(e*1e3),this.view.position.set(this.x,this.y),this.view.zIndex=this.y}destroy(){this.view.destroy({children:!0})}}const e8={formless:"Amorfo",undead:"No muerto",brute:"Bestia",plant:"Planta",insect:"Insecto",fish:"Pez",demon:"Demonio",demihuman:"Semihumano",angel:"Ángel",dragon:"Dragón"},_u={neutral:"Neutro",water:"Agua",earth:"Tierra",fire:"Fuego",wind:"Viento",poison:"Veneno",holy:"Sagrado",shadow:"Sombra",ghost:"Fantasma",undead:"No muerto"},t8={small:"Pequeño",medium:"Mediano",large:"Grande"},te=(a,e,t)=>({race:a,element:e,size:t}),jr={...Object.fromEntries(Object.entries({...ANT_HELL_TRAITS,...CLOCK_TOWER_TRAITS,...BIOLAB_TRAITS,...KNIGHTS_TRAITS,...PRISON_TRAITS,...ABYSS_TRAITS,...SPHINX_TRAITS,...TURTLE_TRAITS}).map(([k,v])=>[k,te(...v)])),geffen_whisper:te("demon","ghost","small"),geffen_hunter_fly:te("insect","wind","small"),geffen_ghoul:te("undead","undead","medium"),marionette:te("demon","ghost","small"),deviruchi:te("demon","shadow","small"),mighty_deviruchi:te("demon","shadow","small"),nightmare:te("demon","ghost","large"),nightmare_lord:te("demon","ghost","large"),doppelganger:te("demon","shadow","medium"),poring:te("plant","water","medium"),lunatic:te("brute","neutral","small"),fabre:te("insect","earth","small"),pupa:te("insect","earth","small"),drops:te("plant","fire","medium"),picky:te("brute","fire","small"),peco_egg:te("formless","neutral","small"),condor:te("brute","wind","medium"),savage_babe:te("brute","earth","small"),hornet:te("insect","wind","small"),thief_bug_egg:te("insect","shadow","small"),baby_desert_wolf:te("brute","fire","small"),rocker:te("insect","earth","medium"),familiar:te("brute","shadow","small"),thief_bug:te("insect","neutral","small"),thief_bug_female:te("insect","shadow","medium"),roda_frog:te("fish","water","medium"),creamy:te("insect","wind","small"),mandragora:te("plant","earth","medium"),toad:te("fish","water","medium"),dragon_fly:te("insect","wind","small"),tarou:te("brute","shadow","small"),tarou_bite:te("brute","shadow","small"),tarou_plague:te("brute","shadow","small"),tarou_burrow:te("brute","shadow","small"),drainliar:te("brute","shadow","small"),cramp:te("brute","poison","small"),plankton:te("plant","water","small"),eclipse:te("brute","neutral","medium"),vocal:te("insect","earth","medium"),mastering:te("plant","water","medium"),golden_thief_bug:te("insect","fire","large"),chonchon:te("insect","wind","small"),goblin:te("demihuman","wind","medium"),kobold:te("demihuman","wind","medium"),orc_skeleton:te("undead","undead","medium"),ghostring:te("demon","ghost","medium"),orc_hero:te("demihuman","earth","large"),osiris:te("undead","undead","medium"),baphomet:te("demon","shadow","large"),baphomet_jr:te("demon","shadow","small"),ghoul:te("undead","undead","medium"),wraith:te("undead","undead","large"),khalitzburg:te("undead","undead","large"),abysmal_knight:te("undead","undead","large"),dark_lord:te("demon","undead","large"),kukre:te("fish","water","small"),marina:te("plant","water","small"),hydra:te("plant","water","small"),whisper:te("demon","ghost","small"),penomena:te("fish","poison","medium"),sword_fish:te("fish","water","large"),pirate_skel:te("undead","undead","medium"),drake:te("undead","undead","medium"),vadon:te("fish","water","small"),cornutus:te("fish","water","small"),marse:te("fish","water","small"),phen:te("fish","water","medium"),obeaune:te("fish","water","medium"),marine_sphere:te("plant","water","small"),merman:te("demihuman","water","medium"),kraken_leg:te("fish","water","large"),deviace:te("fish","water","medium"),strouf:te("fish","water","large"),king_dramoh:te("fish","water","large"),kraken:te("fish","water","large"),spore:te("plant","water","medium"),willow:te("plant","earth","medium"),poporing:te("plant","poison","medium"),snake:te("brute","earth","medium"),worm_tail:te("plant","earth","medium"),poison_spore:te("plant","poison","medium"),smokie:te("brute","earth","small"),wolf:te("brute","earth","medium"),elder_willow:te("plant","fire","medium"),dragon_tail:te("insect","wind","medium"),bigfoot:te("brute","earth","large"),greatest_general:te("formless","fire","medium"),dokebi:te("demon","shadow","small"),nine_tail:te("brute","fire","medium"),angeling:te("angel","holy","medium"),deviling:te("demon","shadow","medium"),vagabond_wolf:te("brute","earth","medium"),eddga:te("brute","fire","large"),zombie:te("undead","undead","medium"),skeleton:te("undead","undead","medium"),skel_archer:te("undead","undead","medium"),skel_soldier:te("undead","undead","medium"),munak:te("undead","undead","medium"),bon_gun:te("undead","undead","medium"),sohee:te("demon","water","medium"),horong:te("formless","fire","small"),skeleton_general:te("undead","undead","medium"),cat_o_nine_tail:te("demon","fire","small"),hyegun:te("undead","undead","medium"),moonlight:te("demon","fire","medium"),leaf_cat:te("brute","earth","small"),the_paper:te("formless","neutral","medium"),kapha:te("fish","water","medium"),chung_e:te("demihuman","neutral","medium"),stone_shooter:te("plant","fire","medium"),iron_fist:te("insect","neutral","medium"),dancing_dragon:te("dragon","wind","medium"),live_peach_tree:te("plant","earth","medium"),wanderer:te("demon","wind","medium"),wooden_golem:te("plant","neutral","large"),rice_cake_boy:te("formless","neutral","small"),spring_rabbit:te("brute","earth","medium"),bacsojin:te("demihuman","water","large"),dark_snake_lord:te("brute","ghost","large"),orc_warrior:te("demihuman","earth","medium"),orc_lady:te("demihuman","earth","medium"),orc_baby:te("demihuman","earth","small"),orc_archer:te("demihuman","earth","medium"),stem_worm:te("plant","wind","medium"),side_winder:te("brute","poison","medium"),hunter_fly:te("insect","wind","small"),mantis:te("insect","earth","medium"),killer_mantis:te("insect","earth","medium"),high_orc:te("demihuman","fire","large"),coco:te("brute","earth","small"),petite:te("dragon","earth","medium"),petite_sky:te("dragon","wind","medium"),flora:te("plant","earth","large"),argos:te("insect","poison","large"),argiope:te("insect","poison","large"),kobold_2:te("demihuman","poison","medium"),kobold_3:te("demihuman","fire","medium"),kobold_archer:te("demihuman","fire","small"),gef_dragon_fly:te("insect","wind","small"),gef_argiope:te("insect","poison","large"),argiope_egg:te("insect","poison","small"),argiope_spawn:te("insect","poison","large"),kobold_axe:te("demihuman","wind","medium"),kobold_hammer:te("demihuman","poison","medium"),kobold_mace:te("demihuman","fire","medium"),kobold_leader:te("demihuman","wind","medium"),kobold_banner:te("formless","neutral","medium"),kobold_runner:te("demihuman","wind","medium"),t3_totem:te("formless","earth","medium"),t3_caster:te("demihuman","shadow","medium"),goblin_1:te("demihuman","wind","medium"),goblin_2:te("demihuman","fire","medium"),goblin_3:te("demihuman","poison","medium"),goblin_4:te("demihuman","earth","medium"),goblin_5:te("demihuman","water","medium"),goblin_archer:te("demihuman","poison","small"),goblin_steamrider:te("demihuman","wind","medium"),goblin_steam:te("demihuman","wind","medium"),goblin_leader:te("demihuman","wind","medium"),goblin_king:te("demihuman","wind","medium"),goblin_king_t:te("demihuman","wind","medium")};var vE;for(const a of Object.keys(jr))a.endsWith("_t")||(jr[vE=`${a}_t`]??(jr[vE]=jr[a]));const a8=1.5,s8=.75,vv={water:["fire"],fire:["earth"],earth:["wind"],wind:["water"],holy:["shadow","undead"],ghost:["ghost"]},yA=["water","fire","earth","wind","holy"],bA={};var wE;for(const a of Object.keys(_u)){const e=bA[a]={};for(const t of Object.keys(_u))e[t]=(wE=vv[a])!=null&&wE.includes(t)?a8:a===t&&yA.includes(a)?s8:1}function wS(a,e){var s;const t=jr[e];return t?((s=bA[a])==null?void 0:s[t.element])??1:1}function n8(a){return Object.keys(vv).filter(e=>vv[e].includes(a))}function o8(a){return yA.includes(a)?a:null}function i8(a){var i;const e=Ae[a.id],t={itemId:a.id,quality:a.quality,affixes:a.affixes,ilvl:a.ilvl,tier:a.tier},s=kn(t),n=[s.atk?`+${s.atk} ATK`:"",s.matk?`+${s.matk} MATK`:"",s.def?`DEF ${s.def}`:""].filter(Boolean).join(" · "),o=(e==null?void 0:e.slot)==="weapon"?Hm(e.wtype??""):d(((i=ua.find(r=>r.gear===(e==null?void 0:e.slot)))==null?void 0:i.name)??"");return{color:ia(a.quality),icon:Ee(a.id),badge:Ue[a.quality].name,name:ea(t),sub:o.charAt(0).toUpperCase()+o.slice(1),lines:[n,...wn(Ri(t)),a.unid?d("Sin identificar: sus propiedades se revelan al terminar"):""].filter(Boolean)}}function vA(a){return new Promise(e=>ml({title:d("¡Recompensa!"),subtitle:a.length>1?d("Elige una pieza"):d("Historia superada"),hint:"",cards:a.map(t=>i8(t)),onPick:t=>e(a[t])}))}function wA(a,e){const t=sr(a.id);return new Promise(s=>ml({title:d("¡Ascenso de job!"),subtitle:d("Elige tu 2nd job"),hint:"",cards:t.map(n=>({color:"#7fb2ff",icon:re.icons.get(`job_${n.id==="bard"&&e==="f"?"dancer":n.id}`)??"",badge:d("2nd job"),name:La(n,e),sub:d("Desde {job}",{job:La(a,e)}),lines:[n.desc]})),onPick:n=>s(t[n])}))}const ie=dt/2,me=(a,e)=>({x:(a+.5)*ie,y:(e+.5)*ie});function qt(a,e,t,s,n,o=38){return{eye:me(a,e),h:t,at:me(s,n),fov:o}}const sa=a=>document.getElementById(a);class Cc{constructor(e,t,s,n="gunslinger"){w(this,"p");w(this,"hold",null);w(this,"goal",null);this.sheets=e,this.p=new fc(_e(n),e),this.p.x=t,this.p.y=s}get x(){return this.p.x}get y(){return this.p.y}face(e,t){const s=Math.hypot(e-this.p.x,t-this.p.y);s>0&&([this.p.facingX,this.p.facingY]=[(e-this.p.x)/s,(t-this.p.y)/s])}update(e,t=0,s=0){if(this.goal){const n=this.goal,o=Math.hypot(n.x-this.p.x,n.y-this.p.y),i=n.speed*e;o<=i?([this.p.x,this.p.y]=[n.x,n.y],this.goal=null,n.done()):(t=(n.x-this.p.x)/o,s=(n.y-this.p.y)/o,this.p.x+=t*i,this.p.y+=s*i)}this.hold?(this.p.sprite.dir=nr(this.p.facingX,this.p.facingY),this.p.sprite.play(this.hold,this.hold!=="dead"),this.p.sprite.update(e*1e3),this.p.view.position.set(this.p.x,this.p.y),this.p.view.zIndex=this.p.y):this.p.update(e,t,s)}}class r8{constructor(e,t,s,n=1){w(this,"view",new be);w(this,"sprite");w(this,"goal",null);w(this,"fx",0);w(this,"fy",1);this.x=t,this.y=s;const o=rw(new no().ellipse(0,0,14,5.5).fill({color:0,alpha:.3}),"shadow",0,.35);this.sprite=new cs(re.sheet(e),"idle"),this.sprite.scale.set(n),this.view.addChild(o,this.sprite),this.update(0)}face(e,t){const s=Math.hypot(e-this.x,t-this.y);s>0&&([this.fx,this.fy]=[(e-this.x)/s,(t-this.y)/s])}swap(e){this.sprite.sheet=re.sheet(e),this.sprite.play("idle",!0,!0)}update(e){if(this.goal){const t=this.goal,s=Math.hypot(t.x-this.x,t.y-this.y),n=t.speed*e;s<=n?([this.x,this.y]=[t.x,t.y],this.goal=null,t.done()):(this.face(t.x,t.y),this.x+=(t.x-this.x)/s*n,this.y+=(t.y-this.y)/s*n)}this.sprite.dir=nr(this.fx,this.fy),this.sprite.update(e*1e3),this.view.position.set(this.x,this.y),this.view.zIndex=this.y}}class kA{constructor(e){w(this,"clock",0);w(this,"seed",1592594996);w(this,"loops",new Map);w(this,"target",null);w(this,"cleanup",[]);w(this,"waits",[]);w(this,"trail",[]);w(this,"route",null);w(this,"routeAt",-1);w(this,"sayDone",null);w(this,"typing",null);w(this,"fadeEl");w(this,"playerView",null);w(this,"curCam",null);w(this,"faceSeq",0);this.g=e;const t=h8();for(let o=0;o<kS;o++){const i=e.groundSprite(t,!1,!1);i.size=1.1*ie,i.visible=!1,this.trail.push(i)}const s=()=>this.advance(),n=o=>{e.state!=="cutscene"||!this.sayDone||(o.key===" "||o.key==="Enter"||o.key==="Escape")&&(o.preventDefault(),s())};sa("story").addEventListener("pointerdown",s),window.addEventListener("keydown",n),this.fadeEl=document.createElement("div"),this.fadeEl.id="story-fade",document.body.appendChild(this.fadeEl),this.cleanup.push(()=>{sa("story").removeEventListener("pointerdown",s),window.removeEventListener("keydown",n),this.fadeEl.remove()})}destroy(){this.cleanup.forEach(e=>e());for(const e of this.trail)e.dispose();p8()}onKill(e){}walkable(e,t){return this.g.walk?this.g.walk.nearestWalkable(e,t):[e,t]}rnd(){this.seed=this.seed+1831565813>>>0;let e=this.seed;return e=Math.imul(e^e>>>15,e|1),e^=e+Math.imul(e^e>>>7,e|61),((e^e>>>14)>>>0)/4294967296}cue(e,t=0){}update(e){this.clock+=e;for(let t=this.waits.length-1;t>=0;t--){if(this.clock<this.waits[t].until)continue;this.waits.splice(t,1)[0].done()}for(const t of this.loops.values())this.clock<t.next||(t.next=this.clock+t.every,t.fn());this.typing&&(this.typing.shown=Math.min(this.typing.text.length,this.typing.shown+e*55),sa("story-text").textContent=this.typing.text.slice(0,Math.floor(this.typing.shown)),this.typing.shown>=this.typing.text.length&&(this.typing=null)),this.step(e,this.g.state==="cutscene")}render(){var b;const e=this.g,t=this.target,s=e.walk;for(const v of this.trail)v.visible=!1;if(!t||e.state!=="playing"||!s)return;const n=e.player;if(Math.hypot(t.x-n.x,t.y-n.y)<3*ie)return;const o=`${t.x},${t.y}|${s.warpsKey}`;if(((b=this.route)==null?void 0:b.key)!==o&&!this.planRoute(o))return;let i=this.route;for(;i.leg+1<i.legs.length&&Math.hypot(i.legs[i.leg+1].pts[0].x-n.x,i.legs[i.leg+1].pts[0].y-n.y)<5*ie;)i.leg++;let r=xS(i.legs[i.leg],n.x,n.y);if(r.dist>u8*ie||!s.lineClear(n.x,n.y,r.x,r.y)){if(this.clock-this.routeAt<.5||!this.planRoute(o))return;i=this.route,r=xS(i.legs[i.leg],n.x,n.y)}const{pts:l,len:c}=i.legs[i.leg],u=c[c.length-1],h=d8*ie,m=this.clock*1.6*ie%h,f=r.s+1.2*ie,g=Math.min(u,r.s+c8*ie);let y=1,p=0;for(let v=Math.ceil((f-m)/h)*h+m;v<=g&&p<kS;v+=h){for(;y<l.length-1&&c[y]<v;)y++;const[x,k]=[l[y-1],l[y]],M=(v-c[y-1])/Math.max(1,c[y]-c[y-1]),E=this.trail[p++];E.visible=!0,E.x=x.x+(k.x-x.x)*M,E.y=x.y+(k.y-x.y)*M,E.rotation=l8*Math.atan2(k.y-x.y,k.x-x.x),E.alpha=.85*Math.max(0,Math.min(1,(v-f)/h,(g-v)/(1.5*h)+(g>=u?.6:0)))}}guideLegs(player,target){return this.g.walk.route(player.x,player.y,target.x,target.y)}
+  else if(r>distance||this.moving&&r>=distance*.8){const l=140+Math.max(0,r-distance)*3,c=Math.min(r-distance*.7,l*e),u=this.x+o/r*c,h=this.y+i/r*c;if([this.x,this.y]=n?n(this.x,this.y,u,h):[u,h],this.faceX=o,this.faceY=i,!this.moving){this.moving=!0,this.sprite.play("walk");const m=this.sprite.duration;this.sprite.speed=m>0?m/ZH:1}}else this.moving&&r<distance*.8&&(this.moving=!1,this.sprite.play("idle"),this.sprite.speed=1);this.sprite.dir=nr(this.faceX,this.faceY),this.sprite.update(e*1e3),this.view.position.set(this.x,this.y),this.view.zIndex=this.y}destroy(){this.view.destroy({children:!0})}}const e8={formless:"Amorfo",undead:"No muerto",brute:"Bestia",plant:"Planta",insect:"Insecto",fish:"Pez",demon:"Demonio",demihuman:"Semihumano",angel:"Ángel",dragon:"Dragón"},_u={neutral:"Neutro",water:"Agua",earth:"Tierra",fire:"Fuego",wind:"Viento",poison:"Veneno",holy:"Sagrado",shadow:"Sombra",ghost:"Fantasma",undead:"No muerto"},t8={small:"Pequeño",medium:"Mediano",large:"Grande"},te=(a,e,t)=>({race:a,element:e,size:t}),jr={...Object.fromEntries(Object.entries({...ANT_HELL_TRAITS,...SOGRAT_TRAITS,...CLOCK_TOWER_TRAITS,...BIOLAB_TRAITS,...KNIGHTS_TRAITS,...PRISON_TRAITS,...ABYSS_TRAITS,...SPHINX_TRAITS,...TURTLE_TRAITS}).map(([k,v])=>[k,te(...v)])),geffen_whisper:te("demon","ghost","small"),geffen_hunter_fly:te("insect","wind","small"),geffen_ghoul:te("undead","undead","medium"),marionette:te("demon","ghost","small"),deviruchi:te("demon","shadow","small"),mighty_deviruchi:te("demon","shadow","small"),nightmare:te("demon","ghost","large"),nightmare_lord:te("demon","ghost","large"),doppelganger:te("demon","shadow","medium"),poring:te("plant","water","medium"),lunatic:te("brute","neutral","small"),fabre:te("insect","earth","small"),pupa:te("insect","earth","small"),drops:te("plant","fire","medium"),picky:te("brute","fire","small"),peco_egg:te("formless","neutral","small"),condor:te("brute","wind","medium"),savage_babe:te("brute","earth","small"),hornet:te("insect","wind","small"),thief_bug_egg:te("insect","shadow","small"),baby_desert_wolf:te("brute","fire","small"),rocker:te("insect","earth","medium"),familiar:te("brute","shadow","small"),thief_bug:te("insect","neutral","small"),thief_bug_female:te("insect","shadow","medium"),roda_frog:te("fish","water","medium"),creamy:te("insect","wind","small"),mandragora:te("plant","earth","medium"),toad:te("fish","water","medium"),dragon_fly:te("insect","wind","small"),tarou:te("brute","shadow","small"),tarou_bite:te("brute","shadow","small"),tarou_plague:te("brute","shadow","small"),tarou_burrow:te("brute","shadow","small"),drainliar:te("brute","shadow","small"),cramp:te("brute","poison","small"),plankton:te("plant","water","small"),eclipse:te("brute","neutral","medium"),vocal:te("insect","earth","medium"),mastering:te("plant","water","medium"),golden_thief_bug:te("insect","fire","large"),chonchon:te("insect","wind","small"),goblin:te("demihuman","wind","medium"),kobold:te("demihuman","wind","medium"),orc_skeleton:te("undead","undead","medium"),ghostring:te("demon","ghost","medium"),orc_hero:te("demihuman","earth","large"),osiris:te("undead","undead","medium"),baphomet:te("demon","shadow","large"),baphomet_jr:te("demon","shadow","small"),ghoul:te("undead","undead","medium"),wraith:te("undead","undead","large"),khalitzburg:te("undead","undead","large"),abysmal_knight:te("undead","undead","large"),dark_lord:te("demon","undead","large"),kukre:te("fish","water","small"),marina:te("plant","water","small"),hydra:te("plant","water","small"),whisper:te("demon","ghost","small"),penomena:te("fish","poison","medium"),sword_fish:te("fish","water","large"),pirate_skel:te("undead","undead","medium"),drake:te("undead","undead","medium"),vadon:te("fish","water","small"),cornutus:te("fish","water","small"),marse:te("fish","water","small"),phen:te("fish","water","medium"),obeaune:te("fish","water","medium"),marine_sphere:te("plant","water","small"),merman:te("demihuman","water","medium"),kraken_leg:te("fish","water","large"),deviace:te("fish","water","medium"),strouf:te("fish","water","large"),king_dramoh:te("fish","water","large"),kraken:te("fish","water","large"),spore:te("plant","water","medium"),willow:te("plant","earth","medium"),poporing:te("plant","poison","medium"),snake:te("brute","earth","medium"),worm_tail:te("plant","earth","medium"),poison_spore:te("plant","poison","medium"),smokie:te("brute","earth","small"),wolf:te("brute","earth","medium"),elder_willow:te("plant","fire","medium"),dragon_tail:te("insect","wind","medium"),bigfoot:te("brute","earth","large"),greatest_general:te("formless","fire","medium"),dokebi:te("demon","shadow","small"),nine_tail:te("brute","fire","medium"),angeling:te("angel","holy","medium"),deviling:te("demon","shadow","medium"),vagabond_wolf:te("brute","earth","medium"),eddga:te("brute","fire","large"),zombie:te("undead","undead","medium"),skeleton:te("undead","undead","medium"),skel_archer:te("undead","undead","medium"),skel_soldier:te("undead","undead","medium"),munak:te("undead","undead","medium"),bon_gun:te("undead","undead","medium"),sohee:te("demon","water","medium"),horong:te("formless","fire","small"),skeleton_general:te("undead","undead","medium"),cat_o_nine_tail:te("demon","fire","small"),hyegun:te("undead","undead","medium"),moonlight:te("demon","fire","medium"),leaf_cat:te("brute","earth","small"),the_paper:te("formless","neutral","medium"),kapha:te("fish","water","medium"),chung_e:te("demihuman","neutral","medium"),stone_shooter:te("plant","fire","medium"),iron_fist:te("insect","neutral","medium"),dancing_dragon:te("dragon","wind","medium"),live_peach_tree:te("plant","earth","medium"),wanderer:te("demon","wind","medium"),wooden_golem:te("plant","neutral","large"),rice_cake_boy:te("formless","neutral","small"),spring_rabbit:te("brute","earth","medium"),bacsojin:te("demihuman","water","large"),dark_snake_lord:te("brute","ghost","large"),orc_warrior:te("demihuman","earth","medium"),orc_lady:te("demihuman","earth","medium"),orc_baby:te("demihuman","earth","small"),orc_archer:te("demihuman","earth","medium"),stem_worm:te("plant","wind","medium"),side_winder:te("brute","poison","medium"),hunter_fly:te("insect","wind","small"),mantis:te("insect","earth","medium"),killer_mantis:te("insect","earth","medium"),high_orc:te("demihuman","fire","large"),coco:te("brute","earth","small"),petite:te("dragon","earth","medium"),petite_sky:te("dragon","wind","medium"),flora:te("plant","earth","large"),argos:te("insect","poison","large"),argiope:te("insect","poison","large"),kobold_2:te("demihuman","poison","medium"),kobold_3:te("demihuman","fire","medium"),kobold_archer:te("demihuman","fire","small"),gef_dragon_fly:te("insect","wind","small"),gef_argiope:te("insect","poison","large"),argiope_egg:te("insect","poison","small"),argiope_spawn:te("insect","poison","large"),kobold_axe:te("demihuman","wind","medium"),kobold_hammer:te("demihuman","poison","medium"),kobold_mace:te("demihuman","fire","medium"),kobold_leader:te("demihuman","wind","medium"),kobold_banner:te("formless","neutral","medium"),kobold_runner:te("demihuman","wind","medium"),t3_totem:te("formless","earth","medium"),t3_caster:te("demihuman","shadow","medium"),goblin_1:te("demihuman","wind","medium"),goblin_2:te("demihuman","fire","medium"),goblin_3:te("demihuman","poison","medium"),goblin_4:te("demihuman","earth","medium"),goblin_5:te("demihuman","water","medium"),goblin_archer:te("demihuman","poison","small"),goblin_steamrider:te("demihuman","wind","medium"),goblin_steam:te("demihuman","wind","medium"),goblin_leader:te("demihuman","wind","medium"),goblin_king:te("demihuman","wind","medium"),goblin_king_t:te("demihuman","wind","medium")};var vE;for(const a of Object.keys(jr))a.endsWith("_t")||(jr[vE=`${a}_t`]??(jr[vE]=jr[a]));const a8=1.5,s8=.75,vv={water:["fire"],fire:["earth"],earth:["wind"],wind:["water"],holy:["shadow","undead"],ghost:["ghost"]},yA=["water","fire","earth","wind","holy"],bA={};var wE;for(const a of Object.keys(_u)){const e=bA[a]={};for(const t of Object.keys(_u))e[t]=(wE=vv[a])!=null&&wE.includes(t)?a8:a===t&&yA.includes(a)?s8:1}function wS(a,e){var s;const t=jr[e];return t?((s=bA[a])==null?void 0:s[t.element])??1:1}function n8(a){return Object.keys(vv).filter(e=>vv[e].includes(a))}function o8(a){return yA.includes(a)?a:null}function i8(a){var i;const e=Ae[a.id],t={itemId:a.id,quality:a.quality,affixes:a.affixes,ilvl:a.ilvl,tier:a.tier},s=kn(t),n=[s.atk?`+${s.atk} ATK`:"",s.matk?`+${s.matk} MATK`:"",s.def?`DEF ${s.def}`:""].filter(Boolean).join(" · "),o=(e==null?void 0:e.slot)==="weapon"?Hm(e.wtype??""):d(((i=ua.find(r=>r.gear===(e==null?void 0:e.slot)))==null?void 0:i.name)??"");return{color:ia(a.quality),icon:Ee(a.id),badge:Ue[a.quality].name,name:ea(t),sub:o.charAt(0).toUpperCase()+o.slice(1),lines:[n,...wn(Ri(t)),a.unid?d("Sin identificar: sus propiedades se revelan al terminar"):""].filter(Boolean)}}function vA(a){return new Promise(e=>ml({title:d("¡Recompensa!"),subtitle:a.length>1?d("Elige una pieza"):d("Historia superada"),hint:"",cards:a.map(t=>i8(t)),onPick:t=>e(a[t])}))}function wA(a,e){const t=sr(a.id);return new Promise(s=>ml({title:d("¡Ascenso de job!"),subtitle:d("Elige tu 2nd job"),hint:"",cards:t.map(n=>({color:"#7fb2ff",icon:re.icons.get(`job_${n.id==="bard"&&e==="f"?"dancer":n.id}`)??"",badge:d("2nd job"),name:La(n,e),sub:d("Desde {job}",{job:La(a,e)}),lines:[n.desc]})),onPick:n=>s(t[n])}))}const ie=dt/2,me=(a,e)=>({x:(a+.5)*ie,y:(e+.5)*ie});function qt(a,e,t,s,n,o=38){return{eye:me(a,e),h:t,at:me(s,n),fov:o}}const sa=a=>document.getElementById(a);class Cc{constructor(e,t,s,n="gunslinger"){w(this,"p");w(this,"hold",null);w(this,"goal",null);this.sheets=e,this.p=new fc(_e(n),e),this.p.x=t,this.p.y=s}get x(){return this.p.x}get y(){return this.p.y}face(e,t){const s=Math.hypot(e-this.p.x,t-this.p.y);s>0&&([this.p.facingX,this.p.facingY]=[(e-this.p.x)/s,(t-this.p.y)/s])}update(e,t=0,s=0){if(this.goal){const n=this.goal,o=Math.hypot(n.x-this.p.x,n.y-this.p.y),i=n.speed*e;o<=i?([this.p.x,this.p.y]=[n.x,n.y],this.goal=null,n.done()):(t=(n.x-this.p.x)/o,s=(n.y-this.p.y)/o,this.p.x+=t*i,this.p.y+=s*i)}this.hold?(this.p.sprite.dir=nr(this.p.facingX,this.p.facingY),this.p.sprite.play(this.hold,this.hold!=="dead"),this.p.sprite.update(e*1e3),this.p.view.position.set(this.p.x,this.p.y),this.p.view.zIndex=this.p.y):this.p.update(e,t,s)}}class r8{constructor(e,t,s,n=1){w(this,"view",new be);w(this,"sprite");w(this,"goal",null);w(this,"fx",0);w(this,"fy",1);this.x=t,this.y=s;const o=rw(new no().ellipse(0,0,14,5.5).fill({color:0,alpha:.3}),"shadow",0,.35);this.sprite=new cs(re.sheet(e),"idle"),this.sprite.scale.set(n),this.view.addChild(o,this.sprite),this.update(0)}face(e,t){const s=Math.hypot(e-this.x,t-this.y);s>0&&([this.fx,this.fy]=[(e-this.x)/s,(t-this.y)/s])}swap(e){this.sprite.sheet=re.sheet(e),this.sprite.play("idle",!0,!0)}update(e){if(this.goal){const t=this.goal,s=Math.hypot(t.x-this.x,t.y-this.y),n=t.speed*e;s<=n?([this.x,this.y]=[t.x,t.y],this.goal=null,t.done()):(this.face(t.x,t.y),this.x+=(t.x-this.x)/s*n,this.y+=(t.y-this.y)/s*n)}this.sprite.dir=nr(this.fx,this.fy),this.sprite.update(e*1e3),this.view.position.set(this.x,this.y),this.view.zIndex=this.y}}class kA{constructor(e){w(this,"clock",0);w(this,"seed",1592594996);w(this,"loops",new Map);w(this,"target",null);w(this,"cleanup",[]);w(this,"waits",[]);w(this,"trail",[]);w(this,"route",null);w(this,"routeAt",-1);w(this,"sayDone",null);w(this,"typing",null);w(this,"fadeEl");w(this,"playerView",null);w(this,"curCam",null);w(this,"faceSeq",0);this.g=e;const t=h8();for(let o=0;o<kS;o++){const i=e.groundSprite(t,!1,!1);i.size=1.1*ie,i.visible=!1,this.trail.push(i)}const s=()=>this.advance(),n=o=>{e.state!=="cutscene"||!this.sayDone||(o.key===" "||o.key==="Enter"||o.key==="Escape")&&(o.preventDefault(),s())};sa("story").addEventListener("pointerdown",s),window.addEventListener("keydown",n),this.fadeEl=document.createElement("div"),this.fadeEl.id="story-fade",document.body.appendChild(this.fadeEl),this.cleanup.push(()=>{sa("story").removeEventListener("pointerdown",s),window.removeEventListener("keydown",n),this.fadeEl.remove()})}destroy(){this.cleanup.forEach(e=>e());for(const e of this.trail)e.dispose();p8()}onKill(e){}walkable(e,t){return this.g.walk?this.g.walk.nearestWalkable(e,t):[e,t]}rnd(){this.seed=this.seed+1831565813>>>0;let e=this.seed;return e=Math.imul(e^e>>>15,e|1),e^=e+Math.imul(e^e>>>7,e|61),((e^e>>>14)>>>0)/4294967296}cue(e,t=0){}update(e){this.clock+=e;for(let t=this.waits.length-1;t>=0;t--){if(this.clock<this.waits[t].until)continue;this.waits.splice(t,1)[0].done()}for(const t of this.loops.values())this.clock<t.next||(t.next=this.clock+t.every,t.fn());this.typing&&(this.typing.shown=Math.min(this.typing.text.length,this.typing.shown+e*55),sa("story-text").textContent=this.typing.text.slice(0,Math.floor(this.typing.shown)),this.typing.shown>=this.typing.text.length&&(this.typing=null)),this.step(e,this.g.state==="cutscene")}render(){var b;const e=this.g,t=this.target,s=e.walk;for(const v of this.trail)v.visible=!1;if(!t||e.state!=="playing"||!s)return;const n=e.player;if(Math.hypot(t.x-n.x,t.y-n.y)<3*ie)return;const o=`${t.x},${t.y}|${s.warpsKey}`;if(((b=this.route)==null?void 0:b.key)!==o&&!this.planRoute(o))return;let i=this.route;for(;i.leg+1<i.legs.length&&Math.hypot(i.legs[i.leg+1].pts[0].x-n.x,i.legs[i.leg+1].pts[0].y-n.y)<5*ie;)i.leg++;let r=xS(i.legs[i.leg],n.x,n.y);if(r.dist>u8*ie||!s.lineClear(n.x,n.y,r.x,r.y)){if(this.clock-this.routeAt<.5||!this.planRoute(o))return;i=this.route,r=xS(i.legs[i.leg],n.x,n.y)}const{pts:l,len:c}=i.legs[i.leg],u=c[c.length-1],h=d8*ie,m=this.clock*1.6*ie%h,f=r.s+1.2*ie,g=Math.min(u,r.s+c8*ie);let y=1,p=0;for(let v=Math.ceil((f-m)/h)*h+m;v<=g&&p<kS;v+=h){for(;y<l.length-1&&c[y]<v;)y++;const[x,k]=[l[y-1],l[y]],M=(v-c[y-1])/Math.max(1,c[y]-c[y-1]),E=this.trail[p++];E.visible=!0,E.x=x.x+(k.x-x.x)*M,E.y=x.y+(k.y-x.y)*M,E.rotation=l8*Math.atan2(k.y-x.y,k.x-x.x),E.alpha=.85*Math.max(0,Math.min(1,(v-f)/h,(g-v)/(1.5*h)+(g>=u?.6:0)))}}guideLegs(player,target){return this.g.walk.route(player.x,player.y,target.x,target.y)}
 planRoute(e){const t=this.g,s=this.target;this.routeAt=this.clock;const n=this.guideLegs(t.player,s);return n?(this.route={key:e,leg:0,legs:n.map(o=>{const i=[0];for(let r=1;r<o.length;r++)i.push(i[r-1]+Math.hypot(o[r].x-o[r-1].x,o[r].y-o[r-1].y));return{pts:o,len:i}})},!0):(this.route=null,!1)}begin(){this.g.state!=="cutscene"&&this.g.clearCombatFx(),this.playerView??(this.playerView={zoom:ut.targetZoom,yaw:ut.targetYaw}),this.g.state="cutscene",document.body.classList.add("cutscene"),sa("story").classList.remove("hidden"),sa("story").querySelector(".story-box").classList.add("hidden"),sa("quest").classList.add("hidden")}end(){this.g.camFocus=null,this.loops.delete("cam"),this.loops.delete("pan"),ut.rig=null,this.curCam=null,this.playerView&&(ut.targetZoom=this.playerView.zoom,ut.targetYaw=this.playerView.yaw,this.playerView=null),this.g.state="playing",document.body.classList.remove("cutscene"),sa("story").classList.add("hidden"),(this.target||sa("quest-text").textContent)&&sa("quest").classList.remove("hidden")}quest(e,t){sa("quest-text").textContent=e,this.target=t;const s=sa("quest");this.g.state!=="cutscene"&&s.classList.remove("hidden"),s.classList.add("flash"),setTimeout(()=>s.classList.remove("flash"),400)}questText(e){sa("quest-text").textContent=e}say(e,t,s=!1){const n=this.speakers[e];sa("story").querySelector(".story-box").classList.remove("hidden");const o=sa("story-name");return o.textContent=s?`${n.name} (${d("a lo lejos")})`:n.name,o.style.color=n.color,this.drawFace(n),this.typing={text:t,shown:0},sa("story-text").textContent="",new Promise(i=>this.sayDone=i)}async chooseReward(){var o;const e=this.g,t=((o=e.storyRewards)==null?void 0:o.call(e))??[];if(!t.length)return;const s=sa("story");s.classList.add("hidden");const n=await vA(t);e.storyLoot=[n],s.classList.remove("hidden")}hush(){sa("story").querySelector(".story-box").classList.add("hidden")}advance(){if(this.typing){sa("story-text").textContent=this.typing.text,this.typing=null;return}const e=this.sayDone;this.sayDone=null,e==null||e()}wait(e){return new Promise(t=>this.waits.push({until:this.clock+e,done:t}))}focus(e,t,s=.6){const n=this.g;if(s<=0){this.loops.delete("cam"),n.camFocus={x:e,y:t};return}const o=n.camFocus??{x:n.player.x,y:n.player.y},i=this.clock;this.loop("cam",0,()=>{const r=Math.min(1,(this.clock-i)/s),l=r*r*(3-2*r);n.camFocus={x:o.x+(e-o.x)*l,y:o.y+(t-o.y)*l},r>=1&&this.loops.delete("cam")})}shot(e,t,s,n=0,o=0){ut.rig=null,this.curCam=null,this.loops.delete("pan"),this.focus(e,t,o),ut.targetZoom=s,ut.targetYaw=n,o<=0&&(ut.zoom=s,ut.yaw=n)}cut(e){this.loops.delete("cam"),this.loops.delete("pan"),this.applyCam(e)}pan(e,t,s){this.loops.delete("cam");const n=this.clock,o=(i,r,l)=>i+(r-i)*l;return this.loop("pan",0,()=>{const i=Math.min(1,(this.clock-n)/s),r=i*i*(3-2*i);this.applyCam({eye:{x:o(e.eye.x,t.eye.x,r),y:o(e.eye.y,t.eye.y,r)},h:o(e.h,t.h,r),at:{x:o(e.at.x,t.at.x,r),y:o(e.at.y,t.at.y,r)},fov:o(e.fov,t.fov,r)}),i>=1&&this.loops.delete("pan")}),this.wait(s)}applyCam(e){this.curCam=e;const t=e.eye.x-e.at.x,s=e.eye.y-e.at.y,n=Math.hypot(t,s)||1,o=e.h*Us,i=Math.atan2(t,s);this.g.camFocus={x:e.at.x,y:e.at.y},ut.yaw=ut.targetYaw=i,ut.rig={pitch:Math.atan2(o,n),orbit:Math.hypot(n,o),fov:e.fov}}async backToPlayer(e=.8){const t=this.g.player,s=this.playerView??{zoom:ut.targetZoom,yaw:ut.targetYaw};if(!this.curCam||!ut.rig){this.shot(t.x,t.y,s.zoom,s.yaw,e),await this.wait(e);return}const n=cj(s.zoom),o=dj(s.zoom),i=Math.cos(n)*o,r={eye:{x:t.x+Math.sin(s.yaw)*i,y:t.y+Math.cos(s.yaw)*i},h:Math.sin(n)*o/Us,at:{x:t.x,y:t.y},fov:uj(s.zoom)};await this.pan(this.curCam,r,e),ut.rig=null,this.curCam=null,ut.zoom=ut.targetZoom=s.zoom,ut.yaw=ut.targetYaw=s.yaw,this.g.camFocus=null}closeUp(e,t=.5,s=0,n=0){this.shot(e.x,e.y-.6*ie,t,s,n)}emote(e,t,s=100){this.g.addFx(aw(t,e.x,e.y,s,1400))}walk(e,t,s,n=150){const[o,i]=this.g.walk?this.g.walk.nearestWalkable(t,s):[t,s];return new Promise(r=>e.goal={x:o,y:i,speed:n,done:r})}fadeOut(e,t){const s=this.clock,n="fade"+Math.random();return this.loop(n,0,()=>{const o=Math.min(1,(this.clock-s)/t);for(const i of e)i.alpha=1-o}),this.wait(t).then(()=>{this.loops.delete(n);for(const o of e)o.alpha=0})}blackout(e,t=.8){return this.fadeEl.style.transitionDuration=`${t}s`,this.fadeEl.classList.toggle("on",e===1),this.wait(t)}loop(e,t,s){this.loops.set(e,{every:t,next:this.clock,fn:s})}portal(e,t,s,n=1){const o=Io("tex_ring_blue");if(!o)return;const i=this.g;i.cylinder(e,t,{texture:o,bottom:1.3*ie*n,top:1.6*ie*n,height:3*ie*n,duration:1400,alpha:.6,color:s,animation:1,rotate:!0,fade:!0}),i.cylinder(e,t,{texture:o,bottom:.8*ie*n,top:1.1*ie*n,height:4*ie*n,duration:1400,delay:300,alpha:.5,color:s,animation:1,rotate:!0,fade:!0})}prop(e,t,s){const n=new um(Xe[e],t,s,1);return n.setState("move"),this.g.entityLayer.addChild(n.view),n}npc(e,t,s,n=t,o=s+100,i=1){const[r,l]=this.g.walk?this.g.walk.nearestWalkable(t,s):[t,s],c=new r8(e,r,l,i);return c.face(n,o),c.update(0),this.g.entityLayer.addChild(c.view),c}drawFace(e){var o;this.faceSeq++;const t=sa("story-face"),s=t.getContext("2d");s.clearRect(0,0,t.width,t.height),s.imageSmoothingEnabled=!1;const n=(o=e.actor)==null?void 0:o.call(e);if(n){const i=n.sheets,r=2.2,l=RE(i,"idle",0,0,0).layers.find(m=>m.role==="head"),c=l&&l.sheet.frames[l.frame],u=c?l.x-c.ox+c.w/2:0,h=c?l.y-c.oy+c.h/2:-70;Ui(s,i,"idle",0,0,t.width/2-u*r,t.height*.44-h*r,r);return}if(e.sprite)try{const i=re.sheet(e.sprite),r=(i.actions.idle?i.action("idle"):i.action("walk")).dirs[0][0],{x:l,y:c,width:u,height:h}=r.frame,m=Math.min(t.width/u,t.height/h,1.6),f=g=>s.drawImage(g,l,c,u,h,(t.width-u*m)/2,(t.height-h*m)/2,u*m,h*m);if(HE(r.source)&&i.url){const g=++this.faceSeq,y=new Image;y.onload=()=>g===this.faceSeq&&f(y),y.src=i.url}else f(r.source.resource)}catch{}}}const l8=1,c8=22,d8=1.6,kS=16,u8=10;
 function glastText(english, chinese, portuguese = english) {
   return S(english, english, chinese, portuguese, english);
@@ -3623,7 +3672,7 @@ advancedWard:{color:0xffeab0,text:value=>glastText(`-${ca(value)} damage taken`,
   this.runJewels=[];
   this.runBalls=[];
   this.localStageLoot=false;
-  w(this,"serverLoot",!1);w(this,"serverDrops",!1);w(this,"dropCap",null);w(this,"onDrop",null);w(this,"dropsBy",new Map);w(this,"mysteryCards",0);w(this,"easyCards",0);w(this,"bossDrops",new Map);w(this,"dropSeed",null);w(this,"dropsIdx",new Map);w(this,"dropTaken",new Set);w(this,"gearOdds",new Map);w(this,"discSum",0);w(this,"discKills",0);w(this,"mobLoot",0);w(this,"runCards",[]);w(this,"runEggs",[]);w(this,"pet",null);w(this,"petTalk",null);w(this,"noEgg",new Set(U_()));w(this,"revivesUsed",0);w(this,"chestMsgCd",0);w(this,"nextEliteAt",l0);w(this,"difficulty",{...An});w(this,"mobHp",1);w(this,"mobDmg",1);w(this,"t3n",0);w(this,"t3Loot",!1);w(this,"t3Boss",!1);w(this,"t3Revenge",!1);w(this,"t3Totem",!1);w(this,"t3Caster",!1);w(this,"t3",null);w(this,"eliteEvery",l0);w(this,"hordeEvery",r0);w(this,"nextHordeAt",r0);w(this,"bossArena",!1);w(this,"openingChest",null);w(this,"openingCost",0);w(this,"hand",null);w(this,"levelsAfterChest",!1);w(this,"bankedChests",[]);w(this,"bankOpen",!1);w(this,"bankWanted",!1);w(this,"partyChests",[]);w(this,"dieSounds",new Map);w(this,"cleanup",[]);w(this,"nextEnvCheck",US);w(this,"hitElem",new Map);w(this,"stepAcc",0);w(this,"ticks",0);w(this,"runCtx",Sk());w(this,"netLeft",null);w(this,"netAt",0);w(this,"shakeLeft",0);w(this,"shakeAmp",0);w(this,"levelUpQueued",!1);w(this,"wings",null);w(this,"lastFrame",performance.now());w(this,"hpBars",new Map);w(this,"playerBar",null);w(this,"deterministic",!1);w(this,"moves",[]);w(this,"replayMoves",null);w(this,"moveTicks",0);w(this,"seed",0);w(this,"checks",[]);w(this,"netDead",new Set);w(this,"netZenyOut",[]);w(this,"swordLineCache");w(this,"lastSiege",-1);w(this,"looseSiege",new Map);w(this,"looseColdBolt",null);w(this,"freeCasters",new Map);w(this,"regen5Left",mM);w(this,"healShown",0);w(this,"healFlush",fM);w(this,"bleedHealLeft",0);w(this,"bleedHealReset",0);w(this,"critFxCount",0);var N,D,R,B,U,z,Y,G;this.app=e,this.loadout=n,this.classDef=t,this.events=o,this.stageId=i,this.script=i===ANT_NEST_STAGE&&worldBossRunArmed()?{...pt[i],...ANT_NEST_WORLD_LAYOUT,bosses:ANT_NEST_WORLD_LAYOUT.bosses.map(b=>({...b}))}:stageScript,!this.script.story&&i!=="endless"&&this.script.waves.length>1&&(this.mixPool=[...new Set(this.script.waves.flatMap(O=>O.pool))].filter(O=>Xe[O]&&!Xe[O].boss),this.waveRef=this.script.waves.map(O=>{const A=O.pool.map(F=>Xe[F]).filter(F=>F&&!F.boss),_=F=>A.reduce((V,J)=>V+J[F],0)/Math.max(1,A.length);return{hp:_("hp"),damage:_("damage"),exp:_("exp")}})),this.map=re.maps.get(this.script.map);const r=this.map.width*dt,l=this.map.height*dt;this.bounds=this.stageId==="pyramid"?{x0:0,y0:0,x1:r,y1:l}:{x0:Up*dt,y0:Up*dt,x1:r-Up*dt,y1:l-Up*dt},this.world3d=new UE(this.map,document.getElementById("stage")),this.world3d.scene.addEventListener("childadded",event=>{
+  w(this,"serverLoot",!1);w(this,"serverDrops",!1);w(this,"dropCap",null);w(this,"onDrop",null);w(this,"dropsBy",new Map);w(this,"mysteryCards",0);w(this,"easyCards",0);w(this,"bossDrops",new Map);w(this,"dropSeed",null);w(this,"dropsIdx",new Map);w(this,"dropTaken",new Set);w(this,"gearOdds",new Map);w(this,"discSum",0);w(this,"discKills",0);w(this,"mobLoot",0);w(this,"runCards",[]);w(this,"runEggs",[]);w(this,"pet",null);w(this,"petTalk",null);w(this,"noEgg",new Set(U_()));w(this,"revivesUsed",0);w(this,"chestMsgCd",0);w(this,"nextEliteAt",l0);w(this,"difficulty",{...An});w(this,"mobHp",1);w(this,"mobDmg",1);w(this,"t3n",0);w(this,"t3Loot",!1);w(this,"t3Boss",!1);w(this,"t3Revenge",!1);w(this,"t3Totem",!1);w(this,"t3Caster",!1);w(this,"t3",null);w(this,"eliteEvery",l0);w(this,"hordeEvery",r0);w(this,"nextHordeAt",r0);w(this,"bossArena",!1);w(this,"openingChest",null);w(this,"openingCost",0);w(this,"hand",null);w(this,"levelsAfterChest",!1);w(this,"bankedChests",[]);w(this,"bankOpen",!1);w(this,"bankWanted",!1);w(this,"partyChests",[]);w(this,"dieSounds",new Map);w(this,"cleanup",[]);w(this,"nextEnvCheck",US);w(this,"hitElem",new Map);w(this,"stepAcc",0);w(this,"ticks",0);w(this,"runCtx",Sk());w(this,"netLeft",null);w(this,"netAt",0);w(this,"shakeLeft",0);w(this,"shakeAmp",0);w(this,"levelUpQueued",!1);w(this,"wings",null);w(this,"lastFrame",performance.now());w(this,"hpBars",new Map);w(this,"playerBar",null);w(this,"deterministic",!1);w(this,"moves",[]);w(this,"replayMoves",null);w(this,"moveTicks",0);w(this,"seed",0);w(this,"checks",[]);w(this,"netDead",new Set);w(this,"netZenyOut",[]);w(this,"swordLineCache");w(this,"lastSiege",-1);w(this,"looseSiege",new Map);w(this,"looseColdBolt",null);w(this,"freeCasters",new Map);w(this,"regen5Left",mM);w(this,"healShown",0);w(this,"healFlush",fM);w(this,"bleedHealLeft",0);w(this,"bleedHealReset",0);w(this,"critFxCount",0);var N,D,R,B,U,z,Y,G;this.app=e,this.loadout=n,this.classDef=t,this.events=o,this.stageId=i,this.script=huntLayouts[i]&&worldBossRunArmed()?{...pt[i],...huntLayouts[i],bosses:huntLayouts[i].bosses.map(b=>({...b}))}:stageScript,!this.script.story&&i!=="endless"&&this.script.waves.length>1&&(this.mixPool=[...new Set(this.script.waves.flatMap(O=>O.pool))].filter(O=>Xe[O]&&!Xe[O].boss),this.waveRef=this.script.waves.map(O=>{const A=O.pool.map(F=>Xe[F]).filter(F=>F&&!F.boss),_=F=>A.reduce((V,J)=>V+J[F],0)/Math.max(1,A.length);return{hp:_("hp"),damage:_("damage"),exp:_("exp")}})),this.map=re.maps.get(this.script.map);const r=this.map.width*dt,l=this.map.height*dt;this.bounds=this.stageId==="pyramid"?{x0:0,y0:0,x1:r,y1:l}:{x0:Up*dt,y0:Up*dt,x1:r-Up*dt,y1:l-Up*dt},this.world3d=new UE(this.map,document.getElementById("stage")),this.world3d.scene.addEventListener("childadded",event=>{
   if(this.trainerAttackFx)this.world3d.fadeTrainerAttackMesh(event.child,this.trainerAttackFx);
 }),this.world3d.runTrainerAttackFx=(callback,opacity)=>withTrainerAttackFx(this,callback,opacity),this.ambient=new _T(this.map),this.mapEffects=new yN(this.map);const c=this.map.walk;this.walk=c?new IT(c.w,c.h,c.mask):null,this.walk&&(this.walk.pyramidCorners=usesSweptMovement(this)||this.stageId===GEFFEN_DUNGEON_ID||this.stageId===CLOCK_TOWER_ID),(N=this.walk)==null||N.setWarps(this.map.warps),this.warpFx=this.map.warps.map(O=>({x:(O.from[0]+.5)*(dt/2),y:(O.from[1]+.5)*(dt/2)}));const u=this.script.gate;if(u&&this.walk){const O=A=>this.map.warps.findIndex(_=>_.name===A);this.gate={down:O(u.down),up:O(u.up),open:!1,crossed:!1},this.walk.setWarpOpen(this.gate.down,!1),this.walk.setWarpOpen(this.gate.up,!1)}this.atmosphere=uS(this.map.name)?applyXmasWeather(new dS(this.world3d,this.map.lights),this.map.name,c=>new ja(Mn.from(c))):null;const h=this.script.mood;this.gloom=h==="gloom"?new Pp(this.world3d):h==="cave"||h==="sewer"||h==="sea"?new Pp(this.world3d,h==="cave"?hS:h==="sewer"?pS:mS,this.map.fires):null,h==="sea"&&this.world3d.useRswGroundLight(),this.hall=h==="hall"?new gH(this.world3d,hH):null,this.mapFires=this.map.fires.map(O=>({...O,fx:null})),this.entityLayer.sortableChildren=!0,this.world.addChild(this.fxLayer,this.warnLayer,this.numberLayer),e.stage.addChild(this.world),this.atmosphere&&e.stage.addChild(this.atmosphere.view),this.gloom&&e.stage.addChild(this.gloom.view),this.hall&&e.stage.addChild(this.hall.view),this.gemTextures={gem_blue:re.iconTextures.get("gem_blue"),gem_yellow:re.iconTextures.get("gem_yellow"),gem_red:re.iconTextures.get("gem_red"),meat:re.iconTextures.get("meat"),zeny:re.sheet("fx_coin").action("a0").dirs[0][0],chest:re.sheet("chest_wood").action("a0").dirs[0][0],magnet:re.itemTextures.get(g7)};for(const[O,A]of Object.entries(Xe)){const _=A.sprite??O;if(!re.manifest.sprites[_])continue;const F=re.sheetInfo(_).action("die").sounds,V=Object.values(F)[0];V&&this.dieSounds.set(O,V)}this.player=new fc(t,s);const m=this.script.start??(n.pvpMapStart||this.script.story||this.stageId==="pyramid"?this.map.start:null),f=m?[(m[0]+.5)*(dt/2),(m[1]+.5)*(dt/2)]:[r/2,l/2];[this.player.x,this.player.y]=this.walk?this.walk.nearestWalkable(f[0],f[1]):[f[0],f[1]],this.entityLayer.addChild(this.player.view);const g=(D=this.script.arena)==null?void 0:D.theme;if(g&&!zm){const O=(B=(R=this.map.themes)==null?void 0:R.find(A=>A.id===g))==null?void 0:B.cells;O&&this.world3d.setGroundTheme(O,this.player.x,this.player.y,.5),this.world3d.setArenaTheme(g),this.setStageMood(g)}n.pet&&(this.pet=new M1(n.petLook??oo(n.pet),this.player.x,this.player.y),this.entityLayer.addChild(this.pet.view),this.petTalk=new JH(this,this.pet,n.petLook??oo(n.pet)),this.schedule(1.2,()=>{var O;return(O=this.petTalk)==null?void 0:O.start()})),this.recomputeStats(),this.hp=this.stats.maxHp;const y=this.weaponBasic=bj((U=n.weapon)==null?void 0:U.wtype),p=(Y=(z=we[y])==null?void 0:z.tags)==null?void 0:Y.includes("melee");this.basicAttack=this.stats.infuse?p?vj:wj:y,this.addWeapon(this.basicAttack,!1);const b=this.weapons.find(O=>O.id===this.basicAttack);b&&kj(b,y);for(const O of n.starts){let A=this.weapons.find(_=>_.id===O.skill);if(!A&&((G=we[O.skill])!=null&&G.create)&&this.slots.length<this.maxSkills&&(this.addWeapon(O.skill),A=this.weapons[this.weapons.length-1]),!!A)for(;A.rank<O.level;){const _=A.rollUpgrade(this);if(!_)break;A.applyUpgrade(_)}}for(const O of ns.start)O(this);xy(this);const v=O=>{const A=O.target;if((A==null?void 0:A.tagName)==="INPUT"&&A.type!=="checkbox"&&A.type!=="range")return;const _=O.key.toLowerCase();this.keys.add(_)},x=O=>this.keys.delete(O.key.toLowerCase()),k=()=>this.keys.clear();window.addEventListener("keydown",v),window.addEventListener("keyup",x),window.addEventListener("blur",k);const M=e.canvas;let E=null;this.isRotating=()=>E!==null;const resetCamera=middleCameraReset(.2,()=>this.state==="playing"&&!ut.rig);
 const $=O=>{resetCamera(O);O.button===2&&(E=O.clientX)},C=O=>{E!==null&&(ut.targetYaw-=(O.clientX-E)*.005,E=O.clientX)},L=O=>{O.button===2&&(E=null)},T=O=>{var A,_,F;if(O.target===M)return O.preventDefault();(_=(A=O.target)==null?void 0:A.closest)!=null&&_.call(A,"#picker")&&(O.preventDefault(),E=null,(F=this.mouse)==null||F.release())},q=O=>{O.preventDefault(),this.zoomBy(qk(-O.deltaY*.001))};M.addEventListener("pointerdown",$),window.addEventListener("pointermove",C),window.addEventListener("pointerup",L),document.addEventListener("contextmenu",T),M.addEventListener("wheel",q,{passive:!1}),this.mouse=tt?null:new qT(M,this.world3d,e.stage,{moveTo:(O,A)=>this.moveTo(O,A),pick:(O,A)=>!!this.modScene?.pick?.(O,A),rotating:()=>this.isRotating()});const j=tt?new KE(M,{move:this.touchMove,rotateBy:O=>ut.targetYaw+=O,zoomBy:O=>this.zoomBy(O),holdKey:(O,A)=>A?this.keys.add(O):this.keys.delete(O),tap:(O,A)=>{if(this.modScene?.pick?.(O,A))return;const _=M.getBoundingClientRect(),F=this.world3d.pickGround(O-_.left,A-_.top);F&&this.moveTo(F.x,F.y)}}):null;this.cleanup.push(()=>{window.removeEventListener("keydown",v),window.removeEventListener("keyup",x),window.removeEventListener("blur",k),M.removeEventListener("pointerdown",$),window.removeEventListener("pointermove",C),window.removeEventListener("pointerup",L),document.removeEventListener("contextmenu",T),M.removeEventListener("wheel",q),j==null||j.destroy()}),H.music(this.script.bgm),this.script.story==="sunken"?this.story=new C8(this):this.script.story==="castle"&&(this.story=new I8(this)),n.missingWeapon&&setTimeout(()=>o.onAnnounce(d("¡Sin {what} no puedes atacar!",{what:d(n.missingWeapon)})),300)}get waveTime(){return Math.max(0,this.time-this.waveStart-this.hostLag)}get maxSkills(){return trainerSkillSlotLimit(awakenRank$(this.classDef.rank,this.look),trainerSolo(this))}releaseKeys(){this.keys.clear()}ignite(e,t,s,n=!1,o=H8){if(t<=0)return;this.dotSeen=!0,t*=1+this.stats.dotDmg,this.burnRamp.until>this.time&&(t*=1+this.burnRamp.n*yj.per);const i=e.burnUntil>this.time?e.burnDps*(e.burnUntil-this.time):0;e.burnDps=(i+t)/o,e.burnUntil=this.time+o,e.burnSrc=s,e.burnNoChain=n}logDamage(e,t,s,n,o=s){const i=s;if(i<=0)return;const r=e??"otros";this.dmgSince.has(r)||this.dmgSince.set(r,this.time);let l=this.dmgLog.get(r);l||this.dmgLog.set(r,l=new Map),l.set(t,(l.get(t)??0)+i);const c=`${r}|${t}`;o>(this.dmgMax.get(c)??0)&&this.dmgMax.set(c,o)}snapshot(){
@@ -3897,7 +3946,7 @@ placePlayerBar(motion){this.playerBar||(this.playerBar={g:new no,frac:-1},this.p
       this.events.onAnnounce("★ " + d("¡{name} ha aparecido!", { name: d(l.name) }));
     }
     if (l.labHealTarget) c.labHostHp = r;
-    const u=this.script.bosses[this.script.bosses.length-1-(this.rareId?1:0)];l.boss&&(t===this.rareId||this.script.arena)?this.mvpUntil=fr:l.boss&&(u==null?void 0:u.id)===t&&this.mvpUntil<0&&!this.script.throne&&(this.mvpUntil=this.time+(this.script.mvpTime??tb)),this.enemies.push(c),this.entityLayer.addChild(c.view),t==="maya"&&worldBossQueen(this,c),l.boss&&(this.bosses.push(c),this.events.onBosses(this.bosses),this.script.arena?this.bosses.length===1&&(H.music("boss"),this.events.onAnnounce(d("¡Todos los MVP y jefes han aparecido!"))):this.stageId===BIOLAB_ID?announceBiolabPair(this,t):l.boss==="mvp"?(H.music("boss"),this.events.onAnnounce(d("¡MVP {name} ha aparecido!",{name:d(l.name)}))):this.events.onAnnounce(d("¡{name} ha aparecido!",{name:d(l.name)})))}netUpdate(e,t,s,n,o,i,r,l=0,c=0){if(this.standaloneParty)capturePendingPartyDamage(e);
+    const u=this.script.bosses[this.script.bosses.length-1-(this.rareId?1:0)];l.boss&&(t===this.rareId||this.script.arena)?this.mvpUntil=fr:l.boss&&(u==null?void 0:u.id)===t&&this.mvpUntil<0&&!this.script.throne&&(this.mvpUntil=this.time+(this.script.mvpTime??tb)),this.enemies.push(c),this.entityLayer.addChild(c.view),BOSSES[t]&&worldBossHunt(this,c),l.boss&&(this.bosses.push(c),this.events.onBosses(this.bosses),this.script.arena?this.bosses.length===1&&(H.music("boss"),this.events.onAnnounce(d("¡Todos los MVP y jefes han aparecido!"))):this.stageId===BIOLAB_ID?announceBiolabPair(this,t):l.boss==="mvp"?(H.music("boss"),this.events.onAnnounce(d("¡MVP {name} ha aparecido!",{name:d(l.name)}))):this.events.onAnnounce(d("¡{name} ha aparecido!",{name:d(l.name)})))}netUpdate(e,t,s,n,o,i,r,l=0,c=0){if(this.standaloneParty)capturePendingPartyDamage(e);
     // Compare consecutive host reports so a delayed snapshot cannot undo
     // locally dealt damage or apply the same priest heal twice.
     if (!e.dead && e.labHostHp !== undefined) {
@@ -4069,8 +4118,8 @@ activeBuffs(){
     left:this.hiddenUntil-this.time, total:this.hideTotal, text:[d("En sigilo. Evita las áreas de daño.")], color:13153535});
   return [...groups.values()].map(group=>({...group,text:group.text.join(" · ")}));
 }
-updateBuffAuras(e){const t=this.player,s=this.activeBuffs(),n=new Set(s.map(o=>o.key));for(const[o,i]of this.buffAuras)n.has(o)||(i.ring.dispose(),this.buffAuras.delete(o));s.forEach((o,i)=>{let r=this.buffAuras.get(o.key);r||(r={ring:this.groundSprite(fP()),t:0,spark:0},r.ring.tint=o.color,this.buffAuras.set(o.key,r)),r.t+=e,r.spark-=e;const l=r.ring;l.x=t.x,l.y=t.y,l.size=64+i*18+Q(r.t*4)*4;const c=o.left<2?.5+.5*Q(r.t*18):1;l.alpha=(.45+.15*Q(r.t*4))*c,r.spark<=0&&(r.spark=.7,this.addFx(mc(ab(t.x,t.y,Io("tex_pok3"),3,o.color,900,96,.22),t)))})}spendBuff(e){const t=this.buffs.get(e);return!t||t.until<=this.time?!1:(t.value-=1,t.value<=0&&(t.until=this.time),!0)}clearBuff(e){this.buffs.delete(e)}buffValue(e){if(e==="slow"&&trainerAbsoluteEvade(this))return 0;return effectiveBuff(this,e)?.value??0}buffStacks(e){const t=this.buffs.get(e);return t&&t.until>this.time?t.stacks??0:0}hidePlayer(seconds,skill){this.clearBuff("advancedChase");extendStealth(this,seconds,skill)}partyZeny(e){return (this.coop?.gain()??1)*(e.elite||e.def.boss?1:1/((this.raid?.scale??this.coop?.partyScale())?.count??1))}zenyPayout(e){var o;const t=e.zenyMarkUntil>this.time&&this.runItems.deityLevel("zeny_rain")>0,s=e.vendMarkUntil>this.time;if(!t&&!s)return;if(!this.endless){const i=(2+Math.ceil(e.def.exp/2))*this.partyZeny(e)*((t?1:0)+(s?1:0));(o=this.coop)!=null&&o.replica?this.netZenyOut.push([Math.round(e.x),Math.round(e.y),Math.round(i*10)/10]):this.dropPickup("zeny",e.x,e.y,i),this.addFx(gP(this,e))}if(!t)return;const n=this.weapons.find(i=>i.id==="mammonite");n&&n.timer>0&&(n.timer=Math.max(0,n.timer-c7))}addPoison(e,t,s,n,o,i=0){const r=t??"?",l=e.poisons.get(r),c=l&&l.until>this.time,u=c?l.charges.filter(h=>h.until>this.time):[];u.push({dps:n,until:this.time+o,secs:o}),u.length>XS&&(u.sort((h,m)=>m.until-h.until).length=XS),e.poisons.set(r,{src:t,part:s,charges:u,stacks:i,dps:u.reduce((h,m)=>h+m.dps,0),until:Math.max(...u.map(h=>h.until)),secs:Math.max(c?l.secs:0,o)}),e.poisonUntil=Math.max(e.poisonUntil,this.time+o),e.poisonDps=this.activePoisons(e).reduce((h,m)=>h+m.dps,0)}spreadPoison(e){let t=null,s=1/0;for(const n of this.enemiesInRadius(e.x,e.y,y7)){if(n===e||n.dead||n.poisonUntil>this.time)continue;const o=ye(n.x-e.x,n.y-e.y);o<s&&(s=o,t=n)}if(t){for(const n of e.poisons.values())if(!(n.until<=this.time))for(const o of n.charges)o.until>this.time&&this.addPoison(t,n.src,n.part,o.dps,o.secs,n.stacks??0)}}holdDots(e,t){if(e.poisonUntil>this.time){e.poisonUntil+=t,e.poisonTick-=t;for(const s of e.poisons.values()){s.until+=t;for(const n of s.charges)n.until+=t}}e.bleedUntil>this.time&&(e.bleedUntil+=t),(e.bleedUntil>this.time||e.wound>0)&&(e.bleedTick-=t),e.burnUntil>this.time&&(e.burnUntil+=t,e.burnTick-=t)}activePoisons(e){const t=[...e.poisons.values()].filter(s=>s.until>this.time);for(const s of t)s.charges.some(n=>n.until<=this.time)&&(s.charges=s.charges.filter(n=>n.until>this.time),s.dps=s.charges.reduce((n,o)=>n+o.dps,0));return this.stats.poisonStack>0||t.length<2?t:[t.reduce((s,n)=>n.dps>s.dps?n:s)]}deathEffects(e,t){this.zenyPayout(e);if(this.timeStopUntil>this.time)return;!t&&this.stats.ext.iceBurst&&e.freezeUntil>this.time&&this.frostShatter(e),e.fireKill&&this.runItems.deityLevel("fire_arrow")&&this.contagion(e),this.stats.poisonSpread>0&&e.poisonUntil>this.time&&this.spreadPoison(e),e.chainedUntil>this.time&&(this.healPlayer(skillHealing(this,this.stats.maxHp*yP)),this.addFx(Ck(this,{x:e.x,y:e.y},this.player)))}killEnemy(e,t=!1){var g,y,p,b,v,x;if(e.killed)return;if(e.killed=!0,e.def.flee&&(this.events.onAnnounce(`${d(e.def.name)}: «${d(e.def.flee.line)}»`),this.fxRoom(!0)&&this.addFx(ze("fx_smoke",e.x,e.y,{add:!1,scale:1.2*(e.def.scale??1)}))),(g=this.coop)!=null&&g.replica){for(const k of ns.kill)k(this,e);this.zenyPayout(e),this.stats.ext.iceBurst&&e.freezeUntil>this.time&&this.frostShatter(e),e.fireKill&&this.runItems.deityLevel("fire_arrow")&&this.contagion(e),this.stats.poisonSpread>0&&e.poisonUntil>this.time&&this.spreadPoison(e),this.replicaDeath(e),this.seasonBall(e),this.payKill(e);return}if(e.netPaid=!0,this.t3Revenge&&((y=this.t3)==null||y.onDeath(e)),e.trap){e.setState("dead"),e.sprite.tint=16777215;return}if(!(this.timeStopUntil>this.time))for(const k of ns.kill)k(this,e);if(this.deathEffects(e,t),this.endless){this.endlessDeath(e);return}const s=this.pickups.length;e.setState("dead"),e.sprite.tint=16777215,this.kills++,(p=this.petTalk)==null||p.kill(),e.def.t3||this.killsBy.set(e.def.id,(this.killsBy.get(e.def.id)??0)+1),this.player.dead||this.charExp.kill(this.script?.mobLevels?.[e.def.id]??e.def.level,e.def.exp*(e.elite?5:1)*(e.def.boss?1:this.script?.mobExp??1)*this.monsterCardExp(e));const n=e.def.flee?void 0:this.dieSounds.get(e.def.id);n&&H.play(n,.3,3);const localQueen=this.script.gmSoloNest&&e.def.id==="maya"&&this.localStageLoot&&trainerSolo(this);
-  const o=localQueen?undefined:dg[e.def.id],i=Dr(this.difficulty)*(this.raid?.loot??1),r=e.def.group?this.bosses.filter(k=>k!==e&&!k.dead&&k.def.group===e.def.group):[];
+updateBuffAuras(e){const t=this.player,s=this.activeBuffs(),n=new Set(s.map(o=>o.key));for(const[o,i]of this.buffAuras)n.has(o)||(i.ring.dispose(),this.buffAuras.delete(o));s.forEach((o,i)=>{let r=this.buffAuras.get(o.key);r||(r={ring:this.groundSprite(fP()),t:0,spark:0},r.ring.tint=o.color,this.buffAuras.set(o.key,r)),r.t+=e,r.spark-=e;const l=r.ring;l.x=t.x,l.y=t.y,l.size=64+i*18+Q(r.t*4)*4;const c=o.left<2?.5+.5*Q(r.t*18):1;l.alpha=(.45+.15*Q(r.t*4))*c,r.spark<=0&&(r.spark=.7,this.addFx(mc(ab(t.x,t.y,Io("tex_pok3"),3,o.color,900,96,.22),t)))})}spendBuff(e){const t=this.buffs.get(e);return!t||t.until<=this.time?!1:(t.value-=1,t.value<=0&&(t.until=this.time),!0)}clearBuff(e){this.buffs.delete(e)}buffValue(e){if(e==="slow"&&trainerAbsoluteEvade(this))return 0;return effectiveBuff(this,e)?.value??0}buffStacks(e){const t=this.buffs.get(e);return t&&t.until>this.time?t.stacks??0:0}hidePlayer(seconds,skill){this.clearBuff("advancedChase");extendStealth(this,seconds,skill)}partyZeny(e){return (this.coop?.gain()??1)*(e.elite||e.def.boss?1:1/((this.raid?.scale??this.coop?.partyScale())?.count??1))}zenyPayout(e){var o;const t=e.zenyMarkUntil>this.time&&this.runItems.deityLevel("zeny_rain")>0,s=e.vendMarkUntil>this.time;if(!t&&!s)return;if(!this.endless){const i=(2+Math.ceil(e.def.exp/2))*this.partyZeny(e)*((t?1:0)+(s?1:0));(o=this.coop)!=null&&o.replica?this.netZenyOut.push([Math.round(e.x),Math.round(e.y),Math.round(i*10)/10]):this.dropPickup("zeny",e.x,e.y,i),this.addFx(gP(this,e))}if(!t)return;const n=this.weapons.find(i=>i.id==="mammonite");n&&n.timer>0&&(n.timer=Math.max(0,n.timer-c7))}addPoison(e,t,s,n,o,i=0){const r=t??"?",l=e.poisons.get(r),c=l&&l.until>this.time,u=c?l.charges.filter(h=>h.until>this.time):[];u.push({dps:n,until:this.time+o,secs:o}),u.length>XS&&(u.sort((h,m)=>m.until-h.until).length=XS),e.poisons.set(r,{src:t,part:s,charges:u,stacks:i,dps:u.reduce((h,m)=>h+m.dps,0),until:Math.max(...u.map(h=>h.until)),secs:Math.max(c?l.secs:0,o)}),e.poisonUntil=Math.max(e.poisonUntil,this.time+o),e.poisonDps=this.activePoisons(e).reduce((h,m)=>h+m.dps,0)}spreadPoison(e){let t=null,s=1/0;for(const n of this.enemiesInRadius(e.x,e.y,y7)){if(n===e||n.dead||n.poisonUntil>this.time)continue;const o=ye(n.x-e.x,n.y-e.y);o<s&&(s=o,t=n)}if(t){for(const n of e.poisons.values())if(!(n.until<=this.time))for(const o of n.charges)o.until>this.time&&this.addPoison(t,n.src,n.part,o.dps,o.secs,n.stacks??0)}}holdDots(e,t){if(e.poisonUntil>this.time){e.poisonUntil+=t,e.poisonTick-=t;for(const s of e.poisons.values()){s.until+=t;for(const n of s.charges)n.until+=t}}e.bleedUntil>this.time&&(e.bleedUntil+=t),(e.bleedUntil>this.time||e.wound>0)&&(e.bleedTick-=t),e.burnUntil>this.time&&(e.burnUntil+=t,e.burnTick-=t)}activePoisons(e){const t=[...e.poisons.values()].filter(s=>s.until>this.time);for(const s of t)s.charges.some(n=>n.until<=this.time)&&(s.charges=s.charges.filter(n=>n.until>this.time),s.dps=s.charges.reduce((n,o)=>n+o.dps,0));return this.stats.poisonStack>0||t.length<2?t:[t.reduce((s,n)=>n.dps>s.dps?n:s)]}deathEffects(e,t){this.zenyPayout(e);if(this.timeStopUntil>this.time)return;!t&&this.stats.ext.iceBurst&&e.freezeUntil>this.time&&this.frostShatter(e),e.fireKill&&this.runItems.deityLevel("fire_arrow")&&this.contagion(e),this.stats.poisonSpread>0&&e.poisonUntil>this.time&&this.spreadPoison(e),e.chainedUntil>this.time&&(this.healPlayer(skillHealing(this,this.stats.maxHp*yP)),this.addFx(Ck(this,{x:e.x,y:e.y},this.player)))}killEnemy(e,t=!1){var g,y,p,b,v,x;if(e.killed)return;if(e.killed=!0,e.def.flee&&(this.events.onAnnounce(`${d(e.def.name)}: «${d(e.def.flee.line)}»`),this.fxRoom(!0)&&this.addFx(ze("fx_smoke",e.x,e.y,{add:!1,scale:1.2*(e.def.scale??1)}))),(g=this.coop)!=null&&g.replica){for(const k of ns.kill)k(this,e);this.zenyPayout(e),this.stats.ext.iceBurst&&e.freezeUntil>this.time&&this.frostShatter(e),e.fireKill&&this.runItems.deityLevel("fire_arrow")&&this.contagion(e),this.stats.poisonSpread>0&&e.poisonUntil>this.time&&this.spreadPoison(e),this.replicaDeath(e),this.seasonBall(e),this.payKill(e);return}if(e.netPaid=!0,this.t3Revenge&&((y=this.t3)==null||y.onDeath(e)),e.trap){e.setState("dead"),e.sprite.tint=16777215;return}if(!(this.timeStopUntil>this.time))for(const k of ns.kill)k(this,e);if(this.deathEffects(e,t),this.endless){this.endlessDeath(e);return}const s=this.pickups.length;e.setState("dead"),e.sprite.tint=16777215,this.kills++,(p=this.petTalk)==null||p.kill(),e.def.t3||this.killsBy.set(e.def.id,(this.killsBy.get(e.def.id)??0)+1),this.player.dead||this.charExp.kill(this.script?.mobLevels?.[e.def.id]??e.def.level,e.def.exp*(e.elite?5:1)*(e.def.boss?1:this.script?.mobExp??1)*this.monsterCardExp(e));const n=e.def.flee?void 0:this.dieSounds.get(e.def.id);n&&H.play(n,.3,3);const localBoss=this.script.gmSoloNest&&this.localStageLoot&&trainerSolo(this)&&BOSSES[e.def.id]?.stage===this.stageId?BOSSES[e.def.id]:null;
+  const o=localBoss?undefined:dg[e.def.id],i=Dr(this.difficulty)*(this.raid?.loot??1),r=e.def.group?this.bosses.filter(k=>k!==e&&!k.dead&&k.def.group===e.def.group):[];
   const localFestival=this.localStageLoot&&this.script.season;
   const l=this.isStory||!!this.glastStory||r.length>0||this.serverDrops||!!this.script.season&&!localFestival||!!this.script.arena;
   const guaranteed=trainerBonusLoot(this);
@@ -4081,13 +4130,13 @@ updateBuffAuras(e){const t=this.player,s=this.activeBuffs(),n=new Set(s.map(o=>o
     (this.noEgg.add(h.id),this.dropPickup("egg",e.x+14,e.y+4,0,h.egg,Gn));
   if(awardStandaloneShadowDyeForKill(this,e))this.events.onLoot(S("Tinte Shadow desbloqueado.","Shadow dye unlocked.","已解鎖 Shadow 染色。","Tintura Shadow desbloqueada.","Shadowの染料を解放しました。"));
   const m=e.def.boss==="mvp"?Fr:e.def.boss==="mini"?iy:0,f=!!e.def.boss;
-  if(localQueen&&!l){
+  if(localBoss&&!l){
     // Personal completion prizes must survive a ranged kill and an
     // immediate Finish. Use the run inventory, never the world rankings.
     this.spawnHold=true;
     this.clearMobs();
-    this.collect({kind:"card",ref:MAYA_CARD,quality:Gn,value:guaranteed?20:1},undefined,true);
-    this.collect({kind:"loot",ref:mayaWorldGear(ge),quality:this.rollT3GearQuality(Fr),src:"maya"},undefined,true);
+    this.collect({kind:"card",ref:localBoss.card,quality:Gn,value:guaranteed?20:1},undefined,true);
+    this.collect({kind:"loot",ref:worldBossGear(localBoss,ge),quality:this.rollT3GearQuality(Fr),src:e.def.id},undefined,true);
   }else if(!l){
     const rolls=this.localStageLoot&&f?Math.max(1,e.def.lootRolls??1)+(this.raid?.scale?.rolls??0):1;
     this.dropEnemyGear(e,m,i,rolls,guaranteed);
@@ -4235,7 +4284,7 @@ collectGlastVictoryLoot() {
   }
   this.sweepPickups();
 }
-fadeMystery(e,t){e.update(t),!(this.time<e.fadeAt)&&(e.dead=!0,this.mysteryGot(e))}mysteryGot(e){H.play("bs_refinesuccess",.45),this.fxRoom(!0)&&this.addFx(ze("fx_smoke",e.x,e.y,{add:!1,scale:.6})),this.events.onLoot(d("¡Objeto encontrado!"),Gn)}lootDisc(){return this.discKills?this.discSum/this.discKills:this.stats.discovery}endlessDeath(e){var s;e.setState("dead"),e.sprite.tint=16777215,this.kills++,(s=this.petTalk)==null||s.kill(),e.def.t3||this.killsBy.set(e.def.id,(this.killsBy.get(e.def.id)??0)+1);const t=e.def.flee?void 0:this.dieSounds.get(e.def.id);t&&H.play(t,.3,3),e.def.boss&&(this.bossKills++,this.rareBossDown(e),this.bosses=this.bosses.filter(n=>n!==e),this.events.onBosses(this.bosses),e.def.boss==="mvp"&&!this.bosses.some(n=>n.def.boss==="mvp")&&H.music(this.script.bgm)),this.endless.onKill(e)}endlessMob(e,t,s,n=!1,o){let i=o;if(i&&this.walk){const[l,c]=this.walk.nearestWalkable(i.x,i.y);i={x:l,y:c}}const r=this.spawnEnemy(e,t,!i,i,n);return r&&i&&this.fxRoom(!0)&&this.addFx(ze("fx_smoke",i.x,i.y,{add:!1,scale:.8})),r&&(r.damage=Math.max(1,Math.round(r.damage*s))),r}endlessBoss(e,t,s,n,o){var u;const i=this.logicReach()*.55;let r=vo(this.player.x+ee(t)*i,this.bounds.x0+60,this.bounds.x1-60),l=vo(this.player.y+Q(t)*i,this.bounds.y0+60,this.bounds.y1-60);this.walk&&([r,l]=this.walk.nearestWalkable(r,l));const c=this.spawnEnemy(e,this.mobHp,!1,{x:r,y:l});if(!c)return null;if(c.maxHp=c.hp=Math.max(1,Math.round(n)),c.damage=Math.max(1,Math.round(o*this.mobDmg)),s){c.speedMult*=Vc().mvp.speed;const h=(((u=this.endless)==null?void 0:u.wave.minis)??[]).flatMap(m=>Ec[m]??[]);this.bossBrains.set(c,new $p(c,h,.7,!0,!0))}return this.bosses.push(c),this.events.onBosses(this.bosses),this.addFx(ze("fx_smoke",r,l,{add:!1,scale:1.2})),c}endlessBlast(e,t,s,n,o){const i={dead:!1};this.groundWarning(e,t,s,n,i,()=>{this.addFx(ze("fx_smoke",e,t,{add:!1,scale:1.1})),!this.player.dead&&ye(this.player.x-e,this.player.y-t)<s&&this.hurtPlayer(o)})}towerCards(e=0){const t=[];for(const s of[this.basicAttack,...this.slots]){const n=this.weapons.find(o=>o.id===s);if(n){const o=n.rollTower(e,this);o&&t.push({id:s,rank:n.rank+1,isNew:!1,rarity:e,upgrade:o})}else this.passiveRank.has(s)&&t.push({id:s,rank:this.passiveRank.get(s)+1,isNew:!1,rarity:e,power:zr[e].mult})}return t}applyTowerCard(e){if(we[e.id].kind==="weapon"){const s=this.weapons.find(n=>n.id===e.id);s&&e.upgrade&&s.applyUpgrade(e.upgrade)}else this.passives.set(e.id,(this.passives.get(e.id)??0)+(e.power??1)),this.passiveRank.set(e.id,(this.passiveRank.get(e.id)??0)+1),this.passiveFx(e.id);const t=this.stats.maxHp;this.level++,this.recomputeStats(),this.hp=Math.min(this.stats.maxHp,this.hp+Math.max(0,this.stats.maxHp-t))}applyTowerPreset(e){const t=[];for(const s of e){const n=we[s.id];if(n){if(n.kind==="weapon"){const o=this.weapons.find(i=>i.id===s.id);if(!o||!s.upgrade)continue;this.applyTowerCard({...s,upgrade:o.localUpgrade(s.upgrade)})}else{if(!this.passiveRank.has(s.id))continue;this.applyTowerCard(s)}t.push(s)}}return t}towerDeitySkills(){return this.weapons.filter(e=>e.id!==this.basicAttack&&fu(e.id)).map(e=>e.id)}setTowerDeity(e){this.runItems.choose({slot:"deity",item:e,quality:0,value:1,refine:0}),this.recomputeStats()}towerDeityUp(){const e=this.runItems.slots.get("deity");return e?(this.runItems.choose({slot:"deity",item:e.item,quality:0,value:1,refine:e.vals.length}),this.recomputeStats(),e.item):null}towerDeityRank(){var e;return((e=this.runItems.slots.get("deity"))==null?void 0:e.vals.length)??0}endlessClear(){this.fadeMobs();for(const e of[...this.bosses])e.dead||e.removed||(this.fxRoom(!0)&&this.addFx(ze("fx_smoke",e.x,e.y,{add:!1,scale:1.2})),this.vanishEnemy(e))}endlessFail(){var e;this.player.dead||(this.hp=0,this.player.die(),(e=this.petTalk)==null||e.death(),this.deathTimer=1.4,H.play("player_clothes",.6))}setStageMood(e){var i,r,l;if(zm)return;const t=pt[e];if(!t)return;(i=this.atmosphere)==null||i.destroy(),(r=this.gloom)==null||r.destroy(),(l=this.hall)==null||l.destroy(),this.hall=null;const s=this.world3d.atmos;s.envTint.value.set(1,1,1),s.fogAmount.value=0,s.playerLight.value=0,s.fireLights.value.forEach(c=>c.setW(0));const n=t.mood;this.atmosphere=uS(t.map)?applyXmasWeather(new dS(this.world3d),t.map,c=>new ja(Mn.from(c))):null,this.gloom=n==="gloom"?new Pp(this.world3d):n==="cave"||n==="sewer"||n==="sea"?new Pp(this.world3d,n==="cave"?hS:n==="sewer"?pS:mS):null;const o=this.app.stage.getChildIndex(this.world)+1;this.gloom&&this.app.stage.addChildAt(this.gloom.view,o),this.atmosphere&&this.app.stage.addChildAt(this.atmosphere.view,o)}endlessShot(e){this.enemyArrow(e,this.player.x,this.player.y,q7,_7)}grantSkills(e){for(const t of e){const s=we[t];!s||this.skillLevel(t)||this.slots.length>=this.maxSkills||(s.kind==="weapon"?this.addWeapon(t):(this.slots.push(t),this.passives.set(t,1),this.passiveRank.set(t,1)))}this.recomputeStats(),this.hp=this.stats.maxHp}spreadAroundChest(e){const t=this.pickups.slice(e).filter(i=>!i.dead),s=t.find(i=>i.kind==="chest");if(!s)return;const n=t.filter(i=>i!==s),o=ge()*Math.PI*2;n.forEach((i,r)=>{const l=o+r/n.length*Math.PI*2,c=58+ge()*14,u=s.x+ee(l)*c,h=s.y+Q(l)*c;this.walk&&!this.walk.walkable(u,h)||(i.x=u,i.y=h,i.view.zIndex=h-1e3,i.beam&&this.world3d.setBeam(i.beam,u,h))})}dropMeat(e,t,s=1){this.lastMeatAt=this.time,this.dropPickup("meat",e,t,Math.round(Math.max($7,this.stats.maxHp*M7)*s))}addProjectile(e){if(this.trainerAttackFx){e.trainerAttackFx=this.trainerAttackFx;e.view.trainerAttackOpacity=this.trainerAttackFx}e.h0=this.heightAt(e.x,e.y+mr),!e.returns&&e.aimX!==void 0&&e.aimY!==void 0&&e.aimDist>1&&(e.hSlope=(this.heightAt(e.aimX,e.aimY+mr)-e.h0)/e.aimDist),this.projectiles.push(e),this.fxLayer.addChild(e.view)}updateProjectiles(e,t){var s;for(const n of this.projectiles){
+fadeMystery(e,t){e.update(t),!(this.time<e.fadeAt)&&(e.dead=!0,this.mysteryGot(e))}mysteryGot(e){H.play("bs_refinesuccess",.45),this.fxRoom(!0)&&this.addFx(ze("fx_smoke",e.x,e.y,{add:!1,scale:.6})),this.events.onLoot(d("¡Objeto encontrado!"),Gn)}lootDisc(){return this.discKills?this.discSum/this.discKills:this.stats.discovery}endlessDeath(e){var s;e.setState("dead"),e.sprite.tint=16777215,this.kills++,(s=this.petTalk)==null||s.kill(),e.def.t3||this.killsBy.set(e.def.id,(this.killsBy.get(e.def.id)??0)+1);const t=e.def.flee?void 0:this.dieSounds.get(e.def.id);t&&H.play(t,.3,3),e.def.boss&&(this.bossKills++,this.rareBossDown(e),this.bosses=this.bosses.filter(n=>n!==e),this.events.onBosses(this.bosses),e.def.boss==="mvp"&&!this.bosses.some(n=>n.def.boss==="mvp")&&H.music(this.script.bgm)),this.endless.onKill(e)}endlessMob(e,t,s,n=!1,o){let i=o;if(i&&this.walk){const[l,c]=this.walk.nearestWalkable(i.x,i.y);i={x:l,y:c}}const r=this.spawnEnemy(e,t,!i,i,n);return r&&i&&this.fxRoom(!0)&&this.addFx(ze("fx_smoke",i.x,i.y,{add:!1,scale:.8})),r&&(r.damage=Math.max(1,Math.round(r.damage*s))),r}endlessBoss(e,t,s,n,o){var u;const i=this.logicReach()*.55;let r=vo(this.player.x+ee(t)*i,this.bounds.x0+60,this.bounds.x1-60),l=vo(this.player.y+Q(t)*i,this.bounds.y0+60,this.bounds.y1-60);this.walk&&([r,l]=this.walk.nearestWalkable(r,l));const c=this.spawnEnemy(e,this.mobHp,!1,{x:r,y:l});if(!c)return null;if(c.maxHp=c.hp=Math.max(1,Math.round(n)),c.damage=Math.max(1,Math.round(o*this.mobDmg)),s){c.speedMult*=Vc().mvp.speed;const h=(((u=this.endless)==null?void 0:u.wave.minis)??[]).flatMap(m=>Ec[m]??[]);this.bossBrains.set(c,new $p(c,h,.7,!0,!0))}return this.bosses.push(c),this.events.onBosses(this.bosses),this.addFx(ze("fx_smoke",r,l,{add:!1,scale:1.2})),c}endlessBlast(e,t,s,n,o){const i={dead:!1};this.groundWarning(e,t,s,n,i,()=>{this.addFx(ze("fx_smoke",e,t,{add:!1,scale:1.1})),!this.player.dead&&ye(this.player.x-e,this.player.y-t)<s&&this.hurtPlayer(o)})}towerCards(e=0){const t=[];for(const s of[this.basicAttack,...this.slots]){const n=this.weapons.find(o=>o.id===s);if(n){const o=n.rollTower(e,this);o&&t.push({id:s,rank:n.rank+1,isNew:!1,rarity:e,upgrade:o})}else this.passiveRank.has(s)&&t.push({id:s,rank:this.passiveRank.get(s)+1,isNew:!1,rarity:e,power:zr[e].mult})}return t}applyTowerCard(e){if(we[e.id].kind==="weapon"){const s=this.weapons.find(n=>n.id===e.id);s&&e.upgrade&&s.applyUpgrade(e.upgrade)}else this.passives.set(e.id,(this.passives.get(e.id)??0)+(e.power??1)),this.passiveRank.set(e.id,(this.passiveRank.get(e.id)??0)+1),this.passiveFx(e.id);const t=this.stats.maxHp;this.level++,this.recomputeStats(),this.hp=Math.min(this.stats.maxHp,this.hp+Math.max(0,this.stats.maxHp-t))}applyTowerPreset(e){const t=[];for(const s of e){const n=we[s.id];if(n){if(n.kind==="weapon"){const o=this.weapons.find(i=>i.id===s.id);if(!o||!s.upgrade)continue;this.applyTowerCard({...s,upgrade:o.localUpgrade(s.upgrade)})}else{if(!this.passiveRank.has(s.id))continue;this.applyTowerCard(s)}t.push(s)}}return t}towerDeitySkills(){return this.weapons.filter(e=>e.id!==this.basicAttack&&fu(e.id)).map(e=>e.id)}setTowerDeity(e){this.runItems.choose({slot:"deity",item:e,quality:0,value:1,refine:0}),this.recomputeStats()}towerDeityUp(){const e=this.runItems.slots.get("deity");return e?(this.runItems.choose({slot:"deity",item:e.item,quality:0,value:1,refine:e.vals.length}),this.recomputeStats(),e.item):null}towerDeityRank(){var e;return((e=this.runItems.slots.get("deity"))==null?void 0:e.vals.length)??0}endlessClear(){this.fadeMobs();for(const e of[...this.bosses])e.dead||e.removed||(this.fxRoom(!0)&&this.addFx(ze("fx_smoke",e.x,e.y,{add:!1,scale:1.2})),this.vanishEnemy(e))}endlessFail(){var e;this.player.dead||(this.hp=0,this.player.die(),(e=this.petTalk)==null||e.death(),this.deathTimer=1.4,H.play("player_clothes",.6))}setStageMood(e){var i,r,l;if(zm)return;const t=pt[e];if(!t)return;(i=this.atmosphere)==null||i.destroy(),(r=this.gloom)==null||r.destroy(),(l=this.hall)==null||l.destroy(),this.hall=null;const s=this.world3d.atmos;s.envTint.value.set(1,1,1),s.fogAmount.value=0,s.playerLight.value=0,s.fireLights.value.forEach(c=>c.setW(0));const n=t.mood;this.atmosphere=uS(t.map)?applyXmasWeather(new dS(this.world3d),t.map,c=>new ja(Mn.from(c))):null,this.gloom=n==="gloom"?new Pp(this.world3d):n==="cave"||n==="sewer"||n==="sea"?new Pp(this.world3d,n==="cave"?hS:n==="sewer"?pS:mS):null;const o=this.app.stage.getChildIndex(this.world)+1;this.gloom&&this.app.stage.addChildAt(this.gloom.view,o),this.atmosphere&&this.app.stage.addChildAt(this.atmosphere.view,o)}endlessShot(e){this.enemyArrow(e,this.player.x,this.player.y,q7,_7)}grantSkills(e){for(const t of e){const s=we[t];!s||this.skillLevel(t)||this.slots.length>=this.maxSkills||(s.kind==="weapon"?this.addWeapon(t):(this.slots.push(t),this.passives.set(t,1),this.passiveRank.set(t,1)))}this.recomputeStats(),this.hp=this.stats.maxHp}spreadAroundChest(e){const t=this.pickups.slice(e).filter(i=>!i.dead),s=t.find(i=>i.kind==="chest");if(!s)return;const n=t.filter(i=>i!==s),o=ge()*Math.PI*2;n.forEach((i,r)=>{const l=o+r/n.length*Math.PI*2,c=58+ge()*14,u=s.x+ee(l)*c,h=s.y+Q(l)*c;this.walk&&!this.walk.walkable(u,h)||(i.x=u,i.y=h,i.view.zIndex=h-1e3,i.beam&&this.world3d.setBeam(i.beam,u,h))})}dropMeat(e,t,s=1){this.lastMeatAt=this.time,this.dropPickup("meat",e,t,Math.round(Math.max($7,this.stats.maxHp*M7)*s))}addProjectile(e){if(this.trainerAttackFx){e.trainerAttackFx=this.trainerAttackFx;e.view.trainerAttackOpacity=this.trainerAttackFx}e.h0=this.heightAt(e.x,e.y+mr),!e.returns&&e.aimX!==void 0&&e.aimY!==void 0&&e.aimDist>1&&(e.hSlope=(this.heightAt(e.aimX,e.aimY+mr)-e.h0)/e.aimDist),this.player.dead||this.player.sprite.sheets.custom?.battle?.projectile?.(this,e),this.projectiles.push(e),this.fxLayer.addChild(e.view)}updateProjectiles(e,t){var s;for(const n of this.projectiles){
   const previous=this.trainerAttackFx;
   if(n.trainerAttackFx)this.trainerAttackFx=n.trainerAttackFx;
   try{if(n.returns&&!n.returning&&n.life<n.maxLife*.5&&(n.returning=!0,n.hit.clear()),n.returning){const l=ye(n.vx,n.vy),c=this.player.x-n.x,u=this.player.y-35-n.y,h=ye(c,u)||1;n.vx=c/h*l,n.vy=u/h*l,h<24&&(n.dead=!0)}const o=n.surge?D8(1-n.life/n.maxLife):1,i=n.x,r=n.y;if(n.x+=n.vx*e*o,n.y+=n.vy*e*o,n.travel+=ye(n.vx,n.vy)*e*o,n.life-=n.returning?e*.25:e,n.holy>0&&this.growHolyTrail(n,e),n.model){const l=Math.max(0,n.life/n.maxLife);n.model.update(n.x,n.y+30,Ne(n.vy,n.vx),e,Math.min(1,(1-l)*12,l*5))}"update"in n.view&&typeof n.view.update=="function"&&n.view.update(t),n.spin&&(n.view.rotation+=n.spin*e),n.ghost&&n.returning&&(n.dead=!0);for(const l of this.enemiesOnSegment(i,r+30,n.x,n.y+30,n.radius)){if(n.hit.has(l))continue;if(n.hit.add(l),n.ghost){const f=n.hitFx&&this.fxRoom()?n.hitFx(n.x,n.y):null;if(f&&this.addFx(f.lift===void 0?hd(f,mr):f),n.pierce--<=0){n.dead=!0;break}continue}const c=(n.drag>0||n.vortex>0)&&!l.def.boss&&!l.def.t3;c&&n.carried.push({e:l,ox:l.x-n.x,oy:l.y-(n.y+30)});const u=n.lastMult!==1&&n.pierce<=0;let h=n.damage*(u?n.lastMult:n.pierceMult)*(n.rampPerHit?1+n.rampPerHit*(n.hit.size-1):1);n.castHit&&(n.castHit.has(l)?h*=n.repeatMult:n.castHit.add(l)),l===n.bossTarget&&(h*=n.bossTargetMult),n.bossExtraMult!==1&&l.def.boss&&(h*=n.bossExtraMult),n.hit.size>1&&this.stats.ext.pierceNext&&(h*=1+this.stats.ext.pierceNext),this.damageEnemy(l,h,{knock:40,fromX:n.x,fromY:n.y+30,sound:n.sound||void 0,...n.hitOpts,...c?{knock:0}:{},...u?{part:"Golpe final"}:{}}),n.splash&&n.splash.r>0&&wP(this,l,n.damage*n.splash.pct,n.splash.r,n.hitOpts);const m=n.hitFx?this.fxRoom()?n.hitFx(n.x,n.y):null:Be.fxQuality==="high"?gc(n.x,n.y):null;if(m&&this.addFx(m.lift===void 0?hd(m,mr):m),n.pierce--<=0){n.dead=!0;break}}n.vortex>0&&!n.ghost&&this.vortexGather(n),n.life<=0&&(n.dead=!0),n.vortex>0&&!n.ghost?this.vortexCarry(n):n.carried.length&&this.dragCarried(n)
@@ -4251,7 +4300,7 @@ seasonBall(enemy){
   }
   this.dropPickup("ball",enemy.x,enemy.y+10,ball);
 }
-dropPickup(e,t,s,n,o=0,i=-1,r="",l=!1){if(e==="egg")this.partyEggs?.dropped.add(o);if(!l&&this.walk&&!this.walk.reachable(t,s)){const m=this.walk.nearestReachable(t,s);m&&([t,s]=m)}let c,u;if(e==="loot"?(c=re.itemTextures.get(o)??this.gemTextures.chest,u=Ue[Math.max(0,i)].color):e==="card"?(c=re.iconTextures.get("card"),u=Ue[Math.max(0,i)].color):e==="egg"?(c=re.itemTextures.get(o)??this.gemTextures.chest,u=Ue[Math.max(0,i)].color):e==="drop"?(c=n===1?re.iconTextures.get("card"):n===2?re.iconTextures.get(_s.g.icon)??this.gemTextures.chest:re.itemTextures.get(o)??this.gemTextures.chest,u=Ue[Math.max(0,i)].color):e==="ball"?(c=re.itemTextures.get(Fc[n])??this.gemTextures.chest,u=HS[n]):e==="mystery"?(c=B4(),u=Ue[Gn].color):(c=this.gemTextures[e],e==="chest"&&(u=16762940),e==="magnet"&&(u=10475775)),e==="zeny"){const m=n*L7*this.stats.zenyMult;if(n=this.coop?Math.floor(m+ge()):Math.max(1,Math.round(m)),!n)return}const h=new EP(e,t,s,n,c,u);h.translucentTravel=!!globalThis.roBattleTrainer&&trainerSolo(this);h.ref=o,h.src=r,(e==="loot"||e==="card"||e==="egg"||e==="drop")&&i>=0&&(h.quality=i,h.beam=this.world3d.addBeam(t,s,Ue[i].color),i>=Gn&&H.play("ef_angelus",.35,2)),e==="zeny"&&h.sprite.scale.set(1.4),e==="chest"&&h.sprite.scale.set(1.6),e==="magnet"&&h.sprite.scale.set(1.5),e==="ball"&&(h.sprite.scale.set(1.6),h.beam=this.world3d.addBeam(t,s,HS[n]),H.play("ef_angelus",.35,2)),e==="mystery"&&(h.quality=i,h.fadeAt=this.time+P7,h.beam=this.world3d.addBeam(t,s,Ue[Gn].color),h.sprite.scale.set(.75),H.play("ef_angelus",.35,2)),this.pickups.push(h),this.entityLayer.addChild(h.view),h.view.zIndex=s-1e3}vacuum(e=!0){let t=0;for(const s of this.pickups)if(!(s.dead||s.kind==="meat"||s.kind==="magnet")){if(s.kind==="chest"){if(!e)continue;s.vacuum=!0,t++;continue}s.magnet=!0,s.vacuum=!0,t++}H.play("ef_blessing",.5),t&&this.events.onLoot(d("¡Imán! Todo el botín vuela hacia ti"))}chestToPlayer(e,t,s,n,o){if(n<900){e.vacuum=!1;return}const i=Math.sqrt(n),r=Math.min(i-24,1100*o);e.x+=t/i*r,e.y+=s/i*r,e.view.zIndex=e.y-1e3}updatePickups(e){var o;const t=this.player,s=trainerSolo(this)&&globalThis.roBattleTrainer?.pickup===0
+dropPickup(e,t,s,n,o=0,i=-1,r="",l=!1){if(this.wbRun?.prizes===false&&HUNT_ITEMS.has(e))return;if(e==="egg")this.partyEggs?.dropped.add(o);if(!l&&this.walk&&!this.walk.reachable(t,s)){const m=this.walk.nearestReachable(t,s);m&&([t,s]=m)}let c,u;if(e==="loot"?(c=re.itemTextures.get(o)??this.gemTextures.chest,u=Ue[Math.max(0,i)].color):e==="card"?(c=re.iconTextures.get("card"),u=Ue[Math.max(0,i)].color):e==="egg"?(c=re.itemTextures.get(o)??this.gemTextures.chest,u=Ue[Math.max(0,i)].color):e==="drop"?(c=n===1?re.iconTextures.get("card"):n===2?re.iconTextures.get(_s.g.icon)??this.gemTextures.chest:re.itemTextures.get(o)??this.gemTextures.chest,u=Ue[Math.max(0,i)].color):e==="ball"?(c=re.itemTextures.get(Fc[n])??this.gemTextures.chest,u=HS[n]):e==="mystery"?(c=B4(),u=Ue[Gn].color):(c=this.gemTextures[e],e==="chest"&&(u=16762940),e==="magnet"&&(u=10475775)),e==="zeny"){const m=n*L7*this.stats.zenyMult;if(n=this.coop?Math.floor(m+ge()):Math.max(1,Math.round(m)),!n)return}const h=new EP(e,t,s,n,c,u);h.translucentTravel=!!globalThis.roBattleTrainer&&trainerSolo(this);h.ref=o,h.src=r,(e==="loot"||e==="card"||e==="egg"||e==="drop")&&i>=0&&(h.quality=i,h.beam=this.world3d.addBeam(t,s,Ue[i].color),i>=Gn&&H.play("ef_angelus",.35,2)),e==="zeny"&&h.sprite.scale.set(1.4),e==="chest"&&h.sprite.scale.set(1.6),e==="magnet"&&h.sprite.scale.set(1.5),e==="ball"&&(h.sprite.scale.set(1.6),h.beam=this.world3d.addBeam(t,s,HS[n]),H.play("ef_angelus",.35,2)),e==="mystery"&&(h.quality=i,h.fadeAt=this.time+P7,h.beam=this.world3d.addBeam(t,s,Ue[Gn].color),h.sprite.scale.set(.75),H.play("ef_angelus",.35,2)),this.pickups.push(h),this.entityLayer.addChild(h.view),h.view.zIndex=s-1e3}vacuum(e=!0){let t=0;for(const s of this.pickups)if(!(s.dead||s.kind==="meat"||s.kind==="magnet")){if(s.kind==="chest"){if(!e)continue;s.vacuum=!0,t++;continue}s.magnet=!0,s.vacuum=!0,t++}H.play("ef_blessing",.5),t&&this.events.onLoot(d("¡Imán! Todo el botín vuela hacia ti"))}chestToPlayer(e,t,s,n,o){if(n<900){e.vacuum=!1;return}const i=Math.sqrt(n),r=Math.min(i-24,1100*o);e.x+=t/i*r,e.y+=s/i*r,e.view.zIndex=e.y-1e3}updatePickups(e){var o;const t=this.player,s=trainerSolo(this)&&globalThis.roBattleTrainer?.pickup===0
   ? Infinity : Ci(this.stats.pickupRadius+this.buffValue("pickup"),2);if(this.chestMsgCd-=e,(o=this.coop)!=null&&o.replica)return this.replicaPickups(e,s);const n=this.state==="playing"&&!t.dead&&this.zeny>=this.chestCost();for(const i of this.pickups){if(i.dead)continue;if(i.kind==="mystery"){this.fadeMystery(i,e);continue}const r=t.x-i.x,l=t.y-20-i.y,c=r*r+l*l;if(i.kind==="drop"){this.updateDrop(i,r,l,c,s,e);continue}if(i.kind==="chest"){!i.vacuum&&n&&c<s&&(i.vacuum=!0),i.vacuum&&this.chestToPlayer(i,r,l,c,e),c<1156&&this.state==="playing"&&this.tryOpenChest(i),i.update(e);continue}if(!i.magnet&&c<s&&(i.magnet=!0),i.magnet){const u=Math.sqrt(c)||1,h=i.vacuum?1100:420,m=Math.min(u,h*e);i.x+=r/u*m,i.y+=l/u*m,u-m<18&&(i.dead=!0,this.coop&&(i.kind==="loot"||i.kind==="card"||i.kind==="egg")?this.coop.lootRoll(i.kind,i.ref,i.quality,i.src):this.collect(i))}i.update(e),i.beam&&this.world3d.setBeam(i.beam,i.x,i.y)}if(this.pickups.some(i=>i.dead)){for(const i of this.pickups)i.dead&&(i.beam&&this.world3d.removeBeam(i.beam),i.view.destroy());this.pickups=this.pickups.filter(i=>!i.dead)}}collect(e,t,s=!1){
   // On the shared boss map finds are a short note: the fight does not stop to show them.
   if(this.wbRun?.arena&&!t)t={sharedPartyLoot:!0};
@@ -4262,7 +4311,7 @@ dropPickup(e,t,s,n,o=0,i=-1,r="",l=!1){if(e==="egg")this.partyEggs?.dropped.add(
   if(this.localStageLoot)this.events.onLoot(name);
   else this.events.onAnnounce(d("¡{ball}! Entra en tu cuenta al acabar la partida",{ball:name}));
   break;
-}case"loot":{checkpointImportantRun(this);const worldLoot=e.src==="maya"&&(this.script?.worldRun||this.script?.gmSoloNest),n=Math.max(0,e.quality),o=worldLoot?MAYA_WORLD_LOOT_LEVEL:this.itemLevel(),i=worldLoot?MAYA_WORLD_LOOT_TIER:this.itemTier(),r=this.serverLoot,l=r?[]:Sh(n,i,e.ref,this.classDef.id);
+}case"loot":{checkpointImportantRun(this);const worldLoot=!!BOSSES[e.src]&&(this.script?.worldRun||this.script?.gmSoloNest),n=Math.max(0,e.quality),o=worldLoot?WORLD_BOSS_LOOT_LEVEL:this.itemLevel(),i=worldLoot?WORLD_BOSS_LOOT_TIER:this.itemTier(),r=this.serverLoot,l=r?[]:Sh(n,i,e.ref,this.classDef.id);
   // 賣出 (auto sell): the gear stays in the run loot, marked, and is sold when the run is saved.
   const autoSold=!(globalThis.roBattleTrainer&&trainerSolo(this))&&!r&&!t?.roll&&!t?.result&&!Du(e.ref)&&wantsAutoSell(this,n);
   if(Du(e.ref)||this.runLoot.push({id:e.ref,quality:n,affixes:l,ilvl:o,tier:i,...e.src?{src:e.src}:{},...r?{unid:!0}:{},...autoSold?{autoSold:!0}:{}}),s||trainerLoot(this,"loot"))break;H.play("bs_refinesuccess",.5),t?.sharedPartyLoot||(this.state="reveal"),this.events.onDrop({kind:"gear",id:e.ref,quality:n,affixes:l,tier:i,...r?{unid:!0}:{},...t,...autoSold?{autoSold:!0}:{}})}break;case"card":{
@@ -4332,7 +4381,7 @@ dropPickup(e,t,s,n,o=0,i=-1,r="",l=!1){if(e==="egg")this.partyEggs?.dropped.add(
         bolt.anchor.x = x + (attacker.x - x) * progress;
         bolt.anchor.y = y + (attacker.y - y) * progress;
         if (progress < 1) return false;
-        this.cardCounterDamage(attacker, damage, MAYA_CARD);
+        this.cardCounterDamage(attacker, damage, BOSSES.maya.card);
         return true;
       }
     };
@@ -4642,13 +4691,13 @@ function specialPrizeTip(slot) {
       <div class="muted">${d("En Leal")}</div>${loyal}
     </div></div>`;
   }
-  const quality = MAYA_RELIC_QUALITY;
+  const quality = WORLD_BOSS_RELIC_QUALITY;
   const note = S("Vista previa de los premios de contribución y último golpe. La calidad y las propiedades de otros premios pueden variar.",
     "Contribution and last-hit reward preview. Other drops may vary in quality and stats.",
     "以貢獻獎和最後一擊獎勵的聖物品質預覽。其他來源的品質與屬性可能不同。",
     "Prévia dos prêmios de contribuição e último golpe. A qualidade e os atributos de outros prêmios podem variar.",
     "貢献報酬ととどめ報酬のプレビューです。他の入手方法では品質や性能が異なる場合があります。");
-  return gl({ uid:"", itemId:id, tier:MAYA_WORLD_LOOT_TIER, ilvl:MAYA_WORLD_LOOT_LEVEL,
+  return gl({ uid:"", itemId:id, tier:WORLD_BOSS_LOOT_TIER, ilvl:WORLD_BOSS_LOOT_LEVEL,
     quality, cards:Array(guestGearCardSlots({itemId:id,quality})).fill(null), affixes:[] }, `<div class="muted">${note}</div>`);
 }
 function bindStageTips(detail, lootTip, script) {
@@ -7218,13 +7267,13 @@ function O$(a){return a.scaling==="melee"?S("Cuerpo a cuerpo · STR","Melee · S
       ${Le(S("Puntos Kafra","Kafra Points","卡普拉點數","Pontos Kafra","カプラポイント"),Oe(glastText("Sell equipment and cards to the Ore Merchant for Kafra Points. Spend them on ores, pet accessories and collection gear. Auto sell converts gear of the selected quality or lower at settlement and keeps cards.","把裝備或卡片賣給礦石商人可獲得卡普拉點數，用來購買礦石、寵物配件和收藏裝備。戰鬥工具列的「自動賣出」會在結算時賣掉所選品質及以下的裝備，保留卡片。",
         "Venda equipamentos e cartas ao mercador de minérios por pontos Kafra. Compre minérios, acessórios de mascotes e equipamentos de coleção. A venda automática vende equipamentos da qualidade escolhida ou inferior no fim da partida e mantém as cartas.")))}`}};
 const wikiPets=Fo.filter(pet=>!pet.secret||isStandaloneSnakePet(pet));
-const K9={id:"pets",name:()=>S("Pets","Pets","寵物","Mascotes","ペット"),sub:()=>S(`${wikiPets.length} compañeros con bonus`,`${wikiPets.length} companions with bonuses`,`${wikiPets.length} 隻有加成的夥伴`,`${wikiPets.length} companheiros com bônus`,`ボーナスつきの仲間${wikiPets.length}匹`),face:()=>vt(Tt("poring_pet",1)||Tt("poring",1)),render:()=>{const a=wikiPets.map(e=>{const t=Tt(Wo(e.id),1)||Tt(e.id,1),parent=e.from&&d($n[e.from]?.petName??Xe[e.from]?.name??e.from),s=isStandaloneSnakePet(e)?glastText("Lantern Festival · Evil Snake Lord","燈籠節 · 蛇王", "Festival das Lanternas · Rei Serpente"):e.id==="maya"?glastText("World boss or dungeon boss victory","世界王或副本王勝利參與獎", "Vitória contra o chefe mundial ou de masmorra"):e.hint?e.hint(S):e.from?S(`Evoluciona de ${parent}`,`Evolves from ${parent}`,`由${parent}進化`,`Evolui de ${parent}`,`${parent}から進化`):S("Huevo","Egg","蛋","Ovo","タマゴ");return`<div data-wk-key="${e.id}" class="wk-pet${e.from?" evo":""}"><span class="wk-pet-face">${vt(t)}</span><b>${d(e.petName??Xe[e.id]?.name??e.id)}</b><small class="wk-pet-how">${e.from?"✨ ":`${vt(Ee(e.egg),"wk-egg")} `}${s}</small><small>${vu(e.id,1).join(" · ")}</small></div>`}).join("");return`${ra(S("Pets","Pets","寵物","Mascotes","ペット"),S("Te siguen en partida y te dan su bonus","They follow you in runs and grant their bonus","在遊戲中跟著你並提供加成","Acompanham você na partida e dão o bônus deles","ランについてきてボーナスをくれます"),S("Compañeros","Companions","夥伴","Companheiros","仲間"),{tone:"wk-tone-green",face:vt(Tt("poring_pet",2.4)||Tt("poring",2))})}
+const K9={id:"pets",name:()=>S("Pets","Pets","寵物","Mascotes","ペット"),sub:()=>S(`${wikiPets.length} compañeros con bonus`,`${wikiPets.length} companions with bonuses`,`${wikiPets.length} 隻有加成的夥伴`,`${wikiPets.length} companheiros com bônus`,`ボーナスつきの仲間${wikiPets.length}匹`),face:()=>vt(Tt("poring_pet",1)||Tt("poring",1)),render:()=>{const a=wikiPets.map(e=>{const t=Tt(Wo(e.id),1)||Tt(e.id,1),parent=e.from&&d($n[e.from]?.petName??Xe[e.from]?.name??e.from),s=isStandaloneSnakePet(e)?glastText("Lantern Festival · Evil Snake Lord","燈籠節 · 蛇王", "Festival das Lanternas · Rei Serpente"):BOSSES[e.id]?glastText("World boss or dungeon boss victory","世界王或副本王勝利參與獎", "Vitória contra o chefe mundial ou de masmorra"):e.hint?e.hint(S):e.from?S(`Evoluciona de ${parent}`,`Evolves from ${parent}`,`由${parent}進化`,`Evolui de ${parent}`,`${parent}から進化`):S("Huevo","Egg","蛋","Ovo","タマゴ");return`<div data-wk-key="${e.id}" class="wk-pet${e.from?" evo":""}"><span class="wk-pet-face">${vt(t)}</span><b>${d(e.petName??Xe[e.id]?.name??e.id)}</b><small class="wk-pet-how">${e.from?"✨ ":`${vt(Ee(e.egg),"wk-egg")} `}${s}</small><small>${vu(e.id,1).join(" · ")}</small></div>`}).join("");return`${ra(S("Pets","Pets","寵物","Mascotes","ペット"),S("Te siguen en partida y te dan su bonus","They follow you in runs and grant their bonus","在遊戲中跟著你並提供加成","Acompanham você na partida e dão o bônus deles","ランについてきてボーナスをくれます"),S("Compañeros","Companions","夥伴","Companheiros","仲間"),{tone:"wk-tone-green",face:vt(Tt("poring_pet",2.4)||Tt("poring",2))})}
       ${Le(S("Cómo se consiguen","How to get them","取得方式","Como conseguir","入手方法"),Oe(S(`Su huevo cae de su monstruo, como las cartas: ${it(un(!1),2)} en monstruos normales y ${it(un(!0),1)} en los jefes y minijefes. Un pet que ya tienes no vuelve a soltar huevo. Los pets evolucionados no salen de huevo: se consiguen evolucionando el pet de antes.`,`Their egg drops from their monster, like cards: ${it(un(!1),2)} from normal monsters and ${it(un(!0),1)} from bosses and mini-bosses. A pet you already own won’t drop again. Evolved pets don’t hatch from eggs: you get them by evolving the previous pet.`,`牠們的蛋和卡片一樣由對應的怪物掉落：一般怪物 ${it(un(!1),2)}，首領與小首領 ${it(un(!0),1)}。已經擁有的寵物不會再掉落。進化後的寵物不是從蛋孵化：要讓前一隻寵物進化才能取得。`,`O ovo cai do monstro dele, como as cartas: ${it(un(!1),2)} nos monstros normais e ${it(un(!0),1)} nos chefes e minichefes. Um mascote que você já tem não solta ovo de novo. Os mascotes evoluídos não saem de ovo: são obtidos evoluindo o mascote anterior.`,`タマゴはカードと同じく、そのモンスターからドロップします。通常モンスターから${it(un(!1),2)}、ボスとミニボスから${it(un(!0),1)}。すでに持っているペットはドロップしません。進化したペットはタマゴからは孵らず、前のペットを進化させて手に入れます。`))+Wa([S("Intimidad","Intimacy","親密度","Intimidade","親密度"),S("Desde","From","來源","A partir de","元"),S("Bonus","Bonus","加成","Bônus","ボーナス")],tl.map(e=>[d(e.name),String(e.min),it(e.mult)]))+Oe(S(`La intimidad sube jugando partidas con el pet (unas 3 partidas largas hasta Leal). En Cordial, la Cuidadora vende su accesorio por ${Wn} Puntos Kafra: el bonus sube ×${Re(gn,1)}.`,`Intimacy rises by playing runs with the pet (about 3 long runs to Loyal). At Cordial, the Pet Keeper sells its accessory for ${Wn} Kafra Points: the bonus goes ×${Re(gn,1)}.`,`和寵物一起遊玩就會提升親密度（大約 3 場長時間的遊戲達到忠誠）。達到親密時，寵物飼育員會以 ${Wn} 卡普拉點數販賣牠的配件：加成變為 ×${Re(gn,1)}。`,`A intimidade sobe jogando partidas com o mascote (umas 3 partidas longas até Leal). Em Cordial, a Cuidadora vende o acessório dele por ${Wn} Pontos Kafra: o bônus sobe ×${Re(gn,1)}.`,`親密度はペットと一緒にランをすると上がります（長いランで約3回で忠誠）。親しいになると、ペット飼育係がアクセサリーを${Wn}カプラポイントで売ってくれます。ボーナスが×${Re(gn,1)}になります。`))+Oe(petEvolutionRules())+Oe(S("Jugando solo, tu pet comenta la partida: te saluda al empezar, se preocupa con la vida baja, te anima en las rachas y lo siente si caes (como mucho una frase cada medio minuto). En grupo no dice nada.","When you play solo, your pet comments on the run: it greets you at the start, worries when your HP is low, cheers you on during streaks and is sad if you fall (at most one line every half minute). In a party it stays quiet.","單人遊玩時，寵物會對關卡發表意見：開始時跟你打招呼、生命值低時擔心你、連續擊殺時替你加油、倒下時會難過（最多每半分鐘一句）。組隊時不會說話。","Jogando sozinho, seu mascote comenta a partida: cumprimenta você no começo, se preocupa com a vida baixa, anima você nas sequências e fica triste se você cair (no máximo uma frase a cada meio minuto). Em grupo ele não fala nada.","ソロでプレイすると、ペットがランについて話します。開始時にあいさつし、HPが低いと心配し、連続撃破中は応援し、倒れると悲しみます（最大30秒に1回）。パーティ中は静かにしています。")))}
       ${Le(S("Todos los pets (bonus en Leal, sin accesorio)","Every pet (Loyal bonus, no accessory)","所有寵物（忠誠加成、無配件）","Todos os mascotes (bônus em Leal, sem acessório)","全ペット（忠誠時のボーナス、アクセサリーなし）"),`<div class="wk-pets">${a}</div>`)}`}},R1=(a,e)=>`<div class="tabs wk-ptabs">${a.map(([t,s])=>`<button class="tab-btn${t===e?" active":""}" data-pane-tab="${t}">${s}</button>`).join("")}</div>`,B1=(a,e,t)=>`<div class="wk-pane${a===e?" on":""}" data-pane="${a}">${t}</div>`;function Y9(a,e){return a.querySelectorAll("[data-pane-tab]").forEach(t=>t.classList.toggle("active",t.dataset.paneTab===e)),a.querySelectorAll("[data-pane]").forEach(t=>t.classList.toggle("on",t.dataset.pane===e)),e}const D1=(a,e)=>a.querySelectorAll("[data-pane-tab]").forEach(t=>t.onclick=()=>e(Y9(a,t.dataset.paneTab)));let Xd="swordsman",sm=1;const F$=new Map;function Og(a){var t,s;let e=F$.get(a);if(e===void 0){try{e=((s=(t=we[a])==null?void 0:t.create)==null?void 0:s.call(t))??null}catch{e=null}F$.set(a,e)}return e}const Ol=a=>{var e;return((e=Og(a))==null?void 0:e.targetCardMax())??0};function J9(a){var s;const e=a in zk?zk[a]:((s=Og(a))==null?void 0:s.targetInfo())??null;if(!e)return"";const t=e==="area"?S("todos los enemigos de su área, sin tope","every enemy in its area, no cap","範圍內所有敵人，無上限","todos os inimigos da área, sem limite","範囲内の敵すべて（上限なし）"):e==="pierce"?S("atraviesa a todos los que encuentra a su paso, sin tope","passes through every enemy in its path, no cap","貫穿路徑上的所有敵人，無上限","atravessa todos os inimigos no caminho, sem limite","進路上の敵をすべて貫通（上限なし）"):e.grows?Ol(a)>0?S(`<b>${e.n}</b> al aprenderla; las cartas suman hasta +${Ol(a)} y los talentos, aparte`,`<b>${e.n}</b> when learned; cards add up to +${Ol(a)}, talents add on top`,`習得時 <b>${e.n}</b> 個；卡片最多 +${Ol(a)}，天賦另計`,`<b>${e.n}</b> ao aprender; cartas somam até +${Ol(a)} e talentos, à parte`,`習得時<b>${e.n}</b>、カードで最大+${Ol(a)}（タレントは別枠）`):S(`<b>${e.n}</b> al aprenderla; los talentos suman más (las cartas no)`,`<b>${e.n}</b> when learned; talents add more (cards don’t)`,`習得時 <b>${e.n}</b> 個；天賦可再增加（卡片不會）`,`<b>${e.n}</b> ao aprender; talentos somam mais (as cartas não)`,`習得時<b>${e.n}</b>、タレントで増加（カードでは増えません）`):S(`<b>${e.n}</b> (las cartas no suman más)`,`<b>${e.n}</b> (cards don’t add more)`,`<b>${e.n}</b> 個（卡片不會增加）`,`<b>${e.n}</b> (as cartas não somam mais)`,`<b>${e.n}</b>（カードでは増えません）`);return`<div class="wk-skill-tgt">🎯 ${S("Objetivos","Targets","目標","Alvos","ターゲット数")}: ${t}</div>`}const z$=a=>wikiSkillIds(a.id).filter(e=>fu(e)&&Og(e)),H$=(a,e)=>(so.deityTexts(Og(a),e)??[]).map(t=>`<li>${t}</li>`).join(""),Q9={id:"deity",name:()=>S("Deity por job","Deity by job","各職業神祇","Divindade por classe","職業ごとの神格"),sub:()=>S("Lo que hace la Deity de cada skill","What each skill’s Deity does","每個技能的神祇效果","O que a Divindade de cada habilidade faz","各スキルの神格の効果"),face:()=>vt(Ee(1530)),render:()=>{var n;const a=Gs([...Wt,...za]).filter(o=>o.key!=="dancer"&&z$(o.job).length);a.some(o=>o.key===Xd)||(Xd=((n=a[0])==null?void 0:n.key)??"");const e=Object.values(Rs).filter(o=>o.slot==="deity"),t=a.map(o=>{const i=o.job,r=z$(i).map(c=>`<div class="wk-deity-sk"><div class="wk-deity-hd">${vt(lo(we[c].icon))}<b>${we[c].name} Deity</b></div><ul data-dsk="${c}">${H$(c,sm)}</ul></div>`).join(""),l=i.base?Oe(S(`Además, todas las Deity del ${_e(i.base).name}: el ${o.name} conserva sus skills.`,`Plus every ${_e(i.base).name} Deity: the ${o.name} keeps those skills.`,`另外還有${_e(i.base).name}的所有神祇：${o.name}保留那些技能。`,`Além disso, todas as Divindades do ${_e(i.base).name}: o ${o.name} mantém as habilidades dele.`,`さらに${_e(i.base).name}の神格もすべて：${o.name}はそれらのスキルを引き継ぎます。`)):"";return B1(o.key,Xd,Le(`${vt(o.icon,"wk-inline-ic")} ${o.name}`,`<div class="wk-deity-list">${r}</div>${l}`))}).join(""),s=o=>o.job.nameF?`${o.job.name} / ${o.job.nameF}`:o.name;return`${ra(S("Deity","Deity","神祇","Divindade","神格"),S("Se elige a Nv 20: transforma una skill","Picked at Lv 20: it transforms a skill","於 Lv 20 選擇：改造一個技能","Escolhida no Nv 20: transforma uma habilidade","Lv 20 で選択：スキルを変化させる"),S("Partida","Run","本局","Partida","ラン"),{art:xs("prt_castle"),tone:"wk-tone-violet"})}
       ${Le(S("Cómo funcionan","How they work","運作方式","Como funcionam","仕組み"),Oe(S("Al llegar a Nv 20 en un stage eliges la Deity de una de tus skills (todas las que llevas). Entra con rango 1 y sube un rango cada 10 niveles (Nv 30, 40, 50…), sin tope: los números de abajo crecen con él. Ya no sale en los cofres; su hueco es aparte del de los Artefactos. En la Endless Tower eliges una al empezar y sube un rango cada 10 pisos.","When you reach Lv 20 in a stage you pick the Deity of one of your skills (any you carry). It starts at rank 1 and goes up a rank every 10 levels (Lv 30, 40, 50…), with no cap: the numbers below grow with it. It no longer comes from chests; its slot is separate from the Artifacts. In the Endless Tower you pick one at the start and it goes up a rank every 10 floors.","在關卡中達到 Lv 20 時，你可以為一個技能選擇神祇（任何你攜帶的技能）。它從 1 級開始，每 10 級提升一級（Lv 30、40、50…），沒有上限：下方的數字會隨之成長。它不再從寶箱出現；它的欄位與神器分開。在無盡之塔中，你會在開始時選一個，每 10 層提升一級。","Ao chegar ao Nv 20 em um estágio, você escolhe a Divindade de uma das suas habilidades (qualquer uma que leve). Ela começa no grau 1 e sobe um grau a cada 10 níveis (Nv 30, 40, 50…), sem limite: os números abaixo crescem com ela. Não sai mais dos baús; o espaço dela é separado do dos Artefatos. Na Torre sem Fim você escolhe uma ao começar e ela sobe um grau a cada 10 andares.","ステージでLv 20に到達すると、持っているスキルから1つ選んで神格を得ます。ランク1から始まり、10レベルごと（Lv 30、40、50…）に上限なくランクが上がり、下の数値も伸びます。宝箱からはもう出ず、スロットは神器とは別です。エンドレスタワーでは開始時に1つ選び、10階ごとにランクが上がります。"))+vs("wk-deity-rank",S("Rango","Rank","等級","Faixa","ランク"),1,10,sm))}
       ${Le(`${S("Artefactos","Artifacts","神器","Artefatos","神器")} <span class="wk-count">${e.length}</span>`,`<div class="wk-items">${e.map(o=>`<div class="wk-item">${vt(Ee(o.icon))}<div><b>${d(o.name)}</b><small>${o.text(o.range[0])} → ${o.text(o.range[1])}</small></div></div>`).join("")}</div>`+Oe(S("Salen en los cofres, en su propio hueco. Valen para cualquier job. Cada refinado suma otra tirada.","They come from chests, in their own slot. They work for any job. Each refine adds another roll.","從寶箱取得，放在自己的欄位。任何職業都適用。每次精煉再加一次數值。","Saem dos baús, no próprio espaço. Valem para qualquer classe. Cada refino soma outro sorteio.","宝箱から出て、専用スロットに入ります。どの職業でも有効です。精錬するたびに効果が1つ追加されます。")))}
       ${R1(a.map(o=>[o.key,`${vt(o.icon,"wk-tab-ic")}${s(o)}`]),Xd)}
-      ${t}`},bind:a=>{D1(a,s=>Xd=s);const e=a.querySelector("#wk-deity-rank"),t=a.querySelector("#wk-deity-rank-v");e.oninput=()=>{sm=+e.value,t.textContent=e.value,a.querySelectorAll("[data-dsk]").forEach(s=>s.innerHTML=H$(s.dataset.dsk,sm))}}};let Yd="weapon";const Z9=["weapon","shield","head_top","head_mid","head_low","armor","garment","shoes","acc"],Jd={단검:()=>S("Dagas","Daggers","短劍","Adagas","短剣"),검:()=>S("Espadas","Swords","單手劍","Espadas","片手剣"),양손검:()=>S("Espadas a dos manos","Two-handed swords","雙手劍","Espadas de duas mãos","両手剣"),카타르:()=>"Katar",창:()=>S("Lanzas","Spears","單手矛","Lanças","片手槍"),양손창:()=>S("Lanzas a dos manos","Two-handed spears","雙手矛","Lanças de duas mãos","両手槍"),도끼:()=>S("Hachas","Axes","單手斧","Machados","片手斧"),양손도끼:()=>S("Hachas a dos manos","Two-handed axes","雙手斧","Machados de duas mãos","両手斧"),클럽:()=>S("Mazas","Maces","鈍器","Maças","鈍器"),너클:()=>S("Nudillos","Knuckles","拳套","Soqueiras","ナックル"),롯드:()=>S("Varas","Rods","法杖","Cajados","ロッド"),책:()=>S("Libros","Books","書","Livros","本"),활:()=>S("Arcos","Bows","弓","Arcos","弓"),악기:()=>S("Instrumentos","Instruments","樂器","Instrumentos","楽器"),채찍:()=>S("Látigos","Whips","鞭子","Chicotes","鞭"),권총:()=>S("Pistolas","Pistols","手槍","Pistolas","ハンドガン"),라이플:()=>S("Rifles","Rifles","步槍","Rifles","ライフル"),샷건:()=>S("Escopetas","Shotguns","散彈槍","Espingardas","ショットガン"),수리검:()=>"Huuma"},n3=(a,e)=>`<img class="wk-orb" src="${Ee(Fc[a])}" alt="">${d(Xs[a])}${e?` <small>(${nR[a].map(([t])=>Ue[t].nameF).join("/")})</small>`:""}`;let R0=null;function eK(){if(R0)return R0;const a=new Map,e=(t,s)=>{const n=Ae[t];if(!n||Du(t)||n.starter)return;let o=a.get(t);o||a.set(t,o=[]),o.some(i=>i.stage===s.stage&&i.mob===s.mob&&i.ball===s.ball)||o.push(s)};return We.forEach((t,s)=>{var o;if(!t.map||t.storyOnly)return;for(const i of t.monsters)for(const r of qi[i]??[])e(r.id,{stage:s,mob:i,boss:!1});for(const i of[...t.minis.map(r=>r.id),t.mvp.id])for(const r of qi[i]??[])e(r.id,{stage:s,mob:i,boss:!0});const n=(o=pt[t.id])==null?void 0:o.reward;n&&e(n,{stage:s,mob:null,boss:!1})}),MAYA_WORLD_LOOT.forEach(({id})=>e(id,{stage:We.length,mob:"maya",boss:true})),R0=a}
+      ${t}`},bind:a=>{D1(a,s=>Xd=s);const e=a.querySelector("#wk-deity-rank"),t=a.querySelector("#wk-deity-rank-v");e.oninput=()=>{sm=+e.value,t.textContent=e.value,a.querySelectorAll("[data-dsk]").forEach(s=>s.innerHTML=H$(s.dataset.dsk,sm))}}};let Yd="weapon";const Z9=["weapon","shield","head_top","head_mid","head_low","armor","garment","shoes","acc"],Jd={단검:()=>S("Dagas","Daggers","短劍","Adagas","短剣"),검:()=>S("Espadas","Swords","單手劍","Espadas","片手剣"),양손검:()=>S("Espadas a dos manos","Two-handed swords","雙手劍","Espadas de duas mãos","両手剣"),카타르:()=>S("Katares","Katars","拳刃","Katares","カタール"),창:()=>S("Lanzas","Spears","單手矛","Lanças","片手槍"),양손창:()=>S("Lanzas a dos manos","Two-handed spears","雙手矛","Lanças de duas mãos","両手槍"),도끼:()=>S("Hachas","Axes","單手斧","Machados","片手斧"),양손도끼:()=>S("Hachas a dos manos","Two-handed axes","雙手斧","Machados de duas mãos","両手斧"),클럽:()=>S("Mazas","Maces","鈍器","Maças","鈍器"),너클:()=>S("Nudillos","Knuckles","拳套","Soqueiras","ナックル"),롯드:()=>S("Varas","Rods","法杖","Cajados","ロッド"),책:()=>S("Libros","Books","書","Livros","本"),활:()=>S("Arcos","Bows","弓","Arcos","弓"),악기:()=>S("Instrumentos","Instruments","樂器","Instrumentos","楽器"),채찍:()=>S("Látigos","Whips","鞭子","Chicotes","鞭"),권총:()=>S("Pistolas","Pistols","手槍","Pistolas","ハンドガン"),라이플:()=>S("Rifles","Rifles","步槍","Rifles","ライフル"),샷건:()=>S("Escopetas","Shotguns","散彈槍","Espingardas","ショットガン"),수리검:()=>S("Huuma","Huuma","風魔","Huuma","風魔手裏剣")},n3=(a,e)=>`<img class="wk-orb" src="${Ee(Fc[a])}" alt="">${d(Xs[a])}${e?` <small>(${nR[a].map(([t])=>Ue[t].nameF).join("/")})</small>`:""}`;let R0=null;function eK(){if(R0)return R0;const a=new Map,e=(t,s)=>{const n=Ae[t];if(!n||Du(t)||n.starter)return;let o=a.get(t);o||a.set(t,o=[]),o.some(i=>i.stage===s.stage&&i.mob===s.mob&&i.ball===s.ball)||o.push(s)};return We.forEach((t,s)=>{var o;if(!t.map||t.storyOnly)return;for(const i of t.monsters)for(const r of qi[i]??[])e(r.id,{stage:s,mob:i,boss:!1});for(const i of[...t.minis.map(r=>r.id),t.mvp.id])for(const r of qi[i]??[])e(r.id,{stage:s,mob:i,boss:!0});const n=(o=pt[t.id])==null?void 0:o.reward;n&&e(n,{stage:s,mob:null,boss:!1})}),Object.entries(BOSSES).forEach(([mob,{gear}])=>gear.forEach(({id})=>e(id,{stage:We.length,mob,boss:true}))),R0=a}
 const wikiLink = (id, text, target = "") =>
   `<button type="button" class="wk-jump" data-wk-go="${id}" data-target="${target}">${text}</button>`;
 
@@ -7233,7 +7282,7 @@ const wikiGearStages=[...We,{get name(){return bossModeName("world",S)+" / "+bos
 const tK={id:"equip",name:()=>S("Equipo por pieza","Gear by slot","各部位裝備","Equipamento por espaço","スロット別装備"),sub:()=>S("Su ★ y dónde cae","Its ★ and where it drops","★ 屬性與掉落處","A ★ dela e onde cai","★とドロップ場所"),face:()=>vt(Ee(2302)),render:()=>{const a=eK(),e=r=>ua.find(l=>l.gear===r).name,t=r=>r.ball!==void 0?n3(r.ball,!0):r.mob?`${r.boss?"👑 ":""}${wikiLink("monsters",uu(r.mob),r.mob)}`:`🎁 ${S("Recompensa del stage","Stage reward","關卡獎勵","Recompensa da fase","ステージ報酬")}`,s=r=>{const l=r[0],c=r.flatMap(g=>a.get(g)),u=[...new Set(c.map(g=>wikiGearStages[g.stage].tier))].sort((g,y)=>g-y),h=u.map(g=>{const y=[...new Set(r.flatMap(p=>ng(p,g).map(b=>b.text(1))))];return y.length?`<span class="wk-star">${u.length>1?`<em>T${g}</em>`:""}${y.join(" · ")}</span>`:""}).join(""),m=[...new Set(c.map(g=>g.stage))].sort((g,y)=>g-y).map(g=>{const y=wikiGearStages[g];return`<li>${wikiStageLink(y)} <em>T${y.tier}</em>: ${[...new Set(c.filter(p=>p.stage===g).map(t))].join(", ")}</li>`}).join(""),f=Ae[l].season?` <small class="wk-fest">🏮 ${d("Festival")}</small>`:"";return`<div class="wk-gear" data-wk-key="${r.join(" ")}">${vt(Ee(l))}<div><b>${hc(kt(l))}${f}</b>${h||`<small class="wk-nostar">${S("Sin ★: solo su tier y sus affixes","No ★: only its tier and affixes","無 ★：只有階級與詞綴","Sem ★: só a categoria e os afixos","★なし：Tierと付与効果のみ")}</small>`}<ul>${m}</ul></div></div>`},n=[...a.keys()].sort((r,l)=>r-l),o=r=>{const l=new Map;for(const c of r){const u=Ae[c].season?`${kt(c)}\0${Ae[c].season}`:kt(c),h=l.get(u);h?h.push(c):l.set(u,[c])}return[...l.values()]},i=Z9.map(r=>{const l=o(n.filter(u=>Ae[u].slot===r));let c;return r==="weapon"?c=[...new Set(l.map(h=>Ae[h[0]].wtype??""))].sort((h,m)=>Object.keys(Jd).indexOf(h)-Object.keys(Jd).indexOf(m)).map(h=>{var f;const m=l.filter(g=>(Ae[g[0]].wtype??"")===h);return Le(`${((f=Jd[h])==null?void 0:f.call(Jd))??S("Otras","Other","其他","Outras","その他")} <span class="wk-count">${m.length}</span>`,`<div class="wk-gears">${m.map(s).join("")}</div>`)}).join(""):c=Le(`${e(r)} <span class="wk-count">${l.length}</span>`,`<div class="wk-gears">${l.map(s).join("")}</div>`),[r,l.length,B1(r,Yd,c)]}).filter(r=>r[1]);return i.some(r=>r[0]===Yd)||(Yd=i[0][0]),`${ra(S("Equipo por pieza","Gear by slot","各部位裝備","Equipamento por espaço","スロット別装備"),S("Todo lo que cae en los stages","Everything that drops in the stages","關卡中掉落的一切","Tudo o que cai nas fases","ステージでドロップするすべて"),S("Botín","Loot","戰利品","Saque","戦利品"),{art:xs("sewer"),tone:"wk-tone-green"})}
       ${Le(S("La ★ de cada pieza","Each piece’s ★","每件裝備的 ★","A ★ de cada peça","各装備の★"),Oe(S("Muchas piezas traen algo propio, sacado de lo que dan en RO: la <b>★</b> de la ficha. Sale en todas las calidades, aparte de los affixes, y su valor se multiplica por el tier del stage donde cae (tier 2 = ×2) y por el refine. 👑 = minijefe o MVP: sueltan su equipo mucho más a menudo que los monstruos normales.","Many pieces carry something of their own, taken from what they give in RO: the <b>★</b> on the tooltip. It comes at every quality, on top of the affixes, and its value is multiplied by the tier of the stage where it drops (tier 2 = ×2) and by refine. 👑 = mini boss or MVP: they drop their gear much more often than normal monsters.","許多裝備帶有自己的屬性，取自它們在 RO 中的效果：說明中的 <b>★</b>。它在所有品質都會出現，與詞綴分開，數值會乘以掉落關卡的階級（第 2 階級 = ×2）與精煉。👑 = 小頭目或 MVP：牠們掉落裝備的機率比一般怪物高得多。","Muitas peças trazem algo próprio, tirado do que dão no RO: a <b>★</b> da ficha. Aparece em todas as qualidades, à parte dos afixos, e o valor dela é multiplicado pela categoria da fase onde cai (categoria 2 = ×2) e pelo refino. 👑 = minichefe ou MVP: soltam o equipamento deles muito mais vezes que os monstros normais.","多くの装備には、ROでの効果をもとにした固有の効果があります。ツールチップの<b>★</b>です。どの品質でも付与効果に加えて付き、その値はドロップしたステージのTier（Tier 2 = ×2）と精錬で倍増します。👑 = 中ボスかMVP：通常モンスターよりはるかに高い確率で装備をドロップします。"))+Oe(S("🏮 = equipo del Festival de los Faroles: lo sueltan sus monstruos. Muchas son homónimas de piezas normales con otro ★.","🏮 = Lantern Festival gear: dropped by its monsters. Many share a name with normal pieces but have a different ★.","🏮 = 燈籠節裝備：由燈籠節的怪物掉落。許多與一般裝備同名，但 ★ 不同。","🏮 = equipamento do Festival das Lanternas: cai dos monstros dele. Muitas têm o mesmo nome de peças normais, mas outra ★.","🏮 = 灯籠祭りの装備：祭りのモンスターがドロップします。多くは通常装備と同名ですが★が異なります。")))}
       ${R1(i.map(([r,l])=>[r,`${e(r)} <small>${l}</small>`]),Yd)}
-      ${i.map(r=>r[2]).join("")}`},bind:a=>D1(a,e=>Yd=e)};let Qd="weapon";const aK=["weapon","shield","headgear","armor","garment","shoes","accessory"],G$={weapon:()=>S("Arma","Weapon","武器","Arma","武器"),shield:()=>S("Escudo","Shield","盾牌","Escudo","盾"),headgear:()=>S("Casco","Headgear","頭飾","Chapéu","頭装備"),armor:()=>S("Armadura","Armor","護甲","Armadura","鎧"),garment:()=>S("Capa","Garment","披肩","Capa","肩"),shoes:()=>S("Calzado","Shoes","鞋子","Calçado","靴"),accessory:()=>S("Accesorio","Accessory","飾品","Acessório","アクセサリー")};let B0=null;function sK(){if(B0)return B0;const a=new Map,e=(s,n)=>{let o=a.get(s);o||a.set(s,o=[]),o.some(i=>i.stage===n.stage&&i.mob===n.mob&&i.ball===n.ball)||o.push(n)},t=(s,n,o)=>{const i=dg[s];i&&e(i,{stage:n,mob:s,boss:o})};return We.forEach((s,n)=>{if(s.map&&!s.storyOnly){if(s.season){for(const o of s.monsters)t(o,n,!1);for(const o of s.id==="louyang"?Xl:s.id===XMAS_STAGE?XMAS_BALL_IDS:[])for(const i of oR[o])Zt[i]&&e(i,{stage:n,mob:null,boss:!1,ball:o});return}for(const o of s.monsters)t(o,n,!1);for(const o of s.minis)t(o.id,n,!0);t(s.mvp.id,n,!0)}}),e(MAYA_CARD,{stage:We.length,mob:"maya",boss:true}),Zt[STANDALONE_ARENA_PRIZE_CARD]&&e(STANDALONE_ARENA_PRIZE_CARD,{stage:We.length+1}),B0=a}const nK={id:"cards",name:()=>S("Cartas por pieza","Cards by slot","各部位卡片","Cartas por espaço","スロット別カード"),sub:()=>S("Sus bonus y quién las suelta","Their bonuses and who drops them","加成與掉落怪物","Os bônus e quem as deixa cair","ボーナスとドロップするモンスター"),face:()=>vt(lo("card"))||vt(Ee(4001))||or("🃏"),render:()=>{const a=sK(),e=o=>wikiLink("monsters",uu(o),o),t=o=>Math.min(...a.get(o).map(i=>i.stage)),s=o=>{const i=a.get(o),r=o===STANDALONE_ARENA_PRIZE_CARD?`<li>${wikiLink("special",d("Desafío de Ms008"))} · ${glastText("Once per save","每份存檔一次", "Uma vez por arquivo de progresso")}</li>`:o===MAYA_CARD?`<li>${wikiLink("special",worldBossTripName())} · ${mayaLastHitHint()}</li>`:[...new Set(i.map(c=>c.stage))].sort((c,u)=>c-u).map(c=>{const u=We[c];return`<li>${wikiStageLink(u)} <em>T${u.tier}</em>: ${i.filter(h=>h.stage===c).map(h=>h.ball!==void 0?wikiLink("festival",n3(h.ball,!1)):`${h.boss?"👑 ":""}${e(h.mob)}`).join(", ")}</li>`}).join(""),l=cardEffectTexts(Zt[o]).join(" · ");return`<div class="wk-gear wk-card" data-wk-key="${o}"><img src="${menuCard(o===STANDALONE_ARENA_PRIZE_CARD?4147:o)}" alt="" loading="lazy"><div><b>${hc(jt(o))}</b><span class="wk-star">${l}</span>${cardSetNote(Zt[o],"span")}<ul>${r}</ul></div></div>`},n=aK.map(o=>{const i=[...a.keys()].filter(r=>Zt[r].compound===o).sort((r,l)=>t(r)-t(l)||jt(r).localeCompare(jt(l)));return[o,i.length,B1(o,Qd,Le(`${G$[o]()} <span class="wk-count">${i.length}</span>`,`<div class="wk-gears">${i.map(s).join("")}</div>`))]}).filter(o=>o[1]);return n.some(o=>o[0]===Qd)||(Qd=n[0][0]),`${ra(S("Cartas por pieza","Cards by slot","各部位卡片","Cartas por espaço","スロット別カード"),S("Todas las que caen en los stages","Every card that drops in the stages","關卡中掉落的所有卡片","Todas as que caem nas fases","ステージでドロップするすべてのカード"),S("Botín","Loot","戰利品","Saque","戦利品"),{art:xs("payon_cave"),tone:"wk-tone-violet"})}
+      ${i.map(r=>r[2]).join("")}`},bind:a=>D1(a,e=>Yd=e)};let Qd="weapon";const aK=["weapon","shield","headgear","armor","garment","shoes","accessory"],G$={weapon:()=>S("Arma","Weapon","武器","Arma","武器"),shield:()=>S("Escudo","Shield","盾牌","Escudo","盾"),headgear:()=>S("Casco","Headgear","頭飾","Chapéu","頭装備"),armor:()=>S("Armadura","Armor","護甲","Armadura","鎧"),garment:()=>S("Capa","Garment","披肩","Capa","肩"),shoes:()=>S("Calzado","Shoes","鞋子","Calçado","靴"),accessory:()=>S("Accesorio","Accessory","飾品","Acessório","アクセサリー")};let B0=null;function sK(){if(B0)return B0;const a=new Map,e=(s,n)=>{let o=a.get(s);o||a.set(s,o=[]),o.some(i=>i.stage===n.stage&&i.mob===n.mob&&i.ball===n.ball)||o.push(n)},t=(s,n,o)=>{const i=dg[s];i&&e(i,{stage:n,mob:s,boss:o})};return We.forEach((s,n)=>{if(s.map&&!s.storyOnly){if(s.season){for(const o of s.monsters)t(o,n,!1);for(const o of s.id==="louyang"?Xl:s.id===XMAS_STAGE?XMAS_BALL_IDS:[])for(const i of oR[o])Zt[i]&&e(i,{stage:n,mob:null,boss:!1,ball:o});return}for(const o of s.monsters)t(o,n,!1);for(const o of s.minis)t(o.id,n,!0);t(s.mvp.id,n,!0)}}),Object.entries(BOSSES).forEach(([mob,{card}])=>e(card,{stage:We.length,mob,boss:true})),Zt[STANDALONE_ARENA_PRIZE_CARD]&&e(STANDALONE_ARENA_PRIZE_CARD,{stage:We.length+1}),B0=a}const nK={id:"cards",name:()=>S("Cartas por pieza","Cards by slot","各部位卡片","Cartas por espaço","スロット別カード"),sub:()=>S("Sus bonus y quién las suelta","Their bonuses and who drops them","加成與掉落怪物","Os bônus e quem as deixa cair","ボーナスとドロップするモンスター"),face:()=>vt(lo("card"))||vt(Ee(4001))||or("🃏"),render:()=>{const a=sK(),e=o=>wikiLink("monsters",uu(o),o),t=o=>Math.min(...a.get(o).map(i=>i.stage)),s=o=>{const i=a.get(o),r=o===STANDALONE_ARENA_PRIZE_CARD?`<li>${wikiLink("special",d("Desafío de Ms008"))} · ${glastText("Once per save","每份存檔一次", "Uma vez por arquivo de progresso")}</li>`:isBossCard(o)?Object.keys(BOSS_MODES).filter(mode=>bossOf(mode).card===o).map(mode=>`<li>${wikiLink("special",bossTitle(mode,S))} · ${bossText(mode,S).lastHitHint}</li>`).join(""):[...new Set(i.map(c=>c.stage))].sort((c,u)=>c-u).map(c=>{const u=We[c];return`<li>${wikiStageLink(u)} <em>T${u.tier}</em>: ${i.filter(h=>h.stage===c).map(h=>h.ball!==void 0?wikiLink("festival",n3(h.ball,!1)):`${h.boss?"👑 ":""}${e(h.mob)}`).join(", ")}</li>`}).join(""),l=cardEffectTexts(Zt[o]).join(" · ");return`<div class="wk-gear wk-card" data-wk-key="${o}"><img src="${menuCard(o===STANDALONE_ARENA_PRIZE_CARD?4147:o)}" alt="" loading="lazy"><div><b>${hc(jt(o))}</b><span class="wk-star">${l}</span>${cardSetNote(Zt[o],"span")}<ul>${r}</ul></div></div>`},n=aK.map(o=>{const i=[...a.keys()].filter(r=>Zt[r].compound===o).sort((r,l)=>t(r)-t(l)||jt(r).localeCompare(jt(l)));return[o,i.length,B1(o,Qd,Le(`${G$[o]()} <span class="wk-count">${i.length}</span>`,`<div class="wk-gears">${i.map(s).join("")}</div>`))]}).filter(o=>o[1]);return n.some(o=>o[0]===Qd)||(Qd=n[0][0]),`${ra(S("Cartas por pieza","Cards by slot","各部位卡片","Cartas por espaço","スロット別カード"),S("Todas las que caen en los stages","Every card that drops in the stages","關卡中掉落的所有卡片","Todas as que caem nas fases","ステージでドロップするすべてのカード"),S("Botín","Loot","戰利品","Saque","戦利品"),{art:xs("payon_cave"),tone:"wk-tone-violet"})}
       ${Le(S("Cómo funcionan","How they work","運作方式","Como funcionam","仕組み"),Oe(S("Cada carta solo se encaja en un tipo de pieza (las de casco valen para las tres partes de la cabeza). Cada monstruo suelta la suya, muy de vez en cuando; los jefes (👑) bastante más. Su bonus crece con el tier de la carta (el del stage más bajo donde cae su monstruo) y con la clase del monstruo: las de minijefe dan un 25% más y las de MVP un 50% más; si una carta da dos cosas, cada una se queda en el 60%. El refine de la pieza no lo cambia.","Each card only fits one kind of piece (headgear cards fit all three head slots). Every monster drops its own, very rarely; bosses (👑) a lot more often. Its bonus grows with the card’s tier (that of the lowest stage where its monster drops) and with the monster’s class: mini-boss cards give 25% more and MVP cards 50% more; if a card gives two things, each one stays at 60%. The piece’s refine doesn’t change it.","每張卡片只能插入一種裝備（頭飾卡片適用於頭部的三個部位）。有對應卡片的魔物掉卡機率很低，頭目（👑）較高。劇情不掉卡，簡單模式的頭目也不掉卡。卡片加成會隨卡片的階級（其怪物掉落的最低關卡的階級）與怪物類型提高：小頭目卡片多 25%，MVP 卡片多 50%；若一張卡片有兩種效果，每種只有 60%。裝備精煉不影響卡片加成。","Cada carta só encaixa em um tipo de peça (as de chapéu servem para as três partes da cabeça). Cada monstro deixa cair a sua, muito raramente; os chefes (👑) bem mais. O bônus cresce com a categoria da carta (a da fase mais baixa onde o monstro dela cai) e com a classe do monstro: as de minichefe dão 25% a mais e as de MVP 50% a mais; se uma carta dá duas coisas, cada uma fica em 60%. O refino da peça não muda o bônus.","各カードは1種類の装備にしか挿せません（頭装備のカードは頭の3スロットすべてに可）。各モンスターが自分のカードをごくまれにドロップし、ボス（👑）はずっと高い確率でドロップします。ボーナスはカードのTier（そのモンスターが出る一番低いステージのTier）とモンスターの種類で大きくなります：中ボスのカードは25%、MVPのカードは50%多く、効果が2つあるカードはそれぞれ60%になります。装備の精錬では変わりません。"))+Oe(S("En el Festival de los Faroles, las de los monstruos normales caen de ellos; las de los jefes no: salen, muy pocas veces, de sus bolas en la máquina de la plaza.","In the Lantern Festival, regular monsters drop their cards; bosses don’t: their cards come, very rarely, from its balls at the machine in the plaza.","燈籠節和薑餅城雪夜祭的一般魔物會掉落卡片。節慶頭目卡片要開對應的扭蛋或聖誕禮物才有機會取得。","No Festival das Lanternas, os monstros normais soltam suas cartas; os chefes não: as deles saem, muito raramente, das bolas na máquina da praça.","灯籠祭りでは、通常モンスターは自分のカードを落とします。ボスは落とさず、そのカードは広場のマシンの玉からごくまれに出ます。")))}
       ${R1(n.map(([o,i])=>[o,`${G$[o]()} <small>${i}</small>`]),Qd)}
       ${n.map(o=>o[2]).join("")}`},bind:a=>D1(a,e=>Qd=e)},oK={id:"jewels",name:()=>S("Gemas","Jewels","寶石","Gemas","宝石"),sub:()=>S("El Joyero y los huecos del tier 3+","The Jeweler and tier 3+ sockets","珠寶商與第 3 階以上的寶石孔","O Joalheiro e os encaixes do tier 3+","宝石商とTier 3+のソケット"),face:()=>vt(lo(_s.g.icon)),render:()=>{const a=["g","r","y","o","b"],e={g:S("Cualquier pieza: STR, AGI, VIT, INT, DEX o LUK.","Any piece: STR, AGI, VIT, INT, DEX or LUK.","任何裝備：STR、AGI、VIT、INT、DEX 或 LUK。","Qualquer peça: STR, AGI, VIT, INT, DEX ou LUK.","どの装備でも：STR、AGI、VIT、INT、DEX、LUK。"),r:S("Arma y escudo: daño de una skill de tu job o del ataque básico (este vale para cualquier job).","Weapon and shield: damage of one skill of your job or of the basic attack (that one works for any job).","武器與盾牌：你職業的某個技能或普通攻擊的傷害（普通攻擊的適用於任何職業）。","Arma e escudo: dano de uma habilidade do seu job ou do ataque básico (este vale para qualquer job).","武器と盾：自分の職業のスキル1つ、または通常攻撃のダメージ（通常攻撃のものはどの職業でも有効）。"),y:S("Accesorio: una utilidad de una skill de tu job, a elegir entre las que le sirven (celeridad, área, duración, alcance o perforación).","Accessory: one utility for a skill of your job, chosen among the ones it uses (haste, area, duration, reach or pierce).","飾品：你職業某個技能的一種效用，從該技能適用的效用中選擇（冷卻加速、範圍、持續時間、距離或穿透）。","Acessório: uma utilidade de uma habilidade do seu job, escolhida entre as que servem a ela (celeridade, área, duração, alcance ou perfuração).","アクセサリー：自分の職業のスキル1つの効果を、そのスキルに合うもの（ヘイスト、範囲、持続時間、射程、貫通）から選びます。"),o:S("Casco (las tres partes): crítico, celeridad, área o daño crítico.","Headgear (all three parts): crit, haste, area or crit damage.","頭飾（三個部位）：暴擊、急速、範圍或暴擊傷害。","Chapéu (as três partes): crítico, celeridade, área ou dano crítico.","頭装備（3部位とも）：クリティカル、ヘイスト、範囲、クリティカルダメージ。"),b:S("Armadura, capa y zapatos: HP máximo, regeneración o reducción de daño.","Armour, garment and shoes: max HP, regeneration or damage reduction.","鎧甲、披肩與鞋子：最大 HP、回復或減傷。","Armadura, capa e sapatos: HP máximo, regeneração ou redução de dano.","鎧、肩、靴：最大HP、回復、ダメージ軽減。")},t=a.map(i=>`<li><img src="${lo(_s[i].icon)}" alt="" style="width:20px;height:20px;vertical-align:middle"> <b style="color:${_s[i].css}">${d(_s[i].name)}</b>: ${e[i]}</li>`).join(""),s=i=>{var r;return((r=Ue[i])==null?void 0:r.name)??""},n=Ul.map((i,r)=>`${s(r)} ${i}`).join(" · "),o=A5.map((i,r)=>`${s(r)} ${Re(i)}%`).join(" · ");return`${ra(S("Gemas","Jewels","寶石","Gemas","宝石"),S("Un hueco más en el equipo de tier 3+","One more socket on tier 3+ gear","第 3 階以上裝備多一個孔","Um encaixe a mais no equipamento do tier 3+","Tier 3+装備にもう1つのソケット"),S("Botín","Loot","戰利品","Saque","戦利品"),{art:xs("geffen"),face:vt(Tt("npc_jeweler",2))})}
@@ -7291,7 +7340,7 @@ function wikiLibrary(createWikiLibrary) {
         cost:XMAS_STOCKING.costs[index] ?? $b.incense[index], cards:oR[index], looks:dx(index).length };
     },
     arena:{name:d("Desafío de Ms008"),prize:STANDALONE_ARENA_PRIZE_CARD,cost:pt[Ou].arena?.chestCost ?? 1,count:pt[Ou].bosses.length},
-    lastHit:mayaLastHitHint,
+    lastHit:mode=>bossText(mode,S).lastHitHint,
     tower:Ps.map(({id},i)=>({id,first:i*ya+1,last:(i+1)*ya,
       points:Array.from({length:ya},(_,f)=>mA(i*ya+f+1)).reduce((sum,n)=>sum+n,0)})),
     achievements:nC.map(cat=>({name:d(cat.name),entries:Ga.filter(row=>row.cat===cat.id)
@@ -7371,6 +7420,7 @@ var Z$={commit:"7e733d390",date:"2026-12-01T18:20:30.000Z"};const at={enabled:!1
   // Save, gear, party and room styles belong to the playable scenes. Warm them
   // on first interaction, including keyboard play. Direct entry also calls y().
   function loadSceneStyles() {
+    loadGmBattleModules().catch(()=>{});
     for (const group of document.querySelectorAll("template[data-scene-styles]")) group.replaceWith(group.content);
   }
   window.addEventListener("pointerdown", loadSceneStyles, {capture:true, once:true});
@@ -8687,2458 +8737,6 @@ La primera beta pública: un survivors en el mundo de Ragnarok Online que se jue
 ### Además
 - En español e inglés, con controles táctiles en el móvil y se puede instalar como app.
 - Gratis y sin anuncios.
-`,hV=`# Changelog
-
-English version of CHANGELOG.md, shown in the game ("News" button, one tab per release) when it is set to English.
-Same sections as the Spanish file: «Unreleased» is the draft for the next block and players don't see it; when the
-block goes live it is renamed to its version and date (\`## Beta 0.2 — November 20, 2026\`; 1.0 is kept for leaving beta).
-Since Beta 0.2 every item starts with its tag: \`[New]\`, \`[Change]\`, \`[Improvement]\` or \`[Fix]\` (shown as a coloured badge).
-
-## 1.0 «The Last Ride» — December 1, 2026
-
-### Event
-
-- [New] Ms008's Challenge: talk to Ms008 in the middle of the Prontera square. First, 45 seconds of Porings with elite Porings that drop 1 z chests; at the 1-minute mark every MVP and boss in the game appears at once, spread across the map, and they come for you. No time limit or difficulty, solo or in a party, with level-ups right away or saved up.
-- [New] If every boss falls, each player gets a Baphomet Card [Prize] from the Mail Carrier (one per account). The Challenge gives no loot and no character EXP.
-
-## Beta 0.9.1 — November 30, 2026
-
-### Tier 3: Geffen
-- [Change] Tier 3 gear: fewer daggers, maces and one-handed swords (Gladius, Dirk, Flail, Rapier, Mace, Stiletto and Chain are gone). In their place, with the same odds: Two-Handed Sword, Tjungkuletti, Guisarme, Eagle Eyes, Glove and Gangster Mask.
-- [Change] Every piece that drops in tier 3 stages comes with its ★.
-- [Change] The Goblin King (also the one in the Throne) is now Wind and medium size, and two of the regular goblins swap elements (Poison and Earth), as in RO. The stage sheet shows the element without a level.
-- [Change] The Goblin Steamrider card now drops from the regular Goblin Steamrider in the Goblin Camp (the boss no longer showed up in any stage).
-- [Improvement] Shamanistic Totem and Shamanistic Caster: they get a lilac mini-boss bar under their feet and no longer spawn on top of mounds you can't climb. Pulls (Shield Bash, whirlwinds) no longer move them and they no longer respawn near you.
-- [Fix] Goblin Throne: after beating the Goblin King the final screen always shows; "To be continued..." sits on top only as a notice (closing it with Esc or a gamepad left the run stuck).
-- [Fix] Goblin Throne: when resuming a saved run or when the group host changes, waves keep coming and the Goblin King resumes his descents where he was.
-- [Fix] Goblin Throne: in a group, the Goblin King is untouchable on his throne for teammates too, and lightning (chain lightning and Deity) no longer damages or jumps to an untouchable boss, including those that burrow underground.
-
-### Pets
-- [New] Two tier 3 pets: the green Petite (Geffen Fields and Goblin Throne; +2 AGI and +2 Haste, with its Stellar Hairpin) and the Goblin Leader (Goblin Camp; +5% damage, with its Beautiful Badges). Their eggs drop like the other pets' eggs. The Rune-Midgard Zoo achievement still asks for 24 pets.
-
-### Merchant
-- [New] Trade: new Double Prize talent where Efficient Load used to be: double cast affects Vending capsules, so each one can come out twice.
-- [Change] Trade: Efficient Load moves right below Double Prize and gives Vending capsules +5% double cast per point (3 points) instead of pickup radius. If you had points in it, they are refunded.
-- [Change] Cart Rush cooldown is 8 s (7 s before).
-
-### Classes
-- [Change] Damage-taken marks (Provoke, Magnum Flames...) no longer overwrite each other: each skill puts its own, they add up and each one lasts its own time. Before, only the highest counted and the last one to land reset the timer.
-- [Change] Thief: with a bow, Envenom shoots a purple poison arrow instead of stabbing, with the same damage, poison and cooldown (each extra target is another arrow).
-- [Change] Thief: Shadowstep's Flee (up to 50%) is a separate roll from your Flee: you dodge if either succeeds, 80% at most. It no longer has duration cards. Before, it added to Flee and, chained, could dodge everything.
-- [Change] Mage: with a dagger, the infused slash grows with melee reach and gets Reach and Targets cards instead of Area.
-- [Fix] Mage: in a group, each player's Frozen Burst only shatters what they kill (two bursts came out of the same monster, or a teammate's kills shattered too).
-
-### Stats and gear
-- [Change] Legendaries: basic attack damage rolls like one more skill of the piece (it was a fixed 25%).
-- [Change] Jeweler: the basic attack ruby works for any job, including those already crafted (before, only for the crafter's job line, and it said "Not your job").
-- [Change] Jeweler: the piercing citrine for Shield Bash and Arrow Repel can no longer be crafted, since they already pierce everyone. The ones you have can be broken for gem dust.
-
-### Improvements
-- [Improvement] Minimap: group teammates are marked (grey when down and stuck to the edge when far away), and bosses, Shamanistic Totems and Casters show bigger and above chests and magnets.
-- [Improvement] Damage meter: the extra damage taken by provoked monsters shows in the Provoke row.
-- [Improvement] Two-handed weapons have a "Two-handed" tag on their item sheet.
-- [Improvement] Upgrade cards: the buttons below (Reroll, Banish +, Banish) are smaller and, if they don't fit, wrap to two lines.
-
-### Fixes
-- [Fix] Strong knockbacks no longer push monsters off the map or into walls.
-
-## Beta 0.9 — November 29, 2026
-
-Tier 3 is here: Geffen.
-
-### Tier 3: Geffen
-- [New] Three tier 3 stages: Geffen Fields, Goblin Camp and Goblin Throne, with their own monsters, gear and a card for every goblin and kobold. They are always played at x1.
-- [New] New bosses: Argiope, the kobold trio and the Kobold Leader in the Fields; the Goblin Leader and the Goblin King in the Camp. In the Goblin Throne, the Goblin King comes down from his throne three times and adds a new skill each time.
-- [New] Difficulty checks in tier 3 stages: Stronger bosses, Vengeance, Shamanistic Totem and Shamanistic Caster. Each check makes legendaries 25% more likely and asks for more Gearscore (+20% of the stage minimum per check). In a party, the lowest Gearscore in the party counts.
-- [New] Relic quality: with all four checks on, 1% of tier 3 gear drops as Relic, above legendary and with two gem slots.
-- [New] Jeweler, in the plaza: bosses and mini-bosses in tier 3 stages drop emeralds (one for each player in a group), and tier 3 gear has a jewel socket besides its card slots (Relics have two). At the Jeweler you break jewels into gem dust, craft jewels in five colours (main stat, damage or utility for a skill, damage or defence stats) and socket them. A piece with a jewel becomes bound to your account. Everything is in the wiki, Jewels section.
-- [New] Chronicler › Achievements: 16 tier 3 achievements.
-
-### Classes
-- [Change] Swordman: with Chained Slashes, Sword Dance uses your melee basic attack range and its +area cards no longer show up. Sword Dance hits with its full power for Knight and Crusader too. The Magnum Break Deity gives a burning weapon: for 5 s after each Magnum Break, basic attacks and your other skills burn. Auto Berserk with a two-handed sword gives +25% range (was +50%). Provoke has a taunt duration card.
-- [Change] Archer: the bow damage card also brings speed, Double Strafe has Salvo Storm cards and the Improve Concentration Deity gives +5% crit while it lasts.
-- [Change] Mage: Frost Diver gets +target cards (up to +2), Firestorm +10% damage and Napalm Beat +15% area.
-- [Change] Acolyte: Holy Smite blesses 8 basic attacks (cap 15), and Fleeting Blessing gives +2% crit per rank with Blessing.
-- [Change] Merchant: the Maximize Power splash grows with range and has its own damage card. Meltdown, new: your basic attack melts the enemy for Mammonite, and Mammonite for your basic attack.
-- [Change] Thief: Throw Stone fans its stones out, with cards for up to +3 stones and +1 target. With a dagger, the last jump of Wandering Shadow lands where the most enemies are.
-
-### Stats and gear
-- [Change] STR, INT and DEX past 50: they keep adding less and less, now with no ceiling.
-- [Change] Area, range and speed you bring from outside the run (gear, cards, talents, pet) count in full and don't use up the curve of what you gain in the run.
-- [Change] Artifacts: Hugin gives cast speed, Munin adds damage to the next target after piercing and Loki's Nail gives damage after dodging.
-- [Change] Gearscore: two-handed weapons count for more, since they don't let you carry a shield.
-
-### Improvements
-- [Improvement] Vendor: tier filter (several at once) and a «Select all» button. Inventory: tier filter.
-- [Improvement] Playing solo, an «End run» button while you wait for the loot after beating the last boss.
-- [Improvement] The run stats window adds up your active buffs (Blessing, Endure, Haste...).
-- [Improvement] Soft lightning and a «Rain and lightning» option.
-- [Improvement] Chronicler: Banish card improvement (removes one upgrade of a skill for the rest of the run), and more ranks for Reroll deck and Focus.
-
-### Fixes
-- [Fix] After playing solo at x2 or x3, your next party, story or tower run starts at x1.
-- [Fix] Festival: when White Lady falls, the countdown stops while the rare boss is decided (meteors were falling with no victory).
-- [Fix] Party loot: the loot of a run that is still going is no longer lost.
-
-## Beta 0.8.6 — November 27, 2026
-
-### Stages
-- [New] Easy mode on every stage: monsters at half HP and half damage, with less loot (fewer epic and legendary items, no boss cards and half the regular monster card rate). Clearing it also unlocks the next stage.
-- [New] x2 and x3 speed in Normal mode too: when playing solo you pick it before heading out, in the difficulty window, and it stays the same for the whole run. Loot is divided by it (x2, half; x3, a third), so per real minute you get the same as at x1. In a party and in stories, x1.
-- [Change] In a corner or against a wall or the map edge, monsters that would spawn outside the map or behind the wall now spawn on the patch of ground closest to that spot, even right next to you (with a puff of smoke if you can see it). Before, they all came from far away through the only open gap.
-- [New] Lantern Festival: monsters now drop Festival gear like in the other stages: 33 of its pieces, spread across the regular monsters and the bosses. Regular monsters also drop their card, at the same rate as in the other stages. In a party, gear and cards are rolled at the end of the run with Need / Greed, like the loot in the other stages; balls are each player's own.
-- [Change] Festival balls: they no longer give gear or the cards of regular monsters. Each ball gives a cosmetic from its collection and, very rarely, a boss card: the mini bosses' cards in the Festival Ball, and White Lady's and Evil Snake Lord's in their own balls. The Festival gear you already have does not change.
-- [New] Lantern Festival: Easy mode and x1/x2/x3 speed when playing solo. Balls always drop at 100%, not divided by the speed.
-
-### Gear and cards
-- [New] Character › Cosmetics: the headgears, weapons and shields that monsters drop are now cosmetics too. They unlock when you get the item and stay even if you sell it; the ones you already have count. The ones you are missing show up locked, with who drops them.
-- [New] Legendaries: one in four brings, instead of damage to a skill, +5% basic attack damage per map tier (+5% at tier 1, +10% at tier 2...). It works for any job.
-- [Change] Diminishing returns: each chest card and each passive counts on its own, with its own curve, instead of all slowing down together. The number each card shows is what it really gives. Run EXP has a higher ceiling.
-- [New] Equipment: «Remove all cards» button on the avatar. After a warning, the cards from everything you wear go back to the album.
-- [Fix] Presets: a card you move from one item to another between presets now moves to the preset's item instead of saying you're missing it.
-- [Improvement] Reroll deck and Reroll card: you get different cards from the ones you had whenever possible.
-- [Change] Chests: with a ranged weapon (bow, rod, gun, huuma, instrument) Potion and Blessing of Reach no longer show up.
-
-### General
-- [Change] Basic attack Deity: the streak also builds by itself every 3 s and turns red at stacks 8-10.
-- [Improvement] Character select: playtime for each character.
-- [Improvement] Run stats: the «Basic attack pierce» row shows the real pierce of your ranged basic attack.
-
-### Bosses
-- [Change] Bash hits them at 65% (was 35%). Envenom, Throw Stone and Mammonite, at 65% too.
-- [Change] Bow: the extra arrows of the basic attack (all but the first on each target) hit them 25% less.
-
-### Classes
-- [Change] Bash: no more stun cards; its damage cards stun from 1% (white) to 5% (legendary) each, up to 40%.
-- [Change] Endure: capped at 50%.
-- [Change] Shield Bash: no Deity; it deals +40% to the boss it targets.
-- [Change] Vending: throws a capsule every 0.5 s at bosses in its circle, even if they don't hit the machine.
-
-## Beta 0.8.5 — November 26, 2026
-
-### Stats
-- [Change] STR, INT and DEX count in full towards ATK and MATK up to 50; past that, each point adds less and less.
-- [Change] Skill cards, chests and passives give less and less past a threshold.
-- [Change] Artifacts: the stats that rolled too high now have their own range per roll.
-- [Change] 1st job skills: more damage to make up for the STR, INT, DEX and Artifact changes.
-
-### General
-- [New] Basic attack Deity, the same for every weapon and class: attacks in a row build a streak that grants Haste and multiplies damage (+5% per attack, up to ×1.5 at 10, plus 1% more per attack for each rank). The streak shows in the buff bar with its counter.
-- [Change] Melee basic attack: the cone's main target takes +60% damage, and cards give at most +3 targets (was +4).
-- [Change] Talents: 30 1st job talents also give you their skill at the start of the run.
-- [Change] If your talents no longer fit in the tree, they are placed again point by point under the current rules instead of all being refunded.
-- [Improvement] The skill Deity can always be picked by hand, also with "Auto skills" or "Auto chests".
-- [Improvement] Chest and passive cards show what you have and what it becomes, like skill upgrades. The % on upgrade cards only counts the cards from the run.
-- [Improvement] When a skill's area cards reach their cap (+200%), the skill marks it.
-- [Improvement] Run stats window: names no longer get squashed, and on landscape mobile it uses two columns.
-- [Improvement] Preset Kafra: presets can be renamed with the pencil next to the name.
-
-### Bosses
-- [Change] The Archer line's basic attack hits them at 65%, like the Swordsman's.
-
-### Classes
-- [Change] Swordsman: the two-handed basic attack goes from +125% to +91.5%. The first Weapons column is now Tempered Edge → Deep Cut → Sword Mastery.
-- [Change] Knight and Crusader: their skills use ×0.8 of the power from ATK; the basic attack is unchanged.
-- [Change] Sword Dance: repeated pulses on the same enemy hit at 80%.
-- [Change] Shield Bash: repeated shields hit at 25% and it reaches at most 3 targets. Magnum Break: its Deity does +15%, and the Infernal Magnum burn lasts 5 s instead of 10, with the same total damage.
-- [Change] Bastion (Endure Deity): the burst grows with area (1.5 m base) and returns twice what it absorbed.
-- [Change] Archer: the bow basic attack does +20% and Double Strafe −15%.
-- [Change] Acolyte: Holy Light does +15% (Judex too), and Judex now also appears on Divine Judgment columns.
-- [Change] Merchant: Vending reworked. The machine pulls 40 monsters by default (its cards add +5 to +15) and keeps refilling with those that enter its circle. The burst hits in full up to a third of the circle and drops to 50% at the edge; with the Deity you can see its area. Capsules hit at 30% (25% on bosses).
-- [Change] Merchant and Thief: reworked Deities (60% and 30% bounces, Unhealed Wound and Greater Fan). Cart Termination gives +50% cart speed instead of +20% area.
-
-## Beta 0.8.4 — November 25, 2026
-
-### Prontera
-- [New] Preset Kafra: 3 slots per character to save and load stats, talents, gear with cards, cosmetics, dye and pet all at once. When loading, it tells you anything that can no longer be equipped.
-
-### General
-- [Change] Skill area: the skill's own area (talents, cards, Deity) and the global one add up on a single curve, like Celerity, and the radius never goes past ×3.
-- [Fix] Level 20 Deity: with "Auto skills" or "Auto chests" it no longer stays unpicked; it goes to the skill with the most upgrades.
-- [Fix] Level 20 Deity: the "!" on the slot can always be tapped while the Deity is missing, on mobile too.
-- [Improvement] Gear comparison: it only shows what you gain and what you lose between the two pieces.
-- [Improvement] Healing numbers are light green and bigger.
-
-### Bosses
-- [Change] Mini-bosses and MVPs resist more: the 50% group goes to 35%, the 60% group to 40% and Holy Light to 65%. Pulse areas reach them at 40%, basic attacks of the Swordsman line at 65% (with Wandering Shadow, 20%) and every poison at 65%. The table is in the wiki.
-
-### Classes
-- [Change] Mage: Fire Bolt, Cold Bolt and Lightning Bolt have less range (380 px; 520 when searching farther).
-- [Change] Fire Arrow: the burn goes from 150% to 200% of the hit. Contagion (Deity): an enemy killed by Fire Arrow explodes in 1 m for 15% of its max HP (+5% per level) and sets everything it reaches on fire.
-- [Change] Merchant: Master Merchant reworked. Vending capsules deal +50% damage and mark for 10 s; a marked enemy that dies drops extra zeny.
-
-### Stages
-- [Change] In a corner or against an edge, if most of the area where monsters spawn falls outside the map, they spawn where they fit: also behind you and, if needed, closer (up to 4 m).
-
-## Beta 0.8.3 — November 25, 2026
-
-### General
-- [Fix] Resumed stage run: a save from before Beta 0.8.2 no longer brings a skill Deity in the Artifacts slot.
-- [Improvement] Level-up cards: the same sentence as always, now with what you already have and what it becomes ("+30% → +50% damage").
-
-### Party
-- [Fix] Chests: if the host doesn't open one a party member touched, it's requested again shortly instead of staying unopened.
-- [Fix] A chest opened by the party no longer takes away the card you're choosing: it shows up when you're done.
-
-### Stages
-- [Change] Payon Cave with fewer daggers: Sohee drops the Stiletto [4] and Poporing the Main Gauche.
-
-## Beta 0.8.2 — November 24, 2026
-
-### General
-- [Change] Deity: they no longer come from chests. When you reach Lv 20 you pick the Deity of one of your skills (any you carry) and it goes up a rank every 10 levels (Lv 30, 40, 50…), with no cap. It has its own slot in the item list, locked until Lv 20. With “Auto skills” the choice isn’t skipped: the slot shows “!” and you pick it when you press it. Nothing changes in the Endless Tower.
-- [Change] The old stat Deity (Brisingamen, Mjolnir, Valkyrie Armor…) are now called Artifacts. They still come from chests, in their slot.
-- [Change] Chronicler: the “Shifting Deity” perk is removed, since it no longer made sense. If you had it, you get its points back.
-- [Change] Bosses: the 5% max HP cap per cast is gone. Instead, mini bosses and MVPs resist part of the damage from some skills: half from Bash, Double Strafe, Holy Smite, Ruwach, Envenom, Throw Stone, Mammonite, Heel Drop, Triple Action and Tracking; 40% from Fire Bolt, Cold Bolt, Lightning Bolt, Soul Strike and Sight, and 20% from Holy Light. The list is in the wiki.
-- [Change] Bash Deity: no bleed; gives +1 target and another every 3 ranks (outside the card cap).
-- [Change] Mammonite Deity: no Stroke of Fortune; gives +1 target and another every 3 ranks.
-- [Change] Sword Dance Deity: the charged weapon deals 60% extra lightning damage (+5% per rank).
-- [Change] Shield Bash Deity: throws all its shields at once in a circle around you, evenly spread and without aiming (shields per target); +10% damage per rank and no holy trail.
-- [Change] Endure Deity: when the Bastion bursts it also casts a free Demoralizing Shout and Provoke.
-- [Change] Fire Bolt Deity (Embers): each cast raises your burn damage by 1% for 4 s, stacking up to 20%. Replaces the fireball.
-- [Change] Cold Bolt Deity (Deep Chill): each hit has a 20% chance (+10% per rank) to strike as Deep Freeze at 100%, double damage, even if the enemy isn’t frozen. Replaces Built-up Frost.
-- [Change] Sharp Shooting (Double Strafe Deity): the straight arrow always deals 60% of an arrow’s damage; against bosses, without the extra crit.
-- [Change] Fire Arrow Deity: Contagion ignites at most 2 enemies per burst.
-- [Change] Decrease AGI Deity: with Silentium, slowed enemies also take 15% more damage.
-- [Change] Sand Attack Deity: the Sandstorm also slows by 50% for 3 s.
-- [Change] Shadowstep Deity: the shadow wave no longer deals damage; it still stuns.
-- [Change] Caltrops Deity: +50% area and those who step on them bleed 22% of the hit.
-- [Change] Artifacts of Avarice and Wisdom: besides zeny or EXP, they give 4–12% discovery per roll, depending on quality.
-- [Change] Reworked Artifacts (per roll, depending on quality): Memory (Munin), 3–5 DEX and 1–3% pierce chance (at the 75% pierce cap it keeps adding DEX); Thought (Hugin), 3–5 INT and 3–5 cast speed; Might (Megingjord), 3–5 STR and 3–5% double cast; Bulwark (Valkyrie Armor), 1 armor and 5–10% max HP; Life (Odin’s Blessing), 2–6 HP every 5 s and 5–10% max HP.
-- [Change] Bow attack: more than double the damage per arrow (13 → 30). Since it scales with the square root of ATK it hit half as hard as a dagger or sword. It goes up the same for Archer, Hunter, Bard/Dancer and any Thief or Rogue carrying a bow.
-- [Change] Thief with a bow: their projectiles have a 20% base chance to pierce, like the Archer’s.
-- [Improvement] Acolyte: the orbs Holy Smite adds spin in the same circle as your Ruwach, between its orbs, instead of in a separate circle.
-- [Change] Fan of Knives, Sword Dance and Arrow Shower: the cap on fans, pulses and volleys (3, 4 and 5) now only limits what cards give. What the tower, talents, the Deity or Crazy Uproar add goes on top and is no longer lost once you hit the cap. Arrow Shower still can't go past 5 volleys from levels.
-
-### Gear and cards
-
-- [Change] Cards: normal monster cards go back to what they gave before Beta 0.8 (for example, Wolf +3% damage and +2% crit, Kobold +5% crit and Goblin +8% damage), with their usual effects. Cards you already own update on their own.
-
-### Stages
-- [Change] Hugging a wall, the map edge or a corner no longer leaves sides without monsters: the ones that would come from there now come along the wall, and they keep coming just as often.
-
-### Mage
-- [Change] Cold Bolt: slow and freeze chance upgrades no longer show up. It always slows for 1.7 s and only freezes with the Freeze talent.
-- [Change] Sight: the flames orbit close to you and area no longer pushes them away: it now makes the wave reach farther. The wave goes out and back at a steady speed and stays at its farthest point for a moment.
-
-### Thief
-- [Change] Sand Attack: more damage (14 → 18) and more reach (150 → 180).
-- [Change] Envenom: its poison deals 10% more damage.
-- [Change] Poison Bomb: 10% more poison in total, dealt over 4.5 s instead of 6. Toxic Cloud (its Deity) poisons 10% more.
-- [Change] Assassin: Enchant Poison, Venom Dust and Venom Knife poison 10% more.
-
-### Archer
-- [Change] Arrow Shower: each volley hits for 90% of the previous one (was 80%).
-- [Change] Arrow Rain: 15% more damage.
-
-### Merchant
-- [Change] Cart Revolution: cooldown from 11 to 9 s and 50% more area.
-- [Change] Zeny Rain: 10% more damage and 15% more area.
-- [Change] Cart Rush: double damage, wider, reaches farther and its cooldown drops from 9 to 7 s. You are immune to damage while charging and, when you stop, you stun enemies within 3 m for 1 s.
-- [Change] Run Down (talent): instead of stunning, Cart Rush has a 20% chance per rank to cast Cart Revolution when it stops, with its upgrades if you have it. It still reaches farther.
-- [Change] Vending: 25% more damage, stays for 3.5 s instead of 2 and its cooldown drops from 16 to 13 s. The final burst reaches the circle you see, which is 15% bigger and grows with area.
-- [Change] Enlarge Weight Limit: when it triggers it heals 20% of your max HP and only slows you by 25% (was 80%).
-
-## Beta 0.8.1 — November 23, 2026
-
-### General
-- [Change] In every stage, all monsters have 5% less HP, bosses and MVPs included. The Endless Tower is unchanged.
-
-### Lantern Festival
-- [Change] Festival monsters have less HP: 25% less halfway through a run and 30% less at the end. They hit just as hard and the bosses are unchanged.
-
-### Gear and cards
-- [Change] Mini boss and MVP cards give the same as before Beta 0.8 again: they no longer go down with the tier.
-- [Improvement] Equipment: a «Remove cards» button takes every card out of a piece at once; they go back to the album. In the card socket window, «Remove all» does the same.
-
-## Beta 0.8 — November 23, 2026
-
-Class balance patch: almost every skill changes, 2nd jobs hit 25% harder than their 1st job, and elemental damage and card tiers arrive.
-
-### General
-- [Change] 2nd jobs: ATK and MATK give skills less power. The 2nd job uses the same curve as the 1st and hits 25% harder than its 1st job with the same stats, basic attacks included (before, a steeper curve, at least ×1.5). 1st jobs do not change.
-- [New] Elemental damage: each skill's element counts against the monster's. Against its weakness it deals x1.5 (Water > Fire > Earth > Wind > Water; Holy > Shadow and Undead; Ghost > Ghost) and against its own element x0.75; neutral works as always. The damage number shows orange when effective and grey when resisted, and each monster's tooltip in the stage selector says what it is weak to and what it resists.
-- [Change] Holy skills (Acolyte, Priest and Crusader) and Soul Strike no longer deal x2 to undead: the element counts now (holy: x1.5 to undead and shadow; Soul Strike: x1.5 to ghosts). Aspersio stays the same.
-- [Change] Bosses: each cast of a skill takes at most 5% of their health, adding up everything that cast does (pulses, every stone or knife, its zones, double casts, bleeds, poisons and burns). Basic attacks have no cap.
-- [Change] Every skill gets at most +4 targets from in-run cards, and skills with pulses or volleys (Arrow Shower, Arrow Rain, Zeny Rain, Thunderstorm…) at most +4 pulses; where that is their main upgrade, one at a time and on a white card. Talents, Deity, gear and Endless Tower upgrades add on top.
-- [Change] The caps on Stroke of Fortune (Mammonite: only from the Mammonite hit and on 4 monsters at most), the Arrow Repel Vortex (8 at most) and Oratio (Signum Crucis: 3 per burst, each at 30% of the previous one) always apply, not only with a 2nd job.
-- [Fix] Oratio, Stroke of Fortune, Ambush, the holy wave, Duple Light, Throw Stone's shards and bounce, the 2nd job finisher Zone and the Ghost Trail added your damage, crit and marks again on a hit that already had them. Now they share that hit's damage as is.
-- [Change] Cards: they now have a tier, the one of the stage where their monster drops. What each card gives comes from a base that grows with the tier; with two effects, each gives a bit less. Almost all go down: for example, Wolf gives +2.4% damage and +0.9% crit, and Kobold +2.3% crit. Mini and MVP cards do not change. Some that repeated an effect give a different one: Mandragora, Familiar and Poison Spore, poison, burn and bleed damage; Hydra, penetration; Skeleton Archer, crit and crit damage; Drainliar, damage at low health; Rocker and Baby Desert Wolf, cast speed; Horong, double cast; Roda Frog, regeneration while standing still; Condor, discovery. The cards you already have change on their own.
-
-### Swordsman
-- [Change] Bash deals 39% less damage. Crushing Bash no longer gives +30% damage and enemies around the target take 35% of the hit (before 60%).
-- [New] Bash has its own Deity (it no longer has the generic Deity splash): on top of +damage and bleeding, each enemy it hits gives you 0.5 s of 10% less damage taken (those from the same Bash add up).
-- [Change] Berserk gives +20% damage (before +40%) and its bleed healing is capped at 10% of max health per second. Bloodlust bleeds 15% of the hit per rank (before 30%).
-- [Change] With Infernal Magnum, Magnum Break deals 35% of its damage on hit (before 15%); the burn stays the same. When cast, Magnum Break briefly marks the area it covers on the ground.
-- [Change] Sword Dance deals 35% less damage and reaches 4 pulses at most.
-- [Change] Increase HP Recovery heals 1% of your max health per second for 10 s and can only be cast below 80% health. Its cards raise that healing (from 0.1% to 0.5% depending on quality) or its duration.
-- [Change] Shield Bash is twice as big and hits twice as wide, with more impact: the screen shakes and a wave bursts on the ground when you cast it, each hit pushes more than twice as far and it slams the ground at the end. With several shields you see them all (up to 6, 3 on mobile) and its Deity trail is drawn once with the width of all of them. At most 2 +shield cards per run; +targets still go up to 4.
-
-### Mage
-- [Change] Fire Bolt, Cold Bolt and Lightning Bolt deal 44% less damage, add one more bolt on each target every 4 upgrades (before with each one) and no longer get damage cards. Each «+target» on bolts and Soul Strike counts as 1 (before double). All three aim the same way: at random among the enemies in range, without stacking on the same ones. With Lingering Frost, bolts deal 40% less damage.
-- [Change] Fire Bolt Deity: Fire Ball splashes 15% (+1% per level; before 30% +2%). Lightning Bolt Deity: each Chain Lightning jump deals 25% (+2% per level; before 50% +3%).
-- [Change] Thunderstorm deals 64% more damage. Lord of Vermilion (its Deity) deals 15% (+1% per level) of a pulse's damage for each pulse of the storm (before, 1.5 times a single pulse).
-- [Fix] Lord of Vermilion rolls blindness for each monster it hits; before it rolled once per cast and almost never blinded.
-- [Change] Napalm Beat deals 25% more damage, has 35% more area and leaves a ghostly echo just after each hit that stuns those in the zone for 0.8 s (except bosses).
-- [Change] Fire Wall deals 25% more damage, its flames are 50% bigger and monsters inside move 25% slower. Each +flame card gives 2 flames, one at each end of the wall, up to 4 cards per run. Its Deity changes: the wall slowly spins around its center while it lasts (45° per second); before, Fire Pillar made each flame burst when it went out.
-- [Change] Sight reworked: its flames circle you for 10 s (was 8), 25% farther out and 50% faster, are twice as big and every 3 s shoot out to mid range and come back, burning everything they cross. It has a 20 s cooldown (was 14) that starts when you cast it. It deals 50% more damage, can get +flame cards (up to 4) and no longer gets duration cards. Sightrasher, its Deity: every 2 s, each flame releases a 1.5 m fire pulse with 35% of its damage; with Combustion, it also burns.
-- [Change] Combustion burns 22.5% of the hit per rank (before 10%).
-- [Change] Ice branch rework. Deep Freeze moves to Ice Rain's spot (row 5, same points): 5 ranks of +20% damage of your ice spells against frozen or chilled enemies (slowed by an ice spell, bosses too). Ice Rain is gone. The final talent is Frozen Burst: when a frozen enemy dies, it bursts and deals 10% of its max health to those within 1.5 m (grows with area).
-- [Change] The Frost Diver Deity changes: when it freezes its main target, it casts a free Cold Bolt on it (yours, with its upgrades; if you don't have it, a level 1 one).
-- [Fix] Stone Curse's petrification no longer shortens a longer freeze: now it only extends it.
-- [Fix] When resuming a run with Lingering Frost, Fire Bolt and Lightning Bolt stay Cold Bolt, each with its own element.
-- [Improvement] The bolts' details show everything they get from the Conduits and from Lingering Frost.
-
-### Acolyte
-- [Change] Ruwach reworked: its orbs no longer burst; they circle you for 10 s like a shield, at 100 px (was 84), 25% bigger and 67% faster, and damage and push back whatever they touch. It has a 20 s cooldown that starts when you cast it (10 s on and 10 s off; less with Haste). In-run upgrades give more orbs (up to 4 cards), more area and more spin; it no longer gets duration cards. Swift Orbs: the orbs spin 15% faster (before it reduced the cooldown).
-- [Change] Adoramus, the Ruwach Deity, blinds and heals with each touch: 0.2% of your max health per enemy the orbs touch, at most 1% per second, without depending on MATK.
-- [Change] The final Retribution talent becomes «Sentinel Orbs» (before Light Strike): you start with Holy Smite and each enemy it hits adds an orb that circles you in its own ring for 6 s (at most 4 at a time) and hits 50% harder than a Ruwach orb. You don't need to carry Ruwach.
-- [Change] Holy Smite deals 15% more damage, and the holy wave of blessed basic attacks deals 75% of the hit to those around (before 60%).
-- [Change] Basic attacks with a mace, knuckles or book deal 25% more damage and reach 25% farther (Priest and Monk too). Holy Rhythm also gives +6% basic attack damage per rank.
-- [Change] Holy Light: those around the target take 35% of the hit (before 60%); the main hit stays about the same. Divine Judgment columns also splash 35%, the main one hits 14% less and they now always drop 2, whether or not you carry Holy Light. Judex goes down with Holy Light.
-- [Change] Weaker Holy Light talents: Blinding Light gives +4% damage per rank (before +6%), Lex Aeterna +5% to marked enemies per rank (before +8%) and Double Light has 1 rank (before 2). If you had 2 ranks in Double Light, you get a free point back.
-- [Change] Signum Crucis no longer deals x3 to undead: like Holy Light, it deals x1.5 to undead and shadow for being holy.
-- [Change] Purification has 2 ranks (before 3), still gives 10% per rank and now also works for your basic attacks against slowed enemies.
-- [Change] Decrease AGI takes 1.5 s to cast (before 5 s); DEX still shortens it.
-- [Change] Aqua Benedicta pools no longer stack their healing: standing on several at once (from Fountain of Life), only one heals you per second. Damage to enemies stays the same.
-
-### Thief
-- [Change] INT raises poison: each allocated INT point gives +2% to the poison of physical skills (Envenom, Poison Bomb, Venom Dust, Enchant Poison, Venom Knife...), which still comes from their damage and your ATK; INT from gear does not count. With no points in INT, nothing changes.
-- [Change] Fan of Knives: each fan deals 25% less damage, it throws at most 3 fans counting cards, talents, Deity and Endless Tower upgrades, and each fan hits 20% less than the previous one. Only the first fan pushes. Also when leaving Hiding.
-- [Change] Envenom deals 15% more damage, on the hit and the poison.
-- [Change] Throw Stone deals 35% more base damage. Accurate Stone gives +30% damage per rank (before +75%) and its shards take 20% of the hit per rank (before 30%): with its talents, the stone hits 14% less overall.
-- [Change] Wandering Shadow no longer fires basic attacks at 1000%, 1500% and 2000% on its jumps: each jump leaves a Caltrops circle where you land, even without the skill. After the last jump, your basic attacks deal 600% for 2 s (before 2000% for 3 s).
-- [Change] Caltrops: the caltrops drop in a circle instead of a line, the circle is 20% bigger at base and grows as a whole with area cards. Its Deity causes bleeding instead of poison, with the same damage per second.
-- [Change] Caltrops no longer gets +caltrop cards; its cards are damage, area, cooldown and duration.
-- [Change] Venom Splasher jumps on death: when a poisoned enemy dies, its poisons move to another non-poisoned enemy within 2 m, with the same strength and full duration.
-- [Improvement] Poison Bomb shows how far it reaches when it bursts, with a thin ring opening from the center.
-- [Change] Ambush (Rogue): your crits splash only the 2 enemies closest to the target (within 2 m), with 30% of the hit.
-
-### Archer
-- [Change] Arrow Shower fires at most 5 volleys counting everything (cards, talents and tower upgrades; before up to 10) and each one hits 20% less than the previous one. Area upgrades lengthen it less and less.
-- [Change] Gale (Arrow Shower Deity): each volley releases a wind echo that reaches 15% farther, deals 20% of that volley's damage (+2% per refine) and slows for 1.5 s. Before, the last volley left a 3 s wind current that hit 10 times.
-- [Change] Arrow Repel deals 20% less damage, and if it fires several arrows, only the first one to reach each enemy deals full damage; the others from that shot deal 50%.
-- [Change] Basic bow attacks scale with the square root of your attack power, like the other basic attacks (before with the full power). They deal about 3 times less damage.
-- [Change] Arcane Shot can take up to 3 +target cards. Each extra target is another shot at another group, with its own pulse.
-- [Change] Fire Arrow's Contagion (Deity) bursts with its share of the dying enemy's max health as is, without adding your damage, crit or marks.
-
-### Merchant
-- [Change] Zeny Rain stuns each monster only once per cast, with the first pulse that reaches it. Its Deity no longer gives extra pulses; it keeps «Payment in Advance».
-- [New] «Rain at Your Feet» talent (Trade, next to Lasting Mark): Zeny Rain falls on you instead of on a group of enemies, with 20% less damage and 15% more area.
-- [Change] Mammonite deals 5% less damage. Maximize Power (Blacksmith): Mammonite's splash deals 15% of its damage (before 50%) and reaches 1.5 m from its target (before 3 m).
-- [Change] Cart Termination gives +400% damage to Cart Revolution when it hits a single enemy (before +35% always) and still gives +20% area.
-- [Change] Vending deals 25% more damage and 10% more for each second the machine stays planted, and its cooldown goes from 18 s to 16 s. The capsules, which used to come from its Deity, always come out. Its Deity is now Clientele: monsters rush twice as fast toward the machine and it pulls them from 50% farther away.
-- [Change] Melee basic attacks deal 10% more damage and have +5 Haste. Weapon Research gives +10% basic attack damage per rank (before +6%).
-
-### Endless Tower
-- [New] Floor mode, to climb at your own pace. You start on the floor where you stopped, with your Deity and the cards you already had (you can pick them all again before entering), and go on floor by floor as always. If you fall or leave, next time you return to that floor. It gives no score and does not count for the ladder, but each floor cleared gives its tower points and counts for your best floor. «Start over» takes you back to floor 1 with no cards, keeping what you earned.
-- [Change] Monsters on floors 1 to 30 have much more health and rise steadily until they meet floor 31 (a normal one has about 3,000 on floor 1, 6,700 on 10, 16,000 on 20 and 40,000 on 30). From floor 31, six times the health instead of triple and 4% more per floor, and MVPs have 20% less health. Minis hit 35% harder.
-- [Change] Bosses no longer use the skills that make them untouchable or nearly so: burrowing (Golden Thief Bug, Tarou, Penomena, Spring Rabbit), the Golden Thief Bug's Golden Shell, the Wanderer's Wandering Shadows and the Wooden Golem's Thorny Bark. In stages they stay the same.
-- [Change] Guardian upgrades give less per rank: Damage +5% (before +15%) and Critical damage +7.5% (before +25%). Pulses and Targets go up to 3 ranks at most (before 5) and cost 50% more; Pulses no longer affects Fire Wall, Caltrops, Sight or Ruwach.
-
-### Stages
-- [Change] Prontera Fields, Payon Forest and Byalan Island have new maps: square, open and without rocks, trees or narrow passes in the way, with the textures and vegetation of their RO maps.
-- [Change] All the monsters of each stage spawn from the start of the run, mixed, instead of appearing as it goes on. The run is just as hard: each monster comes with the health, damage and EXP of that moment.
-- [Fix] Payon Forest: the Greatest General no longer stands still. It walks slowly and, when you are in range, marks the ground where you stand and a pillar of fire bursts there.
-
-### Runs
-- [Improvement] Chests are picked up from as far as EXP: if you have zeny to open them, they fly to you and open on their own when they enter your pickup radius.
-- [New] Stats window (button next to the run's items or C key): your base stats, what the run adds and the total.
-- [Improvement] «Auto skills» and «Auto chests» are separate, each button with its own.
-- [Improvement] When you pick a level card or a chest item by hand, you get 0.5 s without taking damage, with a holy bubble around you.
-- [Improvement] Chronicler: Shifting Deity can be turned off once bought. While off, the Deity you choose in the run stays fixed and only its refines show up.
-- [Change] Discovery: the Deity of Avarice and the Deity of Wisdom no longer give it; they now give only zeny and only EXP, twice as much as before. Discovery comes from a new Potion of Discovery in chests, as an affix on dropped gear and as its own ★ on the Ph.D Hat, Binoculars, Bunny Band and Formal Suit.
-
-### Lantern Festival
-- [Change] With incense, Evil Snake Lord always shows up (was 75% of runs).
-
-### Prontera
-- [Improvement] Lobby: «Lobby only» also from inside the lobby and from the queue, freeing your spot.
-- [Improvement] Options › Graphics: the FPS cap can also be 120.
-- [Improvement] Socketing cards: the list no longer jumps back to the top when you insert, remove or move a card.
-- [Improvement] Blacksmith: when you open it, it goes back to the last item you picked.
-- [Improvement] Librarian: each skill shows its +target cap from cards.
-- [Fix] If loading your account fails when opening the game, it tries again.
-- [Improvement] Gear: what each socketed card gives shows on its own line, in purple and with its icon.
-- [Fix] Skill details: reach counts the whole hit and crit includes the skill's own.
-- [Fix] Group loot: sharing out what a group earned got stuck on empty Endless Tower runs and many earned items did not arrive. It is shared out properly now.
-- [Fix] Lantern Festival: the moon bell is no longer hidden when it lands in the lake, and the Stone Shooter's fireball flies 35% slower.
-
-## Beta 0.7.8 — November 20, 2026
-
-### Characters
-- [New] Character select: «Rename» button to change a name whenever you want (the old name becomes free for others).
-- [New] Character select: «Move» button to move a character to another slot (if the slot is taken, the two swap places). With a mouse you can also drag it; with a gamepad, the D-pad picks the slot, A drops it and B cancels.
-- [New] Character select: «Sort» button to order them by class (each 1st job before its 2nd jobs) and, within each class, from highest to lowest level.
-
-## Beta 0.7.7 — November 20, 2026
-
-### Prontera
-- [New] Plaza chat: Shift+click one of your items or a card (inventory, shop, trade...) to link it in your message; anyone can open its details. Up to 3 per message. On mobile, «To chat» button in the item's details.
-- [New] Plaza chat on desktop: buttons to make it bigger or smaller (four sizes; your choice is remembered).
-- [New] Inventory: sort by score, quality, tier or arrival, and a «Only new» checkbox.
-- [New] Title screen: «Wiki» button that opens the Librarian's wiki without entering the plaza.
-- [New] Librarian: Lantern Festival gear and cards, each with the ball it comes from.
-- [Change] 2nd jobs: you pick your specialization with the «Specialize» button on each tree (no longer with the first point) and can reset it in the talent panel.
-
-### Game
-- [New] Options › Graphics › Limit FPS: optional 30 or 60 fps cap in the plaza and in runs, to save battery on mobile. Runs play at the same speed.
-- [Improvement] The «Auto» button also shows up on chests and picks items without ever taking one that would replace another in the same slot (if they all would, the chest stays open for you to pick).
-- [Improvement] In chests, refining cards show how much the item adds and the total (for example «+5% → 25%»).
-
-### Lantern Festival
-- [Change] Evil Snake Lord shows up in 20% of runs (was 16%) and 75% with incense (was 50%).
-- [Change] Each ball has its own odds: Festival ball, 28% cosmetic, 71% gear (rare 60% / epic 40%) and 1% card; White Lady ball, 35% cosmetic, 63% gear (epic 80% / legendary 20%) and 2% card; Evil Snake Lord ball, 60% cosmetic, 38% legendary gear and 2% card.
-- [Change] The Festival collection only counts cosmetics; cards still show up in pulls.
-
-## Beta 0.7.6 — November 19, 2026
-
-### Lantern Festival
-- [Change] Evil Snake Lord shows up in more Festival runs: 16% (was 12.5%). With incense, still 50%.
-- [Change] Balls give more cosmetics: 29.5% of pulls (was 19.5%). Gear drops to 70% (was 80%) and cards stay at 0.5%.
-- [Improvement] Incense in a party: when the leader proposes the Festival, each member can light their incense right in the «Ready?» window, without visiting the Festival Host first.
-- [New] 5 seconds into the run (in a party, once everyone is in) you see who used incense.
-- [Fix] Festival in a party: members could miss the balls from bosses the party had already killed (mostly White Lady and Snake Lord) if their run time fell behind the leader's: with the game at low fps, on their card screens, or after reconnecting or resuming the run. Now the real time since the run started counts.
-
-### Game
-- [New] «Auto» button on level-up: it picks a random card and, for the rest of the run, the next level-ups are picked at random on their own without pausing the game.
-
-### Party
-- [Fix] In a party, when the leader leaves and the run passes to someone else, bosses keep spawning on schedule. Before, if the new leader's clock was ahead of the old one's (tab in the background, game at low fps), every boss due in that gap spawned at once.
-- [Fix] Party: the magnet now pulls chests to whoever picks it up, not to the leader.
-
-### Trading and friends
-- [Fix] Trading on phones and tablets: tapping a piece or a card opens its sheet with everything it gives (name, quality, tier, type, stats, suffixes and cards) and its GS for your job; from there you add or remove it. Before, you could not see anything of what the other player offered.
-- [Fix] Friends: with many friends in the list, the affinity line no longer overlaps the next row.
-
-### Accounts
-- [Fix] iPhone, iPad and mobile data: if your connection changes IP while you play (for example with iCloud Private Relay or when switching between Wi-Fi and mobile data), you no longer count as another account from that network. Before, you could be locked out with the 10-minute wait even though you were already in.
-- [Change] The limit of 3 accounts playing at the same time from the same network and the 10-minute wait between one account and the next are removed for now.
-- [Fix] If the plaza turns you away because too many accounts are playing from your network, it now tells you why instead of just going back to the title screen.
-- [Fix] Full server queue: switching to another tab (for example to read the talents) no longer makes you lose your place.
-
-### Fixes
-- [Fix] Controller: playing only with a gamepad now counts as activity. Before, after 5 minutes the plaza marked you as away even while you were playing.
-- [Fix] Inventory: the glow on epic and legendary items no longer makes the Inventory tab stutter.
-- [Fix] The weapon selection window no longer goes off screen at 1920x1080 (it couldn't be closed).
-- [Fix] Windows 7 and older browsers: level-up cards have their background again and can be read.
-- [Fix] Starting a run no longer leaves the previous run's status icons on screen (for example, from the character you had just played).
-- [Fix] Legendary shields: for an Archer or Hunter they now come with their skill damage line.
-- [Fix] Endless Tower: continuing a saved run no longer leaves the Deity window open on top.
-- [Fix] Firefox: double-clicking a character on the character selection screen starts the game again.
-- [Fix] Firefox: after changing a setting in Options, ESC closes the window again and WASD moves your character again.
-- [Fix] The channel list no longer goes off screen on large monitors.
-- [Fix] Stylist: if you already cleared floor 50 of the Endless Tower, the Blood Savage dye unlocks when you open it, without having to visit the Tower Guardian first.
-
-## Beta 0.7.4 — November 18, 2026
-
-### Trading and friends
-- [Change] Affinity: playing together in a party until the MVP falls is enough; you no longer both need to hit it.
-- [Fix] Affinity with your friends now also goes up when you play the Festival in a party (before, only the other stages counted).
-
-## Beta 0.7.3 — November 17, 2026
-
-### Lantern Festival
-- [Change] Evil Snake Lord shows up in more Festival runs: 12.5% (was 7.5%). With incense, 50%.
-- [New] Incense: crafted with fragments in the Festival Host's Incense tab (20 from the Festival Ball, 10 from White Lady's or 5 from Evil Snake Lord's). With the checkbox above Play ticked, each Festival run uses one when you enter and Evil Snake Lord shows up in 50% of runs instead of 12.5%; he still appears when White Lady falls. In a party, one person's incense is enough.
-- [Change] The Festival gives much less character EXP (and job EXP): a run from Lv 1 leaves you about where the first stage does, instead of jumping twenty levels at once. Levels you already gained there stay.
-- [Improvement] In the Festival, a row of trees on the sides shows how far you can go (before, you bumped into an invisible wall in the middle of the grass).
-- [Fix] Controller in the Festival Host panel: opening a ball no longer moves the selection to the ✕ (a second A closed the panel); it waits and goes back to «Open». In Collection, the D-pad goes through the cosmetics and cards and shows their tooltip (also on mouse hover).
-- [Fix] Festival in a party: if you reconnected or resumed the run, you could miss the balls from bosses the party had already killed, because your run time started over. Now the leader's time counts.
-
-### Trading and friends
-- [Change] Fair trades: a trade only goes through if both sides are worth the same, with a 10% difference at most. Each thing is worth 1.7× what the ore merchant pays for it, a piece also counts its socketed cards, and 1 Kafra Point is worth 1. The trade window shows what each side is worth.
-- [Change] Gear and cards you get in runs from now on can be traded as long as you never equipped them: equipping a piece binds it to your account (the game warns you first). Accounts 3+ days old, 5 trades a day and up to 5 pieces and 10 card stacks per offer. Party loot, within its hour and to someone from that party, needs no balance.
-- [New] Affinity with each friend (0–30): +1 a day when you play together in a party, the MVP dies and both of you hit it. Three days without it cost nothing; after that, −1 a day. Each level removes the balance between you two for one kind of item (common gear 2, uncommon 4, rare 8, normal cards 12, epic 15, mini-boss cards 18, legendary 25, MVP cards 30). Your friend list shows the bar.
-- [Change] Kafra Points in two piles: the ones you already had can be spent on everything but not traded; what you earn from now on (sales, mail, trades) goes to the tradable pile. Spending uses the old ones first.
-- [Improvement] Gear that can't be traded has a mark in the corner of its slot (crossed-out arrows), in the inventory and in the Gear list.
-- [Change] Sell prices: gear is worth more the higher its tier (×1.35 per tier), refining from +5 raises the price of the piece, and cards are priced by monster type (normal 150, mini-boss 3,400, MVP 9,000, also ×1.35 per tier).
-
-### Gear and cards
-- [Change] Legendaries: the skill upgrade on a weapon now only rolls skills that go with that weapon in RO. Archer and Hunter skills (Double Strafe, Arrow Shower, Blitz Beat…) only roll on bows; Sonic Blow and Grimtooth, on katars; Pierce, Brandish Spear and Spear Boomerang, on spears; Axe Boomerang and Axe Tornado, on axes; and Arrow Vulcan and Dissonance, on instruments and whips. Shields no longer roll Sonic Blow or Grimtooth (you cannot wear a katar with a shield). If you pick up a legendary weapon that none of your skills go with (an Archer with a dagger), the upgrade is for a skill of another job that can use it. Items you already have do not change.
-
-### Game
-- [Change] An account can only be in one run at a time: if you start another one in another tab or on another device, the previous one closes. In a group, if you leave the group's run for another one while your teammates are still playing, or never make it into the stage, you are left out of that group's loot roll.
-- [Change] Monsters always spawn at the same distance, at any zoom and on any screen. Before, they spawned closer or farther depending on the zoom and the shape of the screen, and with a low camera some appeared very close. If the camera lets you see where they spawn, they appear with a puff of smoke.
-- [New] Librarian › Skills: each skill now shows how many enemies it reaches: the targets it starts with and whether cards and talents add more, or whether it hits every enemy in its area or its path. No skill has a target cap.
-- [Improvement] While you wait in the queue with the server full, or while the game window isn't focused (another window in front or next to it), the title screen animates more slowly: it uses less of your graphics card and doesn't slow down videos in other windows.
-- [Improvement] Short phones in portrait (iPhone SE, the outer screen of a foldable): the level-up cards are shorter and fit without scrolling.
-
-### Languages
-- [New] Japanese (日本語) in Options › Language and in the title screen selector: game texts, the Librarian and jRO names for skills, monsters and items. If your browser is set to Japanese, the game starts in it. News are shown in English. Plus a 日本語 chat channel, like the 中文 one: what is written in Japanese in General or Trade goes there (turn it on in Options › Language).
-- [Fix] Languages: in Chinese, many skill and talent names were shown in English or Latin (Vulture's Eye, Signum Crucis, Angelus, Esma, Kaupe, Lex Aeterna, Desperado, the Ninja ones…); now they are in Chinese, matching their descriptions. Some Knight and Mage talent descriptions were shown in Spanish with the game in Chinese or Portuguese, and «shurikenes» now reads «shurikens».
-- [Improvement] In Chinese, monsters (bosses and MVPs too), items and cards now show their Chinese names from twRO, and bolts are called 投射物 in every description, as on the cards.
-
-### Fixes
-- [Fix] Ranged basic attacks with an even number of projectiles (for example, with +1 projectile): the two middle arrows now go to the target. Before, they spread to the sides and flew past a far monster without hitting it.
-- [Fix] Zeny Rain Deity in a party: Payment in Advance (zeny when marked enemies die and a faster Mammonite) also works when the Merchant isn't the party leader. Before, it only worked for the leader.
-- [Fix] Big Ribbon, Sweet Gent and Diver Goggles now show on your character's head (they were not drawn before).
-- [Fix] Stylist: if you cleared floor 50 of the Endless Tower and the Blood Savage dye was still locked, opening the tower panel (Tower Guardian) now unlocks it for your account.
-- [Fix] With a narrow game window (for example at half screen), maintenance notices move below the minimap and show at their normal width, instead of a long narrow column in the middle of the run.
-- [Fix] Phone and tablet: when you come back from minimizing the game or from split screen, the screen fits its size again. Before, it could keep the old size and part of the screen didn't respond to touch.
-- [Fix] Controller: trading (B cancels it), the profile portrait, News, the legal notice and the security questions now work with it; before, it moved the window behind them. In a run, Y opens your saved Level-ups. In windows with nothing to press (Pet Keeper, Chronicler…), ↑/↓ scrolls the list.
-
-## Beta 0.7.2 — November 16, 2026
-
-### Lantern Festival
-- [Change] More health in the Festival: monsters start the same but gain health sooner and end with ×2.5 more; bosses have ×1.75 health, and White Lady and Evil Snake Lord ×1.25.
-- [Change] Festival monsters are faster: Leaf Cat 135, The Paper and Kapha 130, Chung E 120 and Iron Fist 100.
-- [Fix] Legendaries from the Festival gacha come with their «+% damage» to a skill, like every other legendary. The ones you already have get it too (a Mail Carrier letter lets you know).
-- [Fix] If a Festival run takes longer than usual (pauses, game in the background), the balls from the bosses you kill near the end now count when it ends. Before, it only kept the ones up to its last update to the server.
-
-## Beta 0.7.1 — November 15, 2026
-
-### Lantern Festival
-- [Fix] In a party, everyone claims their own balls at the end of the run, as in solo. Before, the claim failed and the balls ended up in a Mail Carrier letter that arrived empty.
-- [Change] If a Festival run can't be claimed (game closed, connection lost), its balls go into your account within a few minutes, with no Mail Carrier, and «Your last run» shows you which ones when you log back in.
-
-### Classes
-- [Fix] 2nd jobs: they hit as they did before Beta 0.7. A damage adjustment that wasn't due yet slipped in with it; the most noticeable was on the Knight's and Crusader's basic attack.
-
-### Runs
-- [Improvement] The Magnet also pulls chests: they fly to you and open when they arrive if you have the zeny.
-- [Improvement] In a party, what you type in the chat also shows up in a bubble above whoever says it.
-- [Fix] The Level-ups button can be tapped (phone and tablet) and clicked; before, it only answered to the B key.
-
-## Beta 0.7 — November 15, 2026
-
-### Loot
-- [Change] Loot: what a monster drops falls on the ground again as the piece, with its quality, or the card, and you pick it up by getting close from much farther away (250% more radius) without the run pausing; it tells you what it is when you pick it up. What you do not pick up is still yours. Nothing goes through the Mail Carrier anymore: if a run cannot be claimed when it ends, its loot goes into your account when you come back in and «Your last run» shows it. In a group, everyone picks up their own and it is shared out at the end as always.
-
-### Lantern Festival
-- [New] Lantern Festival: a seasonal stage: a big festive plaza in Louyang with its market, lanterns and gardens a shallow canal around it and a round one by the statue, both of which you can wade across, open to everyone until the Christmas season. It has day and night, fog and rain like the Prontera fields, and the lanterns light up at nightfall. It starts like Payon Cave and gets up to three times harder by the end. Five bosses (Dancing Dragon, Live Peach Tree, Wanderer, Wooden Golem and the Rice Cake Boy and Spring Rabbit duo) and White Lady as the MVP. In some runs, Evil Snake Lord shows up at the end.
-- [New] The Festival drops no gear, cards or eggs: each boss drops a gacha ball. The five bosses drop the Festival Ball; White Lady and Evil Snake Lord drop their own.
-- [New] The Festival Host, in the plaza: from her panel you enter the Festival, open your balls (one at a time or 9 at once) and see your collection. Each ball gives a cosmetic from its collection (31 for the Festival Ball, 9 for White Lady and 9 for Evil Snake Lord) or a piece of gear, and very rarely one of the 11 new cards of the Festival monsters. Gear is white, green or blue from the Festival Ball, purple from White Lady and legendary from Evil Snake Lord. A duplicate cosmetic shatters on the reel and leaves a fragment of its ball, an inventory material with no cap used to craft incense. Gear can repeat. Gacha gear is bound to your account.
-- [New] The gear from the balls is the Festival's own and drops nowhere else: 50 tier 2 pieces. Some share the name of pieces you already know but with a different ★ (a Katana against bosses, a Wooden Mail with regeneration…); others are new and oriental-themed: Red Lotus Sword, Dragon Slayer, Dragon Wing, Yin Yang Talisman, Rice Dumpling Hat… You only get pieces your character can wear, and their tooltip shows the «Festival» tag.
-- [New] All seven Festival bosses have their own skills, built around moving and reading the ground, and they are bigger. Dancing Dragon dances a zigzag there and back and fills the plaza with a firecracker grid; Live Peach Tree casts a root star, a peach spiral, a peach barrage and a shade where only the green circles are safe; Wanderer chains a thousand cuts, slashes from his shadows and draws his blade all around him (standing close is the safe spot); Wooden Golem leaps at you from afar, chases you with roots, splits the ground into quadrants and throws rolling logs; the Rice Cake Boy and Spring Rabbit duo pound mochi to a rhythm, leave slowing mochi puddles and pass a giant mochi between them, and if one falls the other gets enraged; White Lady has jade fans, paper cranes, lotus blooms and rose petals; Evil Snake Lord paints with poison ink: calligraphy on the ground, ink serpents you must kill before they reach you, seals you must erase and ink in your eyes that you wash off in the water. Almost all of them have a phase as their health drops.
-- [Change] In the Festival, no new monsters spawn for 15 seconds after each boss appears.
-- [Change] In the Festival, Stone Shooter throws fireballs instead of arrows.
-- [Change] The Festival has no difficulty selector: its loot is fixed, so it is always played with 250% enemies and 200% events, with normal health, damage and speed. Before heading out you only choose how to level up.
-- [Change] In the Festival, each boss drops its gacha ball when it dies and you see it when you pick it up (it goes to your account when the run ends). Festival bosses have much more health and their skills deal more damage.
-- [Improvement] In the Festival, a row of trees on the sides shows how far you can go (before, you bumped into an invisible wall in the middle of the grass).
-- [New] Incense: crafted with fragments in the Festival Host's Incense tab (20 from the Festival Ball, 10 from White Lady's or 5 from Evil Snake Lord's). With the checkbox above Play ticked, each Festival run uses one when you enter and Evil Snake Lord shows up in 50% of runs instead of 12.5%; he still appears when White Lady falls. In a party, one person's incense is enough.
-- [New] When the run brings Evil Snake Lord, he appears after White Lady falls, through a summoning ritual: the map darkens to purple, an ink circle is painted and he rises. He has no time limit; White Lady still has her 2 minutes.
-
-### Prontera
-- [New] Chronicler › Achievements: every stage boss has an achievement for defeating it 200 times that gives a matching cosmetic: Eclipse's rabbit head, Toad's frog, Drake's captain hat, Kraken's octopus, Eddga's tiger mask, Moonlight Flower's hat… (the three Tarou count together). Earlier kills count too. In the Cosmetics tab they show up locked with how many you have.
-- [New] Character › Cosmetics: a tab to change how your three headgears look without touching your stats (the ones that count are your gear's). When you pick one, you see it on your character before wearing it. You can already hide any of your headgears.
-- [New] Weapon Dealer next to the ore merchant: sells the starting weapons (Sword, Rod, Bow, Club, Knife, Axe and Six Shooter) for 60 Kafra Points. Each character sees the ones they can use, and the weapon is theirs, like the one they start with.
-
-### Language
-- [New] Japanese (日本語) in Options › Language and in the title screen selector: game texts, the Librarian and jRO names for skills, monsters and items. If your browser is set to Japanese, the game starts in it. News are shown in English. Plus a 日本語 chat channel, like the 中文 one: what is written in Japanese in General or Trade goes there (turn it on in Options › Language).
-
-### Librarian
-- [New] Librarian › Skills: each skill now shows how many enemies it reaches: the targets it starts with and whether cards and talents add more, or whether it hits every enemy in its area or its path. No skill has a target cap.
-
-### Fixes
-- [Fix] Languages: in Chinese, many skill and talent names were shown in English or Latin (Vulture's Eye, Signum Crucis, Angelus, Esma, Kaupe, Lex Aeterna, Desperado, the Ninja ones…); now they are in Chinese, matching their descriptions. Some Knight and Mage talent descriptions were shown in Spanish with the game in Chinese or Portuguese, and «shurikenes» now reads «shurikens».
-- [Fix] An unfinished run saved before 14/11 now continues with the server loot, which pays for everything you killed in it. Before, it continued with the old loot and nothing went through when it ended.
-- [Fix] Party: the countdown to the meteor shower always follows the leader's clock. If the leader put the game in the background, their run (and everyone's monsters and bosses) stopped, but the others' clocks kept going and meteors fell on them before the boss had appeared.
-- [Improvement] Endless Tower: at the Tower Guardian, hovering or tapping the Pulses, Targets and Projectiles upgrades explains below which skills they apply to.
-- [New] Party: if the game closes or reloads in the middle of a party run, within the first minute you can go back to it from the plaza in the same tab, if your party is still playing. You return with your skills and upgrades; the monsters and the run level are the party's.
-- [Fix] Foldable iPhone: the game no longer sets the page width to the size of the other screen. On the outer screen the interface went past the edges, and after coming back from another app on the inner screen the layout was distorted.
-- [Change] Skills that pick a target (Zeny Rain and the rest) now pick monsters up to the same distance on any screen. Before, outside the Endless Tower, only the ones on screen: a phone in portrait shows much less, so they did worse than on PC.
-- [Fix] Projectiles (arrows, knives, orbs…) now check everything along their path between one frame and the next. Fast ones could fly past a small monster without hitting it.
-- [Fix] Mage: with the DEX for instant casts, Lightning Bolt is instant too. Its extra 0.2 s now shrink with DEX like the rest of the cast.
-- [Change] Legendaries: shields no longer roll bonuses for bow skills (Arrow Shower, Double Strafe…).
-- [Fix] Endless Tower: after a disconnection in a long run, what was left to send to the server is sent in several batches. All at once it could go over what the server accepts and the run was left unconfirmed.
-- [Change] Ore vendor: refining no longer raises what it pays for an item by 25% per level. Each level now adds half of what its ore costs in the shop (weapons and armor).
-- [Fix] Merchant: the Cart Revolution Deity cart jumps further the more % area you have. With a lot of area everything nearby was already hit and the cart found nobody to jump to.
-- [Fix] Swordsman: Magnum Break, Sword Dance and Demoralizing Shout now hit with melee ATK (STR), like the rest of the Swordsman's attacks. They used ranged ATK before.
-- [Fix] Minimap: pet eggs and the «?» drops now show up too, like items and cards.
-- [Fix] A right click just as a choice appears (level up, chest) no longer opens the browser menu, and when it closes your character no longer keeps walking or the camera turning on its own.
-- [Fix] Mobile: on iPhones with a notch or Dynamic Island, the buff row moves down with the character panel and is no longer covered.
-- [Improvement] The title screen uses less power: the monster parade and the sky run at 30 frames per second.
-- [Fix] Party: when you go down, new monsters spawn around the teammates still standing instead of around you, so they can reach you to revive you.
-- [Fix] Party: with Lingering Frost, your teammates see your Fire Bolt and Lightning Bolt as Cold Bolt, like you do.
-- [Fix] Ore vendor: it no longer lists the starting gear of your other characters, which this character's inventory does not show.
-
-### Bosses
-- [Improvement] Bosses with skills no longer walk on top of you: they stop a step away and no longer keep spinning when you walk through them.
-- [Improvement] Boss attacks hitting the ground have a new effect: a shockwave, cracks and flying rocks instead of the old cloud of smoke.
-- [Fix] Party: monsters with a fuse (Marine Sphere) now count their time from when they appear in your teammates' runs too.
-
-### Skills
-- [Improvement] Skills that hit several times in the same area now always talk about «pulses»: upgrades, talents, cards and Deity that used to say «+1 impact» now say «+1 pulse», and the Endless Tower «Repeats» upgrade is now called «Pulses». Only the name changes, not what they do.
-
-### Runs
-- [New] Saved-up level-ups: before heading to a stage (the Lantern Festival too) you choose whether to level up «Right away», as usual, or «Save up». When saving up, levels and chests do not pause the run: they are stored and the «Level-ups» button (B key) shows how many you have. Press it to pick them all in a row, chests first and then levels, and it does not close until the last one. Chests are paid when you pick them up and the level-up heal happens right away. In a party the leader chooses and is the one who opens the level-ups, for everyone at once; if they leave, the next leader opens them. Stories and the Endless Tower still level up one level at a time.
-
-## Beta 0.6.10 — November 15, 2026
-
-- [Fix] If the connection drops at the end of a run and it cannot be claimed, the game keeps what it had and sends it again when the connection comes back: if the Mailman had already sent the run, what was missing (for example, the MVP «?») arrives in another letter. A boss «?» is reported right away.
-- [Fix] Runs with lots of pauses (for example, choosing cards when leveling up) no longer arrive through the Mailman while you are still playing them: they used to be sent halfway, and what dropped afterwards, like the MVP «?», did not count.
-- [Change] Thief and Rogue can equip every bow and crossbow (Composite Bow, Hunter Bow, Cross Bow, Ballista, Orc Archer Bow…), not just the Bow and the Great Bow. Assassin still cannot use bows.
-- [Fix] In a party, a pet egg no longer drops when everyone in the party already has that pet (nobody could take it and the loot said "nobody"). If someone does not have it, it still drops and goes to those who do not have it, as before.
-
-## Beta 0.6.9 — November 14, 2026
-
-### Fixes
-- [Fix] When a «?» drops, the game tells the server within a few seconds instead of at the next run update: if the run cannot be claimed at the end (busy server or no connection), that item already counts for what arrives through the Mailman. Runs the game could not claim reach the Mailman sooner.
-- [Fix] If your account shows up empty when you log in because the server did not answer in time, the game now asks for it again every few seconds on its own, and reloading the page fetches it from the server (before, you had to use another address).
-
-## Beta 0.6.8 — November 14, 2026
-
-### Pets
-- [New] Your pet comments on the run when you play solo: it greets you at the start with its RO sound and an emote, worries when your HP runs low, cheers you on during good streaks and is sad if you fall. At most one line every half minute, so it never gets in the way. In a party it stays quiet.
-
-### Gear and cards
-- [Fix] Big Ribbon, Sweet Gent and Diver Goggles now show on your character's head (they were not drawn before).
-- [Change] Legendaries: the skill upgrade on a weapon now only rolls skills that go with that weapon in RO. Archer and Hunter skills (Double Strafe, Arrow Shower, Blitz Beat…) only roll on bows; Sonic Blow and Grimtooth, on katars; Pierce, Brandish Spear and Spear Boomerang, on spears; Axe Boomerang and Axe Tornado, on axes; and Arrow Vulcan and Dissonance, on instruments and whips. Shields no longer roll Sonic Blow or Grimtooth (you cannot wear a katar with a shield). If you pick up a legendary weapon that none of your skills go with (an Archer with a dagger), the upgrade is for a skill of another job that can use it. Items you already have do not change.
-- [New] Drops are back during the run: what a monster drops (a piece or a card) falls as a «?» with a purple beam. You do not need to pick it up: it is already yours; after a few seconds it fades and «Item found!» shows up. When the run ends, the summary screen shows what it was. Drop rates and the most pieces per run are the same as always; the server still decides the piece and its quality. In a group, the «?» belong to everyone and are shared out at the end with Need/Greed.
-- [Change] Legendaries: up to tier 2, the skill bonus is for a 1st job that can use the item; from tier 3, for a 2nd job that can use it. An item only a 2nd job can use no longer gets skills of its 1st job at tier 1 or 2 (staffs used to roll Taekwon kicks). Tier 1 or 2 bows can also roll Thief skills, for Rogues using a bow.
-
-### Accounts
-- [Change] Loot: gear, cards and pet eggs no longer drop during a run. When it ends (also if you die or leave) the summary screen shows what you got, already identified, and it goes into your account.
-- [Change] Playing now needs a connection: you cannot start a run without one. During the run, what you kill is sent to the server every few minutes; when it ends, the summary screen waits until the loot is in your account before letting you go back. If the connection drops, what had already arrived counts: you go back to the title screen and your loot reaches you through the Prontera Mail Carrier.
-- [Change] Party: Need / Greed now happens when the run ends, with every item at once on the summary screen, and you can see what everyone picks. Each player has 2 Needs per run and can only Need what their job can wear (anyone can Need cards and eggs); after that, Greed at most. Whoever does not pick in time goes Greed. The best items show up at the top of the list (legendaries and epics, then cards and eggs) and the time to pick grows with how much there is to share out. What you win is yours even if you left early or lost your connection: it reaches you through the Prontera Mail Carrier.
-
-### Prontera
-- [Change] Your friend list belongs to your account: it is the same on all your characters, and each friend shows the character they are playing or the last one they used. The friends you already had are kept, and so is how long you have been friends.
-- [New] Chat spam brake on every channel (party, whispers and the trade window too): 3 messages in a row and at most 15 per minute, and you can't repeat the same message (or nearly the same) within 60 s, 3 minutes in Trade. If you keep at it, your chat gets muted for a while on its own: 1 minute, then 5, then 15. The chat tells you why your message didn't go out and how long to wait.
-- [Change] Trading: a muted account can't trade while the mute lasts, neither asking nor accepting. If it gets muted with a trade open, the trade closes with nothing exchanged.
-- [Improvement] Trading: the “Not tradable” tag now also shows on loose cards that can't be given (or how many can be given, if only some) and on gear with one of those cards in it. Pieces another player offers you in a trade no longer show as “Not tradable”.
-- [Change] New trading rules. Both accounts must be at least 3 days old, and each can make 3 trades a day. Common to Epic gear (white, green, blue and purple) can only be traded with friends of 3 days or more. Legendaries and cards can only be traded within an hour of getting them, and with someone who was in that party (solo-run ones can't be traded). Anything you receive in a trade is bound to your account and can't be given again. Kafra Points and ores are bound to your account and can't be traded anymore, and neither can gear with cards slotted in it. Everything you owned before this change becomes untradeable.
-
-### Party
-- [Change] While you are down in a party run, your character gains no EXP (neither base nor job). You start gaining it again as soon as a teammate revives you.
-
-### Fixes
-- [Fix] Loot: runs started before the 14/11 maintenance and resumed or claimed afterwards give their loot again. What was lost this way comes to you through the Postman, bound. If you had the game open since before the maintenance, it will not start runs until you reload the page.
-- [Fix] Pets: when you claimed a run that had started more than 6 hours earlier (for example, leaving the game open), the pet hatched from an egg in that run could disappear. Not anymore.
-- [Fix] «+% pierce» cards no longer show up once your total pierce chance is at the 75% cap, also counting the chance that does not come from cards (the Archer's bow, the Mage's ice infusion, talents, Deity and gear). Before, they kept showing up and did nothing.
-- [Fix] Unfinished run: if you close the game while picking a card or with a chest open, continuing it shows the same cards (they used to be rolled again). And pressing «Resume» now checks with the server whether the run is still open: if it already ended (its time ran out or you started another one), its loot reaches you through the Mail Carrier and you keep the EXP you had, instead of playing on in a run that no longer gives loot.
-- [Fix] Options › Graphics › Effect opacity: the rings and flashes skills leave on the ground (Fan of Knives, Magnum Break, buff auras…) didn't fade. Now they follow the opacity like the other effects; the cast circle, target marks and boss warnings are still shown in full.
-- [Fix] With a low effect opacity, Moonlight Flower’s bell was barely visible: the red floor and the circle of light under the bell faded like any other effect. Now they’re shown in full at any opacity and graphics quality, as are the countdown, the skill name the boss shouts and the fire that bosses’ fire skills leave on the ground (Moonlight Flower, Cat O' Nine Tails…).
-- [Fix] Generic controllers on Windows (not Xbox, PlayStation or Switch): we have worked on the reports of the camera zooming in on its own, lists scrolling down on their own and L2/R2 zooming and acting as Select/Start at the same time. An axis that isn't at 0 at rest is no longer read, and if L2 and R2 also move an axis, pressing them now counts as LT/RT and that axis is no longer read. If you have one of these controllers, please try it and let us know whether it's fixed. New in Options › Controls: «Use controller», to turn it off without unplugging it.
-- [Fix] While a Willow, an Elder Willow or a Poporing plays its death animation, the monsters and ground loot behind it no longer disappear.
-- [Fix] Party: if the run ends while a Need / Greed roll is still open, the item, card or egg goes into the loot of whoever wins the roll (before, they got nothing).
-## Beta 0.6.7 — November 13, 2026
-
-### Gear and cards
-- [Change] Legendaries: the skill damage bonus is for a 1st job skill up to tier 2, and for a 1st or 2nd job skill from tier 3. Pieces only a 2nd job can use (like the Assassin's Katar of Raging Blaze) boost a skill of its 1st job: until now they dropped with no skill bonus. Tier 1 or 2 pieces you already had with a 2nd job skill now upgrade a 1st job skill, with the same percentage.
-- [Fix] From tier 3 on, the skill upgrade on the legendaries you get can also be for one of your 2nd job skills, as the Librarian says. Until now only 1st job skills rolled.
-- [Fix] Two-handed legendary weapons (spears, two-handed swords, axes...) no longer roll «+% damage» to a skill that needs a shield (Shield Bash, Shield Charge, Shield Boomerang): you cannot wear a shield with them, so it did nothing.
-- [Fix] Legendary rods no longer roll «+% damage» to Holy Smite (it can only be used with a mace, knuckles or a book), and legendary shields no longer roll «+% damage» to Gunslinger skills (all their weapons are two-handed, so they cannot wear a shield). If a Gunslinger picks up a legendary shield, its upgrade is for a skill of a job that can wear one.
-- [Change] Legendaries you already had with one of those skills (a shield skill on a two-handed weapon, Holy Smite on a rod, or a Gunslinger skill on a shield) now upgrade another skill that works with the item, with the same percentage. The Postman sends you a letter about it.
-
-### Party
-- [Fix] Party: a player whose connection to the run took more than 6 s stayed playing alone even while seeing the others, with their own monsters, EXP, zeny and loot. Now, as soon as they connect, they join the party's run.
-
-### Prontera
-- [Change] If you spend 5 minutes in the plaza without touching anything, you leave the game and free your spot. To come back, press Play: if the server is full, you join the queue.
-
-### Interface and texts
-- [Change] Sound: with "Mute in background" on, the game also goes quiet when you click on another window (not only when switching tabs). Also, when lots of effects play at once the volume is held back instead of clipping.
-
-### Fixes
-- [Fix] Runs that were saved with the EXP but without the loot: if your account changed on the server during the run (a trade, the Mail Carrier, or the server correcting your save), that run's items and cards were lost at the end. Now they are added to your account as it is.
-- [Fix] Character select: if two characters had ended up in the same slot (creating one while the server was slow), the list showed one and "Play" entered with the other. Now the newer one moves to the first free slot and both are shown; you can delete the extra one like any other.
-- [Fix] On some iPhones and iPads, the page fully reloaded after every run before going back to Prontera, as if you had been logged out. It no longer reloads.
-- [Fix] With the server full, finishing an Endless Tower run on iPhone or iPad could put you in the entry queue as if you had just arrived. Now whoever is playing keeps their place.
-
-## Beta 0.6.6 — November 13, 2026
-
-### Balance
-- [Change] Difficulty: playing solo, the sliders go further (more enemies, more HP, more damage, more speed and more events) and loot goes up to ×2.5 with everything maxed. In a party it stays up to ×2.
-- [Change] Parties get fewer monsters: ×2 with 2 players (was ×2.5) and ×2.75 with 3 (was ×3.85). To make up for it, each normal monster gives more EXP, zeny, cards and eggs.
-
-### Classes
-- [Change] Mage: Lightning Bolt now falls like Fire Bolt and Cold Bolt: the bolt lands half a second after casting and hits less per strike (base 23 instead of 27). It was dealing twice the damage of the other two bolts.
-- [Change] Mage: the three bolts now hit differently and take different times to cast. Cold Bolt goes from base 13 to 19; Lightning Bolt hits 21% harder than Cold Bolt (it casts less often) and Fire Bolt 5% less (18). Fire Bolt casts 0.1 s faster and Lightning Bolt 0.2 s slower, so they no longer always go off at the same time.
-- [Fix] Mage: Fire Bolt, Cold Bolt and Lightning Bolt no longer waste bolts on monsters that another bolt was already going to kill: each bolt takes into account the ones already falling and, if they are enough, goes for another monster. If its monster dies while the bolt is falling, it looks for another living one farther away than before. Delayed hits now land in the order they were cast (the last one cast used to land before the others).
-
-### Accounts
-- [Change] Playing as a guest is no longer available: you need an account to play (free, no email). If you played as a guest, the game will ask you to create your account when you open it, and you keep all your characters, their gear and your progress.
-- [Change] Gear: pieces that drop during a run are unidentified: you see their quality when they drop, but their properties are revealed when the run ends.
-- [Change] If your previous run's loot hasn't been saved on the server yet, the game waits to save it before starting another run or skipping a story (if it can't, you can retry or go back to town). That way the loot isn't counted with the new run.
-- [New] Login queue: if the server is full, pressing Play puts you in a queue that shows your position, and you get in automatically as soon as there is room. If you were already playing, reloading the page doesn't cost you your spot.
-
-### Prontera
-- [Change] If you spend 5 minutes in the plaza without touching anything, you leave the game and free your spot. To come back, press Play: if the server is full, you join the queue.
-
-### Fixes
-- [Fix] On some iPhones and iPads, the page fully reloaded after every run before going back to Prontera, as if you had been logged out. It no longer reloads.
-- [Fix] With the server full, finishing an Endless Tower run on iPhone or iPad could put you in the entry queue as if you had just arrived. Now whoever is playing keeps their place.
-- [Fix] Party: a player whose connection to the run took more than 6 s stayed playing alone even while seeing the others, with their own monsters, EXP, zeny and loot. Now, as soon as they connect, they join the party's run.
-- [Fix] Character select: if two characters had ended up in the same slot (creating one while the server was slow), the list showed one and "Play" entered with the other. Now the newer one moves to the first free slot and both are shown; you can delete the extra one like any other.
-- [Fix] Endless Tower: buying an upgrade from the Tower Guardian keeps the list where it was instead of scrolling back to the top.
-- [Fix] Merchant: the cooldown shown on the Vending tooltip now includes the seconds the machine stays planted (the cooldown starts when it bursts).
-- [Fix] Mage: legendaries no longer roll "+% Frost Diver damage", since Frost Diver deals no damage. Pieces that already had it now upgrade another skill that can roll on them, with the same percentage.
-- [Fix] Gamepad: when the game doesn't have focus (for example, playing something else on another monitor), the gamepad no longer moves it.
-- [Fix] Logging in with an unfinished run, the lobby list no longer covers the "Resume" prompt: it shows up afterwards.
-- [Fix] iPhone and iPad (Safari): the music now goes silent when sound is muted or the volume is at 0.
-- [Change] Sound: with "Mute in background" on, the game also goes quiet when you click on another window (not only when switching tabs). Also, when lots of effects play at once the volume is held back instead of clipping.
-- [Fix] The Spear (dropped by Mandragora) now shows in your character's hand.
-- [Fix] Chests and items no longer drop where you can't reach them (a monster pushed past a wall, on top of a cliff): they drop on the nearest reachable spot.
-- [Change] On some iPhones and iPads, when you go back to town after a run the page reloads and takes you straight to town with your character, to free up browser memory. Nothing is lost: your run is already saved.
-- [Fix] With a legendary that has no skill bonus in your inventory (almost always Eddga's Katar of Raging Blaze), the loot from your next runs could fail to reach your account. The game no longer re-rolls the affixes of those pieces when it loads.
-- [Change] Legendaries: the skill damage bonus is for a 1st job skill up to tier 2, and for a 1st or 2nd job skill from tier 3. Pieces only a 2nd job can use (like the Assassin's Katar of Raging Blaze) boost a skill of its 1st job: until now they dropped with no skill bonus. The ones you already have stay as they are.
-
-## Beta 0.6.5 — November 12, 2026
-
-### Party
-- [Fix] If the leader loses connection and the run passes to another party member, when they come back they no longer keep their own monsters and their own EXP: they now see the new leader's, with the same level and EXP as everyone else. Before, each player could level up at their own pace and the run stopped many more times to pick a card.
-
-### Endless Tower
-- [Fix] Mobile: on the Deity choice the cards no longer pile up on top of each other and the last one is no longer cut off: they are smaller so all four fit, and if they still do not fit, the list scrolls down.
-
-### Interface and texts
-- [Fix] The in-run skill sheet didn't add up all the pierce: it was missing the Archer's 20% with a bow, the pierce from gear and from True Sight. It now shows the chance the shots really use, and "cap" once it reaches 75%. Extra targets now also count those from talents and the tower, not just from cards.
-- [Improvement] Controller: if your computer sees several controllers at once (the same controller listed twice, the manufacturer's app, Steam…), the game now uses the last one you touched instead of the first one in the list, which could be one that did nothing.
-
-### Accounts
-- [Fix] As a guest, Leave on the character select no longer loses your characters: it goes back to the title screen and they are still there when you press Play. To play them from anywhere else, use Create account.
-
-## Beta 0.6.4 — November 11, 2026
-
-### Balance
-- [Change] Party: the same cards and pet eggs drop as when playing solo. Since more monsters spawn in a party, almost four times as many used to drop with 3 players. Elites and bosses are unchanged.
-
-## Beta 0.6.3 — November 11, 2026
-
-### Language
-- [New] Brazilian Portuguese (Português (BR)) in Options › Language and in the title screen selector, based on the translation by alıson, from the community: game texts, the Librarian and bRO names for skills, monsters and items. If your browser is set to Portuguese, the game starts in it. News is shown in English.
-
-### Classes
-- [Change] Mage: when there are fewer monsters nearby than targets, Fire Bolt and Cold Bolt send the leftover bolts to monsters farther away on screen (they used to be lost). A cast whose targets die also looks for others across the whole screen before it's cancelled.
-- [Change] Mage: Fire Bolt, Cold Bolt and Lightning Bolt: bolts still left for a monster that has already died go to the nearest living monster instead of being lost.
-- [Change] Mage: with double cast, the bolt copy goes to other monsters (it used to land on the same ones, which were already going to die from the first). If there are no others, it repeats on the first cast's targets that are still alive.
-- [Fix] Mage: with Lingering Frost, Cold Bolt and its copies (Fire Bolt and Lightning Bolt) now also add up their slow and freeze chance upgrades. Before, each one only kept the ones it had rolled itself.
-- [Fix] When levelling up with a skill’s pierce already maxed, a “+0% pierce” card could show up. It no longer does, and each skill’s pierce cards now go up to 75% (the chance cap): the ones past that did nothing, and that slot now goes to other upgrades.
-
-### Prontera
-- [Improvement] The Prontera square no longer loads the whole city: only the area around the fountain, with the far streets fading into the mist. It takes less than half the memory when you enter and when you come back from a run, especially on mobile.
-- [Fix] After a run ended, the game kept the whole run in memory (its map, monsters and graphics) until the next one started, so both were loaded at once while the new one loaded. It is now released when you leave.
-- [New] Librarian: “Cards by slot” section, with a tab for each piece (weapon, shield, headgear, armor, garment, shoes and accessory). Each card shows its bonus and which monster from which stage drops it.
-- [Improvement] Character › Inventory: pieces with card sockets now have a “Cards” button, even when you are not wearing them. From there you can socket cards or remove them (they go back to your album). Pieces worn by another of your characters are still changed from that character.
-
-### Endless Tower
-- [Fix] At x2 or x4, the time spent picking a card or Deity also counted as sped up, and the server could void the run for going too fast, with a message saying the connection had dropped. The tower now runs at x1 while you pick, and if the server voids a run the end screen says so.
-
-## Beta 0.6.2 — November 11, 2026
-
-Fixes for party runs when the leader leaves, and for the message when signing in with a short password.
-
-### Accounts
-- [Fix] Signing in with a wrong password shorter than 8 characters said the username was badly written. It now says «Wrong username or password». Account passwords always have 8 or more characters: if this happens to you, check yours or use «Forgot your password?».
-
-### Party
-- [Fix] Party runs: if the leader left mid-run, whoever took over dropped normal-monster gear again as if starting fresh, and the party could end up with more than the run allows. Whoever picked them up could get banned without cheating. The new leader now keeps the party's count.
-- [Fix] Party runs: if the leader left after a boss had appeared, whoever took over spawned the bosses that had already come and died again, and whoever picked up the extra boss gear could get banned without cheating. The new leader now knows which bosses have already appeared.
-
-## Beta 0.6.1 — November 11, 2026
-
-A fix for the square being left half-loaded after an update.
-
-### Prontera
-- [Fix] After an update, some players were missing NPCs in the square (the Tower Guardian) and some clicks didn't work, such as opening the character sheet, for a few hours. The game now always asks for the sprite list of its own version, and if one is missing, the other NPCs still show up.
-
-## Beta 0.6 — November 11, 2026
-
-The square is split into several named lobbies, the Postman brings in-game mail, x2 and x4 speed on tower floors you already cleared, stories you can skip and lots of fixes.
-
-### Prontera
-- [New] Lobbies: the square is split into several named worlds (Asgard, Midgard, Alfheim, Vanaheim), each with its own channels, chat and parties. When you enter Prontera you pick one: the list shows whether it is normal, crowded or full, and marks the one you used last time. When you come back from a run you stay in the same one. You can switch from the label at the top (above the channels). Your friends show up whatever lobby they are in, and whispers and friend requests still reach them. The Endless Tower is the same for everyone. If they are all full, you play offline and the game checks again every minute. You can invite a friend who is in another lobby to your party (the «Invite» button in your friends list): if they accept, they move to your lobby, and when they leave the party the game offers to take them back to theirs.
-- [New] The Mail Carrier, in the fountain plaza (south-east, across from the Librarian): the game’s mail. Notices and gifts from the team arrive there, along with anything we recover for your account; attached items are picked up with “Collect”. A “!” shows when you have new mail. Account only.
-- [Improvement] Ore Merchant: buttons to select all gear of one quality at once (Common, Uncommon, Rare, Epic or Legendary), within the type filter you have on; anything a character is wearing is left out. Press again to deselect. “Clear selection” removes every mark, and if the sale includes epic or legendary pieces, the confirmation warns you.
-- [Improvement] Inventory: “Protect” button in each piece's details. Protected pieces show a padlock, can't be thrown away and the Ore Merchant won't buy them: they aren't marked when you press a quality or one by one. “Unprotect” undoes it. If you trade one away, the other player gets it unprotected.
-
-### Interface and texts
-- [Improvement] Title screen: when your account is already signed in, the “Enter” tab no longer shows (you play from the first tab, your account). Below “Play!” there is a “Leave” button that signs you out and brings back Guest, Enter and Create account.
-- [Improvement] Inventory (on desktop): hovering an item, card or material shows its stats, no click needed.
-- [New] Librarian: two new sections. “Deity by job” shows what every skill’s Deity does for each job (with a slider to see it at each rank) plus the stat Deity. “Gear by slot” lists all the gear that drops in the stages by slot: its ★ (the piece’s own bonus) by tier, and which stage and monster drop it.
-- [Change] “Delete progress” is no longer on the character select screen next to “Delete”: it is now under Options › Game › Account (only when Options are opened from the character select screen), and you have to type your account name to confirm it. “Delete” is still there to delete a single character.
-- [Improvement] Pieces that can't be traded now show a “Not tradable” tag in their details and tooltip (inventory, equipment, merchant, trade and inspect): starter gear and anything bound to your account, like what you got while playing as a guest.
-- [Fix] If loading on the title screen gets stuck (for example after clearing the site data in your browser), the game drops its saved copy and reloads by itself, like a first visit. If it still can’t load, the button says so and lets you retry instead of loading forever.
-- [Improvement] News: on large screens the releases are listed in a column on the left with their own scroll and the text next to them, so you can switch between them without losing sight of the list. On mobile it stays as before.
-
-### Party
-- [New] If the leader leaves a party run or loses their connection, another party member takes it over and the run goes on for everyone else, with the monsters where they were. Before, it ended for everyone.
-- [Fix] When a party run ends because the leader left, it no longer sits for a few seconds with the monsters frozen, and the end screen says “Run finished” instead of “You died”.
-
-### Stories
-- [New] If another character on your account has already cleared a story, you can skip it with “Skip story” at the Expedition Captain: you get its reward as if you had cleared it (in the Sunken Ship you pick the weapon; in Prontera Castle, your 2nd job and the badge), but no EXP. It counts as cleared, so the stage that required it opens too.
-
-### Classes
-- [Change] Acolyte: Blessing is cast as soon as its cooldown ends, even with no monsters nearby. It is a buff, so it no longer waits for the horde to arrive.
-- [Fix] Acolyte: the Epiclesis tree of light (Aqua Benedicta Deity) now gets the same extra duration as the puddle (it was always 5 s, and more duration only delayed it), fires one more ray per extra target from talents and applies your upgrades' on-hit effects.
-- [Fix] Acolyte: Divine Judgment (Signum Crucis) now uses your Holy Light: as many columns as its targets, its radius with upgraded area and its on-hit effects, on top of its damage.
-- [Fix] Merchant: Zeny Rain no longer spends a Crazy Uproar charge (it gave it no extra enemy: it is an area). The charge is kept for the next skill that does use it.
-- [Fix] Mage: Fire Bolt, Cold Bolt and Lightning Bolt no longer land on the same monsters: a bolt keeps its targets until its hit lands (it used to release them when the cast ended, while the bolt was still falling). If everything in its range is already another bolt's target, it reaches farther to go after others; with free targets in range, nothing changes.
-
-### Endless Tower
-- [Change] Moonlight Flower in the tower: a single bell, at 50% health and with 10 seconds to get under it, with no sealed bell and no Cat O' Nine Tails. The two long bells ate up the floor's time and there wasn't enough left to kill her. Stages are unchanged.
-- [New] x2 and x4 speed in the tower: on floors that character has already cleared, the speed button on the scoreboard (or the V key) speeds the run up. While it is sped up, graphics drop to the minimum; when you reach a floor you have not cleared yet it goes back to normal speed and your graphics on its own. The run counts the same. On slower devices it may not reach x4.
-- [Fix] Connection drops in the tower: the server now waits 10 minutes (it was 2) for the game to reconnect, and what you play during the drop counts. If the drop lasts longer, the run ends right then with what reached the server, instead of going on without counting. The Blood Savage dye is given while you are connected.
-
-### Bosses
-- [Fix] Moonlight Flower: while she hides during the bell, her poisons, bleeds and burns are paused and resume when she comes back, instead of running out. And no skill targets her while she is hidden: Shadowstep no longer takes you out of the bell by jumping to her invisible spot.
-
-### Gear and cards
-- [Change] In-run chests: no more stat cards your character doesn't use. Cast speed only shows up if one of your skills has a cast time (Thief and Rogue won't see it), the STR Dish and Deity of Might only with physical damage, and the INT Dish and Deity of Thought only with magic or healing.
-- [Improvement] The warning that a piece can break when refining now shows its icon in a slot with its quality colour, so you can clearly see which piece it is.
-- [Improvement] The blacksmith now shows each piece's card slots (in the list, in its details and in the break warning) with diamonds like in the equipment screen: ◆ with a card, ◇ empty. That way you won't break a piece with cards by accident.
-
-### Performance
-- [Improvement] Keeping monsters apart from each other takes much less calculation: with big hordes, especially in a party, the game has less work to do each frame. They move the same as before.
-- [Improvement] Zeny Rain, the Archer's arrow rain, Sand Attack and the Acolyte's light columns (Holy Light, Divine Judgment…) now follow the effects quality in Options: on medium they drop half the coins, arrows, grains and sparks, and a quarter on low, without trails; on mobile, half. They hit the same.
-- [Improvement] Going back to Prontera after a run needs much less memory at once: the square's map is no longer reloaded in full all at once, it is prepared bit by bit behind the loading screen, and the other players show up right after. Downloading your stages' maps while you are in the square no longer takes up the game's memory.
-
-## Beta 0.5.4 — November 10, 2026
-
-Endless Tower scores fixed and Traditional Chinese reviewed.
-
-### Language
-
-- [Improvement] Traditional Chinese reviewed by Syuan from the community: skills and jobs now use their names from the Taiwanese RO server (Soul Linker 悟靈士, Gunslinger 神槍手, Bard 吟遊詩人...) and almost all the game and Librarian texts read more naturally.
-
-### Endless Tower
-
-- [Fix] In runs that reached the highest floors, the ladder kept only about half of the score. It now counts in full, and the runs that came up short have their real score back.
-
-## Beta 0.5.3 — November 9, 2026
-
-A new, more powerful server, a square for many more players with a queue to get in when it's full, and fixes for when the server was overloaded.
-
-### Server
-
-- [Change] The game moves to a new, more powerful dedicated server in Germany. Your accounts, characters, gear and progress move over as they are.
-
-### Prontera
-
-- [Improvement] The square now holds up to 2,000 players at once: it opens as many channels as needed, up to 80.
-- [Improvement] When the square is full you no longer get stuck on "Offline": you wait in a queue that shows your place and get in on your own as soon as there's room.
-
-### Gear and cards
-
-- [Fix] Picking up a piece of gear, a card or an egg no longer sounds like a level up: it has its own sound now.
-
-### Fixes
-
-- [Fix] With the server overloaded, if the game couldn't register a run with the server when it started, it could claim that run's loot with an earlier run from another stage when it ended, and nothing came in (gear, cards or eggs). It now keeps trying to register the run for longer and, if the run ends first, waits until it is registered before uploading the loot.
-- [Fix] With the server overloaded, a piece you had just earned (especially the reward from the Sunken Ship and Castle stories) could disappear if you put cards in it before the server received the run, and the cards were lost with it. The piece now keeps its cards. Rewards lost this way on November 9 have been given back.
-- [Fix] Long tooltips for the skills on the skill bar (and for run items and buffs) could open below the bottom of the screen with a large UI scale or on short screens, where you couldn't read them. They now always fit: when there is no room above, they get wider, move to the side or shrink a little.
-- [Fix] Talking to the Chronicler of Deeds froze the game for a few seconds on accounts with lots of gear. It now opens instantly.
-- [Fix] Blacksmith: if the server was slow to answer a refine and you closed and reopened the window, the "Refine" button could refine a different piece from the one you had selected (the first one on the list). It now always refines the piece you see, won't let you start another refine until the previous one has an answer, and the risk warning also shows the piece's quality.
-- [Fix] With the server overloaded, the game could show "Your account was used on another device" without that being true (often on entering the square) and reload with an earlier save, losing what you had just done. When a save reaches the server but its reply gets lost, the next one now carries on normally.
-- [Fix] When the square was full, the party lost its connection as soon as the run started, and on the way back you could be left out of the square and the party. The party now gets into the run and back to the square even when it is full, and players in a party run no longer take up room in the square.
-- [Fix] In party runs, picking up lots of gems at once or playing with a huge number of monsters on screen could drop your connection to the party ("Connection lost"). Pickups are now sent together and the server no longer cuts the connection for it.
-- [Fix] An Endless Tower run that got cut off right at the end (a connection drop or the server being overloaded) could end up not counting: no floors and no tower points. The game now keeps the server updated on how the run is going and keeps trying to send the ending for a while longer. Runs from November 8 and 9 that ended up like that get back the floors that fit in the time they were played and their tower points.
-
-## Beta 0.5.2 — November 9, 2026
-
-The game in Traditional Chinese, a tabbed chat, a bigger square and Endless Tower adjustments.
-
-### Endless Tower
-
-- [Change] Each floor's minimum score now follows what the floor gives: 80% of the points for killing every monster that shows up in its minute without combo. It used to climb much faster and from floor 21 or 31 it asked for more than you could get (floor 31 asked for about 67,000; now about 35,000). Also, when a new block starts, neither the monsters that show up nor the minimum score drop any more: they stay as on floor 9 of the previous block and climb from there.
-- [Change] Tier 2 starts at floor 31 and you can feel it: monsters have triple HP and deal 15% more damage, 30% more of them show up, and every kill is worth 5% more for each floor you climb. The minimum score does not count those extra monsters and points.
-- [New] Clearing floor 50 unlocks the Blood Savage dye for all your characters. It shows up like loot before the cards, with your character already wearing it, and you put it on at the Stylist in the plaza.
-
-### Prontera
-
-- [New] The plaza chat now has tabs: each channel (Channel, General, Trade, Party) has its own messages, and you write in the open tab. A red dot marks new messages in the others; whispers show in all of them.
-- [New] Options › Language › Chat channels: choose which chat channels you see (Channel, General and Trade). Turning off Channel also hides the speech bubbles in the plaza.
-- [Improvement] Twice as many players fit in the plaza: there are now up to 32 channels (16 before).
-
-### Languages
-
-- [New] The game is now available in Traditional Chinese (繁體中文): pick it in Options › Language or in the language selector on the title screen. It is selected by default if your browser is in Chinese.
-
-### Fixes
-
-- [Fix] An Endless Tower run that you rejoined after a connection drop or an update could be voided for no reason. It now keeps counting.
-
-## Beta 0.5.1 — November 8, 2026
-
-Piercing gets stronger, the Endless Tower loads your account's gear and cards, and several fixes.
-
-### Balance
-
-- [Change] Pierce: every enemy pierced is now a new roll, so one shot can pass through several in a row (it used to be one extra at most), capped at 75% with everything added up. Pierce cards give 2% (common) to 10% (legendary), double what they did.
-- [Change] Archer (and its 2nd jobs) with a bow: 20% base pierce on their shots.
-- [New] Armor and ranged weapons (bows, guns, shuriken, rods and instruments) can roll pierce among their bonuses, in the same slot as crit: +1% per tier of the map they drop on.
-
-### Fixes
-
-- [Fix] The Fan of Knives from Out of the Shadows (when leaving Hiding) only fired one pulse. It now fires the same as the skill: its 2 starting pulses plus those from cards, Deity and the tower.
-- [Fix] The maintenance notice appeared hidden behind the Endless Tower score panel. It is now placed below it.
-- [Fix] In the Endless Tower, your character sometimes went in without part of its gear or with fewer cards than it wears. The tower now counts every card on your account and the pieces you are wearing, including those from your local save from before you created the account and story rewards.
-- [Fix] Endless Tower runs from November 8 that had not counted because of the game's version change have been recovered: they add to your tower points and appear on the ladder.
-- [Fix] With the browser's automatic translation turned on, some texts came out mistranslated (the VIT Dish read "+1 years"). The game already has Spanish and English in its options, so the browser no longer translates it.
-- [Fix] With the character panel open in the square, what you received in a trade could vanish when you equipped something, moved stats or touched anything else in the panel. The panel now updates as soon as the trade is done.
-- [Fix] Some players leaving the Endless Tower came back to Prontera with a black screen and the tower frozen behind it. Leaving a run has been reworked so the tower closes completely before you enter the square, and Deity or floor cards that were open no longer carry over into the square.
-- [Fix] Maximize Power (the Merchant's final Blacksmithing talent) did nothing in the Endless Tower, since there is no zeny to spend there. In the tower, Mammonite now always gets its boosted hit without spending zeny.
-- [Fix] The 2-slot Main Gauche, Stiletto and Gladius (dropped by Poporing, Soldier Skeleton and Skeleton General) could only be worn by Thief and Ninja. They can now be worn by the same jobs as their 3-slot versions: Swordsman, Mage, Archer, Merchant, Thief and Ninja.
-- [Fix] Some hits (like the charged weapon's lightning) could kill a monster again while it was already dying: a boss dropped two pieces, its EXP counted twice and in the Endless Tower the monster scored double. Each monster now counts only once when it dies.
-- [Fix] In browsers with anti-tracking protection (such as Helium or Brave), player characters could show stray coloured pixels while monsters and NPCs looked fine. Character colours are now read straight from their images, without going through the canvas those browsers alter.
-
-## Beta 0.5 — November 8, 2026
-
-The Endless Tower arrives, along with the Librarian and the game wiki, lots of melee balance and more optimization for mobile.
-
-### Endless Tower
-
-- [New] The Endless Tower: the Tower Guardian, west of the Prontera square, opens the gate to characters with a 2nd job (earned through the Prontera Castle story). Floors last one minute, with monsters that never stop and a minimum score you need to keep climbing. Every 10 floors the scenery turns into another stage, and floors 10, 20, 30… are MVP floors. At the start you pick a Deity that ranks up every 10 floors, and before each floor an upgrade card chosen from your equipped skills and your basic attack (epic after floors 5 and 10 of each block). Nothing drops inside: the tower points from every run buy permanent upgrades that only count there. You can save a run once and continue it another day. There is a monthly ladder, overall and per 2nd job. It needs a registered account: the server checks every run and its result is the one that counts. It is still in testing, so the numbers may change.
-
-### Accounts
-
-- [Improvement] Up to 15 characters per account (was 10): the character select has one more row.
-
-### Balance
-
-- [Change] Swordsman, Thief and Merchant: their area skills deal 40% more to bosses.
-- [Change] Less HP on two MVPs: Golden Thief Bug 58,000 (was 67,500) and Sunken Ship Drake 180,000 (was 200,000).
-- [Change] Zeny Rain now marks bosses too (it did nothing to them before): without stunning them, while marked they
-  take 30% more damage from everything. Against other monsters it's unchanged (+50% for Mammonite).
-- [Change] Sword Dance grows out from you and opens in three pulses, each one reaching further: no more hole in the
-  middle, and whatever is close to you takes all three. Extra pulses from cards fit in the same opening. 9 s cooldown
-  (was 13).
-- [Improvement] Crushing Bash with extra targets: spreads its slams to reach as many different monsters as possible,
-  instead of hitting several that are stuck together.
-- [Change] Thief: Throw Stone, Fan of Knives and Caltrops scale with STR (melee ATK) like the rest of its skills,
-  instead of ranged ATK (DEX).
-- [Change] Swordsman and Merchant deal more damage with melee basic attacks: 75% more with a one-handed weapon and 125%
-  more with a two-handed one. The Thief, 35% and 50% more.
-- [Change] Bash deals much more damage from the start (300 at level 1, was 120) and grows little per level (+3%): 363 at level 8 (was 170).
-- [Change] Mammonite deals 15% more damage at level 1 (150) and each level adds a bit less (+15%).
-- [Change] Envenom's poison deals 150% more damage.
-- [Change] Wandering Shadow (Thief Shadows tree): after Shadowstep's last jump, your basic attacks keep dealing 2000% of their damage for 3 s.
-- [Change] Two-Hand Quicken (Swordsman Fury tree) gives +10 Haste per rank to basic attacks (was +6).
-- [Change] Berserk (Swordsman Fury tree) also gives +20% melee reach and +10 Haste on basic attacks.
-- [Change] Fan of Knives throws two fans in a row from level 1 (was one).
-- [Change] Ranged basic attacks (bow, gun, huuma, rod and instrument) and Arrow Repel can only gain +3 projectiles from in-run cards, and those cards are always white (+1 projectile). Deity, talents and gear add on top.
-- [Change] The Mage's infused attack no longer gets +projectile cards. Lightning Infusion now gives +2 projectiles (was +1).
-- [Change] Pierce is now a chance, and a projectile pierces at most 1 enemy (2 in total). Pierce talents give 20% across all their points: Ice Infusion and Piercing Arrow give 20%; 2-point talents give 10% per point. Cards give 1% (white) to 5% (orange) and the projectile Deity gives 10%. True Sight adds 10% while it lasts.
-- [Change] Skills that pierce everything (Arrow Repel, Huuma, Shield Bash…) are unchanged. Skills that pierce by default (Throw Shuriken) now always pierce exactly 1 enemy, no more.
-- [Improvement] Chests no longer offer upgrades your character can't use: melee reach only shows up if your basic attack or one of your skills hits in melee, and poison, burn and bleed damage (Damage over Time Elixir and Deity of Torment) only shows up once you have poisoned, burned or made an enemy bleed during the run.
-- [Change] Sword Dance Deity: the weapon stays charged with lightning for 5 s after the dance (was 2 s).
-- [Change] Frost Diver Deity: Frozen Burst deals 35% of the frozen enemy's max HP to those around it (was 15%), plus
-  1% per refine.
-
-### Interface and texts
-- [New] The Librarian, southwest of the Prontera square, next to the stylist, is the game's wiki: section by section it explains stats, how ATK and MATK scale, diminishing returns and caps, defense and status effects, every job's skills, the run (elites, hordes, chests, difficulty), gear and refining, stages, pets and more. It has a search box, stat, hit and damage-taken calculators, and charts that use the same formulas as the game. With a controller, the D-pad walks the sections, A enters them and B goes back.
-- [New] On the title screen, the «Talents» button opens a page with the talent trees of every class: the 1st jobs and the 2nd jobs, which are still in development and may change.
-- [Improvement] Fire Arrow has a new impact: the ground gets scorched with ember cracks and a fire ring that opens to the edge of the splash, instead of the burning ground that filled the screen with extra area and targets. When many land at once, the effect lightens itself.
-- [New] We have a Discord: the button on the title screen takes you to the RO Survivors server.
-- [Fix] In a party, a character can no longer go to a stage they haven't unlocked (missing the previous MVP, gearscore,
-  Job Lv or its story) just because the leader has: when the trip is proposed they answer no and the party sees in its
-  chat what they're missing.
-- [New] In a party, the leader can raise the time to pick a card from 10 to 20 seconds when proposing the trip (in the
-  difficulty window; the others see it in the proposal).
-
-- [Change] Rain no longer makes a sound: its hiss played all the time, even with the game paused.
-- [Change] New title screen: a tower under a stormy sky, with the clouds swirling above it, and monsters from the Payon Cave, plus the odd MVP, walking along the path in front.
-- [Change] The title screen has new, darker music to match the background; pressing Play brings back the Prontera theme.
-- [Change] On mobile, boss health bars no longer appear at the top of the screen: with two or three bosses they covered half of it. Each boss's health shows on the bar above its head.
-- [Fix] After switching the language to English without reloading, the talents that teach a 2nd job skill (Spear Boomerang, Sonic Blow...) kept their Spanish name.
-- [New] Buttons, tabs and checkboxes in the interface now make a sound when you press them, with a short, soft tap you barely notice. It follows the “Interface” volume in the options. Skill buttons and touch controls stay silent.
-- [Improvement] In the chest, if a card would replace what you already have in that slot (for example, another Deity when you already have one), an orange box at the bottom shows the icon and name of the one you would lose. When you pick it, the card flips over and asks whether you want to swap, with “Yes, swap” and “No” (on keyboard, the same number or Enter for yes and Esc for no).
-- [Fix] After switching the language without reloading, card qualities ("Common", "Epic"...) stayed in the previous language.
-
-### Performance
-
-- [Improvement] Lighter Mage infusions on mobile: half the trail particles, no light pool on the ground and simpler lightning arcs. They also follow the effects quality setting: medium shows half the trail and low a quarter. On desktop at high quality they look the same as before.
-- [Change] In a party, Mage infusion effects are only shown to the player who has them: teammates see their normal weapon attack. With several mages in the party the screen no longer fills up with projectiles. Damage is unchanged.
-- [Change] Square channels now hold 25 players (40 before), and there are more channels. With such a crowded square, phones ran out of memory loading everyone.
-- [Fix] Your run now saves itself every 10 seconds. If the game closes suddenly (for example, an iPhone running out of memory), you can continue from there when you come back. Before, it only saved when you quit or sent the game to the background, and a sudden close lost the whole run.
-- [Improvement] Lighter runs on mobile: the HUD uses less memory for the whole run, and the level-up cards appear without sparks or looping animations and with a smaller glow. The level-up wings load when the run starts instead of right before the cards.
-- [Improvement] A particle limit for the whole run, shared by every effect: stacking projectiles and targets (several Shield Bashes at once, infusions…) no longer throws out thousands of particles and rocks at once. Once the limit is reached, new ones wait until others fade. It is lower on mobile and at medium or low effects quality. Damage and hits are unchanged.
-- [Improvement] Lighter Shield Bash with many shields at once: the glow and trails take half the work to draw and look the same, and the rocks and dust are much lighter. On mobile, at most 8 shields are drawn at once (from the sixth on, without glow or trails); the rest still hit but are not shown. Stacked on top of each other they already looked like a single wall.
-- [Improvement] On mobile, with many infused Mage projectiles at once, from 40 on the new ones appear as a small glow, without flame, arcs or trail. Damage is unchanged.
-- [Improvement] In party runs, the leader sends much less monster data: on the other players’ screens monsters keep walking on their own between messages, and the leader only resends them when they need correcting. With lots of monsters at once, about four times less data is sent.
-- [Fix] When you went back to the square and started another run, the square and the previous runs stayed in memory, each scene adding up. Now they are released when you leave them. On mobile, especially iPhone, the second run of a session started with much less free memory than the first.
-
-## Beta 0.4.2 — November 6, 2026
-
-Bosses no longer hurt on contact, tweaks to the Thief, Swordsman and Merchant, and smaller boss bars on mobile.
-
-### Bosses
-
-- [Change] Mini-bosses and MVPs no longer hit you on contact: they only deal damage with their skills. You can stay right next to them while dodging what they throw.
-
-### Balance
-
-- [Change] Envenom stabs twice as often (every 2.5 s instead of every 5 s), hits 2.5 times harder and its poison deals double damage.
-- [Change] Bash and Mammonite hit harder from the start: Bash twice as much at level 1 and Mammonite 25% more. Each level adds less damage than before (Bash +6%, Mammonite +17%), so at level 8 they hit the same as before.
-- [Change] Treacherous Sweep (Thief Combat tree) only works with daggers or katars. With other weapons it shows as inactive in the tree, like weapon masteries; before, you could take it with a bow and it did nothing.
-- [Change] Blade Mastery (Thief Combat tree), on top of its damage, now makes your basic attack scale better with ATK when using a dagger or katar: up to 50% better at rank 5. Late in a run, the dagger no longer falls so far behind the bow.
-
-### Interface and texts
-
-- [Improvement] More compact boss bars on mobile: each boss takes one line, with its name beside the bar, and bosses of the same kind share a row with “×3” and a bar split into one piece each. Cramps no longer fill half the screen.
-- [Change] On mobile, the maintenance notice is just a small clock with the countdown, so it doesn’t cover the game. Tap it to read the full message.
-
-### Performance
-
-- [Improvement] When you enter the square, the other players and their pets load a few at a time, nearest first, instead of all at once. On mobile this spreads out the memory needed to enter a crowded square; the players furthest away take a moment longer to show up.
-
-## Beta 0.4.1 — November 6, 2026
-
-A patch for iPhone and party runs.
-
-### Performance
-
-- [Improvement] Lighter character panel: cards and pets load when you open their tab instead of when the panel opens, and only the pets you own get a portrait. It uses less memory on mobile, especially in a crowded square.
-- [Improvement] Party runs: the leader only sends the monsters that changed and goes over the full list bit by bit, instead of sending all of it every 3 seconds. With lots of monsters, the messages between players are much smaller.
-
-## Beta 0.4 — November 6, 2026
-
-Much less memory on mobile to stop the crashes on iPhone, /sit in the square and fair play for everyone.
-
-### Prontera
-
-- [New] /sit in the square chat to sit down, like in RO (or the Insert key; you stand up by walking). Everyone else sees you sitting.
-
-### Party
-
-- [Change] Stories (Sunken Ship and Prontera Castle) are played solo: in a party the captain only offers the
-  regular stages.
-
-### Accounts
-
-- [Change] Fair play for everyone: with an account, the server only accepts what you get by playing. Gear, cards,
-  levels, talents and jobs that show up without a run that gives them no longer stay on the account.
-- [Change] When you create an account with your guest progress, characters come in at the level their runs allow.
-
-### Performance
-
-- [Improvement] The game uses a lot less memory on mobile (about 100 MB less in Payon Forest): fewer unexpected closes and reloads, especially on iPhone.
-- [Improvement] The Prontera square closes far less often on mobile when it is crowded: other players' pets weigh about 10 times less.
-- [Improvement] Monster and map images are no longer kept twice in memory on mobile: about 100 MB less in a Payon Forest run.
-- [Improvement] The square no longer piles up memory as players come and go: what belonged to players who left is freed after a while.
-- [Improvement] Skill effects load when they are used instead of when the game opens: about 65 MB less on mobile. The first time an effect shows up in a run it may take a moment to appear.
-- [Improvement] Death animations of big monsters are stored smaller (barely noticeable): monsters take about a quarter less memory.
-- [Improvement] Mage infusions are much lighter to draw (they look the same): with several projectiles at once, the game no longer drags on mobile.
-- [Fix] Pets no longer keep running in place when you stop: they come up next to you and stand still.
-
-## Beta 0.3 — November 5, 2026
-
-Friends list, a stylist in the square, gamepad support, security questions for your account and a much smoother experience on mobile, especially on iPhone.
-
-### Prontera
-- [New] A Stylist in the square, left of the fountain: change your character's hairstyle, hair color and clothes
-  color whenever you like, free of charge, with a preview first. The special dyes are locked, but you can try them in
-  the preview: Blood Savage, Bronze Sentry and Black Guard will be earned in the Endless Tower and Shadow by beating
-  Shadow Niff (coming soon). It also works with a controller.
-
-### Friends
-- [Improvement] On the friend list, someone playing shows «In a run» also when playing solo, with the stage and how
-  long they have been in it (it ticks while you look at the list); back in the square their channel shows again. It
-  also says if they are in a party.
-- [Improvement] Tapping a friend's name opens their menu on top of the list without closing it.
-- [Improvement] The «Friends» button in the square shows how many of your friends are in the square right now, next
-  to the pending requests (with the number in red), styled like the key hints on the buttons next to it.
-- [New] Friend list, like in RO: a «Friends» button in the square. Add someone by their character name or from their
-  menu in the square («Add friend»); they get a request and, once they accept, you show up on each other's list
-  (also if they were offline: they see it when they log in). The list shows where everyone is (channel, in a run or
-  offline); tapping the name of someone in the square opens their menu (whisper, inspect, trade, invite to party,
-  go to their channel...). Up to 40 friends per character, account only.
-
-### Party
-- [New] In a party the damage meter has two modes, switched with the button on its blue bar: Players (each
-  member's damage, as before) and Skills (everyone's skills together, each person in their own colour with a legend
-  on top). It remembers the last one.
-- [New] In a party run you can keep talking on the Party channel: messages show at the bottom left (they fade on
-  their own) and the typing line is always visible: press Enter (on mobile, tap it) to write. Party members still in
-  the square see it too, and the other way round.
-
-### Accounts
-- [New] Optional security questions: when you create an account you can pick 5 Ragnarok answers (your favourite
-  city, monster, MVP, job and pet). If you forget your password, go to Sign in → “Forgot your password?”, answer them
-  and set a new one, with 3 tries a week. Existing accounts are offered them when they sign in. You pick them only once, and
-  turning them down is permanent, and without them a forgotten password can’t be recovered.
-- [Fix] When playing on two devices (PC and phone), one that couldn’t fully store the save it got from the server could
-  later upload it without your inventory and leave the account with no gear. That upload is now refused: you get a
-  warning and the server save is loaded again.
-- [Change] Guest character names are now reserved too: nobody else can take them, and when you create an account your
-  characters keep their names (before, you could have to rename one if another player had taken the name meanwhile).
-  After 30 days without playing as a guest, those names become free again.
-
-### Balance
-- [Change] Discovery gives less and less as it stacks: with elixirs, blessings and Deity added up, one in three or
-  four upgrades and items came out legendary. With a lot of discovery it's now around 7%. In exchange, epics are 20%
-  more common.
-
-### Interface and texts
-- [Fix] Ctrl+C to copy some text (from the chat, say) no longer opens the character window; single-letter shortcuts (C,
-  X, M, K) do nothing when pressed with Ctrl, Alt or Cmd.
-- [New] The game team (GM) stands out in the square: their name shows in gold and their chat messages are
-  highlighted in gold with a GM tag.
-- [Change] No more in-game banner with an «Update» button: when a new version arrives while you are in the square, a
-  window asks you to reload the page, and the title screen downloads it showing the progress. During a run it waits
-  until the run ends; on the title screen and character select it installs by itself, as before.
-- [Improvement] Mobile: a quick tap to walk somewhere no longer flashes the joystick; it shows up when you drag your
-  finger or keep it still for a quarter of a second.
-- [Change] Mobile, controls like Vampire Survivors: the joystick stays where it appears (the base used to follow your
-  finger) and a quick tap, without dragging, walks your character to that spot, like a mouse click (in the square,
-  tapping an NPC walks you over to talk).
-- [Change] Mobile: the camera rotate buttons are gone (they got in the way, in the square and in runs); rotate with two
-  fingers.
-- [Fix] Title screen on a phone in landscape: Downloads, News, the language and the links sit on the left half with the
-  logo, and the sign-in window uses the full height on the right (those buttons covered its top and the links its
-  bottom).
-- [Improvement] In a party, the Acolyte's support reaches teammates: Blessing blesses those nearby (with the caster's
-  level and talents), Heal heals them too, and Aqua Benedicta puddles (and the Epiclesis tree) heal everyone standing
-  in them.
-- [Improvement] Phone in landscape: every window has a slimmer title and footer, and the Chronicler and Pet Keeper lists
-  use the height that is left (the Chronicler's Upgrades barely fit one row).
-- [Fix] Mobile: interface pass. In the character panel, Status and Job now show in full on a phone in landscape (the
-  stat list and talent trees had no room left), the header takes a single row and in portrait the tabs fit in two
-  rows. On level-up, the button to reroll every card no longer ends up off screen. At the end of a run, the button to
-  go back is always visible. In the square, the prompt to talk to an NPC sits at the bottom, above the buttons, and NPC
-  names no longer pile on top of each other. On character select, the account bar is no longer under the buttons at
-  the top.
-- [Fix] In a party, the meteor shower didn't start when time ran out against the final boss: each player's countdown
-  drifted with however long their run had been paused. Everyone now follows the leader's, and the shower falls on
-  everyone at once.
-- [Fix] In a party, when several items dropped at once (a boss), after choosing Need or Greed on the first one the
-  run kept going while you decided the rest and monsters hit you. It now stays paused until you choose the last one.
-- [Improvement] In a party, everyone sees the result of each Need / Greed roll on the big loot card: who wins it and
-  everyone's roll. The run stays paused until everyone closes it (or after 6 seconds).
-- [Fix] On iPhone, leveling up turned the screen white and sent you back to the login screen.
-- [Fix] Mobile, especially iPhone: the game uses much less memory (monsters load when you enter their stage instead of
-  all at startup, and the previous map is freed when you change maps), so it no longer reloads by itself after a few
-  runs; sounds no longer all load at once on the first tap.
-- [New] You can play with a controller (Xbox, PlayStation and most generic ones): left stick to walk, right stick or
-  LB/RB to rotate the camera (up/down to zoom) and Start to pause. From the title screen (A Play!, LB/RB between
-  guest, log in and create account) to character select, where the D-pad picks a slot and A plays. In Prontera, A
-  talks to the NPC next to you, X opens your friends, Y your character and Select goes back to character select;
-  ←/→ pick the players around you (their name in red) and A opens their menu; ↑ opens the chat (with the system
-  keyboard where there is one) and ↓ the emotes, which now include quick phrases to talk without a keyboard (also
-  with the mouse); RT enters the party panel (members, make leader, kick, leave) and B leaves it. In-run windows, the character panel (equipment, inventory, cards, pets, status and talents), expeditions, the
-  shop, the blacksmith, the Chronicler, the Pet Keeper, the Stylist, friends and the options are navigated with the D-pad: the
-  selection is highlighted in red and shows its tooltip like the mouse does, A presses it, X works as right click
-  (remove a talent point, +10 to a stat) and B goes back (close buttons hide while you use the controller). Tabs
-  only with LB/RB and inner filters (item types, talent branches) with LT/RT; opening a window or switching tabs
-  starts at the first item. In expeditions, A leaves Set out selected and B goes back to the list. In the character
-  panel the D-pad walks the equipment slots (each one is picked as you
-  pass it), A or → enters its list of pieces with the comparison shown right away and A equips one; X removes the
-  piece and Y opens its card sockets, where ←/→ picks a socket (in red) and A inserts the card. Status goes row by
-  row and ←/→ lower or raise the stat; in Inventory, Cards and Pets each item shows its details as you pass it and A
-  enters its buttons. While you use the controller, the bottom right corner (the party panel moves up to make room) shows what each button does with your
-  current selection. Character creation too: stats go row by row (←/→ lower or raise them) and the name is typed
-  with the system keyboard where there is one or, without it, «Random» makes one up if it is empty (also with the
-  mouse). Trading still needs a mouse or touch screen. The buttons are listed in Options → Controls.
-- [Improvement] Rain is softer: fewer, thinner and more see-through drops in several depth layers, so it doesn't
-  clutter the screen.
-- [Change] The icon of the game installed as an app is now the golden «RO» from the logo instead of the Poring. If
-  you already have it installed, your phone or PC updates it by itself after a while (on iPhone, when you add it again).
-
-## Beta 0.2.1 — November 4, 2026
-
-Whispers, an HP bar under your character, RO-style damage numbers and clearer character creation.
-
-### Interface and texts
-- [Change] Blatant cheating (gear the game doesn't give, made-up Kafra Points, impossible levels) bans the account
-  on the spot, and the connection it came from for 30 days.
-- [Change] When creating a character each stat shows what the next point costs, like on the status sheet, and you
-  no longer have to spend them all: leftover points can be spent later on the sheet (Character, in the square).
-- [Improvement] Your character has its HP bar underneath, like in RO: green, and red below 25%, so you don't have to
-  look at the portrait in the corner mid-fight.
-- [Change] The Install button no longer floats in the square (on mobile it overlapped other things): it now sits at
-  the bottom of Options (⚙), in the square and on character select.
-- [Improvement] Playing as a guest, the whisper, trade and party invite buttons in another player's menu are greyed
-  out with a note saying an account is needed (also when the other player is the guest), and the chat line and its
-  channel button look disabled.
-- [New] Whispers in the square: messages only one other player sees, whatever channel they are on. From their menu
-  (Whisper, by tapping their character or their name in the chat) or by typing \`/w "name" message\`; \`/r message\`
-  replies to the last person who whispered to you.
-- [Improvement] Damage numbers move like in RO: they pop out big over the target's head, rise, fall in an arc to
-  the right and shrink until they vanish. «Straight damage numbers» in Options → Game brings back the old ones.
-- [Improvement] Character creation marks with ★ the stat the job deals damage with (STR, DEX or INT); the Acolyte
-  has two: INT on the way to Priest and STR on the way to Monk.
-- [Fix] The maintenance notice no longer covers anything: in the square it sits under the place name, in a run under
-  the timer, and on character select and creation, off to the side.
-- [Improvement] When creating a character, each stat explains what it does: hover it, or tap it on mobile.
-
-## Beta 0.2 — November 3, 2026
-
-Two new stages, a revamped Prontera, new bosses and a bonus of its own on every item.
-
-### Stages
-- [New] **Prontera Culverts (Lv 9–12):** between Prontera Fields and the Sunken Ship, in the sewers under the city,
-  dimly lit by lanterns and blue fog. Thief Bug, Familiar, Tarou, Plankton, Drainliar and Cramp; at minute 3 the
-  three **Angry Tarous** show up together (one charges, one poisons the ground and one burrows and calls the rats):
-  only the last one to fall drops loot, and the others get enraged. The MVP is the **Golden Thief Bug**, back where
-  it belongs.
-- [New] **Byalan Island (Lv 16–20):** the first stage of tier 2, in the sunken temple on the 5th floor of the Izlude
-  dungeon, with its colonnaded nave, its great stairway and its cloisters in deep-blue gloom. Vadon, Cornutus, Marse,
-  Obeaune, Phen, Marine Sphere and Merman; the bosses are **Deviace**, **Strouf** and **King Dramoh**, and the MVP is
-  the **Kraken**.
-- [Change] **Prontera Fields revamped (Lv 1–8):** Roda Frog, Creamy and Mandragora join in (it does not walk, as in
-  RO: it sprouts from the ground near you and lashes you with its roots from afar); the bosses are Eclipse, **Toad**
-  (spits bubbles in a fan), **Dragon Fly**, Vocal and, as MVP, a much stronger **Mastering** that splits into Porings,
-  leaps on you and makes the ground quake.
-- [Change] **Payon Forest is now Lv 21–25** and opens after beating the Kraken.
-- [Change] If you already beat the Golden Thief Bug in Prontera, Eddga or Moonlight Flower, you keep everything you
-  had unlocked.
-
-### Bosses
-- [New] **Kraken:** it barely moves and does everything with its tentacles: rows that sweep across the floor towards
-  you, cross-shaped lashes, a ring that surrounds you and then closes in, a vortex that drags you to its maw, ink
-  clouds, and tentacles that stay behind hitting you from afar until you break them (at half health they sprout
-  everywhere).
-- [New] **Penomena, a Sunken Ship boss:** shows up at minute 6 with tentacles that burst out where you stand, sinks to
-  surface under your feet, sends a venom tide around itself and sprouts Hydras.
-- [New] **Marine Sphere:** if you don't break it in time, it bursts after 10 s and hurts you within 2 m. Before that it
-  blinks red, faster and faster.
-- [Change] **Race against the final boss:** when a stage's last boss shows up, the timer counts down 2 minutes in red;
-  if it reaches 0 before you beat it, the meteor shower starts (it used to be 3 minutes with the timer still counting
-  up).
-- [Change] **Longer Sunken Ship:** Ghostring at minute 3, Penomena at 6 and Drake at 10 (it was 7), with more than
-  twice the HP.
-- [Change] **Ghostring** has almost three times the HP (28,000; it was 10,500).
-- [Change] **Drake:** Saber Slash, Whirlwind and Swell reach twice as far and give a bit less warning: you can no
-  longer fight him from range without moving.
-- [Change] **Tougher Moonlight Flower:** 1,000,000 HP, and the Cat O' Nine Tails she summons for the sealed bell has
-  175,000 (you have 20 seconds to bring it down and open the bell).
-- [Change] **Tier 1 bosses (Prontera Fields, Prontera Culverts and Sunken Ship) deal 25% less damage**, mini-bosses
-  and MVPs alike.
-
-### Gear and cards
-- [New] **Every item has its own touch:** all dropped gear comes with a bonus of its own, based on what it gives in RO
-  and marked with ★ (Apple of Archer DEX, Brooch AGI, Golden Mace more damage to undead, Fire Brand burns, Mirror
-  Shield less damage taken...). It is small, comes in every quality and grows with the tier and refine.
-- [New] **New cards:** Roda Frog, Creamy, Mandragora, Toad, Dragon Fly, Tarou, Drainliar, Cramp, Vadon, Cornutus,
-  Marse, Phen, Obeaune, Marine Sphere, Merman, Deviace, Strouf, King Dramoh and Kraken.
-- [New] Merman and Strouf drop the **Trident** (a two-handed spear for Swordsmen) and King Dramoh drops his crown.
-  Plankton now drops a Safety Ring, and Mastering can drop the Poring Hat.
-- [Change] **More gear:** normal monsters drop gear 50% more often, and mini-boss and MVP weapons drop 5% of the time
-  each (it used to be 1 to 9%).
-
-### Party
-- [Improvement] **Runs wait for everyone:** the run doesn't start until everyone is in (you can see who is still
-  loading and who is already in); then it counts down 5 seconds and starts. If someone isn't in after 45 seconds, it
-  starts without them.
-- [Improvement] **Party frame in the run:** portrait, job and HP of each party member under your buffs. A downed
-  member is marked in red and, if they are off screen, an arrow on the edge shows where they are.
-- [Improvement] **Big Need / Greed:** gear, cards and eggs show up on the big loot card, with what they give, and you
-  roll from there; the run waits until everyone has chosen. Who still has to choose is much easier to see.
-- [Change] **Fuller runs:** with 2 players ×2.5 monsters spawn and with 3, ×3.85, around every player (they used to
-  all spawn next to the leader). Normal monsters have ×1.25 HP with 2 and ×2.25 with 3; bosses and MVPs, ×1.75 and ×4.
-- [Change] **EXP and zeny:** 80% of what you earn solo with 2 players and 60% with 3, even with more monsters around.
-  Elites and chests show up just as often as solo.
-
-### Interface and texts
-- [Improvement] **Smoother updates:** when there is a new version, the title screen applies it before loading (only
-  the logo with "Updating… X%") instead of loading everything with the old one and reloading a few seconds later.
-- [Improvement] **Faster stage loading:** while you are in the square, the maps of the stages you have unlocked
-  download in the background, so the first run of each one no longer waits for the download.
-- [Improvement] **Sunken Ship (story):** Lain points out the three runes on the barrier's portal and speaks up when
-  you reach the first mechanism, when you activate it and when you activate the last one, so it's clear what to do.
-- [Improvement] **Map names:** the minimap and the loading screen show the place name ("Sunken Ship deck") instead of
-  the internal map name.
-- [Improvement] **Reports get reviewed:** player reports and anything odd on accounts are reviewed every day. Anyone
-  breaking the rules can be muted in chat or have their account suspended for a few days or for good; the game tells
-  them until when and why, and sanctions can be announced in everyone's chat.
-- [Improvement] The language buttons in Options and on the main menu are now the same size as the other buttons.
-- [Fix] Some Mage talents showed their name in Spanish.
-- [Fix] The profile bar is wider: "Create account" no longer wraps onto two lines when you have lots of Kafra Points.
-- [Fix] The player menu opened from the lobby chat no longer goes off the bottom of the screen with a larger
-  interface size.
-- [Fix] In the report window, the circle of each reason is now aligned with its text.
-- [Fix] The loading bar on the Play button keeps up with the percentage (at 9x% it used to be barely past halfway).
-
-## Beta 0.1 — November 3, 2026
-
-The first public beta: a survivors game in the world of Ragnarok Online that you play for free in your browser.
-
-### Jobs
-- **6 jobs:** Swordsman, Mage, Archer, Acolyte, Thief and Merchant, each with its own skills and effects, a Deity
-  per skill and three talent trees to make your build.
-- Taekwon, Ninja and Gunslinger will come later.
-- Create your character with the RO look: hairstyle, hair color and clothing dyes, and spend their stats.
-
-### Stages
-- **Prontera Fields** (Lv 1–10), **Sunken Ship** (11–15), **Payon Forest** (16–25) and **Payon Cave** (26–30), each
-  with its own monsters, minis and a final MVP.
-- **Story mode** with Selene, Lain and Haru on the Sunken Ship and in **Prontera Castle** (31–35), which ends with
-  your promotion to 2nd job.
-- Orc Village and Morroc Pyramids, coming soon.
-
-### The run
-- Every level you pick a card: new skills, upgrades or Deity. Chests, magnet, meat, weather and a day–night cycle.
-- Difficulty your way before heading out (number of enemies, their damage, HP, speed and events): the harder, the
-  more loot.
-- Damage meter to see what each skill brings.
-
-### Gear and progress
-- Gear from common to legendary, with tiers by map, properties and slots for monster cards.
-- Blacksmith to refine with Oridecon and Elunium, and a Kafra Points shop.
-- **24 pets:** rare eggs dropped by their monster, intimacy, accessories and evolutions with the Pet Keeper.
-- Account achievements and card roll upgrades at the Chronicler of Deeds.
-- Your gear's Gearscore opens the harder stages.
-
-### Online
-- **Accounts** with a username and password: your progress is saved on the server and you can pick it up from any
-  device. You can also play as a guest, with your progress in the browser, and move it to an account later.
-- **Online Prontera square:** chat, emotes, channels, player trading and inspecting other characters.
-- **Parties of up to 3** that head out to the stage together, with shared monsters and loot and Need / Greed rolls.
-- Chat, trading and parties are for players with an account.
-- **Report** a player from their menu in the square (insults, cheating, RMT, spam): we review reports by hand.
-
-### Also
-- In Spanish and English, with touch controls on mobile, and installable as an app.
-- Free and without ads.
-`,pV=`# 更新紀錄
-
-CHANGELOG.md 的繁體中文版（zh-TW），遊戲設定為繁體中文時會顯示在遊戲中（「最新消息」按鈕，每次發布一個分頁）。
-與西班牙文、英文檔案的段落相同：「未發布」是下一個區塊的草稿，玩家看不到；區塊上線時改名為版本與日期
-（\`## Beta 0.2 — 2026 年 11 月 20 日\`）。每個項目以標籤開頭：\`[新增]\`、\`[調整]\`、\`[改善]\` 或 \`[修正]\`（顯示為彩色標籤）。
-
-## 1.0 «The Last Ride» — 2026 年 12 月 1 日
-
-### 活動
-
-- [新] Ms008的挑戰：在普隆德拉廣場中央與 Ms008 交談。先是 45 秒的波利，菁英波利會掉落 1 z 的寶箱；第 1 分鐘時，遊戲中所有 MVP 與頭目會同時出現在地圖各處，並朝你而來。沒有時間限制與難度設定，可單人或組隊，升級可立即選擇或累積。
-- [新] 擊敗所有頭目後，每位玩家會從郵差收到一張巴風特卡片[獎品]（每個帳號一張）。挑戰中沒有戰利品，也沒有角色經驗值。
-
-## Beta 0.9.1 — 2026 年 11 月 30 日
-
-### 第 3 階：吉芬
-- [調整] 第 3 階裝備：短劍、鈍器與單手劍變少（移除 Gladius、Dirk、Flail、Rapier、Mace、Stiletto 與 Chain）。取而代之、機率相同的是 Two-Handed Sword、Tjungkuletti、Guisarme、Eagle Eyes、Glove 與 Gangster Mask。
-- [調整] 第 3 階關卡掉落的所有裝備都帶有 ★。
-- [調整] 哥布靈王（包括王座上的）改為風屬性、中型；兩種一般哥布靈互換屬性（毒與地），與 RO 相同。關卡資訊只顯示屬性，不顯示屬性等級。
-- [調整] Goblin Steamrider 卡片改由哥布靈營地的一般 Goblin Steamrider 掉落（首領版已不會在任何關卡出現）。
-- [改善] Shamanistic Totem 與 Shamanistic Caster：腳下有紫色的小首領血條，不再出現在爬不上去的土丘頂端。拉扯（Shield Bash、旋風）不再移動它們，也不再在你附近重新出現。
-- [修正] 哥布靈王座：擊敗哥布靈王後一定會出現結算畫面；「未完待續...」只作為提示疊在上面（用 Esc 或手把關掉時，遊戲會卡住）。
-- [修正] 哥布靈王座：繼續已存檔的遊戲或隊伍換房主時，怪物波次會繼續出現，哥布靈王也會從中斷處繼續下場。
-- [修正] 哥布靈王座：組隊時，哥布靈王在王座上對隊友也無法被攻擊；閃電（連鎖閃電與 Deity）不再傷害或跳到無法被攻擊的首領，鑽入地下的首領也一樣。
-
-### 寵物
-- [新增] 兩隻第 3 階寵物：綠色小龍（吉芬平原與哥布靈王座；+2 AGI、+2 冷卻縮減，飾品為星星髮夾）與哥布靈首領（哥布靈營地；傷害 +5%，飾品為漂亮徽章）。牠們的寵物蛋和其他寵物一樣掉落。「盧恩米德加茲動物園」成就仍只需要 24 隻寵物。
-
-### 商人
-- [新增] 商業：在原本高效負重的位置新增天賦「雙倍獎品」：雙重詠唱會影響露天商店的膠囊，每顆膠囊都可能出現兩次。
-- [調整] 商業：高效負重移到雙倍獎品正下方，每點讓露天商店的膠囊雙重詠唱機率提高 5%（共 3 點），不再提高拾取範圍。原本在它上面的點數會退還。
-- [調整] 手推車衝撞冷卻時間改為 8 秒（原為 7 秒）。
-
-### 職業
-- [調整] 受傷加深標記（Provoke、怒爆之焰……）不再互相覆蓋：每個技能各自上標記，效果相加，各自計時。以前只算最高的，最後上的會重置時間。
-- [調整] 盜賊：持弓時，Envenom 會射出紫色毒箭而不是刺擊，傷害、中毒與冷卻相同（每多一個目標就多一支箭）。
-- [調整] 盜賊：Shadowstep 的迴避（最高 50%）與你的迴避分開判定：任一成功就閃過，最高 80%。不再有持續時間卡片。以前會加到迴避上，連續施放就能閃過一切。
-- [調整] 魔法師：持短劍時，附加元素的斬擊會隨近戰距離變大，卡片改為距離與目標數，而不是範圍。
-- [修正] 魔法師：組隊時，每位玩家的冰凍爆發只會讓自己擊殺的敵人爆裂（以前同一隻怪會爆兩次，或隊友擊殺的也會爆裂）。
-
-### 屬性與裝備
-- [調整] 傳說裝備：普通攻擊傷害改為當作裝備上的另一個技能來抽（以前固定 25%）。
-- [調整] 珠寶商：普通攻擊的紅寶石任何職業都能用，已製作的也一樣（以前只對製作者的職業系有效，並顯示「不是你的職業」）。
-- [調整] 珠寶商：不能再製作 Shield Bash 與 Arrow Repel 的貫穿黃水晶，它們本來就會貫穿所有敵人。已有的可以粉碎換寶石粉。
-
-### 改善
-- [改善] 小地圖：標出隊友（倒下時為灰色，太遠時貼在邊緣），首領、Shamanistic Totem 與 Caster 顯示得更大，並在寶箱與磁鐵上方。
-- [改善] 傷害統計：被挑釁的怪物多承受的傷害顯示在 Provoke 那一列。
-- [改善] 雙手武器的物品資訊有「雙手」標籤。
-- [改善] 強化卡片：下方按鈕（Reroll、Banish +、Banish）變小，放不下時會換成兩行。
-
-### 修正
-- [修正] 強力擊退不再把怪物推出地圖或推進牆裡。
-
-## Beta 0.9 — 2026 年 11 月 29 日
-
-第 3 階登場：吉芬。
-
-### 第 3 階：吉芬
-- [新增] 三個第 3 階關卡：吉芬原野、哥布靈營地與哥布靈王座，有各自的怪物、裝備，每種哥布靈與狗頭人都有一張卡片。一律以 x1 進行。
-- [新增] 新首領：原野有 Argiope、狗頭人三人組與 Kobold Leader；營地有 Goblin Leader 與 Goblin King。在哥布靈王座，Goblin King 會三度走下王座，每次都多一個新技能。
-- [新增] 第 3 階關卡的難度條件：更強的首領、復仇、薩滿圖騰與薩滿施法者。每個條件讓傳說裝備的機率提高 25%，並要求更高的裝備分數（每個條件為關卡最低值的 +20%）。組隊時以隊伍中最低的裝備分數為準。
-- [新增] 聖物品質：四個條件全開時，第 3 階裝備有 1% 會掉落聖物，高於傳說，並有兩個寶石孔。
-- [新增] 珠寶商（廣場）：第 3 階關卡的頭目與小頭目會掉落祖母綠（組隊時每位玩家各一顆），第 3 階裝備除了卡片孔外還有一個寶石孔（Relic 有兩個）。在珠寶商可以把寶石粉碎成寶石粉、製作五種顏色的寶石（主要素質、技能傷害或效用、傷害或防禦屬性）並鑲嵌。鑲過寶石的裝備會綁定在你的帳號上。詳情見 Wiki 的「寶石」章節。
-- [新增] 事蹟記錄者 › 成就：16 個第 3 階成就。
-
-### 職業
-- [調整] 劍士：有連鎖斬擊時，劍舞使用近戰普攻的攻擊距離，也不會再出現它的 +範圍卡片。騎士與十字軍使用劍舞時也是全額威力。怒爆的神祇改為燃燒武器：每次怒爆後 5 秒內，普攻與其他技能會造成燃燒。雙手劍的狂暴狀態改為 +25% 攻擊距離（原本 +50%）。Provoke 新增挑釁時間卡片。
-- [調整] 弓箭手：弓的傷害卡片同時提供速度，二連矢新增齊射風暴卡片，心神凝聚的神祇在持續期間提供 +5% 暴擊。
-- [調整] 魔法師：冰凍術新增 +目標卡片（最多 +2），Firestorm 傷害 +10%，心靈爆破範圍 +15%。
-- [調整] 服事：神聖重擊祝福 8 次普攻（上限 15），有 Blessing 時瞬間賜福每級提供 +2% 暴擊。
-- [調整] 商人：武器值最大化的濺射隨攻擊距離擴大，並有自己的傷害卡片。新技能 Meltdown：普攻讓敵人在 Mammonite 下熔化，Mammonite 也讓敵人在普攻下熔化。
-- [調整] 盜賊：投擲石頭改為扇形擲出，卡片最多 +3 顆石頭與 +1 目標。使用短劍時，遊蕩暗影的最後一跳會落在敵人最多的地方。
-
-### 屬性與裝備
-- [調整] STR、INT 與 DEX 超過 50 後：加成仍會越來越少，但現在沒有上限。
-- [調整] 從局外帶來的範圍、攻擊距離與速度（裝備、卡片、天賦、寵物）全額計算，不會佔用局內獲得的曲線。
-- [調整] 神器：Hugin 提供詠唱速度，Munin 在貫穿後對下一個目標增加傷害，Loki's Nail 在閃避後提供傷害。
-- [調整] 裝備分數：雙手武器計算得更多，因為無法裝備盾牌。
-
-### 改善
-- [改善] 商人 NPC：依階級篩選（可多選）與「全部選取」按鈕。背包：依階級篩選。
-- [改善] 單人遊戲時，擊敗最後一個首領後等待戰利品期間有「結束遊戲」按鈕。
-- [改善] 本局屬性視窗會加上目前的增益效果（Blessing、Endure、冷卻縮減……）。
-- [改善] 柔和的閃電與「雨與閃電」選項。
-- [改善] 事蹟記錄者：Banish card improvement（本局剩餘時間移除某技能的一項升級），Reroll deck 與 Focus 增加等級。
-
-### 修正
-- [修正] 單人以 x2 或 x3 遊玩後，下一場組隊、故事或塔的遊戲會以 x1 開始。
-- [修正] 節慶：White Lady 倒下後，在決定稀有首領期間倒數會暫停（之前會在沒有勝利的情況下落下隕石）。
-- [修正] 組隊分配：仍在進行中的遊戲，戰利品不會再遺失。
-
-## Beta 0.8.6 — 2026 年 11 月 27 日
-
-### 關卡
-- [新增] 每個關卡都有簡單模式：怪物生命與傷害減半，戰利品較少（史詩與傳說裝備較少、頭目不掉卡片、一般怪物的卡片機率減半）。通關後同樣會開啟下一個關卡。
-- [新增] 一般模式也能選 x2 與 x3 速度：單人遊玩時在出發前的難度視窗選擇，整局固定不變。戰利品會依速度除算（x2 為一半，x3 為三分之一），所以以實際時間計算，每分鐘的收穫與 x1 相同。組隊與劇情中為 x1。
-- [調整] 站在角落或貼著牆壁、地圖邊緣時，原本會出現在地圖外或牆後的怪物，現在會在離那個位置最近的地面出現，就算是在你身邊也一樣（看得到時會冒出一團煙）。以前牠們全都從唯一的缺口遠遠地過來。
-- [新增] 燈籠節：怪物現在會和其他關卡一樣掉落燈籠節裝備：共 33 件，分配在一般怪物和頭目身上。一般怪物也會掉落自己的卡片，機率和其他關卡相同。組隊時，裝備和卡片會在本局結束時以 Need / Greed 分配，和其他關卡的掉落一樣；扭蛋則是每個人各自的。
-- [調整] 燈籠節扭蛋：不再給裝備，也不再給一般怪物的卡片。每顆扭蛋會給一件收藏中的造型，極少數情況下會給頭目的卡片：燈籠節扭蛋給小頭目的卡片，白素貞扭蛋和蛇王扭蛋給各自的卡片。已經擁有的燈籠節裝備不會改變。
-- [新增] 燈籠節：單人遊玩時也有簡單模式與 x1/x2/x3 速度。扭蛋一律 100% 掉落，不依速度除算。
-
-### 裝備與卡片
-- [新增] 角色 › 外觀：怪物掉落的頭飾、武器與盾牌現在也是外觀。取得該裝備即可解鎖，就算賣掉也會保留；已經擁有的也算。尚未取得的會上鎖，並顯示掉落的怪物。
-- [新增] 傳說裝備：每四件中有一件不再提升某一技能的傷害，改為依地圖階級 +5% 普通攻擊傷害（第 1 階級 +5%，第 2 階級 +10%……）。任何職業都適用。
-- [調整] 收益遞減：每張寶箱卡片與每個被動技能各自單獨計算，各有自己的曲線，不再全部合併後一起遞減。每張卡片顯示的數值就是實際效果。本局經驗值的上限提高。
-- [新增] 裝備：角色頭像上新增「移除所有卡片」按鈕。確認後，身上所有裝備的卡片都會回到卡冊。
-- [修正] 預設：在不同預設之間把卡片從一件裝備移到另一件時，卡片會移到該預設的裝備上，不會再顯示「缺少」。
-- [改善] 重抽牌組與重抽卡片：盡可能給出和之前不同的卡片。
-- [調整] 寶箱：使用遠程武器（弓、法杖、槍、風魔、樂器）時不再出現藥水與範圍祝福。
-
-### 一般
-- [調整] 普通攻擊神祇：連擊每 3 秒也會自動累積，第 8-10 層時變成紅色。
-- [改善] 角色選擇：顯示每個角色的遊玩時間。
-- [改善] 本局統計：「普通攻擊穿透」一欄顯示遠程普通攻擊的實際穿透。
-
-### 首領
-- [調整] Bash 對首領為 65%（原本 35%）。Envenom、Throw Stone 與 Mammonite 也是 65%。
-- [調整] 弓：普通攻擊多出的箭（每個目標除了第一支以外）對首領傷害減少 25%。
-
-### 職業
-- [調整] Bash：不再有暈眩卡片；傷害卡片每張附帶 1%（白）到 5%（傳說）的暈眩機率，上限 40%。
-- [調整] Endure：上限 50%。
-- [調整] Shield Bash：沒有神祇；對瞄準的首領 +40% 傷害。
-- [調整] Vending：每 0.5 秒對圈內的首領丟一顆膠囊，就算它們沒有攻擊機器也一樣。
-
-## Beta 0.8.5 — 2026 年 11 月 26 日
-
-### 屬性
-- [調整] STR、INT 和 DEX 在 50 以內對 ATK 和 MATK 全額計算；超過 50 後，每點的加成逐漸減少。
-- [調整] 技能卡片、寶箱和被動超過門檻後效果逐漸減少。
-- [調整] 神器：數值過高的屬性每次擲骰有各自的範圍。
-- [調整] 一轉技能：提高傷害，以彌補 STR、INT、DEX 和神器的調整。
-
-### 一般
-- [新增] 普通攻擊神祇，所有武器和職業都相同：連續攻擊會累積連擊，提供冷卻縮減並提高傷害（每次攻擊 +5%，10 次時最高 ×1.5，每個階級每次攻擊再 +1%）。連擊會顯示在增益欄並帶有計數。
-- [調整] 近戰普通攻擊：扇形內的主要目標受到 +60% 傷害，卡片最多 +3 個目標（原本 +4）。
-- [調整] 天賦：30 個一轉天賦在開局時還會給你對應的技能。
-- [調整] 如果天賦已放不進天賦樹，會依照目前的規則逐點重新配置，而不是全部退還。
-- [改善] 技能神祇隨時都能手動選擇，開啟「自動技能」或「自動寶箱」時也一樣。
-- [改善] 寶箱和被動卡片會顯示目前數值與之後的數值，和技能升級一樣。升級卡片上的 % 只計算本局的卡片。
-- [改善] 技能的範圍卡片達到上限（+200%）時，技能上會標示出來。
-- [改善] 本局統計視窗：名稱不會再被擠壓，手機橫向時改為兩欄。
-- [改善] 卡普拉預設：可以用名稱旁的鉛筆重新命名預設。
-
-### 首領
-- [調整] 弓箭手系的普通攻擊對首領為 65%，和劍士系相同。
-
-### 職業
-- [調整] Swordsman：雙手普通攻擊由 +125% 降為 +91.5%。武器的第一欄改為淬鍊之刃 → 深切 → Sword Mastery。
-- [調整] Knight 和 Crusader：技能從 ATK 獲得的威力為 ×0.8；普通攻擊不變。
-- [調整] Sword Dance：對同一敵人重複的脈衝為 80% 傷害。
-- [調整] Shield Bash：重複的盾牌為 25% 傷害，最多 3 個目標。Magnum Break：其神祇 +15%，地獄怒爆的燃燒改為 5 秒內燒完（原本 10 秒），總傷害不變。
-- [調整] 堡壘（Endure 神祇）：爆發隨範圍變大（基礎 1.5 m），並返還吸收量的兩倍。
-- [調整] Archer：弓的普通攻擊 +20%，Double Strafe −15%。
-- [調整] Acolyte：Holy Light +15%（審判也是），審判也會出現在神聖審判的光柱上。
-- [調整] Merchant：Vending 重做。機器基礎吸引 40 隻怪物（其卡片增加 +5 到 +15），並持續補上進入圈內的怪物。爆炸在圈內三分之一範圍內為全額傷害，邊緣降至 50%；有神祇時會顯示其範圍。膠囊為 30% 傷害（對首領為 25%）。
-- [調整] Merchant 和 Thief：神祇重做（彈射 60% 與 30%、不癒之傷和巨扇）。Cart Termination 改為提高 50% 推車速度，而不是 +20% 範圍。
-
-## Beta 0.8.4 — 2026 年 11 月 25 日
-
-### 普隆德拉
-- [新增] 卡普拉預設：每個角色 3 個欄位，可一次儲存並載入屬性、天賦、含卡片的裝備、外觀、染色和寵物。載入時會提示已無法裝備的東西。
-
-### 一般
-- [調整] 技能範圍：技能本身的範圍（天賦、卡片、神祇）與全域範圍合併在同一條曲線上，像冷卻縮減一樣，半徑最多 ×3。
-- [修正] Lv 20 神祇：開啟「自動技能」或「自動寶箱」時不會再沒有選擇，會自動放到升級最多的技能。
-- [修正] Lv 20 神祇：缺少神祇時，欄位上的「!」隨時都能點擊，手機上也一樣。
-- [改善] 裝備比較：只顯示兩件裝備之間得到和失去的部分。
-- [改善] 治療數字改為淺綠色並且更大。
-
-### 首領
-- [調整] 小首領和 MVP 抗性提高：50% 的組別改為 35%，60% 的組別改為 40%，Holy Light 改為 65%。脈衝範圍技能對它們為 40%，劍士系的普通攻擊為 65%（遊蕩暗影時為 20%），所有毒為 65%。表格在維基中。
-
-### 職業
-- [調整] Mage：Fire Bolt、Cold Bolt 和 Lightning Bolt 射程縮短（380 px；向更遠處搜尋時 520）。
-- [調整] 火焰箭：燃燒由命中的 150% 提高到 200%。傳染（神祇）：被火焰箭擊殺的敵人會在 1 m 內爆炸，造成其最大生命 15%（每級 +5%），並點燃所有被波及的敵人。
-- [調整] Merchant：大商人重做。Vending 膠囊傷害 +50% 並標記 10 秒；被標記的敵人死亡時掉落額外的 Zeny。
-
-### 關卡
-- [調整] 在角落或貼著邊緣時，如果怪物出現的區域大多在地圖外，它們會在放得下的地方出現：也可能在你身後，必要時更近（最多 4 m）。
-
-## Beta 0.8.3 — 2026 年 11 月 25 日
-
-### 一般
-- [修正] 在關卡中繼續遊戲：Beta 0.8.2 之前的存檔不再在神器欄位帶有技能神祇。
-- [改善] 升級卡片：沿用原本的句子，並顯示你目前已有的數值和之後的結果（「+30% → +50% 傷害」）。
-
-### 隊伍
-- [修正] 寶箱：隊友碰到的寶箱若房主沒有打開，過一會兒會再次請求，不會一直打不開。
-- [修正] 隊伍打開的寶箱不再搶走你正在選擇的卡片：等你選完後才出現。
-
-### 關卡
-- [調整] 斐揚洞窟的短劍變少：Sohee 掉落 Stiletto [4]，Poporing 掉落 Main Gauche。
-
-## Beta 0.8.2 — 2026 年 11 月 24 日
-
-### 一般
-- [調整] 神祇：不再從寶箱出現。達到 Lv 20 時，從你攜帶的所有技能中選一個神祇，之後每 10 級提升一級（Lv 30、40、50…），沒有上限。它在道具列表中有自己的欄位，Lv 20 前為鎖定。開啟「自動技能」時不會跳過選擇：欄位會顯示「!」，點擊即可選擇。無盡之塔不變。
-- [調整] 原本的屬性神祇（布理辛加曼、雷神之錘、女武神之鎧…）改名為神器。仍會從寶箱出現，放在自己的欄位。
-- [調整] 事蹟記錄者：移除「轉移神祇」特權，因為已無作用。若你已購買，點數會退還。
-- [調整] 頭目：取消每次施放最多扣 5% 生命的上限。改為小頭目與 MVP 會抵抗部分技能的傷害：狂擊、二連矢、神聖打擊、光之護佑、塗毒、投石、金錢攻擊、腳跟踢、三連射擊與追蹤各減半；火箭術、冰箭術、雷擊術、靈魂打擊與視野減 40%，聖光減 20%。完整列表見百科。
-- [調整] 狂擊神祇：移除流血；目標 +1，每 3 級再 +1（不受卡片上限限制）。
-- [調整] 金錢攻擊神祇：移除幸運一擊；目標 +1，每 3 級再 +1。
-- [調整] 劍舞神祇：充能武器的額外雷屬性傷害為 60%（每級 +5%）。
-- [調整] 盾擊神祇：一次將所有盾牌以你為中心向四周均勻擲出成一圈，不瞄準（每個目標的盾牌數）；每級傷害 +10%，移除神聖軌跡。
-- [調整] 忍耐神祇：堡壘爆開時也會免費施放一次挑釁怒吼與挑釁。
-- [調整] 火箭術神祇（餘燼）：每次施放讓燃燒傷害提高 1%，持續 4 秒，最多疊加至 20%。取代火球。
-- [調整] 冰箭術神祇（深度冰凍）：每次命中有 20% 機率（每級 +10%）以 100% 的深度冰凍命中，傷害加倍，即使敵人未被冰凍。取代冰霜累積。
-- [調整] 銳利射擊（二連矢神祇）：直線的箭固定造成一支箭 60% 的傷害；對頭目時沒有額外爆擊。
-- [調整] 火焰箭神祇：傳染每次爆炸最多點燃 2 個敵人。
-- [調整] 速度減緩神祇：沉默時，被減速的敵人受到的傷害也提高 15%。
-- [調整] 撒沙神祇：沙暴也會減速 50%，持續 3 秒。
-- [調整] 影步神祇：暗影波不再造成傷害，仍會暈眩。
-- [調整] 撒菱神祇：範圍 +50%，踩到的敵人會流血，受到攻擊 22% 的傷害。
-- [調整] 貪婪神器與智慧神器：除了金幣或經驗值，每次數值依品質再給予 4–12% 的發現率。
-- [調整] 神器重做（每次數值依品質）：記憶神器（Munin）3–5 DEX 與 1–3% 貫穿率（達到 75% 貫穿上限後仍會增加 DEX）；思想神器（Hugin）3–5 INT 與 3–5 詠唱速度；力量神器（Megingjord）3–5 STR 與 3–5% 雙重詠唱；堡壘神器（Valkyrie Armor）1 護甲與 5–10% 最大生命；生命神器（Odin's Blessing）每 5 秒 2–6 生命與 5–10% 最大生命。
-- [調整] 弓的普通攻擊：每支箭傷害提高一倍以上（13 → 30）。自從改為隨 ATK 的平方根成長後，傷害只有短劍或劍的一半。弓箭手、獵人、詩人／舞孃，以及持弓的盜賊或流氓都同樣提升。
-- [調整] 持弓的盜賊：投射物基本擁有 20% 機率貫穿，與弓箭手相同。
-- [改善] 服事：神聖打擊增加的光球會與你的光之護佑在同一個圓上、排在其光球之間旋轉，不再另成一圈。
-- [調整] Fan of Knives、Sword Dance 與 Arrow Shower：飛刀、脈衝與齊射的上限（3、4、5）現在只限制卡片給的部分。塔、天賦、Deity 或 Crazy Uproar 加的會疊在上面，到達上限後也不會再浪費。Arrow Shower 靠技能等級仍然最多 5 輪。
-
-### 裝備與卡片
-
-- [調整] 卡片：一般怪物的卡片恢復為 Beta 0.8 之前的效果（例如 Wolf +3% 傷害與 +2% 暴擊、Kobold +5% 暴擊、Goblin +8% 傷害），效果種類也與從前相同。已擁有的卡片會自動更新。
-
-### 關卡
-- [調整] 貼著牆壁、地圖邊緣或角落不再讓某些方向沒有怪物：原本該從那邊出現的怪物會沿著牆壁出現，出現頻率也不變。
-
-### 魔法師
-- [調整] 冰箭術：不再出現緩速與冰凍機率的強化。固定緩速 1.7 秒，只有冰凍天賦才會冰凍。
-- [調整] 火狩：火焰改為貼著你旋轉，範圍不再把火焰推遠，改為讓波動延伸得更遠。波動以固定速度飛出與收回，並在最遠處停留片刻。
-
-### 盜賊
-- [調整] 噴砂：傷害提高（14 → 18），距離提高（150 → 180）。
-- [調整] 施毒：毒傷害提高 10%。
-- [調整] 毒藥瓶：毒的總傷害提高 10%，並在 4.5 秒內打完（原為 6 秒）。毒雲（其 Deity）的毒提高 10%。
-- [調整] 刺客：塗毒、病毒散撥與毒刃的毒提高 10%。
-
-### 弓箭手
-- [調整] 箭雨：每一波為前一波的 90%（原為 80%）。
-- [調整] 箭矢暴雨：傷害提高 15%。
-
-### 商人
-- [調整] 手推車攻擊：冷卻從 11 秒降為 9 秒，範圍提高 50%。
-- [調整] 金幣雨：傷害提高 10%，範圍提高 15%。
-- [調整] 手推車衝撞：傷害加倍、更寬、衝得更遠，冷卻從 9 秒降為 7 秒。衝鋒時不受傷害，停下時暈眩 3 公尺內的敵人 1 秒。
-- [調整] 碾壓（天賦）：不再暈眩，改為手推車衝撞停下時每級有 20% 機率施放手推車攻擊（若已學會則套用其強化），仍會衝得更遠。
-- [調整] 露天商店：傷害提高 25%，持續 3.5 秒（原為 2 秒），冷卻從 16 秒降為 13 秒。最後的爆發會擴及看得到的圓圈，圓圈大 15% 且隨範圍變大。
-- [調整] 負重量上升：觸發時恢復最大 HP 的 20%，移動速度只降低 25%（原為 80%）。
-
-## Beta 0.8.1 — 2026 年 11 月 23 日
-
-### 綜合
-- [調整] 所有關卡的所有怪物生命值降低 5%，頭目與 MVP 也包括在內。無盡之塔不變。
-
-### 燈籠節
-- [調整] 燈籠節的怪物生命值降低：對局中段減少 25%，結尾減少 30%。傷害不變，頭目也不變。
-
-### 裝備與卡片
-- [調整] 小頭目與 MVP 的卡片恢復為 Beta 0.8 之前的效果：不再隨階級降低。
-- [改善] 裝備：新增「移除所有卡片」按鈕，一次取下一件裝備上的所有卡片，卡片會回到卡冊。在插卡視窗中，「全部移除」也有相同效果。
-
-## Beta 0.8 — 2026 年 11 月 23 日
-
-職業平衡改版：幾乎所有技能都有調整，二轉職業比其一轉強 25%，並加入屬性傷害與卡片階級。
-
-### 綜合
-- [調整] 二轉職業：ATK 與 MATK 給技能的威力降低。二轉職業改用與一轉相同的曲線，在相同能力值下比其一轉強 25%，普通攻擊也一樣（之前曲線較陡，至少 ×1.5）。一轉職業不變。
-- [新增] 屬性傷害：每個技能的屬性會與怪物的屬性相互計算。打在弱點上為 x1.5（水 > 火 > 地 > 風 > 水；聖 > 暗與不死；念 > 念），打在相同屬性上為 x0.75；無屬性維持不變。有效時傷害數字為橘色，被抵抗時為灰色，關卡選擇中每隻怪物的提示會顯示牠的弱點與抗性。
-- [調整] 神聖技能（服事、祭司、十字軍）與聖靈召喚不再對不死族造成 x2：改由屬性計算（神聖：對不死與暗屬性 x1.5；聖靈召喚：對念屬性 x1.5）。Aspersio 不變。
-- [調整] 頭目：技能每次施放最多只會扣除頭目 5% 的生命，計入該次施放的所有傷害（脈衝、每顆石頭或每把刀、其區域、雙重施放、流血、中毒與燃燒）。普通攻擊沒有上限。
-- [調整] 所有技能從局內卡片最多只能獲得 +4 目標，有脈衝或齊射的技能（Arrow Shower、Arrow Rain、金幣雨、Thunderstorm……）最多 +4 脈衝；以此為主要強化的技能，每次 +1，並以白色卡片出現。天賦、Deity、裝備與無盡之塔的強化另外計算。
-- [調整] 幸運一擊（金錢攻擊：只由金錢攻擊本身觸發，最多 4 名敵人）、Arrow Repel 的漩渦（最多 8 名）與 Oratio（Signum Crucis：每次爆發 3 名，每次為前一次的 30%）的上限現在一律適用，不再只限二轉。
-- [修正] Oratio、幸運一擊、伏擊、神聖波、Duple Light、投擲石頭的碎片與反彈、二轉最終天賦的區域與幻影軌跡，會在已經計入加成的攻擊上再次計入你的傷害、爆擊與標記。現在直接分配該次攻擊的傷害。
-- [調整] 卡片：現在有階級，即其怪物掉落關卡的階級。每張卡片的效果從一個基礎值起算，隨階級提高；有兩種效果的卡片，每種效果略低。幾乎所有卡片都會降低：例如 Wolf 為 +2.4% 傷害與 +0.9% 爆擊，Kobold 為 +2.3% 爆擊。小頭目與 MVP 卡片不變。部分原本效果重複的卡片改為其他效果：Mandragora、Familiar 與 Poison Spore 為中毒、燃燒與流血傷害；Hydra 為穿透；Skeleton Archer 為爆擊與爆擊傷害；Drainliar 為低生命時的傷害；Rocker 與 Baby Desert Wolf 為詠唱速度；Horong 為雙重施放；Roda Frog 為靜止時的回復；Condor 為尋寶率。你已有的卡片會自動更新。
-
-### 劍士
-- [調整] Bash 傷害降低 39%。粉碎狂擊不再提供 +30% 傷害，目標周圍的敵人受到 35% 的傷害（之前為 60%）。
-- [新增] Bash 有了專屬 Deity（不再有通用 Deity 的濺射）：除了 +傷害與流血，每擊中一名敵人，你在 0.5 秒內受到的傷害減少 10%（同一次 Bash 的效果會疊加）。
-- [調整] Berserk 的傷害加成改為 +20%（之前為 +40%），流血治療上限為每秒最大生命的 10%。嗜血每級使流血為命中傷害的 15%（之前為 30%）。
-- [調整] 學會地獄怒爆時，Magnum Break 命中時造成 35% 的傷害（之前為 15%）；燃燒不變。施放時，Magnum Break 會在地面短暫標示其範圍。
-- [調整] Sword Dance 傷害降低 35%，最多 4 次脈衝。
-- [調整] Increase HP Recovery 在 10 秒內每秒回復最大生命的 1%，且只能在生命低於 80% 時施放。其卡片提高回復量（依品質為 0.1% 到 0.5%）或持續時間。
-- [調整] 盾牌衝擊變為兩倍大、攻擊寬度加倍，打擊感更強：施放時畫面震動並在地面爆出衝擊波，每次命中的擊退距離超過兩倍，結束時重擊地面。有多面盾牌時全部都會顯示（最多 6 面，手機 3 面），其 Deity 的軌跡只畫一次，寬度涵蓋所有盾牌。每場最多 2 張 +盾牌卡片；+目標仍最多 4。
-
-### 魔法師
-- [調整] 火箭術、冰箭術與雷擊術傷害降低 44%，改為每 4 次強化才對每個目標多一支箭（之前每次強化都會），也不再出現傷害卡片。箭術與聖靈召喚的每個「+目標」只算 1 個（之前算 2 個）。三者瞄準方式相同：在射程內的敵人中隨機選擇，不會集中在同一批。有持續冰霜時，箭術傷害降低 40%。
-- [調整] 火箭術 Deity：火球濺射 15%（每級 +1%；之前為 30% +2%）。雷擊術 Deity：連鎖閃電每次跳躍造成 25%（每級 +2%；之前為 50% +3%）。
-- [調整] Thunderstorm 傷害提高 64%。Lord of Vermilion（其 Deity）風暴每有一次脈衝，就造成單次脈衝 15%（每級 +1%）的傷害（之前為單次脈衝的 1.5 倍）。
-- [修正] Lord of Vermilion 現在對每隻被擊中的怪物分別判定致盲；之前每次施放只判定一次，幾乎不會致盲。
-- [調整] Napalm Beat 傷害提高 25%、範圍擴大 35%，並在每次擊中後片刻留下幽靈回響，使範圍內的敵人暈眩 0.8 秒（頭目除外）。
-- [調整] 火焰之壁傷害提高 25%，火焰大 50%，牆內的怪物移動速度降低 25%。每張 +火焰卡片在牆的兩端各增加 1 道火焰，每場最多 4 張。其 Deity 改為：火牆在持續期間會繞著中心緩緩旋轉（每秒 45°）；之前火柱會在每道火焰熄滅時爆炸。
-- [調整] 火狩重製：火焰環繞你旋轉 10 秒（之前 8 秒），距離遠 25%、轉速快 50%，變為兩倍大，每 3 秒射出到中距離再返回，燒毀沿途的一切。冷卻 20 秒（之前 14 秒），從施放時開始計算。傷害提高 50%，可獲得 +火焰卡片（最多 4 張），不再出現持續時間卡片。其 Deity 火狩爆擊：每 2 秒，每道火焰釋放一次 1.5 公尺的火焰脈衝，造成其 35% 的傷害；有燃燒時也會燃燒。
-- [調整] 燃燒每級造成命中傷害的 22.5%（之前為 10%）。
-- [調整] 冰系分支重製。深度冰凍移到冰雨的位置（第 5 排，點數保留）：5 級，每級使你的冰系法術對冰凍或冰寒（被冰系法術減速，頭目也算）的敵人傷害 +20%。冰雨移除。最終天賦為冰凍爆發：冰凍中的敵人死亡時會爆裂，對 1.5 公尺內的敵人造成其最大生命 10% 的傷害（隨範圍擴大）。
-- [調整] Frost Diver 的 Deity 改為：冰凍主要目標時，免費對其施放一次 Cold Bolt（你的 Cold Bolt，含強化；若沒有則為 1 級）。
-- [修正] Stone Curse 的石化不再縮短較長的冰凍：現在只會延長。
-- [修正] 繼續有持續冰霜的對局時，火箭術與雷擊術仍維持為冰箭術，且各自保有屬性。
-- [改善] 箭術的說明會顯示從導管與持續冰霜獲得的所有加成。
-
-### 服事
-- [調整] Ruwach 重製：光球不再爆裂；如護盾般環繞你旋轉 10 秒，距離 100 px（之前 84）、大 25%、轉速快 67%，對碰到的敵人造成傷害並將其推開。冷卻 20 秒，從施放時開始計算（點亮 10 秒、熄滅 10 秒；有冷卻縮減時更短）。局內強化提供更多光球（最多 4 張卡片）、更大範圍與更快轉速；不再出現持續時間卡片。迅捷光球：光球轉速快 15%（之前為縮短冷卻）。
-- [調整] Ruwach 的 Deity「Adoramus」每次碰觸都會致盲並回復：每被光球碰到一名敵人，回復你最大生命的 0.2%，每秒最多 1%，不再依賴 MATK。
-- [調整] Retribution 的最終天賦改為「哨兵光球」（之前為光之打擊）：開局擁有神聖重擊，每命中一名敵人就增加一顆在自己光環中環繞你 6 秒的光球（同時最多 4 顆），傷害比 Ruwach 的光球高 50%。不需要攜帶 Ruwach。
-- [調整] 神聖重擊傷害提高 15%，受祝福普通攻擊的神聖波對周圍敵人造成該擊 75% 的傷害（之前為 60%）。
-- [調整] 使用鈍器、拳套或書的普通攻擊傷害提高 25%，距離增加 25%（祭司與武僧也適用）。神聖節奏每級另外提供普通攻擊 +6% 傷害。
-- [調整] 神聖之光：目標周圍的敵人受到 35% 的傷害（之前為 60%）；主要目標的傷害大致不變。神聖審判的光柱也只濺射 35%，主光柱傷害降低 14%，且現在固定落下 2 道，不論是否擁有神聖之光。審判（Judex）隨神聖之光降低。
-- [調整] 神聖之光的天賦變弱：致盲之光每級傷害 +4%（之前為 +6%），Lex Aeterna 每級對標記敵人 +5%（之前為 +8%），雙重之光改為 1 級（之前 2 級）。若你在雙重之光投入 2 級，會返還 1 點。
-- [調整] Signum Crucis 不再對不死族造成 x3：與神聖之光相同，以神聖屬性對不死與暗屬性造成 x1.5。
-- [調整] 淨化改為 2 級（之前 3 級），每級仍為 10%，現在對緩速中的敵人也適用於你的普通攻擊。
-- [調整] 緩速術的詠唱時間為 1.5 秒（之前為 5 秒），DEX 仍可縮短。
-- [調整] Aqua Benedicta 的水窪不再疊加回復量：同時站在好幾個水窪裡（生命之泉產生的），每秒只有一個會回復你。對敵人的傷害不變。
-
-### 盜賊
-- [調整] INT 會提升毒傷害：每分配 1 點 INT，物理技能的毒（Envenom、Poison Bomb、Venom Dust、Enchant Poison、Venom Knife……）+2%，毒仍由其傷害與你的 ATK 計算；裝備上的 INT 不算。沒有分配 INT 則不變。
-- [調整] 飛刀扇：每一扇傷害降低 25%，合計卡片、天賦、Deity 與無盡之塔強化最多 3 扇，每一扇比前一扇少 20%。只有第一扇會擊退。解除隱匿時也一樣。
-- [調整] 施毒的傷害提高 15%，包含攻擊與中毒。
-- [調整] 投擲石頭的基礎傷害提高 35%。精準投石每級 +30% 傷害（之前 +75%），碎片每級為命中傷害的 20%（之前 30%）：含天賦時，石頭整體傷害降低 14%。
-- [調整] 遊蕩暗影的跳躍不再發動 1000%、1500% 與 2000% 的普通攻擊：每次跳躍都會在你落下的位置留下一圈撒菱，即使你沒有這個技能。最後一次跳躍後，普通攻擊在 2 秒內造成 600% 傷害（之前為 3 秒內 2000%）。
-- [調整] 撒菱：撒成一圈而不是一排，基礎範圍擴大 20%，整個圓圈會隨範圍卡片擴大。其 Deity 改為造成流血而非中毒，每秒傷害相同。
-- [調整] 撒菱不再出現 +撒菱卡片；其卡片為傷害、範圍、冷卻與持續時間。
-- [調整] 毒性感染改為在死亡時觸發：中毒的敵人死亡時，其毒素會轉移到 2 公尺內一名未中毒的敵人身上，強度相同、持續時間完整。
-- [改善] 毒藥瓶爆開時會以一道從中心擴散的細環標出影響範圍。
-- [調整] 伏擊（流氓）：你的爆擊只會濺射離目標最近的 2 名敵人（2 公尺內），造成該擊 30% 的傷害。
-
-### 弓箭手
-- [調整] Arrow Shower 合計最多射出 5 輪（卡片、天賦與塔的強化全部算在內；之前最多 10 輪），每一輪比前一輪少 20%。範圍強化帶來的射程增加越來越少。
-- [調整] 強風（Arrow Shower 的 Deity）：每輪齊射都會放出一道風的回響，射程遠 15%，造成該輪 20% 的傷害（每次精煉 +2%）並減速 1.5 秒。之前最後一輪會留下持續 3 秒、命中 10 次的氣流。
-- [調整] Arrow Repel 傷害降低 20%；射出多支箭時，每個敵人只有第一支命中的箭造成完整傷害，同一次射擊的其他箭造成 50%。
-- [調整] 弓的普通攻擊改為隨攻擊威力的平方根成長，與其他普通攻擊相同（之前隨完整威力）。傷害約為之前的三分之一。
-- [調整] 奧術射擊最多可獲得 3 張 +目標卡片。每多一個目標就會對另一群敵人多射一次，各自有脈衝。
-- [調整] 火焰箭的傳染（Deity）直接以死亡怪物最大生命的比例爆炸，不再加上你的傷害、爆擊與標記。
-
-### 商人
-- [調整] 金幣雨每次施放對每隻怪物只暈眩一次，在第一次擊中牠的脈衝時。其 Deity 不再增加脈衝次數；保留「預付款」。
-- [新增] 天賦「腳下之雨」（交易，在持久標記旁）：金幣雨改為落在你身上，而不是落在一群敵人上，傷害降低 20%，範圍擴大 15%。
-- [調整] 金錢攻擊的傷害降低 5%。Maximize Power（鐵匠）：金錢攻擊的濺射傷害為其傷害的 15%（之前為 50%），範圍為目標周圍 1.5 公尺（之前為 3 公尺）。
-- [調整] 手推車攻擊只命中一個敵人時，Cart Termination 讓傷害 +400%（之前固定 +35%），範圍仍 +20%。
-- [調整] 露天商店（Vending）傷害提高 25%，販賣機每擺放 1 秒傷害再提高 10%，冷卻從 18 秒降為 16 秒。原本屬於 Deity 的膠囊現在固定出現。其 Deity 改為「顧客盈門」：怪物朝販賣機移動的速度加倍，吸引範圍擴大 50%。
-- [調整] 近戰普通攻擊傷害提高 10%，並獲得 +5 冷卻縮減。武器研究每級使普通攻擊傷害 +10%（之前為 +6%）。
-
-### 無盡之塔
-- [新增] 逐層模式，可以慢慢往上爬。從你上次停下的樓層開始，帶著你的 Deity 與已經擁有的卡片（進入前可以重新選擇全部），照常一層一層往上。倒下或離開後，下次會回到那一層。不計分也不計入排行榜，但每通過一層都會獲得塔點數，並計入你的最佳樓層。「重新開始」會讓你回到第 1 層、沒有卡片，已獲得的東西會保留。
-- [調整] 第 1 到 30 層的怪物生命大幅提高，並持續上升到與第 31 層銜接（一般怪物在第 1 層約 3,000，第 10 層 6,700，第 20 層 16,000，第 30 層 40,000）。從第 31 層起，生命為六倍而非三倍，且每層再多 4%，MVP 生命減少 20%。小頭目傷害提高 35%。
-- [調整] 頭目不再使用讓自己無法或幾乎無法被攻擊的技能：鑽入地下（Golden Thief Bug、Tarou、Penomena、Spring Rabbit）、Golden Thief Bug 的黃金甲殼、Wanderer 的遊蕩暗影與 Wooden Golem 的荊棘樹皮。關卡中維持不變。
-- [調整] 守護者的強化每級效果降低：「傷害」+5%（之前為 +15%），「爆擊傷害」+7.5%（之前為 +25%）。「脈衝」與「目標」最多 3 級（之前 5 級），費用增加 50%；「脈衝」不再影響火焰之壁、撒菱、火狩與 Ruwach。
-
-### 關卡
-- [調整] 普隆德拉原野、斐揚森林與柏伊亞嵐島換上新地圖：方形、開闊，沒有擋路的岩石、樹木或狹窄通道，使用 RO 原地圖的材質與植被。
-- [調整] 每個關卡的所有怪物從一開始就會混在一起出現，而不是隨進度陸續出現。難度不變：每隻怪物出現時的生命、傷害與經驗值都依當下時間計算。
-- [修正] 斐揚森林：Greatest General 不再一動也不動。牠會緩慢移動，當你進入射程時會標示你腳下的地面，並在該處噴出火柱。
-
-### 遊戲中
-- [改善] 寶箱的拾取距離和經驗值一樣遠：只要有足夠的 Zeny 開啟，寶箱進入你的拾取範圍時就會飛向你並自動開啟。
-- [新增] 能力值視窗（遊戲中物品旁的按鈕或 C 鍵）：你的基礎能力值、本局增加的數值與總計。
-- [改善] 「自動技能」與「自動寶箱」分開，各自一個按鈕。
-- [改善] 手動選擇升級卡片或寶箱物品時，你有 0.5 秒不會受到傷害，周圍會出現神聖泡泡。
-- [改善] 事蹟記錄者：購買後可以關閉「轉移神祇」。關閉時，局中選擇的神祇會固定，只會出現它的精煉。
-- [變更] 尋寶率：貪婪之神與智慧之神不再提供尋寶率，現在只提供 Zeny 和只提供經驗值，為之前的兩倍。尋寶率改由寶箱中新的尋寶藥水、掉落裝備的詞條，以及博士帽、望遠鏡、兔耳髮圈與禮服各自的 ★ 提供。
-
-### 燈籠節
-- [調整] 點香時，Evil Snake Lord 一定會出現（之前為 75% 的對局）。
-
-### 普隆德拉
-- [改善] 大廳：在大廳內與排隊中也可以選擇「只進大廳」，並釋出你的位置。
-- [改善] 選項 › 畫面：FPS 上限也可以設為 120。
-- [改善] 鑲嵌卡片：放入、取下或更換卡片欄位時，清單不再跳回最上方。
-- [改善] 鐵匠：開啟時會回到你上次選擇的物品。
-- [改善] 圖書館員：每個技能都會顯示卡片可增加的目標上限。
-- [修正] 開啟遊戲時若帳號載入失敗，會再試一次。
-- [改善] 裝備：每張鑲嵌卡片提供的效果獨立一行顯示，紫色並附有圖示。
-- [修正] 技能說明：射程計入完整攻擊範圍，爆擊包含技能本身的爆擊。
-- [修正] 組隊戰利品：組隊所得的分配會被無盡之塔的空對局卡住，許多獲得的物品沒有送達。現在可以正常分配。
-- [修正] 燈籠節：月之鐘落入湖中時不再被遮住，Stone Shooter 的火球飛行速度降低 35%。
-
-## Beta 0.7.8 — 2026 年 11 月 20 日
-
-### 角色
-- [新增] 角色選擇：「改名」按鈕，隨時可以更改名稱（舊名稱會釋出給其他人使用）。
-- [新增] 角色選擇：「移動」按鈕，可把角色換到其他欄位（若該欄位已有角色，兩者會互換位置）。用滑鼠也可以直接拖曳；用手把時，十字鍵選欄位、A 放下、B 取消。
-- [新增] 角色選擇：「排序」按鈕，依職業排列（每個一轉排在其二轉之前），同職業內由等級高到低。
-
-## Beta 0.7.7 — 2026 年 11 月 20 日
-
-### 普隆德拉
-- [新增] 廣場聊天：按住 Shift 點擊自己的裝備或卡片（背包、商店、交易⋯⋯）即可在訊息中連結，看到的人可以打開它的資訊。每則訊息最多 3 個。手機上，裝備資訊中有「分享至聊天」按鈕。
-- [新增] 電腦版廣場聊天：可放大或縮小的按鈕（四種大小，會記住你的選擇）。
-- [新增] 背包：可依評分、品質、階級或取得順序排序，並有「僅限新物品」勾選框。
-- [新增] 標題畫面：「Wiki」按鈕，不必進入廣場就能打開圖書館員的 Wiki。
-- [新增] 圖書館員：燈籠節的裝備和卡片，各自標出來自哪一種扭蛋。
-- [調整] 二轉：專精改為在每棵天賦樹上按「專精」按鈕選擇（不再以第一點決定），並可在天賦面板重置。
-
-### 遊戲
-- [新增] 選項 › 畫面 › 限制 FPS：可選在廣場和關卡中限制為 30 或 60 fps，手機更省電。關卡速度不變。
-- [改善] 寶箱也有「自動」按鈕，會自動選擇裝備，且絕不會選擇會取代同一欄位裝備的物品（若全部都會取代，寶箱會保持開啟讓你手動選擇）。
-- [改善] 寶箱中，精煉卡片會顯示裝備增加多少以及總計（例如「+5% → 25%」）。
-
-### 燈籠節
-- [調整] 蛇王出現在 20% 的關卡中（之前為 16%），點香時為 75%（之前為 50%）。
-- [調整] 每種扭蛋有各自的機率：燈籠節扭蛋 28% 外觀、71% 裝備（稀有 60% / 史詩 40%）、1% 卡片；白素貞扭蛋 35% 外觀、63% 裝備（史詩 80% / 傳說 20%）、2% 卡片；蛇王扭蛋 60% 外觀、38% 傳說裝備、2% 卡片。
-- [調整] 燈籠節收藏只計算外觀；卡片仍會在轉蛋中出現。
-
-## Beta 0.7.6 — 2026 年 11 月 19 日
-
-### 燈籠節
-- [調整] 蛇王在更多燈籠節關卡中出現：16%（之前為 12.5%）。點香時仍為 50%。
-- [調整] 扭蛋給出更多外觀：每次轉蛋 29.5%（之前為 19.5%）。裝備降為 70%（之前為 80%），卡片維持 0.5%。
-- [改善] 組隊點香：隊長提議前往燈籠節時，每位隊員可以直接在「準備好了嗎？」視窗點香，不必先去找節慶主持人。
-- [新增] 關卡開始 5 秒後（組隊時從所有人都進場起算）會顯示誰點了香。
-- [修正] 燈籠節組隊：隊員的關卡時間比隊長慢時（遊戲幀數低、停在卡片畫面，或重新連線、繼續關卡），可能拿不到隊伍已擊敗頭目的扭蛋（尤其是白素貞和蛇王）。現在以關卡開始後的實際時間為準。
-
-### 遊戲
-- [新增] 升級時的「自動」按鈕：隨機選一張卡片，之後本局的每次升級都會自動隨機選擇，遊戲不會暫停。
-
-### 隊伍
-- [修正] 組隊時，隊長離開、改由其他人主持本局後，頭目會照原本的時間出現。之前若新隊長的時間比原隊長快（分頁在背景、遊戲幀數很低），那段時間內該出現的頭目會一次全部冒出來。
-- [修正] 組隊：磁鐵現在會把寶箱吸到撿到的人身邊，而不是隊長身邊。
-
-### 交易與好友
-- [修正] 手機與平板交易：點一下裝備或卡片會打開它的資料（名稱、品質、階級、類型、屬性、詞條與卡片）以及對你職業的 GS，並可在那裡加入或移除。之前完全看不到對方提供的東西。
-- [修正] 好友：好友很多時，親密度那一行不會再蓋到下一列。
-
-### 帳號
-- [修正] iPhone、iPad 與行動網路：遊玩中連線的 IP 改變時（例如使用 iCloud 私密轉送，或在 Wi-Fi 與行動數據之間切換），不會再被當成同網路的另一個帳號。之前即使你已經在遊戲裡，也可能被擋在外面並要等 10 分鐘。
-- [調整] 暫時取消同一個網路最多 3 個帳號同時遊玩的限制，以及帳號之間需間隔 10 分鐘的等待。
-- [修正] 廣場因為你的網路已有太多帳號在玩而讓你離開時，現在會說明原因，而不是直接回到標題畫面。
-- [修正] 伺服器滿人排隊時，切換到其他分頁（例如去看天賦）不會再失去排隊位置。
-
-### 修正
-- [修正] 手把：只用手把遊玩現在也算有在操作。之前廣場過 5 分鐘就會把你判定為閒置，即使你正在玩。
-- [修正] 背包：史詩與傳說裝備的光暈不會再讓背包分頁卡頓。
-- [修正] 在 1920x1080 下選擇武器的視窗不會再超出畫面（之前無法關閉）。
-- [修正] Windows 7 與舊版瀏覽器：升級卡片恢復背景，可以正常閱讀。
-- [修正] 開始新關卡時，不會再留著上一場的狀態圖示（例如剛才另一個角色的）。
-- [修正] 傳說盾牌：弓箭手或獵人拿到時也會有技能傷害詞條。
-- [修正] 無盡之塔：繼續已儲存的挑戰時，選擇神祇的視窗不會再停在畫面上。
-- [修正] Firefox：在角色選擇畫面雙擊角色可以再次直接進入遊戲。
-- [修正] Firefox：在設定中更改選項後，按 ESC 可以再次關閉視窗，WASD 也能再次移動角色。
-- [修正] 在大螢幕上，頻道列表不會再超出畫面。
-- [修正] 造型師：如果你已經通過無盡之塔第 50 層，打開造型師時就會解鎖 Blood Savage 染色，不必先去找塔之守護者。
-
-## Beta 0.7.4 — 2026 年 11 月 18 日
-
-### 交易與好友
-- [調整] 親密度：只要一起組隊遊玩到 MVP 倒下就算數，不再需要兩人都打到 MVP。
-- [修正] 和好友組隊遊玩燈籠節時，親密度現在也會增加（之前只有其他關卡會計算）。
-
-## Beta 0.7.3 — 2026 年 11 月 17 日
-
-### 燈籠節
-- [調整] 蛇王在更多燈籠節關卡中出現：12.5%（之前為 7.5%）。點香時為 50%。
-- [新增] 香：在節慶主持人的「香」分頁用碎片製作（節慶扭蛋 20 個、白素貞 10 個或蛇王 5 個）。勾選「開始遊戲」上方的點香選項後，每場燈籠節進場時消耗一支，蛇王出現的機率從 12.5% 提高到 50%；他仍然在白素貞倒下後現身。組隊時只要一人點香就夠了。
-- [調整] 燈籠節給的角色經驗值（和職業經驗值）大幅減少：從 Lv 1 打一場，大約和第一個關卡差不多，不會再一次跳二十級。已經在那裡升的等級會保留。
-- [改善] 燈籠節兩側新增一排樹木，標示可以走到哪裡（以前會在草地中間撞到看不見的牆）。
-- [修正] 節慶主持人面板的手把操作：打開扭蛋時，選取不再跳到 ✕（再按一次 A 會關閉面板）；會等待並回到「打開」。在「收藏」中，十字鍵可以瀏覽造型與卡片並顯示說明（滑鼠移上去也會顯示）。
-- [修正] 燈籠節組隊：重新連線或繼續關卡的隊員，可能拿不到隊伍已擊敗頭目的扭蛋，因為自己的關卡時間重新計算。現在以隊長的時間為準。
-
-### 交易與好友
-- [調整] 公平交易：雙方價值相同（差距最多 10%）才能成交。每樣東西的價值是礦石商人收購價的 1.7 倍，裝備會加上鑲嵌卡片的價值，1 點卡普拉點數價值 1。交易視窗會顯示雙方的價值。
-- [調整] 從現在起在關卡中獲得、且從未裝備過的裝備與卡片可以交易：裝備後會綁定帳號（裝備前遊戲會提醒）。帳號需滿 3 天，每天 5 次交易，每次最多 5 件裝備與 10 疊卡片。組隊分配的戰利品在一小時內交給該隊伍的成員時不需要平衡。
-- [新增] 與每位好友的親密度（0–30）：一起組隊遊玩、MVP 倒下且兩人都有打到時，每天 +1。三天沒有增加不會扣分，之後每天 −1。每個等級會解除兩人之間某一類物品的平衡要求（普通裝備 2、優良 4、稀有 8、普通卡片 12、史詩 15、小頭目卡片 18、傳說 25、MVP 卡片 30）。好友列表會顯示進度條。
-- [調整] 卡普拉點數分成兩堆：原本的點數可以用在所有地方但不能交易；之後賺到的（販賣、郵差、交易）會進入可交易的那堆。花費時會先用舊的點數。
-- [改善] 無法交易的裝備在格子角落會有標記（劃掉的箭頭），在背包與裝備列表中都看得到。
-- [調整] 販賣價格：裝備的階級越高價值越高（每階 ×1.35），從 +5 起精煉會提高裝備價格，卡片依怪物種類定價（普通 150、小頭目 3,400、MVP 9,000，同樣每階 ×1.35）。
-
-### 裝備與卡片
-- [變更] 傳說裝備：武器的技能詞條現在只會是 RO 中搭配該武器的技能。弓箭手與獵人的技能（二連矢、箭雨、閃電衝擊…）只出現在弓上；音速投擲與無影之牙只出現在拳刃上；連刺攻擊、騎乘攻擊與投擲長矛攻擊只出現在槍上；回力斧與旋風斧只出現在斧頭上；奧義箭亂舞與不諧和音只出現在樂器與鞭子上。盾牌不會再出現音速投擲或無影之牙（拿盾牌就無法裝備拳刃）。如果你撿到的傳說武器沒有任何你的技能能搭配（例如拿著短劍的弓箭手），詞條會是能使用該武器的其他職業的技能。你已經擁有的裝備不會改變。
-
-### 遊戲
-- [調整] 一個帳號同一時間只能進行一場關卡：在其他分頁或裝置開始另一場時，先前那場會關閉。組隊時，如果在隊友仍在進行時離開隊伍的關卡去打另一場，或沒有進入關卡，就不會參與該隊伍的戰利品分配。
-- [調整] 怪物出現的距離固定了，不管鏡頭怎麼縮放、用什麼螢幕都一樣。以前會依鏡頭縮放和螢幕形狀出現得較近或較遠，鏡頭放低時有些怪物會出現在很近的地方。如果鏡頭看得到怪物出現的位置，牠們會伴著一陣煙霧出現。
-- [新增] 圖書館員 › 技能：每個技能會顯示能打到幾個敵人：初始目標數，以及卡片與天賦能否再增加，或是會打到範圍內或路徑上的所有敵人。所有技能的目標數都沒有上限。
-- [改進] 伺服器滿員排隊時，或遊戲視窗沒有焦點時（前面或旁邊開著別的視窗），首頁動畫會放慢：佔用較少顯示卡資源，也不會拖慢其他視窗的影片。
-- [改善] 高度較小的直式手機（iPhone SE、折疊手機的外螢幕）：升級時的卡片變得較矮，不用捲動就能看完。
-
-### 語言
-- [新增] 日文（日本語）：可在「選項 › 語言」與標題畫面的選單中選擇：遊戲文字、圖書館員，以及日本伺服器（jRO）的技能、怪物與物品名稱。瀏覽器設定為日文時，遊戲會以日文啟動。「最新消息」以英文顯示。另外新增日本語聊天頻道，和中文頻道一樣：在綜合或交易頻道用日文發言會移到那裡（可在「選項 › 語言」開啟）。
-- [修正] 語言：中文版中許多技能與天賦的名稱原本以英文或拉丁文顯示（鷹眼、天使之光、天使之護、艾斯麻、凱誣僕、永恆之語、亡命之徒、忍者的技能…），現在改為中文，與說明一致。部分騎士與魔法師的天賦說明在中文或葡萄牙文模式下原本顯示為西班牙文，也已修正。
-- [改善] 中文版的怪物（包括頭目與 MVP）、道具與卡片現在顯示台灣官方（twRO）的中文名稱；說明中的「發」也統一改為「投射物」，與卡片一致。
-
-### 修正
-- [修正] 遠距離普通攻擊的投射物為偶數時（例如 +1 投射物）：中間的兩支箭現在會射向目標。以前會往兩側散開，從遠處的怪物旁邊飛過而打不到。
-- [修正] 組隊時的金錢雨神祇：當商人不是隊長時，預付款（被標記的怪物死亡時掉落金幣，並加快 Mammonite 的冷卻）現在也會生效。以前只有隊長有效。
-- [修正] Big Ribbon、Sweet Gent 和 Diver Goggles 現在會顯示在角色頭上（之前沒有畫出來）。
-- [修正] 造型師：如果已通過無盡之塔第 50 層但 Blood Savage 染色仍然上鎖，打開塔之守護者的面板後就會為帳號解鎖。
-- [修正] 遊戲視窗較窄時（例如半個螢幕），維修公告會移到小地圖下方並以正常寬度顯示，不再是戰鬥畫面中央又窄又長的一條。
-- [修正] 手機與平板：從最小化或分割畫面回到遊戲時，畫面會重新符合螢幕大小。以前可能沿用舊的大小，導致部分畫面無法觸控。
-- [修正] 手把：交易（B 取消交易）、個人頭像、最新消息、法律聲明與安全問題現在都能用手把操作；以前會移動到後面的視窗。關卡中，Y 會打開存起來的「升級」。在沒有可按項目的視窗（寵物照顧員、事蹟記錄者……），↑/↓ 可以捲動清單。
-
-## Beta 0.7.2 — 2026 年 11 月 16 日
-
-### 燈籠節
-- [調整] 燈籠節生命提高：怪物開場不變，但生命提升得更早，最後多出 ×2.5；頭目生命 ×1.75，白素貞與蛇王 ×1.25。
-- [調整] 燈籠節的怪物變快了：Leaf Cat 135、The Paper 與 Kapha 130、Chung E 120、Iron Fist 100。
-- [修正] 燈籠節扭蛋的傳說裝備會和其他傳說裝備一樣，帶有技能的「+% 傷害」詞條。你已經擁有的也會補上（郵差會寄信通知你）。
-- [修正] 如果燈籠節的關卡比平常久（暫停、遊戲在背景執行），最後擊敗的頭目所掉的扭蛋現在會在結束時入帳。以前只會算到最後一次回報伺服器時為止。
-
-## Beta 0.7.1 — 2026 年 11 月 15 日
-
-### 燈籠節
-- [修正] 組隊時，每個人在關卡結束時領取自己的扭蛋，和單人一樣。以前領取會失敗，扭蛋最後變成郵差寄來的一封空信。
-- [調整] 燈籠節的關卡如果無法領取（遊戲關閉、斷線），扭蛋會在幾分鐘內直接放進你的帳號，不再經由郵差；重新進入時「你的上一局」會顯示是哪些。
-
-### 職業
-- [修正] 二轉職業：傷害恢復到 Beta 0.7 之前的樣子。0.7 中混進了一項還不該上線的傷害調整，最明顯的是騎士和十字軍的普通攻擊。
-
-### 關卡
-- [改善] 磁鐵也會吸引寶箱：寶箱會飛到你身邊，如果你的金幣足夠，抵達時就會打開。
-- [改善] 組隊時，在聊天中輸入的內容也會以對話框顯示在說話者頭上。
-- [修正] 「升級」按鈕現在可以用手指點按（手機與平板）或用滑鼠點擊；以前只能用 B 鍵。
-
-## Beta 0.7 — 2026 年 11 月 15 日
-
-### 戰利品
-- [調整] 戰利品：怪物掉落的東西會再次以裝備（帶有品質）或卡片的形式落在地上，靠近時就能從更遠的地方撿起（半徑增加 250%），關卡不會暫停；撿起時會告訴你那是什麼。沒撿的也還是你的。不再經由郵差寄送：如果關卡結束時無法領取，戰利品會在你重新進入時放進你的帳號，並由「你的上一局」顯示。組隊時，每個人撿自己的那一份，結束時照常分配。
-
-### 燈籠節
-- [新增] 燈籠節：季節關卡：洛陽節慶中的大廣場，有市集、燈籠、庭園，以及環繞廣場的淺水渠和雕像旁的圓形水池，都可以涉水走過，所有人都能進入，開放到聖誕季為止。和普隆德拉野外一樣有日夜、霧和雨，天黑時燈籠會亮起來。一開始和斐揚洞穴差不多，到最後會變成三倍難度。五隻頭目（Dancing Dragon、Live Peach Tree、Wanderer、Wooden Golem，以及 Rice Cake Boy 和 Spring Rabbit 二人組），MVP 是白素貞。部分場次的最後會出現蛇王。
-- [新增] 燈籠節不會掉落裝備、卡片或寵物蛋：每隻頭目會掉一顆扭蛋。五隻頭目掉節慶扭蛋；白素貞和蛇王各掉自己的扭蛋。
-- [新增] 廣場的節慶主持人：從她的面板可以進入燈籠節、打開扭蛋（一次一顆或一次 9 顆）並查看收藏。每顆扭蛋會給一件收藏中的造型（節慶扭蛋 31 件、白素貞 9 件、蛇王 9 件）或一件裝備，極少數情況會抽到燈籠節怪物的 11 張新卡片之一。裝備方面，節慶扭蛋是白、綠或藍色，白素貞是紫色，蛇王是傳說。重複的造型會在轉盤上碎掉，留下該扭蛋的一個碎片（背包裡的材料，沒有上限），可以用來製作香。裝備可以重複獲得。扭蛋得到的裝備會綁定在你的帳號。
-- [新增] 扭蛋的裝備是燈籠節專屬，其他地方都不會掉落：共 50 件第 2 階級裝備。有些和你已經認識的裝備同名，但 ★ 不同（對頭目的 Katana、帶回復的 Wooden Mail……）；其他則是全新的東方風格裝備：Red Lotus Sword、Dragon Slayer、Dragon Wing、Yin Yang Talisman、Rice Dumpling Hat……只會抽到你的角色能穿戴的裝備，說明中會標示「燈籠節」。
-- [新增] 燈籠節的七隻頭目都有了自己的技能，重點在走位和看懂地面，體型也變大了。Dancing Dragon 來回跳之字形的舞，並用鞭炮陣佈滿廣場；Live Peach Tree 放出星形樹根、桃子螺旋、桃子轟炸，以及只有綠色圓圈能躲的樹蔭；Wanderer 連續千刃斬、從影子中出刀，並在身邊拔刀（貼近他才安全）；Wooden Golem 會從遠處跳向你、用樹根追你、把地面分成四塊，還會丟出滾木；Rice Cake Boy 和 Spring Rabbit 二人組會跟著節奏搗麻糬、留下會減速的麻糬水窪，並互相傳遞巨大麻糬，其中一隻倒下時另一隻會狂怒；白素貞有玉扇、紙鶴、蓮花與玫瑰花瓣；蛇王用毒墨作畫：在地上寫書法、畫出必須在追到你前擊殺的墨蛇、必須擦掉的墨印，還有要到水中洗掉的墨染雙眼。幾乎每隻在血量降低時都有新階段。
-- [調整] 燈籠節中，每隻頭目出現後的 15 秒內不會出現新的怪物。
-- [調整] 燈籠節中，Stone Shooter 改為發射火球，不再射箭。
-- [調整] 燈籠節不再有難度選擇：它的獎勵是固定的，所以一律以 250% 怪物數量和 200% 事件進行，生命、傷害和速度維持預設。出發前只需選擇升級方式。
-- [調整] 燈籠節中，每隻頭目倒下時會掉出牠的扭蛋，撿起時就能看到（關卡結束後存入你的帳號）。燈籠節頭目的生命大幅提高，技能傷害也提高了。
-- [改善] 燈籠節兩側新增一排樹木，標示可以走到哪裡（以前會在草地中間撞到看不見的牆）。
-- [新增] 香：在節慶主持人的「香」分頁用碎片製作（節慶扭蛋 20 個、白素貞 10 個或蛇王 5 個）。勾選「開始遊戲」上方的點香選項後，每場燈籠節進場時消耗一支，蛇王出現的機率從 12.5% 提高到 50%；他仍然在白素貞倒下後現身。組隊時只要一人點香就夠了。
-- [新增] 若該場有蛇王，白素貞倒下後會進行召喚儀式：地圖轉為紫色昏暗，畫出墨圈，蛇王隨之現身。蛇王沒有時間限制；白素貞仍然是 2 分鐘。
-
-### 普隆德拉
-- [新增] 事蹟記錄者 › 成就：每個關卡首領都有擊敗 200 次的成就，獎勵相配的外觀：Eclipse 的兔子頭、Toad 的青蛙、Drake 的船長帽、Kraken 的章魚、Eddga 的老虎面具、Moonlight Flower 的帽子……（三隻 Tarou 合併計算）。之前的擊殺也算數。在「外觀」分頁會上鎖顯示，並標出目前次數。
-- [新增] 角色 › 外觀：新分頁，可以改變三個頭飾的外表，不影響屬性（屬性仍以你的裝備為準）。選擇時會先在角色身上預覽，再決定是否穿戴。現在已經可以隱藏任一頭飾。
-- [新增] 礦石商人旁邊新增武器商人：以 60 卡普拉點數販售初始武器（Sword、Rod、Bow、Club、Knife、Axe 與 Six Shooter）。每個角色只會看到自己能裝備的武器，買到的武器屬於該角色，就像一開始拿到的那把。
-
-### 語言
-- [新增] 日文（日本語）：可在「選項 › 語言」與標題畫面的選單中選擇：遊戲文字、圖書館員，以及日本伺服器（jRO）的技能、怪物與物品名稱。瀏覽器設定為日文時，遊戲會以日文啟動。「最新消息」以英文顯示。另外新增日本語聊天頻道，和中文頻道一樣：在綜合或交易頻道用日文發言會移到那裡（可在「選項 › 語言」開啟）。
-
-### 圖書館員
-- [新增] 圖書館員 › 技能：每個技能會顯示能打到幾個敵人：初始目標數，以及卡片與天賦能否再增加，或是會打到範圍內或路徑上的所有敵人。所有技能的目標數都沒有上限。
-
-### 修正
-- [修正] 語言：中文版中許多技能與天賦的名稱原本以英文或拉丁文顯示（鷹眼、天使之光、天使之護、艾斯麻、凱誣僕、永恆之語、亡命之徒、忍者的技能…），現在改為中文，與說明一致。部分騎士與魔法師的天賦說明在中文或葡萄牙文模式下原本顯示為西班牙文，也已修正。
-- [修正] 11/14 以前存下的未完成關卡，繼續時改用伺服器戰利品，會依你在該關卡擊殺的全部怪物發放。以前會沿用舊的戰利品，結束時什麼都沒有入帳。
-- [修正] 組隊：流星雨的倒數一律跟隨隊長的時鐘。以前隊長把遊戲放到背景時，他的關卡（以及所有人的怪物與頭目）會停住，但其他人的時鐘繼續走，頭目還沒出現就下起流星雨。
-- [改善] 無限塔：在塔之守護者處，將滑鼠移到或點選「脈衝」、「目標」與「投射物」強化時，下方會說明適用於哪些技能。
-- [新增] 隊伍：如果遊戲在隊伍關卡中途關閉或重新載入，只要隊伍還在遊玩，一分鐘內可以在同一個分頁從廣場回到關卡。回來時保留你的技能與強化；怪物與本局等級沿用隊伍的。
-- [修正] 摺疊 iPhone：遊戲不再用另一個螢幕的尺寸設定頁面寬度。在外螢幕上介面會超出螢幕，從其他 App 回到內螢幕時版面會跑掉。
-- [調整] 會鎖定目標的技能（金幣雨等）在任何螢幕上都會選擇同樣距離內的怪物。以前在無限塔以外只會選擇畫面上看得到的：手機直向能看到的範圍小很多，效果比電腦差。
-- [修正] 投射物（箭、飛刀、光球等）會檢查兩個畫面之間經過的整段路徑。速度快的投射物可能直接穿過小型怪物而沒有打中。
-- [修正] 魔法師：DEX 達到瞬發門檻時，雷擊術也會瞬發。它多出的 0.2 秒會和其他詠唱時間一樣隨 DEX 減少。
-- [調整] 傳說裝備：盾牌不再出現弓箭技能的加成（箭雨、二連矢等）。
-- [修正] 無限塔：長時間的關卡斷線後，尚未送出的資料會分成數批送給伺服器。一次送出可能超過伺服器能接受的量，導致該場未能確認。
-- [調整] 礦石商人：精煉不再讓裝備的收購價每級提高 25%。現在每個精煉等級會加上該等級礦石在商店價格的一半（武器與防具皆同）。
-- [修正] 商人：手推車攻擊神格的手推車，區域範圍 % 越高跳得越遠。區域很大時附近的怪物都已被打到，手推車找不到可以跳的目標。
-- [修正] 劍士：怒爆、劍舞與降低士氣的吶喊改用近戰 ATK（STR）計算，和劍士其他攻擊一樣。之前使用的是遠程 ATK。
-- [修正] 小地圖：寵物蛋與掉落的「?」現在也會顯示，和裝備、卡片一樣。
-- [修正] 選擇出現的瞬間（升級、寶箱）按右鍵，不會再打開瀏覽器選單；選擇關閉後角色也不會自己一直走、鏡頭也不會自己一直轉。
-- [修正] 手機：在有瀏海或動態島的 iPhone 上，增益效果列會跟著角色面板往下移，不會再被遮住。
-- [改善] 標題畫面更省電：怪物遊行與天空改為每秒 30 張畫面。
-- [修正] 組隊：你倒下時，新的怪物會出現在仍站著的隊友周圍，而不是你身邊，讓隊友能過來把你扶起。
-- [修正] 組隊：有「殘留冰霜」時，隊友看到你的火箭術與雷擊術也是冰箭術，和你看到的一樣。
-- [修正] 礦石商人：不再列出你其他角色的初始裝備（這個角色的背包裡也看不到）。
-
-### 頭目
-- [改善] 有技能的頭目不會再貼到你身上：牠們會停在一步之外，你穿過牠們時也不會一直轉來轉去。
-- [改善] 頭目打在地上的攻擊換了新效果：衝擊波、裂痕和飛濺的碎石，取代以往的煙霧。
-- [修正] 組隊：有引信的怪物（Marine Sphere）在隊友的畫面中也從出現時開始計時。
-
-### 技能
-- [改善] 在同一區域多次命中的技能，現在一律稱為「脈衝」：原本寫「+1 次衝擊」的強化、天賦、卡片與神格改為「+1 次脈衝」，無盡之塔的「重複」強化改名為「脈衝」。只改名稱，效果不變。
-
-### 關卡
-- [新增] 累積升級：出發前往關卡（燈籠節也一樣）前，可以選擇「立即」升級（和以前一樣）或「累積」。選擇累積時，升級和寶箱不會暫停關卡：它們會被存起來，「升級」按鈕（B 鍵）會顯示你累積了多少。按下後依序選完全部，先寶箱再等級，選到最後一個才會關閉。寶箱在撿起時付款，升級時的回復會立即生效。組隊時由隊長決定，並由隊長替所有人同時打開；隊長離開時，由下一位隊長打開。劇情與無盡之塔仍然一級一級升。
-
-## Beta 0.6.10 — 2026 年 11 月 15 日
-
-- [修正] 若關卡結束時連線中斷而無法領取，遊戲會保留當時的內容，並在恢復連線時重新送出：如果郵差已經寄出該關卡，缺少的部分（例如 MVP 的「?」）會以另一封信寄來。首領的「?」會立即通知。
-- [修正] 暫停較多的關卡（例如升級時選卡）不會再在你還在遊玩時就由郵差寄出：以前會在中途寄出，之後掉落的東西（例如 MVP 的「?」）不會算進去。
-- [調整] 盜賊與流氓可以裝備所有弓與十字弓（複合弓、獵人之弓、十字弓、弩炮、獸人弓箭手之弓……），不再只限於弓與大弓。刺客仍然無法使用弓。
-- [修正] 組隊時，若隊伍中所有人都已擁有該寵物，就不會再掉落牠的寵物蛋（之前沒有人能拿，分配結果顯示「沒有人」）。若有人還沒有，仍會掉落並分給還沒有的人，與之前相同。
-
-## Beta 0.6.9 — 2026 年 11 月 14 日
-
-### 修正
-- [修正] 掉落「?」時，遊戲會在幾秒內通知伺服器，而不是等到下一次關卡回報：若結束時無法領取（伺服器繁忙或沒有連線），這件物品已經計入郵差寄來的東西。遊戲無法領取的關卡會更快送到郵差。
-- [修正] 登入時若因伺服器沒有及時回應而顯示空白帳號，遊戲現在會每隔幾秒自動重新讀取，重新整理頁面也會從伺服器載入（以前需要改用其他網址）。
-
-## Beta 0.6.8 — 2026 年 11 月 14 日
-
-### 寵物
-- [新增] 單人遊玩時，你的寵物會對關卡發表意見：開始時用牠的 RO 音效和表情跟你打招呼，生命值低時會擔心你，連續擊殺順利時會替你加油，倒下時會難過。最多每半分鐘說一句，不會打擾你。組隊時不會說話。
-
-### 裝備與卡片
-- [修正] Big Ribbon、Sweet Gent 和 Diver Goggles 現在會顯示在角色頭上（之前沒有畫出來）。
-- [變更] 傳說裝備：武器的技能詞條現在只會是 RO 中搭配該武器的技能。弓箭手與獵人的技能（二連矢、箭雨、閃電衝擊…）只出現在弓上；音速投擲與無影之牙只出現在拳刃上；連刺攻擊、騎乘攻擊與投擲長矛攻擊只出現在槍上；回力斧與旋風斧只出現在斧頭上；奧義箭亂舞與不諧和音只出現在樂器與鞭子上。盾牌不會再出現音速投擲或無影之牙（拿盾牌就無法裝備拳刃）。如果你撿到的傳說武器沒有任何你的技能能搭配（例如拿著短劍的弓箭手），詞條會是能使用該武器的其他職業的技能。你已經擁有的裝備不會改變。
-- [新增] 關卡中的掉落回來了：怪物掉落的東西（裝備或卡片）會以帶紫色光柱的「?」出現在地上。不用去撿，已經是你的了：幾秒後會消失並顯示「找到物品！」。關卡結束時結算畫面會告訴你那是什麼。掉落機率與每局最多件數都和以前一樣；裝備與品質仍由伺服器決定。組隊時，「?」屬於全隊，結束時以 Need/Greed 分配。
-- [調整] 傳說裝備：第 2 階級以前，技能加成為能使用這件裝備的一轉職業技能；第 3 階級起，為能使用它的二轉職業技能。只有二轉職業能使用的裝備，在第 1、2 階級不再出現其一轉職業的技能（之前法杖會出現跆拳道的踢技）。第 1、2 階級的弓也可能出現盜賊技能，給使用弓的流氓。
-
-### 帳號
-- [調整] 戰利品：關卡中不再掉落裝備、卡片和寵物蛋。結束時（死亡或放棄也一樣）結算畫面會顯示你獲得的東西，已經鑑定好並放入你的帳號。
-- [調整] 現在遊玩需要連線：沒有連線就無法開始關卡。關卡中，你擊敗的怪物每隔幾分鐘會傳到伺服器；結束時，結算畫面會等戰利品存進你的帳號後才讓你返回。如果連線中斷，以已經送達的部分計算：你會回到標題畫面，戰利品會由普隆德拉的郵差送給你。
-- [調整] 隊伍：Need / Greed 改在結束時進行，所有物品一次列在結算畫面上，也能看到每個人的選擇。每位玩家每局有 2 次 Need，而且只能對自己職業能穿戴的物品選 Need（卡片和蛋所有人都可以）；用完後最多只能選 Greed。沒有及時選擇的人視為 Greed。最好的物品會排在清單最上方（傳說與史詩，接著是卡片與蛋），選擇時間也會隨著要分配的數量增加。你贏得的東西就算提早離開或連線中斷也屬於你：會由普隆德拉的郵差送給你。
-
-### 普隆德拉
-- [調整] 好友清單改為屬於帳號：你所有角色的好友清單都相同，每位好友會顯示他正在使用或最後使用的角色。原有的好友會保留，成為好友的時間也會保留。
-- [新增] 所有聊天頻道（包括隊伍、密語與交易視窗）都會限制洗頻：最多連續 3 則、每分鐘最多 15 則，60 秒內不能重複發送相同（或幾乎相同）的訊息，交易頻道為 3 分鐘。持續洗頻會被自動禁言一段時間：先 1 分鐘，再 5 分鐘，然後 15 分鐘。聊天框會告訴你訊息沒送出的原因和需要等多久。
-- [調整] 交易：被禁言的帳號在禁言期間無法交易，無論是發起或接受。若在交易進行中被禁言，交易會直接關閉，不會交換任何物品。
-- [改善] 交易：「不可交易」標籤現在也會顯示在無法給予的卡片上（若只有部分可交易，則顯示可交易的張數），以及鑲有這類卡片的裝備上。交易中其他玩家提供的物品不再顯示為「不可交易」。
-- [調整] 交易新規則。雙方帳號都需建立滿 3 天，每個帳號每天可交易 3 次。普通到史詩（白、綠、藍、紫）只能與成為好友 3 天以上的人交易。傳說與卡片只能在取得後 1 小時內，與當時同隊的隊友交易（單人遊戲取得的無法交易）。透過交易取得的物品會綁定帳號，無法再次給出。卡普拉點數與礦石綁定帳號，不再能交易，鑲有卡片的裝備也無法交易。這次調整之前擁有的所有物品都會變成不可交易。
-
-### 隊伍
-- [調整] 組隊遊戲中倒地時，角色不會獲得經驗值（基本與職業經驗都不會）。隊友將你扶起後即可重新獲得。
-
-### 修正
-- [修正] 戰利品：11/14 維護前開始、維護後才繼續或領取的關卡，會再次給予戰利品。因此遺失的東西會透過郵差補發給你（綁定）。如果你的遊戲從維護前就一直開著，必須重新整理頁面才能開始關卡。
-- [修正] 寵物：領取開始超過 6 小時的關卡時（例如遊戲一直開著），在那場關卡中從蛋孵出的寵物可能會消失。現在不會了。
-- [修正] 當你的總貫穿率已達 75% 上限時（也計入不是來自卡片的貫穿率：弓箭手的弓、法師的冰屬性附魔、天賦、Deity 與裝備），不會再出現「+% 貫穿率」卡片。之前會繼續出現，但沒有任何效果。
-- [修正] 未完成的一局：如果在選卡片或打開寶箱時關閉遊戲，繼續時會出現同樣的卡片（以前會重新抽）。按下「繼續」時會先向伺服器確認這局是否還在進行：如果已經結束（時間已到或你開始了另一局），戰利品會由郵差寄給你，並帶走已獲得的經驗，不會再繼續玩一局已經不給戰利品的遊戲。
-- [修正] 選項 › 畫面 › 特效透明度：技能留在地面上的光環與閃光（飛刀扇、怒爆、增益效果的光環……）不會變透明。現在它們和其他特效一樣跟隨透明度；施法圓圈、目標標記與首領的警示仍會完整顯示。
-- [修正] 特效透明度調低時，Moonlight Flower 的鐘幾乎看不見：紅色地面與鐘下的光圈會像一般特效一樣變透明。現在無論透明度與畫質為何都會完整顯示；倒數計時、首領喊出的技能名稱，以及首領的火焰技能留在地上的火焰（Moonlight Flower、Cat O' Nine Tails……）也一樣。
-- [修正] Windows 上的通用手把（非 Xbox、PlayStation 或 Switch）：我們針對「鏡頭自己拉近、清單自己往下捲、L2/R2 同時縮放鏡頭並觸發 Select/Start」的回報做了調整。現在靜止時不在 0 的軸不再讀取；如果 L2 和 R2 同時會移動一個軸，按下時會當成 LT/RT，該軸也不再讀取。如果你有這類手把，請試試看並告訴我們是否已經解決。選項 › 操作新增「使用手把」，不用拔掉也能關閉手把。
-- [修正] Willow、Elder Willow 或 Poporing 播放死亡動畫時，位於其後方的怪物與地上的戰利品不會再消失。
-- [修正] 組隊：如果關卡結束時 Need / Greed 擲骰還沒結束，裝備、卡片或寵物蛋會進入擲骰獲勝者的戰利品（之前會拿不到）。
-## Beta 0.6.7 — 2026 年 11 月 13 日
-
-### 裝備與卡片
-- [調整] 傳說裝備：技能傷害加成在第 2 階級以前為一轉技能，第 3 階級起為一轉或二轉技能。只有二轉職業能使用的裝備（例如刺客的 Katar of Raging Blaze）會強化其一轉職業的技能：之前掉落時沒有技能加成。你已擁有、帶有二轉技能的第 1、2 階級裝備，會改為強化一轉技能，百分比不變。
-- [修正] 從第 3 階起，你取得的傳說裝備的技能詞條也可能是你二轉職業的技能，與圖書館員的說明一致。之前只會出現一轉技能。
-- [修正] 雙手傳說武器（雙手槍、雙手劍、斧頭……）不會再出現需要盾牌的技能（盾牌衝擊、盾擊、迴旋盾擊）的「+% 傷害」詞條：雙手武器無法裝備盾牌，這個詞條沒有效果。
-- [修正] 傳說法杖不會再出現「+% 神聖重擊傷害」（神聖重擊只能搭配鈍器、拳套或書本使用），傳說盾牌也不會再出現神槍手技能的「+% 傷害」（神槍手的武器全是雙手武器，無法裝備盾牌）。神槍手撿到傳說盾牌時，詞條會是能裝備盾牌之職業的技能。
-- [調整] 你已擁有、帶有上述技能詞條的傳說裝備（雙手武器上的盾牌技能、法杖上的神聖重擊，或盾牌上的神槍手技能）會改為強化這件裝備能用的另一個技能，百分比不變。郵差會寄信通知你。
-
-### 隊伍
-- [修正] 隊伍：連線到遊戲超過 6 秒的玩家，即使看得到隊友，也會一直單人遊玩，怪物、經驗值、金幣和戰利品都是自己的。現在只要一連上，就會加入隊伍的遊戲。
-
-### 普隆德拉
-- [調整] 在廣場 5 分鐘沒有任何操作時，會離開遊戲並讓出位置。按「開始遊戲」即可回來；伺服器額滿時會進入排隊。
-
-### 介面與文字
-- [調整] 音效：開啟「背景時靜音」後，點擊其他視窗時遊戲也會靜音（不只是切換分頁時）。另外，許多音效同時響起時，音量會被壓住，不會爆音。
-
-### 修正
-- [修正] 有些對局只保存了經驗值，卻沒有保存戰利品：如果對局進行中你的帳號在伺服器上有變動（交易、郵差，或伺服器修正了你的存檔），結束時這一局的裝備與卡片會遺失。現在會加進你目前的帳號。
-- [修正] 角色選擇：如果兩個角色落在同一個欄位（伺服器較慢時建立角色造成），清單顯示的是其中一個，「開始遊戲」卻進入另一個。現在較新的角色會移到第一個空欄位，兩個都看得到；多出來的可以像其他角色一樣刪除。
-- [修正] 部分 iPhone 與 iPad 在每局結束後，回到普隆德拉之前會整頁重新載入，看起來像被登出。現在不會再重新載入。
-- [修正] 伺服器滿載時，在 iPhone 或 iPad 打完無盡之塔後，可能會像剛進來一樣被排進入場佇列。現在正在遊玩的玩家會保留自己的位置。
-
-## Beta 0.6.6 — 2026 年 11 月 13 日
-
-### 平衡
-- [調整] 難度：單人遊玩時，滑桿可以拉得更高（更多敵人、更多生命、更高傷害、更快速度與更多事件），全部拉滿時戰利品最高 ×2.5。組隊時仍然最高 ×2。
-- [調整] 組隊時出現的怪物變少：2 人時 ×2（原本 ×2.5），3 人時 ×2.75（原本 ×3.85）。作為補償，每隻一般怪物給的經驗值、金幣、卡片與寵物蛋更多。
-
-### 職業
-- [調整] 魔法師：雷擊術現在和火箭術、冰箭術一樣會從天而降：施放後約半秒才落下，每次打擊的傷害降低（基礎值由 27 改為 23）。原本它的傷害是另外兩種箭的兩倍。
-- [調整] 魔法師：三種箭的傷害與詠唱時間現在各不相同。冰箭術的基礎值由 13 提高到 19；雷擊術比冰箭術強 21%（施放頻率較低），火箭術弱 5%（18）。火箭術詠唱快 0.1 秒，雷擊術慢 0.2 秒，因此不會再總是同時施放。
-- [修正] 魔法師：火箭術、冰箭術與雷擊術不再把箭浪費在其他箭已經會打死的怪物身上：每支箭都會考慮已在落下的箭，足夠時就改打其他怪物。若目標在箭落下途中死亡，會在比以前更遠的範圍內尋找其他存活的怪物。延遲落下的打擊現在會依施放順序命中（原本最後施放的會比其他先命中）。
-
-### 帳號
-- [調整] 已無法再以訪客身分遊玩：需要帳號才能遊玩（免費、不需要電子郵件）。如果你之前以訪客身分遊玩，開啟遊戲時會請你建立帳號，你的所有角色、裝備與進度都會保留。
-- [調整] 裝備：關卡中掉落的裝備是未鑑定的：掉落時可以看到品質，但屬性要等關卡結束後才會揭曉。
-- [調整] 如果上一場的戰利品還沒存到伺服器，遊戲會先存好它，再開始下一場或跳過劇情（存不了的話，可以重試或回到廣場）。這樣那些戰利品就不會被算到新的一場。
-- [新增] 排隊進入：伺服器滿的時候，按下「開始遊戲」會進入排隊並顯示你的順位，一有空位就會自動進入。如果你本來就在遊玩，重新整理頁面也不會失去位置。
-
-### 普隆德拉
-- [調整] 在廣場 5 分鐘沒有任何操作時，會離開遊戲並讓出位置。按「開始遊戲」即可回來；伺服器額滿時會進入排隊。
-
-### 修正
-- [修正] 部分 iPhone 與 iPad 在每局結束後，回到普隆德拉之前會整頁重新載入，看起來像被登出。現在不會再重新載入。
-- [修正] 伺服器滿載時，在 iPhone 或 iPad 打完無盡之塔後，可能會像剛進來一樣被排進入場佇列。現在正在遊玩的玩家會保留自己的位置。
-- [修正] 隊伍：連線到遊戲超過 6 秒的玩家，即使看得到隊友，也會一直單人遊玩，怪物、經驗值、金幣和戰利品都是自己的。現在只要一連上，就會加入隊伍的遊戲。
-- [修正] 角色選擇：如果兩個角色落在同一個欄位（伺服器較慢時建立角色造成），清單顯示的是其中一個，「開始遊戲」卻進入另一個。現在較新的角色會移到第一個空欄位，兩個都看得到；多出來的可以像其他角色一樣刪除。
-- [修正] 無盡之塔：向塔之守護者購買強化後，清單會停在原本的位置，不會再跳回最上面。
-- [修正] 商人：露天商店（Vending）說明顯示的冷卻時間，現在包含販賣機擺放的秒數（冷卻從販賣機爆開時才開始計算）。
-- [修正] 魔法師：傳說裝備不會再出現「冰凍術傷害 +%」，因為冰凍術不造成傷害。已經有這條詞條的裝備會改為強化這件裝備能出現的另一個技能，百分比不變。
-- [修正] 手把：遊戲沒有在前景時（例如在另一個螢幕玩別的遊戲），手把不會再操控遊戲。
-- [修正] 有未完成的遊戲時登入，大廳清單不會再蓋住「繼續」的詢問，會在之後才出現。
-- [修正] iPhone 與 iPad（Safari）：靜音或音量調到 0 時，音樂會確實停止。
-- [調整] 音效：開啟「背景時靜音」後，點擊其他視窗時遊戲也會靜音（不只是切換分頁時）。另外，許多音效同時響起時，音量會被壓住，不會爆音。
-- [修正] 長矛（曼陀羅花掉落）現在會顯示在角色手上。
-- [修正] 寶箱和物品不會再掉在走不到的地方（例如怪物被推過牆、死在懸崖上）：會改掉在最近走得到的位置。
-- [調整] 在部分 iPhone 和 iPad 上，打完一場回到廣場時，頁面會重新載入並直接帶你的角色回到廣場，以釋放瀏覽器的記憶體。不會遺失任何東西：這場的內容都已經存好了。
-- [修正] 背包裡有沒有技能加成的傳說裝備時（幾乎都是 Eddga 掉落的 Katar of Raging Blaze），之後幾場的戰利品可能不會進入帳號。遊戲載入時不會再重新抽這些裝備的詞條。
-- [調整] 傳說裝備：技能傷害加成在第 2 階級以前為一轉技能，第 3 階級起為一轉或二轉技能。只有二轉職業能使用的裝備（例如刺客的 Katar of Raging Blaze）會強化其一轉職業的技能：之前掉落時沒有技能加成。已經擁有的裝備維持不變。
-
-## Beta 0.6.5 — 2026 年 11 月 12 日
-
-### 隊伍
-- [修正] 隊長斷線、由隊伍中的其他人接手時，隊長回來後不會再保留自己的怪物與經驗值：會改為看到新隊長的怪物，等級與經驗值也和其他人相同。以前每個人可能各自升級，遊戲因此更常暫停來選卡片。
-
-### 無盡之塔
-- [修正] 手機：選擇 Deity 時，卡片不再互相重疊，最後一張也不會被切掉：卡片變小，四張都放得下；若仍放不下，可以往下捲動。
-
-### 介面與文字
-- [修正] 戰鬥中的技能資訊沒有把所有貫穿加總：少了弓箭手持弓的 20%、裝備的貫穿與狙殺瞄準的貫穿。現在會顯示射擊實際使用的機率，達到 75% 時標示「上限」。額外目標也會計入天賦與無盡之塔的加成，不只卡片。
-- [改善] 手把：電腦同時偵測到多個手把時（同一個手把出現兩次、廠商的程式、Steam…），遊戲現在會使用你最後操作的那一個，而不是清單中的第一個（那一個可能完全沒有反應）。
-
-### 帳號
-- [修正] 以訪客身分在角色選擇畫面按「離開」不會再讓角色消失：會回到標題畫面，按「開始遊戲！」時角色仍在。想在其他地方玩這些角色，請使用「建立帳號」。
-
-## Beta 0.6.4 — 2026 年 11 月 11 日
-
-### 平衡
-- [調整] 組隊：掉落的卡片與寵物蛋和單人遊玩時一樣多。組隊時怪物較多，原本 3 人時掉落量幾乎是單人的四倍。菁英怪與頭目不變。
-
-## Beta 0.6.3 — 2026 年 11 月 11 日
-
-### 語言
-- [新增] 巴西葡萄牙文（Português (BR)）：可在「選項 › 語言」與標題畫面的選單中選擇，以社群成員 alıson 的翻譯為基礎：遊戲文字、圖書館員，以及巴西伺服器（bRO）的技能、怪物與物品名稱。瀏覽器設定為葡萄牙文時，遊戲會直接以葡萄牙文開啟。「最新消息」以英文顯示。
-
-### 職業
-- [調整] 魔法師：火箭術與冰箭術在附近的怪物少於目標數時，多出來的箭會射向畫面中較遠的怪物（原本會浪費掉）。詠唱中目標全部死亡時，也會在整個畫面內尋找其他目標，找不到才取消。
-- [調整] 魔法師：火箭術、冰箭術與雷擊術：原本要打在已死亡怪物身上的剩餘箭，會改打離它最近的存活怪物，不再浪費。
-- [調整] 魔法師：觸發雙重施法時，箭的複製會射向其他怪物（原本落在同一批、本來就會被第一輪打死的怪物身上）。若沒有其他怪物，則再次打向第一輪中仍存活的目標。
-- [修正] 魔法師：學會殘留冰霜後，冰箭術與它的複製（火箭術與雷擊術）也會合計緩速與冰凍機率的強化。原本每個技能只保留自己抽到的強化。
-- [修正] 技能的貫穿已達上限時，升級偶爾會出現「+0% 貫穿」的卡片。現在不會再出現，且每個技能的貫穿卡片最多到 75%（機率上限）：超過的部分原本沒有效果，現在這個位置會改出其他強化。
-
-### 普隆德拉
-- [改進] 普隆德拉廣場不再載入整座城市：只載入噴泉周圍，遠處的街道會隱沒在霧中。進入廣場和結束戰鬥回來時占用的記憶體不到原本的一半，在手機上尤其明顯。
-- [修正] 戰鬥結束後，遊戲會把整場戰鬥（地圖、怪物、畫面）留在記憶體裡，直到下一場開始，載入新的一場時兩場會同時存在。現在離開時就會釋放。
-- [新增] 圖書館員：新增「各部位卡片」章節，每個部位一個分頁（武器、盾牌、頭飾、護甲、披肩、鞋子與飾品）。每張卡片都會顯示加成，以及由哪個關卡的哪種怪物掉落。
-- [改進] 角色 › 物品欄：有卡槽的裝備即使沒穿在身上也有「卡片」按鈕，可以從這裡鑲嵌或移除卡片（移除的卡片會回到卡冊）。其他角色正穿著的裝備仍需從該角色變更。
-
-### 無盡之塔
-- [修正] 在 x2 或 x4 時，選擇卡片或 Deity 的時間也會被加速計算，伺服器可能因速度過快而作廢該場，並顯示連線中斷的訊息。現在選擇時塔會以 x1 進行；若伺服器作廢該場，結算畫面會如實顯示。
-
-## Beta 0.6.2 — 2026 年 11 月 11 日
-
-修正隊長離開時的組隊遊戲問題，以及用太短的密碼登入時的提示。
-
-### 帳號
-- [修正] 以少於 8 個字元的錯誤密碼登入時，遊戲會顯示帳號格式錯誤。現在會顯示「帳號或密碼錯誤」。帳號密碼一律為 8 個字元以上：遇到這種情況請確認密碼，或使用「忘記密碼？」。
-
-### 隊伍
-- [修正] 組隊遊戲：隊長中途離開時，接手的玩家會像剛開局一樣重新掉落一般怪物的裝備，隊伍可能拿到超過該場上限的數量，拿走的人可能在沒有作弊的情況下被封鎖。現在新隊長會沿用隊伍的計數。
-- [修正] 組隊遊戲：隊長在頭目出現過後離開時，接手的玩家會把已經出現並被打倒的頭目再召喚一次，拿走多出來的頭目裝備的人可能在沒有作弊的情況下被封鎖。現在新隊長會知道哪些頭目已經出現過。
-
-## Beta 0.6.1 — 2026 年 11 月 11 日
-
-修正更新後廣場只載入一半的問題。
-
-### 普隆德拉
-- [修正] 更新後，部分玩家在廣場上會有幾個小時看不到某些 NPC（塔之守護者），有些點擊也沒有反應，例如打開角色資料。現在遊戲一定會讀取自己版本的角色圖清單，即使缺了一個，其他 NPC 也會照常出現。
-
-## Beta 0.6 — 2026 年 11 月 11 日
-
-廣場分成多個有名字的大廳、郵差帶來遊戲內信件、已通過的塔樓層可用 x2 與 x4 速度、可跳過的劇情，以及許多修正。
-
-### 普隆德拉
-- [新增] 大廳：廣場分成幾個有名字的世界（阿斯嘉特、米德加爾特、亞爾夫海姆、華納海姆），每個都有自己的頻道、聊天和隊伍。進入普隆德拉時選擇一個：清單會顯示正常、擁擠或已滿，並標出你上次去的那個。從關卡回來時會留在同一個大廳。可以從上方的標示切換（在頻道上面）。不管好友在哪個大廳都看得到，悄悄話和好友邀請也一樣送得到。無盡之塔對所有人都是同一座。如果全部都滿了，你會離線遊玩，遊戲每分鐘會再看一次。你可以邀請在其他大廳的好友加入隊伍（好友清單裡的「邀請」按鈕）：對方接受後會換到你的大廳，離開隊伍時遊戲會問他要不要回到原本的大廳。
-- [新增] 郵差，位於噴泉廣場東南方（圖書館員對面）：遊戲的信件。團隊的通知與禮物，以及我們為你的帳號找回的物品都會寄到這裡；附件按「領取」即可收下。有新信件時會顯示「!」。需要帳號。
-- [改善] 礦石商人：新增按鈕，可一次選取某個品質的所有裝備（普通、優良、稀有、史詩或傳說），範圍為目前的類型篩選；角色身上穿戴的不會被選取。再按一次即取消選取。「取消全部選取」會清除所有標記；若要賣出的物品中有史詩或傳說裝備，確認視窗會提醒你。
-- [改善] 物品欄：每件裝備的詳細資訊新增「保護」按鈕。受保護的裝備會顯示鎖頭，無法丟棄，礦石商人也不會收購：按品質選取或逐件點選時都不會被標記。「解除保護」即可取消。若在交易中送出，對方收到時不會保留保護。
-
-### 介面與文字
-- [改善] 標題畫面：帳號已登入時不再顯示「進入」分頁（直接從第一個分頁，也就是你的帳號開始遊戲）。「開始遊戲！」下方有「離開」按鈕，可登出並回到訪客、進入與建立帳號。
-- [改善] 物品欄（電腦版）：滑鼠移到物品、卡片或材料上即可看到它的能力值，不必點選。
-- [新增] 圖書館員：兩個新章節。「各職業神祇」列出每個職業每個技能的神祇效果（可用滑桿查看各等級），以及屬性神祇。「各部位裝備」依部位列出關卡中掉落的所有裝備：它的 ★（裝備本身的加成）依階級的數值，以及在哪個關卡、由哪種怪物掉落。
-- [調整] 「刪除進度」不再放在角色選擇畫面的「刪除」旁邊：現在移到「選項 › 遊戲 › 帳號」（僅限從角色選擇畫面開啟選項時），而且必須輸入帳號名稱才能確認。若只想刪除一個角色，仍可使用「刪除」。
-- [改善] 無法交易的裝備，現在會在詳細資料與滑鼠提示中顯示「不可交易」標籤（背包、裝備、商人、交易與查看裝備）：包括初始裝備與綁定帳號的物品，例如以訪客身分取得的。
-- [修正] 標題畫面的載入卡住時（例如在瀏覽器清除網站資料之後），遊戲會移除已儲存的副本並自動重新載入，就像第一次造訪一樣。若仍無法載入，按鈕會顯示提示並可重試，而不是一直停在載入中。
-- [改善] 最新消息：在大螢幕上，各版本列在左側的欄位中並可獨立捲動，內容顯示在旁邊，切換版本時不會看不到清單。手機上維持原樣。
-
-### 隊伍
-- [新增] 隊長離開組隊對局或斷線時，會由隊伍中的另一人接手主持，其他人的對局會繼續進行，怪物也維持在原本的位置。以前對局會對所有人結束。
-- [修正] 因隊長離開而結束組隊對局時，不會再停在怪物不動的畫面好幾秒，結算畫面也會顯示「本局結束」而不是「你死了」。
-
-### 劇情
-- [新增] 若帳號中的其他角色已通關某段劇情，可以在遠征隊長那裡用「跳過劇情」跳過：會像通關一樣獲得獎勵（沉船選擇武器；普隆德拉城選擇二轉職業與徽章），但沒有經驗值。劇情會算作已通關，需要它的關卡也會開放。
-
-### 職業
-- [調整] 服事：天使之賜福在冷卻結束後就會立刻施放，即使附近沒有怪物。它是增益技能，不再等怪物靠近才施放。
-- [修正] 服事：Epiclesis（聖水的神祇）的光之樹現在會獲得與水窪相同的額外持續時間（原本固定 5 秒，提升持續時間只會延後它出現），天賦每多一個額外目標就多射一道光線，並套用強化的命中效果。
-- [修正] 服事：神聖審判（Signum Crucis）現在會沿用你的神聖之光：目標數有多少就落下多少道光柱，並套用其強化後的範圍與命中效果，傷害也照舊沿用。
-- [修正] 商人：金幣雨不再消耗大聲吶喊的充能（它是範圍技能，充能不會讓它多打一個敵人）。充能會留給下一個真正用得到的技能。
-- [修正] 魔法師：火箭術、冰箭術與雷擊術不再落在同一批怪物身上：每道箭會保留目標直到命中為止（原本詠唱結束就放開，箭還在落下時其他箭就會選同一隻）。若射程內的怪物都已是其他箭的目標，會延伸射程去找更遠的敵人；射程內還有空閒目標時則不變。
-
-### 無盡之塔
-- [調整] 塔內的 Moonlight Flower：只剩一次鐘聲，在生命 50% 時觸發，有 10 秒可以躲到鐘下，不再有封印之鐘與 Cat O' Nine Tails。原本兩次漫長的鐘聲會吃掉樓層時間，來不及擊敗她。關卡中維持不變。
-- [新增] 塔內 x2 與 x4 速度：在該角色已經通過的樓層，按計分板上的速度按鈕（或 V 鍵）即可加速。加速時畫面會降到最低；到達尚未通過的樓層時，會自動回到正常速度與你的畫面設定。這場的計分不變。較慢的裝置可能達不到 x4。
-- [修正] 塔內斷線：伺服器現在會等 10 分鐘（原本 2 分鐘）讓遊戲重新連線，斷線期間打的進度也會算數。如果斷線更久，這場會在那時結束，以伺服器收到的為準，而不是繼續打卻不算數。Blood Savage 染料會在連線中發放。
-
-### 首領
-- [修正] Moonlight Flower：鐘聲期間她隱身時，身上的中毒、出血與燃燒會暫停，等她回來後繼續，而不會在這段時間耗盡。她隱身時任何技能都不會以她為目標：影步不會再跳到她看不見的位置，把你帶出鐘的範圍。
-
-### 裝備與卡片
-- [變更] 本局寶箱：不再出現角色用不到的屬性卡片。詠唱速度只在你有需要詠唱的技能時出現（盜賊與流氓不會看到），STR 料理與力量之神只在有物理傷害時出現，INT 料理與思想之神只在有魔法或治療時出現。
-- [改善] 精煉時提示裝備可能損毀的確認視窗，現在會顯示該裝備的圖示，並以其品質顏色的格子呈現，清楚看出是哪一件。
-- [改善] 鐵匠現在會顯示每件裝備的卡片插槽（清單、詳細資料與損毀確認中），以和裝備畫面相同的菱形呈現：◆ 為已插卡，◇ 為空。這樣就不會不小心把插了卡片的裝備精煉到損毀。
-
-### 效能
-- [改善] 讓怪物彼此分開所需的計算大幅減少：怪物數量很多時（尤其是組隊），遊戲每一幀要處理的工作更少。怪物的移動方式和以前一樣。
-- [改善] 金幣雨、弓箭手的箭雨、噴砂與服事的光柱（神聖之光、神聖審判…）現在會依照「選項」中的特效品質調整：中品質時金幣、箭矢、沙粒與火花減半，低品質時只剩四分之一且沒有拖尾；在手機上再減半。傷害與命中不變。
-- [改善] 結束一場遊戲後回到普隆德拉，一次需要的記憶體大幅減少：廣場地圖不再一次整個重新載入，而是在讀取畫面後一點一點準備好，其他玩家隨後才會出現。待在廣場時下載你的關卡地圖，也不再佔用遊戲的記憶體。
-
-## Beta 0.5.4 — 2026 年 11 月 10 日
-
-修正無盡之塔的分數，並全面校對繁體中文。
-
-### 語言
-
-- [改善] 繁體中文由社群玩家 Syuan 全面校對：技能與職業改用台灣仙境傳說的官方名稱（悟靈士、神槍手、吟遊詩人……），遊戲與圖書館員的文字幾乎全部改得更自然。
-
-### 無盡之塔
-
-- [修正] 打到最高樓層的挑戰，排行榜只記下約一半的分數。現在會完整計算，先前被少算的挑戰也已恢復原本的分數。
-
-## Beta 0.5.3 — 2026 年 11 月 9 日
-
-更強大的新伺服器、可容納更多玩家並在額滿時排隊進入的廣場，以及伺服器過載時各種問題的修正。
-
-### 伺服器
-
-- [調整] 遊戲移至一台更強大的全新專用伺服器，位於德國。你的帳號、角色、裝備與進度都會原封不動地轉移過來。
-
-### 普隆德拉
-
-- [改善] 廣場現在最多可同時容納 2,000 名玩家：會依需要開啟頻道，最多 80 個。
-- [改善] 廣場已滿時不會再顯示「離線」：你會進入排隊，看到自己的順位，一有空位就會自動進入。
-
-### 裝備與卡片
-
-- [修正] 撿起裝備、卡片或蛋時不再發出升級的音效，改為專屬的音效。
-
-### 修正
-
-- [修正] 伺服器過載時，若遊戲在開始時無法向伺服器登記這局遊戲，結束時可能會用另一個關卡的上一局來領取掉落物，結果什麼都拿不到（裝備、卡片或蛋）。現在會持續嘗試登記更久，若遊戲先結束，會等登記完成後再上傳掉落物。
-- [修正] 伺服器過載時，剛獲得的裝備（尤其是沉船與城堡劇情的獎勵）若在伺服器收到這局遊戲之前就鑲上卡片，可能會消失，卡片也會跟著不見。現在裝備會連同卡片一起保留。11 月 9 日因此遺失的獎勵已經補發。
-- [修正] 介面放大或螢幕較矮時，技能列上技能（以及本局物品與增益效果）的長說明可能會顯示在螢幕下方而無法閱讀。現在一定會完整顯示：上方空間不夠時，說明會變寬、移到旁邊或稍微縮小。
-- [修正] 裝備很多的帳號與事蹟紀錄者對話時，遊戲會卡住幾秒。現在會立刻打開。
-- [修正] 鐵匠：若伺服器遲遲沒有回應精煉，而你關閉後重新打開視窗，「精煉」按鈕可能會精煉另一件裝備，而不是你選中的那件（清單上的第一件）。現在一定會精煉你看到的那件裝備，在上一次精煉有回應之前不能再精煉，風險提示也會顯示裝備的品質。
-- [修正] 伺服器過載時，遊戲可能誤顯示「你的帳號在另一台裝置上使用過」（常發生在進入廣場時），並載入較早的存檔，失去剛才的進度。現在存檔已送達伺服器但回應遺失時，下一次存檔會正常繼續。
-- [修正] 廣場人數已滿時，隊伍一進入遊戲就會斷線，回來時也可能進不了廣場並離開隊伍。現在即使廣場已滿，隊伍也能進入遊戲並回到廣場，組隊遊戲中的玩家也不再佔用廣場的名額。
-- [修正] 組隊遊戲中，一次撿起大量寶石或畫面上怪物極多時，可能會與隊伍斷線（「連線中斷」）。現在撿取的物品會一起送出，伺服器也不會再因此中斷連線。
-- [修正] 無盡之塔的遊戲若在剛結束時中斷（連線問題或伺服器過載），可能完全不被計算：沒有樓層也沒有塔點數。現在遊戲會持續向伺服器回報進度，並在結束後繼續嘗試送出結果一段時間。11 月 8 日與 9 日因此未被計算的遊戲，會依遊玩時間補回可確定完成的樓層及其塔點數。
-
-## Beta 0.5.2 — 2026 年 11 月 9 日
-
-遊戲推出繁體中文版、分頁聊天、更大的廣場，以及無盡之塔的調整。
-
-### 無盡之塔
-
-- [調整] 每一層的最低分數現在依該層能拿到的分數計算：在該層一分鐘內出現的所有怪物，不算連擊全部擊倒所得分數的 80%。以前漲得快很多，從第 21 或 31 層起要求的分數超過能達到的上限（第 31 層原本要求約 67,000，現在約 35,000）。此外，進入新區段時，出現的怪物數量與最低分數都不會再下降：會維持上一區段第 9 層的水準，再從那裡往上增加。
-- [調整] 從第 31 層開始進入第二階段，難度明顯提升：怪物生命變為三倍、傷害增加 15%，數量多 30%，而且每往上一層，每次擊倒的分數增加 5%。最低分數不計入這些額外的怪物與分數。
-- [新增] 通過第 50 層會為你所有角色解鎖 Blood Savage 染料。它會像掉落物一樣在選卡前出現，並展示你的角色換上後的樣子，到廣場的造型師那裡就能換上。
-
-### 普隆德拉
-
-- [新增] 廣場聊天改為分頁：每個頻道（頻道、一般、交易、隊伍、中文）各有自己的訊息，在開啟的分頁發言。其他分頁有新訊息時會顯示紅點；悄悄話會出現在所有分頁。
-- [新增] 選項 › 語言 › 聊天頻道：選擇要看的聊天頻道（頻道、一般、交易）。關閉「頻道」時，廣場上的對話泡泡也不會顯示。
-- [新增] 中文聊天頻道：在「一般」與「交易」中用中文寫的訊息都會移到這個頻道，只有在 選項 › 語言 › 聊天頻道 中開啟後才看得到。第一次進入普隆德拉時會邀請你開啟；沒開啟就用中文發言時，也會再提醒你。
-
-### 語言
-
-- [新增] 遊戲推出繁體中文版：在 選項 › 語言 或標題畫面的語言選單中選擇「繁體中文」。瀏覽器為中文時會預設選用。
-
-### 修正
-
-- [修正] 因斷線或更新而重新加入的無盡之塔遊戲，可能會無故被判定無效。現在會繼續計算。
-
-## Beta 0.5.1 — 2026 年 11 月 8 日
-
-貫穿變得更強，無盡之塔會載入你帳號的裝備與卡片，以及多項修正。
-
-### 平衡
-
-- [調整] 貫穿：每貫穿一個敵人都會重新判定一次，所以一發射擊可以連續穿過好幾個敵人（以前最多多一個），全部加總上限為 75%。貫穿卡片提供 2%（普通）到 10%（傳說），是以前的兩倍。
-- [調整] 使用弓的弓箭手（及其二轉）：射擊有 20% 基礎貫穿。
-- [新增] 防具與遠程武器（弓、槍、手裡劍、法杖與樂器）的屬性可能出現貫穿，與爆擊同一欄：掉落地圖每一個階級 +1%。
-
-### 修正
-
-- [修正] 從暗影中現身（離開隱匿時）的飛刀扇只射出一次脈衝。現在與技能相同：初始的 2 次脈衝，加上卡片、神祇與塔的加成。
-- [修正] 維護通知被藏在無盡之塔的分數面板後面。現在放在面板下方。
-- [修正] 在無盡之塔中，你的角色有時進塔時少了部分裝備，或卡片比身上插的少。現在塔會計算你帳號上的所有卡片與穿著的裝備，包括建立帳號前本機存檔中的與劇情獎勵。
-- [修正] 11 月 8 日因遊戲版本變更而沒有計算的無盡之塔遊戲已經找回：會加到你的塔點數並出現在排行榜上。
-- [修正] 開啟瀏覽器的自動翻譯時，有些文字會被翻錯（VIT 料理變成「+1 年」）。遊戲的選項中已經有各種語言，所以瀏覽器不再翻譯遊戲。
-- [修正] 在廣場開著角色面板時，裝備東西、調整素質或動到面板其他地方時，交易得到的東西可能會消失。現在交易一完成面板就會更新。
-- [修正] 有些玩家離開無盡之塔回到普隆德拉時畫面全黑，塔還凍結在後面。離開遊戲的流程已重做，塔會在你進入廣場前完全關閉，開著的神祇或樓層卡片也不會帶到廣場。
-- [修正] 最大化力量（商人鍛造天賦樹的最終天賦）在無盡之塔中沒有效果，因為那裡沒有 Zeny 可花。現在在塔中，金錢攻擊永遠不花 Zeny 就能打出強化的一擊。
-- [修正] 2 洞的主手短劍、細刃短劍與羅馬短劍（波波利、骷髏士兵與骷髏將軍掉落）只有盜賊與忍者能裝備。現在與 3 洞版本相同：劍士、魔法師、弓箭手、商人、盜賊與忍者都能裝備。
-- [修正] 有些攻擊（例如充電武器的閃電）可能會在怪物已經死亡時再殺一次：首領掉兩件裝備、經驗算兩次，在無盡之塔中分數加倍。現在每隻怪物死亡時只計算一次。
-- [修正] 在有反追蹤保護的瀏覽器（例如 Helium 或 Brave）中，玩家角色可能出現雜色像素，怪物與 NPC 卻正常。現在角色顏色直接從圖片讀取，不再經過這些瀏覽器會修改的 canvas。
-
-## Beta 0.5 — 2026 年 11 月 8 日
-
-無盡之塔登場，還有圖書館員與遊戲百科、大量近戰平衡，以及更多手機最佳化。
-
-### 無盡之塔
-
-- [新增] 無盡之塔：普隆德拉廣場西側的塔之守護者，會為二轉角色（透過普隆德拉城劇情取得）打開大門。每層一分鐘，怪物源源不絕，要達到最低分數才能繼續往上爬。每 10 層場景會換成另一個關卡，第 10、20、30……層是 MVP 層。開始時選擇一個神祇，每 10 層提升一級；每層開始前從你裝備的技能與普通攻擊中選一張強化卡片（每個區段的第 5 與第 10 層之後為史詩）。塔中不會掉落任何東西：每局獲得的塔點數可購買只在塔中有效的永久強化。每局可以儲存一次，改天再繼續。有每月排行榜，包括總榜與各二轉職業榜。需要已註冊的帳號：伺服器會檢查每一局，以其結果為準。仍在測試中，數值可能會調整。
-
-### 帳號
-
-- [改善] 每個帳號最多 15 個角色（原本 10 個）：角色選擇畫面多了一列。
-
-### 平衡
-
-- [調整] 劍士、盜賊與商人：範圍技能對首領的傷害提高 40%。
-- [調整] 兩隻 MVP 的 HP 降低：黃金蟲 58,000（原本 67,500），沉船的德雷克 180,000（原本 200,000）。
-- [調整] 金錢之雨現在也會標記首領（以前對首領沒有效果）：不會暈眩，但被標記期間受到的所有傷害提高 30%。對其他怪物不變（金錢攻擊 +50%）。
-- [調整] 劍舞從你身上向外擴展，分三段脈衝展開，一段比一段遠：中間不再有空洞，靠近你的敵人會吃下全部三段。卡片給的額外脈衝也在同一次展開中。冷卻 9 秒（原本 13 秒）。
-- [改善] 有額外目標的粉碎狂擊：會把重擊分散，盡量打到不同的怪物，而不是打在擠在一起的幾隻上。
-- [調整] 盜賊：投石、飛刀扇與撒菱和其他技能一樣隨 STR（近戰 ATK）成長，而不是遠程 ATK（DEX）。
-- [調整] 劍士與商人的近戰普通攻擊傷害提高：單手武器 +75%，雙手武器 +125%。盜賊 +35% 與 +50%。
-- [調整] 狂擊從一開始傷害就高很多（1 級 300，原本 120），每級成長較少（+3%）：8 級 363（原本 170）。
-- [調整] 金錢攻擊 1 級傷害提高 15%（150），每級加成稍微降低（+15%）。
-- [調整] 施毒的毒傷害提高 150%。
-- [調整] 遊蕩之影（盜賊暗影天賦樹）：影步最後一次跳躍後，你的普通攻擊在 3 秒內持續造成 2000% 的傷害。
-- [調整] 雙手劍速度激發（劍士狂怒天賦樹）每級為普通攻擊提供 +10 急速（原本 +6）。
-- [調整] 狂暴（劍士狂怒天賦樹）另外提供 +20% 近戰射程與普通攻擊 +10 急速。
-- [調整] 飛刀扇從 1 級起連續擲出兩輪（原本一輪）。
-- [調整] 遠程普通攻擊（弓、槍、風魔、法杖與樂器）與衝擊箭從本局卡片最多只能獲得 +3 投射物，這些卡片永遠是白色（+1 投射物）。神祇、天賦與裝備另外疊加。
-- [調整] 魔法師的附魔攻擊不再出現 +投射物 卡片。雷電附魔現在提供 +2 投射物（原本 +1）。
-- [調整] 貫穿現在是機率，一發投射物最多貫穿 1 個敵人（共 2 個）。貫穿天賦全部點數共提供 20%：冰霜附魔與貫穿箭提供 20%；2 點的天賦每點 10%。卡片提供 1%（白）到 5%（橘），投射物神祇提供 10%。真視期間另加 10%。
-- [調整] 會貫穿一切的技能（衝擊箭、風魔、盾擊……）不變。預設會貫穿的技能（投擲手裡劍）現在永遠剛好貫穿 1 個敵人，不會更多。
-- [改善] 寶箱不再提供你的角色用不到的強化：只有你的普通攻擊或某個技能是近戰時才會出現近戰射程；毒、燃燒與流血傷害（持續傷害靈藥與折磨之神）只有在本局中你已經讓敵人中毒、燃燒或流血後才會出現。
-- [調整] 劍舞的神祇：舞蹈結束後武器充滿雷電 5 秒（原本 2 秒）。
-- [調整] 冰凍術的神祇：冰凍爆發對周圍造成被冰凍敵人最大 HP 的 35%（原本 15%），每精煉一次 +1%。
-
-### 介面與文字
-- [新增] 圖書館員位於普隆德拉廣場西南方、造型師旁邊，是遊戲的百科：一節一節解說素質、ATK 與 MATK 如何成長、遞減與上限、防禦與狀態效果、每個職業的技能、遊戲進行（菁英、怪物群、寶箱、難度）、裝備與精煉、關卡、寵物等等。有搜尋框、素質、命中與受到傷害的計算機，以及使用與遊戲相同公式的圖表。使用手把時，十字鍵移動章節，A 進入，B 返回。
-- [新增] 在標題畫面，「天賦」按鈕會開啟所有職業天賦樹的頁面：一轉與仍在開發中、可能會調整的二轉。
-- [改善] 火焰箭有新的命中效果：地面被燒焦，出現餘燼裂痕與擴展到濺射邊緣的火環，取代以前額外範圍與目標時會佈滿畫面的燃燒地面。很多同時落下時，效果會自動減輕。
-- [新增] 我們有 Discord 了：標題畫面的按鈕會帶你到 RO Survivors 的伺服器。
-- [修正] 在隊伍中，角色不能再因為隊長已解鎖，就前往自己還沒解鎖的關卡（缺少前一個 MVP、裝備分數、職業 Lv 或劇情）：提議出發時他會回答不要，隊伍會在聊天中看到他缺什麼。
-- [新增] 在隊伍中，隊長提議出發時可以把選卡時間從 10 秒提高到 20 秒（在難度視窗中；其他人會在提議中看到）。
-- [調整] 下雨不再有聲音：它的沙沙聲一直在播，連遊戲暫停時也是。
-- [調整] 新的標題畫面：暴風雨天空下的一座塔，上方雲層翻騰，前方小路上走著斐揚洞窟的怪物，偶爾還有 MVP。
-- [調整] 標題畫面換上配合背景、更陰暗的新音樂；按下開始後會回到普隆德拉的主題曲。
-- [調整] 在手機上，首領血條不再出現在畫面上方：有兩三隻首領時會遮住半個畫面。每隻首領的血量顯示在頭上的血條。
-- [修正] 不重新整理就把語言切換成英文後，教授二轉技能的天賦（迴旋矛、音速投擲……）仍保留西班牙文名稱。
-- [新增] 介面上的按鈕、分頁與勾選框按下時會發出聲音，是幾乎察覺不到的輕柔短音。音量依選項中的「介面」。技能按鈕與觸控操作保持無聲。
-- [改善] 在寶箱中，如果一張卡片會取代你在該欄位已有的東西（例如已經有神祇時又出現另一個神祇），下方的橘色框會顯示你將失去的圖示與名稱。選擇它時，卡片會翻面詢問是否要交換，有「是，交換」與「不要」（鍵盤上同一個數字或 Enter 為是，Esc 為否）。
-- [修正] 不重新整理就切換語言後，卡片品質（「普通」、「史詩」……）仍停留在之前的語言。
-
-### 效能
-
-- [改善] 手機上的魔法師附魔更輕量：拖尾粒子減半、地面沒有光暈、閃電弧更簡單。也會依照特效品質設定：中顯示一半拖尾，低顯示四分之一。電腦上高品質時看起來和以前一樣。
-- [調整] 在隊伍中，魔法師附魔的特效只有擁有者看得到：隊友看到的是一般的武器攻擊。隊伍中有好幾個魔法師時，畫面不再佈滿投射物。傷害不變。
-- [調整] 廣場頻道現在容納 25 名玩家（以前 40 名），頻道數量增加。廣場太擁擠時，手機在載入所有人時記憶體不足。
-- [修正] 你的遊戲現在每 10 秒自動儲存一次。如果遊戲突然關閉（例如 iPhone 記憶體不足），回來時可以從那裡繼續。以前只有在離開或把遊戲切到背景時才會儲存，突然關閉會失去整局。
-- [改善] 手機上的遊戲更輕量：HUD 在整局中使用更少記憶體，升級卡片出現時沒有火花或循環動畫，光暈也更小。升級翅膀在本局開始時載入，而不是在卡片出現前。
-- [改善] 整局共用、所有特效共享的粒子上限：疊加投射物與目標（同時好幾個盾擊、附魔……）不再一次噴出數千個粒子與岩石。達到上限後，新的會等其他的消失。手機與中、低特效品質時上限較低。傷害與命中不變。
-- [改善] 同時很多盾牌時的盾擊更輕量：光暈與拖尾的繪製量減半、看起來一樣，岩石與塵土也輕得多。在手機上同時最多繪製 8 面盾牌（第六面起沒有光暈與拖尾）；其餘仍會命中，只是不顯示。它們疊在一起時本來就像一面牆。
-- [改善] 在手機上，同時有很多魔法師附魔投射物時，從第 40 個起新出現的只顯示為小光點，沒有火焰、電弧或拖尾。傷害不變。
-- [改善] 在隊伍遊戲中，隊長傳送的怪物資料大幅減少：在其他玩家的畫面上，怪物會在訊息之間自行移動，隊長只在需要修正時才重新傳送。怪物很多時，傳送的資料約減少為四分之一。
-- [修正] 回到廣場再開始另一局時，廣場與之前的遊戲會留在記憶體中，每個場景不斷累積。現在離開時就會釋放。在手機上，特別是 iPhone，一次遊玩中的第二局開始時可用記憶體比第一局少很多。
-
-## Beta 0.4.2 — 2026 年 11 月 6 日
-
-首領碰觸不再造成傷害，盜賊、劍士與商人的調整，以及手機上更小的首領血條。
-
-### 首領
-
-- [調整] 小首領與 MVP 碰觸你時不再造成傷害：只有技能會造成傷害。你可以貼在牠們旁邊閃避牠們丟出的東西。
-
-### 平衡
-
-- [調整] 施毒的刺擊頻率加倍（每 2.5 秒而不是每 5 秒），打擊傷害為 2.5 倍，毒傷害加倍。
-- [調整] 狂擊與金錢攻擊從一開始就打得更重：狂擊 1 級時為兩倍，金錢攻擊 +25%。每級增加的傷害比以前少（狂擊 +6%，金錢攻擊 +17%），所以 8 級時與以前相同。
-- [調整] 陰險橫掃（盜賊戰鬥天賦樹）只能搭配短劍或拳刃。使用其他武器時在天賦樹中顯示為未生效，就像武器精通；以前可以在用弓時點它，卻沒有任何效果。
-- [調整] 刀刃精通（盜賊戰鬥天賦樹）除了傷害外，現在使用短劍或拳刃時讓你的普通攻擊受 ATK 加成更高：5 級時最多提高 50%。在一局的後期，短劍不再遠遠落後於弓。
-
-### 介面與文字
-
-- [改善] 手機上更精簡的首領血條：每隻首領佔一行，名稱在血條旁，同種首領共用一列並顯示「×3」，血條分成每隻一段。痙攣蝦不再佔滿半個畫面。
-- [調整] 在手機上，維護通知只是一個帶倒數的小時鐘，不會遮住遊戲。點一下即可閱讀完整訊息。
-
-### 效能
-
-- [改善] 進入廣場時，其他玩家與他們的寵物會由近到遠分批載入，而不是一次全部。在手機上這能分散進入擁擠廣場所需的記憶體；最遠的玩家會稍晚出現。
-
-## Beta 0.4.1 — 2026 年 11 月 6 日
-
-iPhone 與隊伍遊戲的修補。
-
-### 效能
-
-- [改善] 更輕量的角色面板：卡片與寵物在打開其分頁時才載入，而不是打開面板時；只有你擁有的寵物才會產生頭像。在手機上使用更少記憶體，特別是在擁擠的廣場。
-- [改善] 隊伍遊戲：隊長只傳送有變化的怪物，並一點一點檢查完整列表，而不是每 3 秒傳送全部。怪物很多時，玩家之間的訊息小很多。
-
-## Beta 0.4 — 2026 年 11 月 6 日
-
-手機上的記憶體用量大幅減少，避免 iPhone 當機；廣場可以 /sit，以及對所有人公平的遊戲。
-
-### 普隆德拉
-
-- [新增] 在廣場聊天輸入 /sit 即可坐下，就像在 RO 裡（或按 Insert 鍵；走路就會站起來）。其他人都會看到你坐著。
-
-### 隊伍
-
-- [調整] 劇情（沉船與普隆德拉城）只能單人遊玩：在隊伍中隊長只會提供一般關卡。
-
-### 帳號
-
-- [調整] 對所有人公平：有帳號時，伺服器只接受你透過遊玩取得的東西。沒有對應遊戲紀錄卻出現的裝備、卡片、等級、天賦與職業不會再留在帳號上。
-- [調整] 用訪客進度建立帳號時，角色會以其遊戲紀錄允許的等級加入。
-
-### 效能
-
-- [改善] 遊戲在手機上使用的記憶體大幅減少（在斐揚森林約少 100 MB）：意外關閉與重新載入更少，特別是 iPhone。
-- [改善] 普隆德拉廣場在擁擠時於手機上關閉的情況少很多：其他玩家的寵物約輕了 10 倍。
-- [改善] 怪物與地圖的圖片在手機上不再在記憶體中存兩份：在斐揚森林的一局約少 100 MB。
-- [改善] 廣場不再隨著玩家來來去去而累積記憶體：離開的玩家佔用的資源過一段時間就會釋放。
-- [改善] 技能特效在使用時才載入，而不是開啟遊戲時：在手機上約少 65 MB。一局中某個特效第一次出現時可能會稍晚一點。
-- [改善] 大型怪物的死亡動畫以較小的尺寸儲存（幾乎看不出來）：怪物佔用的記憶體約少四分之一。
-- [改善] 魔法師的附魔繪製輕量很多（看起來一樣）：同時有多個投射物時，遊戲在手機上不再卡頓。
-- [修正] 你停下來時寵物不再原地跑步：牠們會走到你身邊並站著不動。
-
-## Beta 0.3 — 2026 年 11 月 5 日
-
-好友列表、廣場上的造型師、手把支援、帳號安全問題，以及在手機上（特別是 iPhone）流暢許多的體驗。
-
-### 普隆德拉
-- [新增] 廣場噴泉左邊的造型師：隨時免費更換角色的髮型、髮色與服裝顏色，可以先預覽。特殊染料已鎖定，但可以在預覽中試穿：Blood Savage、Bronze Sentry 與 Black Guard 將在無盡之塔取得，Shadow 則要擊敗暗影尼夫（即將推出）。也支援手把。
-
-### 好友
-- [改善] 在好友列表中，正在遊玩的人即使是單人也會顯示「遊戲中」，以及關卡與已經玩了多久（你看列表時會持續更新）；回到廣場後會再次顯示其頻道。也會顯示他們是否在隊伍中。
-- [改善] 點一下好友名稱，會在列表上方開啟其選單，而不會關閉列表。
-- [改善] 廣場上的「好友」按鈕會顯示目前有幾位好友在廣場，旁邊是待處理的申請（紅色數字），樣式與旁邊按鈕的按鍵提示相同。
-- [新增] 好友列表，就像在 RO 裡：廣場上的「好友」按鈕。輸入角色名稱或在廣場上從對方的選單（「加為好友」）新增；對方會收到申請，接受後你們會出現在彼此的列表中（對方離線也可以：登入時就會看到）。列表會顯示每個人在哪裡（頻道、遊戲中或離線）；點一下在廣場的人的名稱會開啟其選單（密語、查看、交易、邀請組隊、前往其頻道……）。每個角色最多 40 位好友，僅限帳號。
-
-### 隊伍
-- [新增] 在隊伍中傷害統計有兩種模式，用藍色列上的按鈕切換：玩家（每位隊友的傷害，與以前相同）與技能（所有人的技能合在一起，每個人有自己的顏色，上方有圖例）。會記住上次的選擇。
-- [新增] 在隊伍遊戲中可以繼續在「隊伍」頻道聊天：訊息顯示在左下角（會自行淡出），輸入列永遠可見：按 Enter（手機上點一下）即可發言。還在廣場的隊友也看得到，反之亦然。
-
-### 帳號
-- [新增] 選填的安全問題：建立帳號時可以選擇 5 個仙境傳說的答案（你最喜歡的城市、怪物、MVP、職業與寵物）。如果忘記密碼，前往 登入 → 「忘記密碼？」，回答問題並設定新密碼，每週 3 次機會。現有帳號登入時會被詢問是否設定。只能選擇一次，拒絕是永久的，沒有問題的話忘記的密碼將無法找回。
-- [修正] 在兩台裝置（電腦與手機）上遊玩時，無法完整儲存從伺服器取得的存檔的裝置，之後可能會把沒有物品欄的存檔上傳，讓帳號失去所有裝備。現在會拒絕這種上傳：你會收到警告，並重新載入伺服器的存檔。
-- [調整] 訪客角色的名稱現在也會保留：其他人無法使用，建立帳號時你的角色會保留名稱（以前若期間有其他玩家用了該名稱，可能必須改名）。以訪客身分 30 天沒有遊玩後，這些名稱會再次開放。
-
-### 平衡
-- [調整] 發現率疊加時效果遞減：靈藥、祝福與神祇加總後，每三四個強化與道具就有一個是傳說。發現率很高時現在約為 7%。作為補償，史詩多出 20%。
-
-### 介面與文字
-- [修正] 用 Ctrl+C 複製文字（例如聊天中的）不再開啟角色視窗；單一字母的快捷鍵（C、X、M、K）與 Ctrl、Alt 或 Cmd 一起按時不會有作用。
-- [新增] 遊戲團隊（GM）在廣場上很顯眼：名稱為金色，聊天訊息以金色標示並帶有 GM 標籤。
-- [調整] 遊戲中不再有附「更新」按鈕的橫幅：你在廣場時有新版本，會跳出視窗請你重新整理頁面，標題畫面會顯示下載進度。遊戲中會等到本局結束；在標題畫面與角色選擇時會和以前一樣自行安裝。
-- [改善] 手機：快速點一下走到某處時，搖桿不再閃現；拖曳手指或按住不動四分之一秒時才會出現。
-- [調整] 手機上的操作改成像吸血鬼倖存者：搖桿停在出現的位置（以前底座會跟著手指移動），快速點一下而不拖曳，角色會走到那個位置，就像滑鼠點擊（在廣場上點 NPC 會走過去交談）。
-- [調整] 手機：移除了旋轉鏡頭的按鈕（在廣場與遊戲中都會擋路）；用雙指旋轉。
-- [修正] 手機橫向時的標題畫面：下載、最新消息、語言與連結和 Logo 一起放在左半邊，登入視窗使用右邊的完整高度（那些按鈕以前會遮住它的上方，連結會遮住下方）。
-- [改善] 在隊伍中，服事的輔助能作用於隊友：天使之賜福會祝福附近的隊友（依施法者的等級與天賦），治癒術也會治療他們，聖水的水窪（以及 Epiclesis 的樹）會治療站在裡面的所有人。
-- [改善] 手機橫向：每個視窗的標題與頁尾更細，紀錄者與寵物飼育員的列表使用剩餘的高度（紀錄者的升級以前幾乎只放得下一列）。
-- [修正] 手機：介面檢查。在角色面板中，狀態與職業在手機橫向時會完整顯示（素質列表與天賦樹以前沒有空間），標題列只佔一行，直向時分頁放得進兩行。升級時，重洗所有卡片的按鈕不再跑到畫面外。本局結束時，返回按鈕永遠可見。在廣場上，與 NPC 交談的提示位於下方按鈕上方，NPC 名稱不再疊在一起。在角色選擇畫面，帳號列不再被上方的按鈕擋住。
-- [修正] 在隊伍中，對最終首領時間用完時隕石雨沒有開始：每位玩家的倒數會因各自的暫停時間而偏移。現在所有人都跟隨隊長的倒數，隕石雨會同時落在所有人身上。
-- [修正] 在隊伍中，同時掉落好幾件物品時（首領），在第一件選擇需要或貪婪後，你決定其餘物品時遊戲會繼續進行，怪物會攻擊你。現在會保持暫停，直到你選完最後一件。
-- [改善] 在隊伍中，每次需要/貪婪擲骰的結果所有人都會在大型戰利品卡片上看到：誰贏了以及每個人擲出的點數。遊戲會保持暫停，直到所有人關閉它（或 6 秒後）。
-- [修正] 在 iPhone 上，升級時畫面會變白並回到登入畫面。
-- [修正] 手機，特別是 iPhone：遊戲使用的記憶體少很多（怪物在進入其關卡時才載入，而不是啟動時全部載入；換地圖時會釋放前一張地圖），所以玩了幾局後不再自行重新載入；第一次點擊時音效不再一次全部載入。
-- [新增] 可以用手把遊玩（Xbox、PlayStation 與大部分通用手把）：左搖桿走路，右搖桿或 LB/RB 旋轉鏡頭（上下縮放），Start 暫停。從標題畫面（A 開始遊戲！LB/RB 在訪客、登入與建立帳號之間切換）到角色選擇，十字鍵選擇欄位，A 開始。在普隆德拉，A 與旁邊的 NPC 交談，X 開啟好友，Y 開啟角色，Select 回到角色選擇；←/→ 選擇你周圍的玩家（名稱變紅），A 開啟其選單；↑ 開啟聊天（有系統鍵盤時使用系統鍵盤），↓ 開啟表情，現在包含不用鍵盤就能聊天的快速短語（滑鼠也能用）；RT 進入隊伍面板（成員、設為隊長、踢出、離開），B 離開。遊戲中的視窗、角色面板（裝備、物品欄、卡片、寵物、狀態與天賦）、遠征、商店、鐵匠、紀錄者、寵物飼育員、造型師、好友與選項都用十字鍵操作：選取的項目以紅色標示並像滑鼠一樣顯示提示，A 按下，X 相當於右鍵（移除天賦點、素質 +10），B 返回（使用手把時會隱藏關閉按鈕）。分頁只用 LB/RB，內部篩選（物品類型、天賦分支）用 LT/RT；開啟視窗或切換分頁時從第一個項目開始。在遠征中，A 選取出發，B 回到列表。在角色面板中，十字鍵在裝備欄位間移動（經過時就會選取），A 或 → 進入其裝備列表並立即顯示比較，A 裝備；X 移除裝備，Y 開啟其卡槽，←/→ 選擇卡槽（紅色），A 插入卡片。狀態一列一列移動，←/→ 降低或提升素質；在物品欄、卡片與寵物中，經過每個項目都會顯示其詳細資訊，A 進入其按鈕。使用手把時，右下角（隊伍面板會往上移讓出空間）會顯示每個按鈕對目前選取項目的作用。建立角色也是：素質一列一列移動（←/→ 降低或提升），名稱用系統鍵盤輸入，沒有鍵盤時若名稱是空的，「隨機」會幫你取一個（滑鼠也能用）。交易仍需要滑鼠或觸控螢幕。按鈕列在 選項 → 操作 中。
-- [改善] 雨變得更柔和：雨滴更少、更細、更透明，分成好幾層深度，不會讓畫面雜亂。
-- [調整] 以 App 安裝的遊戲圖示現在是 Logo 中的金色「RO」，而不是波利。如果你已經安裝了，手機或電腦過一段時間會自行更新（在 iPhone 上要重新加入主畫面）。
-
-## Beta 0.2.1 — 2026 年 11 月 4 日
-
-密語、角色下方的 HP 條、RO 風格的傷害數字，以及更清楚的角色建立。
-
-### 介面與文字
-- [調整] 明顯的作弊（遊戲不會給的裝備、憑空出現的卡普拉點數、不可能的等級）會立即封鎖帳號，並封鎖其連線來源 30 天。
-- [調整] 建立角色時每項素質會顯示下一點的消耗，就像狀態表一樣，而且不必全部用完：剩下的點數之後可以在狀態表（在廣場的「角色」）分配。
-- [改善] 你的角色下方有 HP 條，就像在 RO 裡：綠色，低於 25% 變紅，戰鬥中不必看角落的頭像。
-- [調整] 安裝按鈕不再浮在廣場上（在手機上會疊到其他東西）：現在位於廣場與角色選擇畫面的選項（⚙）最下方。
-- [改善] 以訪客身分遊玩時，其他玩家選單中的密語、交易與邀請組隊按鈕會變灰，並附上需要帳號的說明（對方是訪客時也是），聊天列與其頻道按鈕看起來也是停用的。
-- [新增] 廣場上的密語：只有另一名玩家看得到的訊息，不論對方在哪個頻道。從對方的選單（密語，點一下其角色或聊天中的名稱）或輸入 \`/w "名稱" 訊息\`；\`/r 訊息\` 回覆最後一個密語你的人。
-- [改善] 傷害數字的移動方式就像在 RO 裡：在目標頭上大大地跳出、上升、向右以弧線落下並縮小直到消失。選項 → 遊戲 中的「直線傷害數字」可以換回舊的。
-- [改善] 建立角色時，會用 ★ 標示職業用來造成傷害的素質（STR、DEX 或 INT）；服事有兩個：往祭司發展用 INT，往武僧發展用 STR。
-- [修正] 維護通知不再遮住任何東西：在廣場時位於地名下方，遊戲中位於計時器下方，在角色選擇與建立畫面時位於旁邊。
-- [改善] 建立角色時，每項素質都會說明其作用：將游標移上去，或在手機上點一下。
-
-## Beta 0.2 — 2026 年 11 月 3 日
-
-兩個新關卡、改版的普隆德拉、新首領，以及每件物品都有專屬的加成。
-
-### 關卡
-- [新增] **普隆德拉下水道（Lv 9–12）：** 位於普隆德拉原野與沉船之間，在城市底下的下水道，只有燈籠與藍色霧氣微微照亮。竊蟲、使魔、Tarou、浮游生物、Drainliar 與痙攣蝦；第 3 分鐘時三隻**憤怒的牛頭怪**會一起出現（一隻衝鋒、一隻在地上下毒、一隻鑽地並召喚老鼠）：只有最後倒下的會掉寶，其他的會發怒。MVP 是**黃金蟲**，回到牠該在的地方。
-- [新增] **拜歐蘭島（Lv 16–20）：** 第 2 階級的第一個關卡，位於伊斯魯得地下城 5 樓的沉沒神殿，有列柱大殿、宏偉的階梯與籠罩在深藍幽暗中的迴廊。Vadon、Cornutus、Marse、Obeaune、Phen、Marine Sphere 與 Merman；首領是 **Deviace**、**Strouf** 與 **King Dramoh**，MVP 是**克拉肯**。
-- [調整] **普隆德拉原野改版（Lv 1–8）：** 加入了 Roda Frog、Creamy 與曼陀羅（和在 RO 裡一樣不會走路：會在你附近從地面冒出，從遠處用根鞭打你）；首領是 Eclipse、**Toad**（扇形吐泡泡）、**Dragon Fly**、Vocal，以及作為 MVP、強大許多的 **Mastering**，會分裂成波利、撲向你並讓地面震動。
-- [調整] **斐揚森林現在是 Lv 21–25**，擊敗克拉肯後開放。
-- [調整] 如果你已經在普隆德拉擊敗過黃金蟲、Eddga 或 Moonlight Flower，你解鎖的一切都會保留。
-
-### 首領
-- [新增] **克拉肯：** 幾乎不動，用觸手完成一切：橫掃地面朝你而來的觸手陣列、十字形的鞭打、包圍你再收緊的圓環、把你拖向牠口中的漩渦、墨汁雲，以及會留在原地從遠處攻擊你直到你把它打斷的觸手（剩一半血量時會到處冒出）。
-- [新增] **Penomena，沉船的首領：** 第 6 分鐘出現，觸手會從你站的位置竄出，會沉入地下再從你腳下冒出，在周圍掀起毒潮並長出九頭蛇。
-- [新增] **Marine Sphere：** 如果沒有及時打破，10 秒後會爆炸並傷害 2 公尺內的你。在那之前會閃紅光，越閃越快。
-- [調整] **與最終首領賽跑：** 關卡的最後一隻首領出現時，計時器會以紅色倒數 2 分鐘；如果在擊敗牠之前歸零，隕石雨就會開始（以前是 3 分鐘，計時器還在往上數）。
-- [調整] **更長的沉船：** 幽靈波利在第 3 分鐘，Penomena 在第 6 分鐘，德雷克在第 10 分鐘（以前是第 7 分鐘），HP 超過兩倍。
-- [調整] **幽靈波利**的 HP 將近三倍（28,000；以前是 10,500）。
-- [調整] **德雷克：** 軍刀斬、旋風與湧浪的範圍加倍，預警稍微縮短：不能再站在遠處不動就打他了。
-- [調整] **更強的 Moonlight Flower：** 1,000,000 HP，她為封印之鐘召喚的 Cat O' Nine Tails 有 175,000（你有 20 秒把牠打倒並打開鐘）。
-- [調整] **第 1 階級的首領（普隆德拉原野、普隆德拉下水道與沉船）造成的傷害降低 25%**，小首領與 MVP 都是。
-
-### 裝備與卡片
-- [新增] **每件物品都有自己的特色：** 所有掉落的裝備都有專屬的加成，依據它在 RO 中的效果，並以 ★ 標示（Apple of Archer 的 DEX、Brooch 的 AGI、Golden Mace 對不死族更多傷害、Fire Brand 會燃燒、Mirror Shield 受到的傷害更少……）。加成很小，每種品質都有，隨階級與精煉成長。
-- [新增] **新卡片：** Roda Frog、Creamy、曼陀羅、Toad、Dragon Fly、Tarou、Drainliar、痙攣蝦、Vadon、Cornutus、Marse、Phen、Obeaune、Marine Sphere、Merman、Deviace、Strouf、King Dramoh 與克拉肯。
-- [新增] Merman 與 Strouf 會掉落**三叉戟**（劍士用的雙手矛），King Dramoh 會掉落他的皇冠。浮游生物現在會掉落 Safety Ring，Mastering 可能掉落波利帽。
-- [調整] **更多裝備：** 一般怪物掉落裝備的機率提高 50%，小首領與 MVP 的武器各有 5% 機率掉落（以前是 1 到 9%）。
-
-### 隊伍
-- [改善] **遊戲會等所有人：** 所有人進入之前遊戲不會開始（你可以看到誰還在載入、誰已經進入）；然後倒數 5 秒開始。若 45 秒後還有人沒進入，就不等他直接開始。
-- [改善] **遊戲中的隊伍框：** 在你的增益下方顯示每位隊友的頭像、職業與 HP。倒下的隊友以紅色標示，如果他在畫面外，邊緣會有箭頭指出他的位置。
-- [改善] **大型需要/貪婪：** 裝備、卡片與蛋會出現在大型戰利品卡片上並顯示其效果，你從那裡擲骰；遊戲會等所有人選完。誰還沒選一目了然。
-- [調整] **更熱鬧的遊戲：** 2 名玩家時出現 ×2.5 的怪物，3 名時 ×3.85，分布在每位玩家周圍（以前全部出現在隊長旁邊）。一般怪物 2 人時 ×1.25 HP，3 人時 ×2.25；首領與 MVP 為 ×1.75 與 ×4。
-- [調整] **經驗與 Zeny：** 2 名玩家時為單人所得的 80%，3 名時為 60%，即使周圍怪物更多。菁英與寶箱出現的頻率與單人相同。
-
-### 介面與文字
-- [改善] **更順暢的更新：** 有新版本時，標題畫面會在載入前套用（只顯示 Logo 與「更新中… X%」），而不是用舊版載入全部、幾秒後再重新載入。
-- [改善] **更快的關卡載入：** 你在廣場時，已解鎖關卡的地圖會在背景下載，所以每個關卡的第一局不必再等下載。
-- [改善] **沉船（劇情）：** 萊恩會指出結界傳送門上的三個符文，並在你到達第一個機關、啟動它以及啟動最後一個時開口，讓你清楚知道該做什麼。
-- [改善] **地圖名稱：** 小地圖與載入畫面顯示地名（「沉船甲板」），而不是地圖的內部名稱。
-- [改善] **檢舉會被審查：** 玩家的檢舉與帳號上的任何異常每天都會審查。違反規則的人可能被聊天禁言，或帳號被停權幾天或永久；遊戲會告訴他們到何時以及原因，處分也可能在所有人的聊天中公告。
-- [改善] 選項與主選單中的語言按鈕現在與其他按鈕一樣大。
-- [修正] 有些魔法師天賦的名稱顯示為西班牙文。
-- [修正] 個人資料列更寬：卡普拉點數很多時，「建立帳號」不再換成兩行。
-- [修正] 從廣場聊天開啟的玩家選單，在介面放大時不再超出畫面下方。
-- [修正] 在檢舉視窗中，每個原因的圓圈現在與其文字對齊。
-- [修正] 開始按鈕上的載入條會跟上百分比（以前 9x% 時才剛過一半）。
-
-## Beta 0.1 — 2026 年 11 月 3 日
-
-第一個公開測試版：在仙境傳說世界中的倖存者遊戲，在瀏覽器中免費遊玩。
-
-### 職業
-- **6 種職業：** 劍士、魔法師、弓箭手、服事、盜賊與商人，各有自己的技能與特效、每個技能一個神祇，以及三棵打造配置的天賦樹。
-- 跆拳、忍者與槍手之後推出。
-- 以 RO 的外觀建立角色：髮型、髮色與服裝染料，並分配素質。
-
-### 關卡
-- **普隆德拉原野**（Lv 1–10）、**沉船**（11–15）、**斐揚森林**（16–25）與**斐揚洞窟**（26–30），各有自己的怪物、小首領與最終 MVP。
-- 與瑟琳娜、萊恩與哈魯一起在沉船與**普隆德拉城**（31–35）進行的**劇情模式**，最後以二轉作結。
-- 獸人村落與夢羅克金字塔，即將推出。
-
-### 遊戲進行
-- 每次升級選一張卡片：新技能、強化或神祇。寶箱、磁鐵、肉、天氣與日夜循環。
-- 出發前依你的喜好調整難度（敵人數量、傷害、HP、速度與事件）：越難，戰利品越多。
-- 傷害統計，看看每個技能的貢獻。
-
-### 裝備與進度
-- 從普通到傳說的裝備，依地圖分階級，有屬性與怪物卡片插槽。
-- 用神之金屬與鋁精煉的鐵匠，以及卡普拉點數商店。
-- **24 隻寵物：** 由對應怪物掉落的稀有蛋、親密度、配件，以及在寵物飼育員處進化。
-- 帳號成就，以及在事蹟紀錄者處升級卡片抽選。
-- 你裝備的裝備分數會開放更難的關卡。
-
-### 線上
-- 有帳號名稱與密碼的**帳號**：你的進度儲存在伺服器上，可以在任何裝置繼續。也可以用訪客身分遊玩，進度存在瀏覽器中，之後再轉移到帳號。
-- **線上普隆德拉廣場：** 聊天、表情、頻道、玩家交易與查看其他角色。
-- **最多 3 人的隊伍**一起前往關卡，共享怪物與戰利品，並以需要/貪婪擲骰。
-- 聊天、交易與隊伍僅限有帳號的玩家。
-- 從廣場上的選單**檢舉**玩家（辱罵、作弊、RMT、洗版）：我們會人工審查檢舉。
-
-### 其他
-- 西班牙文與英文介面，手機有觸控操作，可以安裝成 App。
-- 免費且沒有廣告。
 `,y3="ro-survivors.news-seen",Vf=a=>a.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),fh=a=>Vf(a).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>"),mV=a=>/^(sin publicar|unreleased|para el siguiente push|for the next push|未發布|下次推送)$/i.test(a),fV=[[/^(nuevo|nueva|new|novo|新增|新規)$/i,"new"],[/^(cambio|equilibrio|change|balance|ajuste|調整)$/i,"change"],[/^(mejora|improvement|improved|melhoria|改善)$/i,"better"],[/^(arreglo|fix|fixed|correção|修正)$/i,"fix"]];function gV(a){var s;const e=/^\[([^\]]+)\]\s*/.exec(a);return e?`<li><span class="news-tag tag-${((s=fV.find(([n])=>n.test(e[1].trim())))==null?void 0:s[1])??"other"}">${Vf(e[1].trim())}</span> ${fh(a.slice(e[0].length))}</li>`:`<li>${fh(a)}</li>`}function b3(a){const e=[];let t=null,s=null,n=!1;const o=()=>{s!==null&&(t==null||t.parts.push(gV(s))),s=null},i=()=>{o(),n&&(t==null||t.parts.push("</ul>")),n=!1},r=()=>{i(),t&&!mV(t.title)&&e.push({title:t.title,tab:t.title.split(/\s+[—–-]\s+/)[0],html:t.parts.join("")}),t=null};for(const l of a.split(/\r?\n/)){const c=l.trimEnd();if(c.startsWith("## "))r(),t={title:c.slice(3).trim(),parts:[]};else if(t)c.startsWith("### ")?(i(),t.parts.push(`<h3>${fh(c.slice(4).trim())}</h3>`)):c.startsWith("- ")?(o(),n||t.parts.push("<ul>"),n=!0,s=c.slice(2).trim()):s!==null&&/^\s+\S/.test(l)?s+=` ${c.trim()}`:c.trim()?n||t.parts.push(`<p>${fh(c.trim())}</p>`):o();else continue}return r(),e}function v3(){const a=b3((isStandaloneGame()?standaloneReleaseNotes():"")+g3).map(t=>t.title+t.html).join("|");let e=0;for(let t=0;t<a.length;t++)e=e*31+a.charCodeAt(t)|0;return String(e)}function yV(){try{return localStorage.getItem(y3)===v3()}catch{return!0}}function bV() {
   const element = id => document.getElementById(id);
   const button = element("news-btn"), popup = element("news-popup");
@@ -11152,9 +8750,21 @@ iPhone 與隊伍遊戲的修補。
     });
   }
   if (more) more.onclick = event => { event.stopPropagation(); button.click(); };
-  let selected = 0;
+  let selected = 0, archive, loadingArchive;
   const render = index => {
-    const original = Be.lang === "es" ? g3 : Be.lang === "zh-TW" ? pV : hV;
+    // Keep the splash and latest notes immediate. Only the full history needs
+    // the older translations. Spanish is already used by the seen marker.
+    if(Be.lang!=="es"&&!archive&&!loadingArchive){
+      loadingArchive=import("../gm-news-archive.js").then(module=>{
+        archive=module;
+        if(!popup.classList.contains("hidden")){
+          const top=body.scrollTop;
+          render(selected);
+          body.scrollTop=top;
+        }
+      }).catch(()=>{loadingArchive=null});
+    }
+    const original = Be.lang === "es" ? g3 : (Be.lang === "zh-TW" ? archive?.pV : archive?.hV) ?? "";
     const releases = b3((isStandaloneGame() ? standaloneReleaseNotes(Be.lang) : "") + original);
     selected = Math.min(index, Math.max(0, releases.length - 1));
     tabs.innerHTML = releases.map((release, i) => `<button role="tab" class="${i === selected ? "active" : ""}" data-i="${i}">${Vf(release.tab)}</button>`).join("");
@@ -11448,18 +9058,8 @@ function standalonePartyTripSummary(characterId, trip) {
   if (trip?.stage === PARTY_SHARED_BOSS_STAGE) return `<strong>${worldBossTripName(trip.stage)}</strong><br><small>${S(`Todo el grupo entra en el mismo mapa compartido · velocidad ×2 · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`The whole party enters the same shared map · 2× speed · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`整隊進入同一張多人地圖 · 固定 2 倍速 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`O grupo inteiro entra no mesmo mapa compartilhado · velocidade 2× · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`パーティ全員が同じ共有マップに入場 · 2倍速固定 · 1回${worldBossRunMinutes}分 · ポイントは各自で加算`)}</small>`;
   if (trip?.stage === DARK_LORD_RAID) return `<strong>${RAID_NAME}</strong><br><small>固定五人難度 · 1 倍速 · 選 ${RAID_CARDS} 張卡 · 無掉落與進度</small><br><small>${raidJobHint(st(characterId))}</small>`;
   if (trip?.stage === ABYSS_RAID) return `<strong>${uiText(ABYSS_RAID_NAME)}</strong><br><small>${uiText("{0}（{1}） · {2} 倍速 · {3} 層樓 · 會掉寶，陣亡也能保留",uiText(abyssLevel(trip.diff).name),uiText(abyssLevel(trip.diff).note),trip.diff.pace,ABYSS_FLOORS.length)}</small><br><small>${raidJobHint(st(characterId))}</small>`;
-  if (trip?.stage === ANT_NEST_STAGE) return `<strong>${worldBossTripName()}</strong><br><small>${S(`Dificultad estándar fija a velocidad ×2 · Maya aparece al entrar · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`Fixed standard difficulty at 2× speed · Maya appears on entry · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`固定標準難度與 2 倍速 · 進場即迎戰蟻后 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`Dificuldade padrão fixa em velocidade 2× · Maya aparece ao entrar · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`難易度は標準・2倍速で固定 · 入場と同時にマヤー出現 · 1回${worldBossRunMinutes}分 · ポイントは各自`)}</small>`;
+  if (trip?.stage === PARTY_WORLD_BOSS_STAGE) return `<strong>${worldBossTripName()}</strong><br><small>${bossText("dungeon",S).tripSummary(worldBossRunMinutes)}</small>`;
   try { return GV(characterId, trip, true); } catch { return null; }
-}
-// Last-hit odds of both events: BOSS_MODES in standalone-world-boss-protocol.js.
-function mayaLastHitHint() {
-  return S(
-    "Solo quien da el último golpe mundial recibe un premio extra. Carta de Maya 10%, Tiara, Corona o Anillo de defensa 30% cada uno. El equipo siempre es de calidad Relic.",
-    "Only the player who empties the shared bar earns a bonus. Maya Card 10%, Tiara, Crown or Safety Ring 30% each. All last-hit gear is Relic quality.",
-    "全服最後一擊專屬獎勵為蟻后卡片 10%，后冠、王冠、防禦戒指各 30%。抽到裝備必為聖物品質。",
-    "Somente o último golpe global rende um prêmio extra. Carta Maya 10%, Diadema, Coroa ou Anel de Defesa 30% cada. O equipamento é sempre de qualidade Relíquia.",
-    "全体HPをゼロにした人だけに追加報酬。マヤーカード10%、ティアラ・王冠・セイフティリング各30%。装備は必ずレリック品質。"
-  );
 }
 function worldBossTripName(stage) { return extensions.partyTrip(stage)?.name ?? bossTitle(stage===PARTY_SHARED_BOSS_STAGE?"world":"dungeon",S); }
 function standalonePartyPendingRun(characterId) {
@@ -11579,7 +9179,7 @@ async function startStandaloneParty(characterId, client, room, onBack, fromPlaza
     Ws();
     const fighter=st(characterId);
     // A dungeon boss party: every member scores under their own player id.
-    if(room.trip.stage===ANT_NEST_STAGE&&room.trip.diff?.world===1){const run=createWorldBossRun({endpoint:worldBossServer(),pid:worldBossPlayerId(ds),name:fighter.name,job:fighter.promotion??fighter.job,view:null});armWorldBossRun(run);run.flush()}
+    if(room.trip.stage===PARTY_WORLD_BOSS_STAGE&&room.trip.diff?.world===1){const run=createWorldBossRun({endpoint:worldBossServer(),pid:worldBossPlayerId(ds),name:fighter.name,job:fighter.promotion??fighter.job,view:null});armWorldBossRun(run);run.flush()}
     else disarmWorldBossRun();
     if(room.mode==="pvp"&&!resuming){document.body.classList.add("pvp-preparing");document.querySelector("#loading .loading-text").textContent=uiText("PVP 開場準備中…");gt("loading");if(!await client.preparePvp(true,null,false))throw Error("PVP preparation closed");}
     launch.loading=loadStandalonePartyBattle(launch);
@@ -11627,7 +9227,7 @@ async function startStandalonePartyHunt(characterId, client, hunt, onBack) {
   const run = createWorldBossRun({endpoint,mode:"world",pid:worldBossPlayerId(ds),name:current.name,job:current.promotion??current.job,view:null});
   run.arenaSeat = {endpoint,look:Yf(current),party:hunt.ticket,client};
   armWorldBossRun(run);
-  K1(current,ANT_NEST_STAGE,southGateSoloStart(characterId,onBack,()=>null,title));
+  K1(current,bossOf("world").stage,southGateSoloStart(characterId,onBack,()=>null,title));
 }
 // A party battle this tab dropped out of (a reload, a lost connection) is still
 // held for this character: offer to go back. The south gate reconnects to the
@@ -11658,7 +9258,7 @@ function talkToPresetKafra(characterId) {
 // South Gate services reuse the original panels. standalone-town-services.js places them.
 const SOUTH_GATE_SERVICE_SHEETS = ["npc_vendor","npc_weapons","npc_smith","npc_jeweler","npc_minister","npc_petkeeper","npc_kafra","npc_stylist","npc_librarian","npc_postman","npc_lantern_girl","npc_santa"];
 // The festival host, Santa and Ms008 start their battle from here and come back here.
-function southGateServices(characterId, onBack, specialDungeonParts, postman) {
+function southGateServices(characterId, onBack, specialDungeonParts, postman, modNpcs) {
   const refresh = () => void tc(characterId);
   return [
     { id:"vendor", sheet:"npc_vendor", name:d("Vendedor de minerales"), action:d("Hablar con el vendedor"), open:() => KU(() => {}, characterId) },
@@ -11679,7 +9279,7 @@ function southGateServices(characterId, onBack, specialDungeonParts, postman) {
     { id:"event", avatar:{ classDef:_e(tV), parts:specialDungeonParts }, name:specialDungeonNpcName(), action:d("Hablar con {name}",{name:specialDungeonNpcName()}),
       open:({ solo, getParty }) => openSpecialDungeons(characterId, (_, stage = Ou) => solo(specialDungeonNpcName(), guard => launchSouthGateStage(characterId, onBack, guard, stage, specialDungeonNpcName())), getParty) },
     // MODs bring their own NPCs (townNpcs in extensions/registry.js).
-    ...(st(characterId)?.dev ? [] : extensions.townNpcs).map(npc => ({ id:npc.id, sheet:npc.sheet, name:npc.name, action:npc.action, position:npc.southGate,
+    ...(st(characterId)?.dev ? [] : modNpcs).map(npc => ({ id:npc.id, sheet:npc.sheet, name:npc.name, action:npc.action, position:npc.southGate,
       open:({ solo, getParty }) => npc.open(modNpcContext(characterId, () => enterStandaloneSouthGate(characterId, onBack), solo, getParty)) })),
   ];
 }
@@ -11716,11 +9316,12 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     gt("loading");
     re.releaseScene(["prt_fild08"]);
     const pet = Zn(character);
-    const [source, parts, , specialDungeonParts, { prepareSouthGateMap, mountSouthGateTown, townArrivalPoint, createPostman }] = await Promise.all([
+    const [source, parts, , specialDungeonParts, { prepareSouthGateMap, mountSouthGateTown, townArrivalPoint, createPostman }, modNpcs] = await Promise.all([
       re.loadMap("prt_fild08"), Ta(Cn(character), characterSpriteLook(character), Qs(character)),
       re.loadSheets(["npc_knight",...SOUTH_GATE_SERVICE_SHEETS,...extensions.townNpcs.map(npc=>npc.sheet),...(pet ? [Wo(oo(pet))] : [])]),
       Ta(eV,aV,sV).catch(() => null),
       loadSouthGateModule(),
+        extensions.presentTownNpcs(),
     ]);
     const { map, area } = prepareSouthGateMap(source, ta, dt);
     Gt.hide();
@@ -11777,7 +9378,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         describeTrip: trip => standalonePartyTripSummary(characterId,trip),
         pendingRun: () => standalonePartyPendingRun(characterId),
         abandonRun: () => abandonStandalonePartyPendingRun(characterId),
-        stageName: stage => stage === ANT_NEST_STAGE || stage === PARTY_SHARED_BOSS_STAGE || extensions.partyTrip(stage) ? worldBossTripName(stage) : Th(stage),
+        stageName: stage => stage === PARTY_WORLD_BOSS_STAGE || stage === PARTY_SHARED_BOSS_STAGE || extensions.partyTrip(stage) ? worldBossTripName(stage) : Th(stage),
         jobName: look => La(_e(look.promotion ?? look.job), look.gender),
         chooseTrip: (done,cancel) => chooseStandalonePartyTrip(characterId,done,cancel),
         chooseRaid: getParty => openSpecialDungeons(characterId,()=>qe(uiText("組隊"),uiText("這個目的地最多 3 人。請改選大型遠征，或先將隊伍減至 3 人。"),[{label:uiText("確定"),primary:true}]),getParty),
@@ -11787,7 +9388,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         onError: text => { if (W?.standaloneParty) W.events.onLoot(text); },
         resume,
       },
-      services: southGateServices(characterId, onBack, specialDungeonParts, postman),
+      services: southGateServices(characterId, onBack, specialDungeonParts, postman, modNpcs),
       // 查看裝備: the snapshot and panel the online lobby used for Inspeccionar.
       inspect: { profile: () => { const saved=st(characterId); return saved?WA(saved):null; }, show: (name,look,profile) => QG(name,look,profile), close: () => Ru() },
       onCharacter: () => A3(characterId),
@@ -11867,7 +9468,9 @@ function mountTownExtensions(map, characterId) {
     if (npc) enableNpcLabel(plaza, npc);
   };
   const openStylist = (opener, title) => { if (ce === plaza && !W) b9(characterId, () => void tc(characterId), opener, title); };
-  const leaveExtensions = extensions.mount("town", { map, language: Be.lang, say: S, usePlaza, addNpc, openStylist });
+  // A line for everybody's own eyes, in the chat and in the panel for guild war news. South gate only.
+  const announce = (title, detail) => { if (ce === plaza) plaza.announce?.(String(title), String(detail)); };
+  const leaveExtensions = extensions.mount("town", { map, language: Be.lang, say: S, usePlaza, addNpc, openStylist, announce });
   townCharacterId = characterId;
   leaveTownExtensions = () => { townCharacterId = null; leaveExtensions(); };
 }
@@ -12032,6 +9635,7 @@ function magicWardFx(game, actor) {
   if (effect) game.addFx(effect);
   H.play("ef_shieldpress",.3,2);
 }
+ns.damageMult.push(phreeoniMouth);
 ns.damageMult.push((game, _enemy, hit) => prisonCardDamage(game.stats.ext, hit) * abyssCardDamage(game.stats.ext, hit));
 ns.damageMult.push((game, enemy, hit) => sphinxCardDamage(game.stats.ext, hit, { tags: we[hit.src]?.tags, size: jr[enemy.def.id]?.size }));
 ns.hit.push((game, enemy, damage, hit) => prisonCardHit(game, enemy, damage, hit, {
@@ -12279,13 +9883,14 @@ function modNpcContext(characterId, back, solo, getParty) {
 // A MOD's own battle map: the ordinary battle runtime with the saved character,
 // their gear, cards, talents and pet. Nothing is written back to the save.
 // startSkills: false leaves out the skills that talents grant at the start of a run.
+// mood and areas: the light and the minimap sections, as in a stage. Both are optional.
 // mount(game, native) returns the running scene; see docs/extensions.md.
-async function launchModScene(characterId, back, {map, bgm, target, loading, title, startSkills=true, mount}) {
+async function launchModScene(characterId, back, {map, bgm, mood, areas, target, loading, title, startSkills=true, mount}) {
   if (!isStandaloneGame() || W || X0 || towerDefense || standalonePartyLaunch || cloudPlayBlocked) return false;
   const saved=st(characterId);
   if (!saved || saved.dev || !re.manifest.maps[map]) return false;
   const hero=structuredClone(saved.job==="novice" ? {...saved, job:"swordsman"} : saved);
-  const stage={map, bgm, modScene:true, runLength:1e9, bosses:[], jobExp:0, charExp:0, mobExp:0,
+  const stage={map, bgm, mood, areas, modScene:true, runLength:1e9, bosses:[], jobExp:0, charExp:0, mobExp:0,
     waves:[{from:0, to:1e9, pool:[target], perSecond:0, maxAlive:0}]};
   X0=true;
   let game;
@@ -12755,25 +10360,27 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     sec=(title,body)=>`<div class="stg-sec"><div class="box-title">${title}</div>${body}</div>`;
   g("sd-title").textContent=specialDungeonNpcName();
   g("sd-note").textContent=S("Elige una mazmorra especial","Choose a special dungeon","選擇要挑戰的特殊副本","Escolha uma masmorra especial","挑戦する特殊ダンジョンを選択");
-  const faceImg=Tt(face),nestFace=Tt("maya");
-  const huntModes={shared_boss:"world",[ANT_NEST_STAGE]:"dungeon"},nestEndpoints={};
+  const faceImg=Tt(face);
+  const huntModes={shared_boss:"world",[PARTY_WORLD_BOSS_STAGE]:"dungeon"},nestEndpoints={};
+  // The fountain also keeps the old Maya stage key for saved solo runs.
+  if(canSoloNest)huntModes[ANT_NEST_STAGE]="world";
+  const isSoloHunt=stage=>canSoloNest&&!!huntLayouts[stage];
   const defenseFace=Tt("goblin_leader");
-  const defenseCard=`<button class="stg-card open" data-i="3" data-stage="${TOWER_DEFENSE_STAGE}"><span class="stg-face">${defenseFace?`<img src="${defenseFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${towerDefenseName()}</b><small>${glastText("Tower defense","塔防小遊戲", "Defesa de torres")}</small></span><span class="stg-state">${d("Disponible")}</span></button>`;
-  const closingSoon=mode=>mode==="dungeon"?`<em class="sd-closing">${S("Cierra pronto","Closing soon","即將關閉","Fecha em breve","まもなく終了")}</em>`:"";
+  const defenseCard=`<button class="stg-card open" data-i="${3+(canSoloNest?1:0)}" data-stage="${TOWER_DEFENSE_STAGE}"><span class="stg-face">${defenseFace?`<img src="${defenseFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${towerDefenseName()}</b><small>${glastText("Tower defense","塔防小遊戲", "Defesa de torres")}</small></span><span class="stg-state">${d("Disponible")}</span></button>`;
   let chosen=Ou;const nestPid=online?worldBossPlayerId(ds):null;
-  g("sd-list").innerHTML=`<button class="stg-card ${state.cls} sel" data-i="0" data-stage="${Ou}"><span class="stg-face">${faceImg?`<img src="${faceImg}" alt="">`:"?"}</span><span class="stg-card-info"><b>${d("Desafío de Ms008")}</b><small>${d("Jefes")} ${count}</small></span><span class="stg-state">${state.text}</span></button>${Object.entries(huntModes).map(([stage,mode],i)=>`<button class="stg-card" data-i="${i+1}" data-stage="${stage}"><span class="stg-face">${nestFace?`<img src="${nestFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${canSoloNest&&stage===ANT_NEST_STAGE?d("Nido de hormigas"):bossTitle(mode,S)}</b><small>${canSoloNest&&stage===ANT_NEST_STAGE?`MVP ${jo(uu("maya"))}`:mode==="world"?S("Todos en el mismo mapa","Everyone on one map","多人同圖","Todos no mesmo mapa","全員が同じマップ"):S("A solas o en grupo","Solo or party","單人或組隊","A sós ou em grupo","ソロ・パーティ")}</small></span><span class="stg-state"></span>${closingSoon(mode)}</button>`).join("")}${defenseCard}`;
+  g("sd-list").innerHTML=`<button class="stg-card ${state.cls} sel" data-i="0" data-stage="${Ou}"><span class="stg-face">${faceImg?`<img src="${faceImg}" alt="">`:"?"}</span><span class="stg-card-info"><b>${d("Desafío de Ms008")}</b><small>${d("Jefes")} ${count}</small></span><span class="stg-state">${state.text}</span></button>${Object.entries(huntModes).map(([stage,mode],i)=>{const nestFace=Tt(BOSS_MODES[mode].boss);return `<button class="stg-card" data-i="${i+1}" data-stage="${stage}"><span class="stg-face">${nestFace?`<img src="${nestFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${isSoloHunt(stage)?d(huntPlaces[stage]):bossTitle(mode,S)}</b><small>${isSoloHunt(stage)?`MVP ${jo(uu(BOSS_MODES[mode].boss))}`:mode==="world"?S("Todos en el mismo mapa","Everyone on one map","多人同圖","Todos no mesmo mapa","全員が同じマップ"):S("A solas o en grupo","Solo or party","單人或組隊","A sós ou em grupo","ソロ・パーティ")}</small></span><span class="stg-state"></span></button>`}).join("")}${defenseCard}`;
   const raidFace=Tt("dark_lord");
-  if(RAID_OPEN)g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card open" data-i="4" data-stage="${DARK_LORD_RAID}"><span class="stg-face">${raidFace?`<img src="${raidFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>黑暗之王 · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">測試</span></button>`);
+  if(RAID_OPEN)g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card open" data-i="${4+(canSoloNest?1:0)}" data-stage="${DARK_LORD_RAID}"><span class="stg-face">${raidFace?`<img src="${raidFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>黑暗之王 · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">測試</span></button>`);
   const abyss=We.find(stage=>stage.id===ABYSS_RAID),abyssFace=Tt(abyss.mvp.id);
   const abyssOpen=expeditionStageRequirements(st(a),We.indexOf(abyss),undefined,true);
-  g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":"open"}" data-i="5" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>${uiText("大型遠征")}</b><small>${d(abyss.name)} · ${uiText("1～{0} 人",RAID_LIMIT)}</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):d("Disponible")}</span></button>`);
+  g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":"open"}" data-i="${5+(canSoloNest?1:0)}" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>${uiText("大型遠征")}</b><small>${d(abyss.name)} · ${uiText("1～{0} 人",RAID_LIMIT)}</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):d("Disponible")}</span></button>`);
   const showAbyss=()=>{
     const group=partyRoom();
     // Start from the party's current goal when there is one.
     if(group?.room.trip?.stage===ABYSS_RAID){const {pace,raid}=group.room.trip.diff;abyssPick={pace,raid};}
     const levelNote=()=>{
       const {note,hp,boss,damage,loot,rolls,blink}=ABYSS_LEVELS[abyssPick.raid];
-      return uiText("{0} · 小怪 HP ×{1} · 頭目 HP ×{2} · 小怪傷害 ×{3} · 頭目傷害 ×{4} · 掉率 ×{5}",uiText(note),hp,boss,damage,damage*ABYSS_BOSS_HIT,loot)
+      return uiText("{0} · 小怪 HP ×{1} · 頭目 HP ×{2} · 小怪傷害 ×{3} · 頭目傷害 ×{4} · 戰利品 ×{5}",uiText(note),hp,boss,damage,damage*ABYSS_BOSS_HIT,loot)
         + (rolls?uiText(" · 頭目多判定 {0} 次掉寶",rolls):"") + (blink?uiText(" · 每隻頭目都會瞬移"):"");
     };
     const choices=(key,values)=>`<div class="diff-bank"><div class="seg">${values.map(([value,label])=>`<button type="button" class="ro-btn small${abyssPick[key]===value?" active":""}" aria-pressed="${abyssPick[key]===value}" data-raid-${key}="${value}">${label}</button>`).join("")}</div></div>`;
@@ -12872,9 +10479,19 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   const checking=S("Consultando…","Checking…","查詢中…","Consultando…","確認中…");
   const gateOnly=S("Puerta Sur","South Gate","南門限定","Portão Sul","南門限定");
   const huntCard=stage=>g("sd-list").querySelector(`[data-stage="${stage}"]`);
+  // The service says whether a hunt gives prizes now: a tag on its card, and on the banner while it is chosen.
+  const tagPrizes=(stage,view)=>{
+    if(!view||view.error||!huntCard(stage))return;
+    const off=(view.active?view.event:view).prizes===false;
+    for(const place of [huntCard(stage),chosen===stage&&g("sd-detail").querySelector(".stg-banner")]){
+      if(!place)continue;
+      place.querySelector(".sd-prizes-off")?.remove();
+      if(off)place.insertAdjacentHTML("beforeend",`<em class="sd-prizes-off">${noPrizes(S)}</em>`);
+    }
+  };
   // Only the event on view is asked for its state.
   const resetHunts=()=>{for(const stage in huntModes){
-    const solo=canSoloNest&&stage===ANT_NEST_STAGE;
+    const solo=isSoloHunt(stage);
     huntCard(stage).querySelector(".stg-state").textContent=solo?soloLabel:online?S("Ver","View","查看","Ver","確認"):gateOnly;
     huntCard(stage).classList.toggle("open",solo);
   }};
@@ -12900,15 +10517,16 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     const box=g("sd-detail").querySelector("[data-world]"), id=requestId;
     const c=st(a);
     if(!online||!box||!c)return;
-    const mode=huntModes[chosen];
+    const stage=chosen,mode=huntModes[stage];
     if(depart)goButton.disabled=true;
     const nestEndpoint=nestEndpoints[mode]??=await worldBossServer(undefined,mode);
     if(depart&&mode==="world")try{await loadWorldBossArena()}catch{
       goButton.disabled=false;
       return say(S("No se ha podido cargar el mapa compartido. Comprueba tu conexión.","Couldn't load the shared map. Check your connection.","無法載入多人戰場，請檢查網路後再試。","Não foi possível carregar o mapa compartilhado. Verifique sua conexão.","共有マップを読み込めませんでした。接続を確認してください。"));
     }
-    const who={kind:"anon",id:nestPid,name:c.name,job:c.promotion??c.job};
+    const who={kind:"anon",id:nestPid,name:c.name,job:c.promotion??c.job,boss:BOSS_MODES[mode].boss};
     const view=await askWorldBoss(nestEndpoint,who);
+    tagPrizes(stage,view);
     if(id!==requestId||!box.isConnected||g("special-dungeons").classList.contains("hidden"))return;
     const {state:availability,label}=worldBossAvailability(view,S),open=availability==="live";
     const expanded=box.querySelector(".wb-upcoming details")?.open;
@@ -12926,7 +10544,7 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
       if(mode==="world")hunt.arenaSeat={endpoint:nestEndpoint,look:Yf(c)};
       armWorldBossRun(hunt);
       close();
-      return go(a,ANT_NEST_STAGE);
+      return go(a,bossOf(mode).stage);
     }
     const boundary=Math.min((open?view.event.endsAt:view.next)??Infinity,view.scheduleChanges?.[0]?.effectiveAt??Infinity);
     const next=boundary-view.now;
@@ -12939,30 +10557,27 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     },delay);
   }
   const showAntNest=mode=>{
-    const soloNest=canSoloNest&&mode==="dungeon";
+    const soloNest=isSoloHunt(chosen);
     const world=mode==="world";
     resetHunts();
-    const nest=soloNest ? soloAntNestScript(pt[ANT_NEST_STAGE],pt.prontera) : ANT_NEST_WORLD_LAYOUT;
-    const nestArt=menuBanner("ant_hell"),bigNest=Tt("maya",2);
+    const bossId=BOSS_MODES[mode].boss,lines=bossText(mode,S);
+    const place=BOSSES[bossId].stage,nest=soloNest?soloAntNestScript(pt[place],pt.prontera,null,huntLayouts[place]):huntLayouts[place],nestArt=menuBanner(huntBanners[place]),bigNest=Tt(bossId,2);
     const arrival=kG(nest.bosses[0].t), countdown=soloNest?kG(nest.mvpTime).padStart(5,"0"):"";
     const mobs=[...new Set(nest.waves.flatMap(w=>w.pool))];
-    const rules=soloNest?[
+    const rules=soloNest&&place===SOGRAT_STAGE?[
+      S(`Combate hasta ${arrival}. Derrota a Phreeoni en ${countdown}.`,
+        `Fight until ${arrival}. Defeat Phreeoni within ${countdown}.`,
+        `先迎戰沙漠魔物。計時到 ${arrival} 時皮里恩現身，倒數 ${countdown} 內擊敗一次即可通關。`,
+        `Lute até ${arrival}. Derrote Phreeoni em ${countdown}.`,
+        `${arrival} にフリオニが出現。${countdown} 以内に倒せばクリアです。`),
+    ]:soloNest?[
       S(`Combate a las hormigas hasta el minuto ${arrival}. Maya aparecerá en la cámara central y tendrás ${countdown} para derrotarla.`,
         `Fight the ants until ${arrival}. Maya then appears in the central chamber. Defeat her within ${countdown}.`,
         `先迎戰蟻群。計時到 ${arrival} 時，蟻后會在中央巢穴現身，並開始倒數 ${countdown}。擊敗蟻后一次即可通關。`,
         `Enfrente as formigas até ${arrival}. Maya aparecerá na câmara central e você terá ${countdown} para derrotá-la.`,
         `まずはアリの群れと戦います。${arrival}に中央の巣にマヤーが出現し、${countdown}のカウントダウンが始まります。1回倒せばクリアです。`),
       S("Rompe los huevos antes de que eclosionen. Maya se enfurece cuando le queda poca vida.","Destroy the eggs before they hatch. Maya enrages at low HP.","蟻卵孵化前可先擊破。蟻后血量降至三分之一時會狂暴。","Quebre os ovos antes de eclodirem. Maya fica furiosa com pouca vida.","卵はふ化前に壊せます。マヤーはHPが減ると激怒します。"),
-    ]:[
-      S("Maya aparece en el centro al entrar.","Maya appears in the central chamber as soon as you enter.","進場即在地圖中央迎戰蟻后。","Maya aparece no centro assim que você entra.","入場と同時にマップ中央にマヤーが出現します。"),
-      ...world?[
-        S("Todos luchan en el mismo mapa contra la misma Maya. Entra a solas o con tu grupo, siempre juntos en el mismo mapa.","Everyone fights the same Maya on one map. Join alone or as a party, which always enters the same map.","大家在同一張地圖打同一隻蟻后。可單人或整隊進場，隊友一定在同一張地圖，討伐點各自計算。","Todos enfrentam a mesma Maya no mesmo mapa. Entre a sós ou em grupo, sempre juntos no mesmo mapa.","全員が同じマップで同じマヤーと戦います。ソロでもパーティでも参加でき、パーティは必ず同じマップに入場します。"),
-        S("La lucha sigue mientras eliges cartas. Si se corta la conexión, tu partida espera hasta recuperarla.","The fight goes on while you pick cards. If the connection drops, your run waits until it is back.","選卡片時戰鬥不會暫停。斷線時會停下來等待重新連線。","A luta continua enquanto você escolhe cartas. Se a conexão cair, sua partida espera até voltar.","カードを選ぶ間も戦闘は続きます。接続が切れると、回復するまで待機します。"),
-      ]:[S("Cada jugador o grupo lucha en su propio mapa contra su propia Maya.","Each player or party fights their own Maya on their own map.","單人或組隊，在自己的地圖各打各的蟻后。","Cada jogador ou grupo enfrenta sua própria Maya em seu próprio mapa.","ソロまたはパーティごとに、専用マップで専用のマヤーと戦います。")],
-      S("Mientras quede vida compartida, Maya se esconde y se recupera al vaciarse su barra.","While shared HP remains, emptying Maya’s own bar makes her burrow and recover.","全服血量歸零前，打空蟻后的血條會讓她鑽地回滿。","Enquanto houver vida compartilhada, Maya se esconde e se recupera quando a barra dela esvazia.","全体HPが残っている間は、マヤーのHPがゼロになると地中に潜って全回復します。"),
-      S("Cada vez que se esconde, deja un cofre con objetos que solo duran esta partida.","Each burrow drops a chest. Its items last only for this run.",world?"蟻后每次鑽地，這一輪出過力的人各得一個寶箱，開箱抽到的道具僅限本場使用。":"蟻后每次鑽地都會掉落一個寶箱，開箱抽到的道具僅限本場使用。","Cada vez que Maya se esconde, deixa um baú com itens que só valem nesta partida.","地中に潜るたびに宝箱を1個落とします。中のアイテムは今回の戦闘でのみ使えます。"),
-      S(`Cada partida dura ${worldBossRunMinutes} minutos desde su llegada; tu daño cuenta para la Maya de todos.`,`Each run lasts ${worldBossRunMinutes} minutes from her arrival; your damage counts towards everyone's Maya.`,`每場從蟻后登場起算 ${worldBossRunMinutes} 分鐘；你的傷害會計入全服蟻后。`,`Cada partida dura ${worldBossRunMinutes} minutos desde a chegada dela; seu dano conta para a Maya de todos.`,`1回はマヤー出現から${worldBossRunMinutes}分。ダメージは全員のマヤーに加算される。`),
-    ];
+    ]:[...lines.rules({world,minutes:worldBossRunMinutes})];
     if(!soloNest)rules.push(world
       ? S("Horario, vida compartida, clasificación y premios separados de los del jefe de mazmorra.","Its schedule, shared HP, ranking and rewards are separate from the dungeon boss.","時段、全服血量、排名和獎勵都與副本王分開計算。","Horário, vida compartilhada, classificação e prêmios separados dos do chefe de masmorra.","日程・全体HP・順位・報酬はダンジョンボスとは別です。")
       : S("Horario, vida compartida, clasificación y premios separados de los del jefe mundial.","Its schedule, shared HP, ranking and rewards are separate from the world boss.","時段、全服血量、排名和獎勵都與世界王分開計算。","Horário, vida compartilhada, classificação e prêmios separados dos do chefe mundial.","日程・全体HP・順位・報酬はワールドボスとは別です。"));
@@ -12980,12 +10595,11 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     <div class="stg-banner" style="--art:url('${nestArt}')">
       <span class="stg-banner-lv">Lv 44–50</span>
       <span class="stg-banner-state"></span>
-      <span class="stg-banner-mvp" data-mvp="maya">${bigNest?`<img src="${bigNest}" alt="">`:""}</span>
-      <div class="stg-banner-text"><b>${soloNest?antTitle:bossTitle(mode,S)}</b><small>${soloNest?`MVP ${jo(uu("maya"))}`:antTitle}</small></div>
-      ${closingSoon(mode)}
+      <span class="stg-banner-mvp" data-mvp="${bossId}">${bigNest?`<img src="${bigNest}" alt="">`:""}</span>
+      <div class="stg-banner-text"><b>${soloNest?d(huntPlaces[place]):bossTitle(mode,S)}</b><small>${soloNest?`MVP ${jo(uu(bossId))}`:d(huntPlaces[place])}</small></div>
     </div>
     ${soloNest?sec(soloLabel,`<p class="diff-note">${soloNote}</p>`):sec(bossModeName(mode,S),online?`<div class="sd-world" data-world>${checking}</div><small class="diff-note" data-out="nest">${note}</small>`:`<p class="diff-note">${offline}</p>`)}
-    ${sec(S("Premios","Rewards","獎品","Prêmios","報酬"),mayaPrizesHtml(S,menuImage,mode,soloNest))}
+    ${sec(S("Premios","Rewards","獎品","Prêmios","報酬"),worldBossPrizesHtml(S,menuImage,mode,soloNest))}
     ${sec(S("Reglas","Rules","挑戰規則","Regras","ルール"),`<ul class="sd-rules" data-nest-rules>${rules.map(t=>`<li>${t}</li>`).join("")}</ul>`)}
     ${sec(d("Jefes"),`<div class="stg-bosses">${nest.bosses.map(boss).join("")}</div>`)}
     ${sec(S("Monstruos","Monsters","怪物","Monstros","モンスター"),`<div class="stg-bosses">${mobs.map(id=>{const img=Tt(id);return`<div class="stg-boss" data-mob="${id}"><span class="stg-boss-face">${img?`<img src="${img}" alt="">`:"?"}</span><b>${jo(uu(id))}</b></div>`}).join("")}</div>`)}`;
@@ -13018,11 +10632,17 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   // Open on the last dungeon this character left for. The offline plaza cannot start a hunt.
   const lastDungeon=crowded()?ABYSS_RAID:st(a)?.lastSpecialDungeon;
   select((online||!huntModes[lastDungeon])&&[...g("sd-list").children].find(c=>c.dataset.stage===lastDungeon)||g("sd-list").firstElementChild);
+  // The other hunts are asked once, so their cards show the tag without being chosen.
+  if(online&&st(a))for(const [stage,mode] of Object.entries(huntModes))if(stage!==chosen)void(async()=>{
+    const c=st(a),card=huntCard(stage),endpoint=nestEndpoints[mode]??=await worldBossServer(undefined,mode);
+    const view=await askWorldBoss(endpoint,{kind:"anon",id:nestPid,name:c.name,job:c.promotion??c.job,boss:BOSS_MODES[mode].boss});
+    if(card.isConnected)tagPrizes(stage,view);
+  })();
   const close=()=>{cancelNest();hideTips();ve("special-dungeons")};
   g("sd-close").textContent=d("Cerrar");g("sd-close").onclick=close;
   const say=html=>qe(huntModes[chosen]?bossTitle(huntModes[chosen],S):antTitle,`<p>${html}</p>`,[{label:d("Vale"),primary:!0}]);
   function setHuntTrip({party,room},mode){
-    const stage=mode==="world"?PARTY_SHARED_BOSS_STAGE:ANT_NEST_STAGE;
+    const stage=mode==="world"?PARTY_SHARED_BOSS_STAGE:PARTY_WORLD_BOSS_STAGE;
     if(room.leader!==party.me)return say(S("El líder fija la caza en el Calabozo especial y sale desde la ventana del grupo.","The leader sets the hunt at the Special Dungeon and departs from the party window.",`由隊長在特殊副本設定${bossModeName(mode,S)}討伐，再從組隊視窗出發。`,"O líder define a caçada no Calabouço especial e parte pela janela do grupo.","リーダーが特殊ダンジョンで討伐を設定し、パーティ画面から出発する。"));
     const trip=validatePartyTrip({stage,diff:{world:1,bank:Nr().bank===1?1:0}});
     disarmWorldBossRun();close();
@@ -13032,12 +10652,12 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     if(goButton.disabled)return;
     rememberPickerChoice(st(a),"lastSpecialDungeon",chosen);
     if(huntModes[chosen]){
-      if(!canSoloNest||chosen!==ANT_NEST_STAGE)return queryNest(true);
+      if(!isSoloHunt(chosen))return queryNest(true);
       if(!gmSoloNestAvailable()||!st(a))return close();
       goButton.disabled=true;
       disarmWorldBossRun();
       close();
-      return go(a,ANT_NEST_STAGE);
+      return go(a,chosen);
     }
     if(chosen===TOWER_DEFENSE_STAGE){close();return go(a,TOWER_DEFENSE_STAGE);}
     if(isRaidStage(chosen)){
@@ -13125,13 +10745,13 @@ function Hg(a,e,t,flow){var q,j,N,D,R;const glastStoryRun = !t && isGlastStoryRu
 // banking choice is kept), so everyone's queen is equally hard.
 // Keep the same unfinished-run prompt as other local stages. Store the
 // variant in this run's difficulty snapshot, never in the default settings.
-if(e===ANT_NEST_STAGE&&!t&&!flow&&!worldBossRunArmed()&&gmSoloNestAvailable()){
+if(huntLayouts[e]&&!t&&!flow&&!worldBossRunArmed()&&gmSoloNestAvailable()){
   const character=st(a.id);
   if(!character)return;
   Ws();
   return Zi(character,void 0,{...An,bank:Nr().bank===1?1:0,gmSoloNest:true},e);
 }
-const worldRun=e===ANT_NEST_STAGE&&!t&&worldBossRunArmed();
+const worldRun=!!huntLayouts[e]&&!t&&worldBossRunArmed();
 if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun||worldRun){const B=(N=pt[e])!=null&&N.arena?{...An,bank:Nr().bank===1?1:0}:worldRun?{...An,bank:Nr().bank===1?1:0,pace:WORLD_BOSS_PACE}:{...An};if(t)return t(B);const U=st(a.id);if(!U||glastStoryRun&&!checkGlastStoryEntry(U))return;if(flow)return void flow(U,void 0,B,e);Ws(),Zi(U,void 0,B,e);return}const s=!t,n=!!((D=pt[e])!=null&&D.season),o=n?BT(Sn(Nr(),s)):Sn(Nr(),s),i=B=>`${Math.round(B*100)}%`,r=n?"":Fi.map(B=>`<label class="diff-row"><span>${B.name}</span><input type="range" data-key="${B.key}" min="${B.min}" max="${RT(B,s)}" step="0.05" value="${o[B.key]}"><b data-out="${B.key}">${i(o[B.key])}</b></label>`).join("");t&&(o.pick=Sn({...o,pick:o.pick??$c.min}).pick);const l=()=>Math.round(cc*(o.pick??1)),c=t?`<label class="diff-row"><span>${d("Tiempo para elegir carta")}</span><input type="range" data-pick min="${cc*$c.min}" max="${cc*$c.max}" step="1" value="${l()}"><b data-out="pick">${l()} s</b></label>`:"";o.bank=o.bank===1?1:0;const u=()=>o.bank?t?d("Los niveles y los cofres se guardan y el líder los abre para todo el grupo con el botón Subidas."):tt?d("Los niveles y los cofres se guardan y los eliges todos de una vez con el botón Subidas."):d("Los niveles y los cofres se guardan y los eliges todos de una vez con el botón Subidas (B)."):d("La partida se para en cada nivel y cada cofre, como siempre."),h=`<div class="diff-bank"><span>${d("Subidas")}</span><div class="seg">${[0,1].map(B=>`<button type="button" class="ro-btn small${o.bank===B?" active":""}" data-bank="${B}">${B?d("Acumular"):d("Al momento")}</button>`).join("")}</div></div><small class="diff-note" data-out="bank">${u()}</small>`;o.easy=o.easy===1?1:0;o.pace??=1;const g=`<div class="diff-bank"><span>${d("Velocidad")}</span><div class="seg">${hh.map(B=>`<button type="button" class="ro-btn small${o.pace===B?" active":""}" data-speed="${B}">x${B}</button>`).join("")}</div></div>`,y=`<div class="diff-bank"><span>${d("Modo")}</span><div class="seg">${[0,1].map(B=>`<button type="button" class="ro-btn small${o.easy===B?" active":""}" data-easy="${B}">${B?d("Fácil"):d("Normal")}</button>`).join("")}</div></div><small class="diff-note" data-out="easy"${o.easy?"":" hidden"}>${S("Menos botín: la mitad de cartas, los jefes no sueltan carta y menos equipo de alta calidad.","Less loot: half the cards, bosses drop no cards, and fewer high-quality items.","戰利品減少：卡片減半、頭目不掉卡片，高品質裝備較少。","Menos saque: metade das cartas, chefes não soltam cartas e menos equipamento de alta qualidade.","戦利品は少なめ：カードは半分、ボスはカードを落とさず、高品質の装備も少なめ。")}</small>${g}`,p=!n&&xn(e)>=Oi;for(const B of Br)o[B.key]=p&&o.easy!==1&&o[B.key]===1?1:0;const b=((R=zg(e))==null?void 0:R.gsMin)??0,v=st(a.id);let x=v?hl(v):0,k="";if(t)for(const B of(ce==null?void 0:ce.partyMembers())??[])B.gs<x&&(x=B.gs,k=B.name);if(p){let B=0;for(const U of Br)o[U.key]===1&&(Eu(b,B+1)<=x?B++:o[U.key]=0)}const M=()=>{const B=Eu(b,Cu(o)),U=`<b class="${x>=B?"gs-ok":"gs-bad"}">${Math.floor(x)}</b>`,z=`<b class="gs-need">${B}</b>`;return k?d("Gearscore más bajo del grupo: {gs} ({name}) · Necesario: {need}",{gs:U,name:k.replace(/[&<>"]/g,""),need:z}):d("Tu Gearscore: {gs} · Necesario: {need}",{gs:U,need:z})},E=()=>{const B=Cu(o);if(!B)return d("Cada check hace más probable el equipo legendario.");const U=d("Legendario ×{n}",{n:Qe(1+Mq*B,2)});return B===Br.length?`${U} · ${d("Puede caer equipo Relic.")}`:U},$=p?`<div class="diff-t3"${o.easy===1?" hidden":""}>${Br.map(B=>`<label class="diff-check"><input type="checkbox" data-t3="${B.key}"${o[B.key]===1?" checked":""}><span><b>${B.name}</b><small>${B.desc}</small><small class="diff-need" data-need="${B.key}" hidden></small></span></label>`).join("")}<small class="diff-note" data-out="t3">${E()}</small><small class="diff-note diff-gs" data-out="gs">${M()}</small></div>`:"",C=n?"":`${$}<div class="diff-reward">${d("Botín")} <b data-out="drop">×${Qe(Dr(o),2)}</b></div>`;qe(d(n?"Subidas":"Dificultad"),`<div class="diff">${y}<div class="diff-sliders">${r}</div>${c}${h}${C}</div>`,[{label:d("Cancelar"),run:t&&t.cancel},{label:d(t?"Proponer al grupo":"Ir al campo"),primary:!0,run:()=>{if(OT(n?{...Nr(),bank:o.bank,easy:o.easy,pace:o.pace,...o.pick!==void 0?{pick:o.pick}:{}}:o),t)return t(o);const B=st(a.id);B&&(flow?flow(B,void 0,o,e):(Ws(),Zi(B,void 0,o,e)))}}]);for(const B of document.querySelectorAll("#npc-text .diff [data-speed]"))B.onclick=()=>{o.pace=Number(B.dataset.speed)||1;for(const z of document.querySelectorAll("#npc-text .diff [data-speed]"))z.classList.toggle("active",z===B);const U=document.querySelector('#npc-text [data-out="drop"]');U&&(U.textContent=`×${Qe(Dr(o),2)}`)};for(const B of document.querySelectorAll("#npc-text .diff [data-easy]"))B.onclick=()=>{o.easy=B.dataset.easy==="1"?1:0;for(const Y of document.querySelectorAll("#npc-text .diff [data-easy]"))Y.classList.toggle("active",Y===B);document.querySelector('#npc-text [data-out="easy"]').hidden=o.easy!==1;const U=document.querySelector("#npc-text .diff-t3");if(U&&(U.hidden=o.easy===1,o.easy===1)){Object.assign(o,xN(o));for(const Y of U.querySelectorAll("input[data-t3]"))Y.checked=!1;U.querySelector('[data-out="t3"]').textContent=E(),T()}const z=document.querySelector('#npc-text [data-out="drop"]');z&&(z.textContent=`×${Qe(Dr(o),2)}`)};const L=[...document.querySelectorAll("#npc-text .diff input[data-t3]")],T=()=>{var z;const B=Eu(b,Cu(o)+1);for(const Y of L){const G=!Y.checked&&B>x;Y.disabled=G,(z=Y.closest(".diff-check"))==null||z.classList.toggle("off",G);const O=document.querySelector(`#npc-text [data-need="${Y.dataset.t3}"]`);O&&(O.hidden=!G,O.textContent=d("Necesitas {need} de Gearscore",{need:B}))}const U=document.querySelector('#npc-text [data-out="gs"]');U&&(U.innerHTML=M())};T();for(const B of L)B.onchange=()=>{const U=B.dataset.t3;o[U]=B.checked&&o.easy!==1?1:0,document.querySelector('#npc-text [data-out="t3"]').textContent=E(),T()};for(const B of document.querySelectorAll("#npc-text .diff [data-bank]"))B.onclick=()=>{o.bank=B.dataset.bank==="1"?1:0;for(const U of document.querySelectorAll("#npc-text .diff [data-bank]"))U.classList.toggle("active",U===B);document.querySelector('#npc-text [data-out="bank"]').textContent=u()};for(const B of document.querySelectorAll("#npc-text .diff input"))if(B.dataset.t3===void 0){if(B.dataset.pick!==void 0){B.oninput=()=>{o.pick=Number(B.value)/cc,document.querySelector('#npc-text [data-out="pick"]').textContent=`${l()} s`};continue}B.oninput=()=>{const U=B.dataset.key;o[U]=Number(B.value),document.querySelector(`#npc-text [data-out="${U}"]`).textContent=i(o[U]),document.querySelector('#npc-text [data-out="drop"]').textContent=`×${Qe(Dr(o),2)}`}}}function j3(a,e,flow){const t=Ah(a.id);if(!t)return;const s=Math.floor(t.time),n=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;qe(d("Partida a medias"),d("Dejaste una partida en <b>{stage}</b> en el minuto <b>{t}</b> (Nv {lv}). ¿Quieres seguir desde ahí?",{stage:Th(t.stage),t:n,lv:t.level}),[{label:d("Descartar"),run:()=>{const o=st(a.id);if(!o)return td(a.id);const i=V1(o,t);e&&o?Hg(o,e,void 0,flow):i&&qe(d("Partida descartada"),d("Cobras lo que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job, y el botín que habías conseguido.",{exp:i.exp,job:i.jobExp}),[{label:d("Vale"),primary:!0}])}},{label:d("Continuar"),primary:!0,run:()=>void WV(a.id,t,e,flow)}])}function V1(a,e){return td(a.id),e.rk&&t1(e.rk,e.run,e.stage??"prontera"),Rw(a,xI(e))}async function WV(a,e,t,flow){var i;const s=e.rk?await oB(e.rk):{s:"open",run:e.run},n=st(a);if(!n)return;if(!s)return void qe(d("Sin conexión"),"<p>"+d("Sin conexión con el servidor no se puede empezar una partida. Comprueba tu conexión e inténtalo de nuevo.")+"</p>",[{label:d("Vale"),primary:!0}]);const o=()=>t&&Hg(n,t,void 0,flow);if(s.s==="ended")return td(a),void qe(d("Partida a medias"),d("Esa partida ya terminó y se cobró: no se puede seguir."),[{label:d("Vale"),primary:!0,run:o}]);if(s.s==="mailed"){const r=V1(n,{...e,run:s.run??e.run}),l=(i=e.drops)!=null&&i.seed?d("Esa partida ya había terminado (se acabó su tiempo o empezaste otra): su botín entra en tu cuenta. Cobras la EXP que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job.",{exp:r.exp,job:r.jobExp}):d("Esa partida ya había terminado (se acabó su tiempo o empezaste otra): su botín te llega por el Cartero. Cobras la EXP que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job.",{exp:r.exp,job:r.jobExp});return void qe(d("Partida a medias"),l,[{label:d("Vale"),primary:!0,run:o}])}disarmWorldBossRun();e.rk&&t1(e.rk,s.run??e.run,e.stage??"prontera");if(flow)return void flow(n,e,void 0,e.stage);Ws(),Zi(n,e,void 0,e.stage)}
 async function retrySceneAssets(error, plaza = false) {
   console.warn(plaza ? "[plaza] Could not load assets" : "[battle] Could not load assets", error);
@@ -13172,6 +10792,7 @@ async function returnFromFailedLaunch(id) {
 
 async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=!1;const XV=2e4;async function YV(a,e,t=Nr(),s="prontera",n=null,o=1,i=null,r=null,l=null){var $,C,L;
   const c=s==="endless";
+  if(!GmMotion||!GmHunt)await loadGmBattleModules();
   const standalone=isStandaloneGame();
   const localParty=standalone&&n?standalonePartyLaunch:null;
   if (s === BIOLAB_STORY_ID && (n || !a.mvpsDefeated?.includes(BIOLAB_PREREQUISITE))) return;
@@ -13202,10 +10823,10 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   const g=n?Xf:null;Xf=null;const y=!!m.story||!!m.arena,p=!standalone&&!a.dev&&a.id!=="dev"&&!c?await Z4(s,!!e,y?1:DT(Sn((e==null?void 0:e.difficulty)??t,!n)),(e==null?void 0:e.time)??0,a.id,zv(a)&&!y,g??"",!y&&((e==null?void 0:e.difficulty)??t).easy===1,n||y?1:Sn((e==null?void 0:e.difficulty)??t,!0).pace??1,y||xn(s)<Oi?0:kN(Sn((e==null?void 0:e.difficulty)??t,!n))):{ok:!0,sl:!1};if(!p.ok)return ve("loading"),p.old?(FC(),qe(d("Versión nueva"),"<p>"+d("Hay una versión nueva del juego. Recarga la página para ponerla: se descarga en la portada y vuelves a entrar.")+"</p>",[{label:d("Recargar"),primary:!0,run:()=>location.reload()}]),void os(a.id)):(qe(d("Sin conexión"),"<p>"+d("Sin conexión con el servidor no se puede empezar una partida. Comprueba tu conexión e inténtalo de nuevo.")+"</p>",[{label:d("Vale"),primary:!0}]),void os(a.id));const b=p.sl;!a.dev&&a.id!=="dev"&&PD(),W||(re.releaseScene([m.map,Hf]),re.parkMap(Hf));const v=Zn(a);
   const glastExpedition = standalone && s === "glast_heim" && !i;
   const showGlastStory = glastExpedition && !n && !glastStoryCleared(a);
-  const solo = standalone && !n && !i && !c && !m.story && !showGlastStory && !m.arena && !m.season && !raid && s !== ANT_NEST_STAGE;
-  const soloNest = standalone && !n && !i && s===ANT_NEST_STAGE && !worldBossRunArmed() &&
+  const solo = standalone && !n && !i && !c && !m.story && !showGlastStory && !m.arena && !m.season && !raid && !huntLayouts[s];
+  const soloNest = standalone && !n && !i && !!huntLayouts[s] && !worldBossRunArmed() &&
     (e ? e.difficulty?.gmSoloNest : t.gmSoloNest)===true && isGuestSlot() && !en();
-  const stageScript = soloNest ? soloAntNestScript(m,pt.prontera,e) : solo ? extensions.soloStage(s, m) : m;
+  const stageScript = soloNest ? soloAntNestScript(m,pt.prontera,e,huntLayouts[s]) : solo ? extensions.soloStage(s, m) : m;
   const x = c ? gA([0]) : eW(stageScript);
   const localFestival=standalone&&!n&&!i&&m.season;
   if(m.rare&&!localFestival&&!(localParty&&m.season))x.delete(m.rare.id);
@@ -13347,10 +10968,10 @@ function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneR
       // starts the normal pickup countdown on the other party members.
       if(run.lastHitReward||a&&run.joined&&game.lootUntil>=0)run.ended="defeated";
       else if(a&&!run.ended)run.ended=run.over()==="escaped"?"escaped":"time";
-      return saveMayaRewards(run,prize=>{
+      return saveWorldBossRewards(run,prize=>{
         if(W!==game||Js||run.closed)return false;
         run.finalized=true;
-        collectMayaRewards(game,run,prize);
+        collectWorldBossRewards(game,run,prize);
         Pc(a,e);
         return !!run.rankReward;
       });
@@ -13370,7 +10991,7 @@ function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneR
       }
     }if(a&&W.promotion&&!p&&Aw(Ht,W.promotion),a&&(y!=null&&y.story)){for(const v of W.storyLoot)Tw(Ht,v.id);W.runLoot.push(...W.storyLoot)}s=Rw(Ht,{trainerExpedition:!!globalThis.roBattleTrainer&&!e&&isStandaloneGame()&&trainerSolo(W)&&!W.serverDrops&&!W.story&&!W.glastStory&&!y?.storyOnly&&xa(Ir)===Ir&&isGuestSlot(),time:W.time,level:W.level,kills:W.kills,bossKills:W.bossKills,mvps:W.mvpsKilled,stage:W.stageId,win:a,loot:W.runLoot,cards:W.runCards,eggs:W.runEggs,jewels:W.runJewels,balls:W.runBalls,baseExp:W.charExp.base,jobExp:isStandaloneGame()&&a&&!p&&W.promotion&&Ht.job===W.promotion?0:W.charExp.job,killsBy:Object.fromEntries(W.killsBy)}),bT(W.stageId,W.time),a&&(y!=null&&y.arena)&&(isStandaloneGame()?Promise.resolve(grantStandaloneArenaPrize(Ht)):eB(Object.fromEntries(W.killsBy))).then(v=>{v==="sent"&&qe(d("¡Premio!"),"<p>"+(isStandaloneGame()?S("Has vencido a todos los jefes. Tu Baphomet Card [Premio] ya está en tus cartas.","You defeated every boss. Your Baphomet Card [Prize] is now in your cards.","你擊敗了所有頭目！Baphomet Card [獎品] 已放入你的卡片。","Você derrotou todos os chefes. Sua Carta Bafomé [Prêmio] já está nas suas cartas.","全てのボスを倒した！Baphomet Card [賞品] をカードに追加しました。"):d("Has vencido a todos los jefes. Tu Baphomet Card [Premio] te espera en el Cartero de Prontera."))+"</p>",[{label:d("Aceptar"),primary:!0}])}),W.serverDrops&&(n=yB(W.stageId,Object.fromEntries(W.killsBy),W.time,W.lootDisc(),W.dropCap?W.dropsOut():void 0,W.mvpDealt,C3(W))),n!=null&&n.gk&&((g=pt[W.stageId])!=null&&g.season)&&(o=n.gk,delete n.gk,t&&(n.gs=1));const b=ID();n&&b&&(n.pt=b)}const i=Ht.id,r=W,l=Ht,partyReturn=r.southGateReturn??r.standaloneParty?.onReturn,c=!a&&!!(Ot!=null&&Ot.leaderLeft);let u="plaza";const h=()=>{if(DC(r,a,s,l,()=>{cl(),i==="dev"?jc():partyReturn?partyReturn():u==="title"?qV():os(i)},n?n.gk?"group":"wait":null),n){let y=!1;const p=v=>{y=!0,u=v?"plaza":"title",Bx(u)};Bx("wait"),window.setTimeout(()=>y||p(!1),PV);const b=document.getElementById("go-server-loot");n.gk&&b?new qM(b,n,t,p):wB(n).then(v=>{if(f4(v),o&&v&&b){const x=document.createElement("div");x.className="go-season-group",b.append(x),new qM(x,{...n,gk:o},t?"view":!1,p)}else p(!!v)})}r.glastStory?.escortTimedOut?document.getElementById("go-title").textContent=glastText("The escort ran out of time","護送時間已到", "O tempo de escolta acabou"):e?document.getElementById("go-title").textContent=d("Partida abandonada"):c&&(document.getElementById("go-title").textContent=d("Partida terminada"))},m=We.findIndex(y=>y.id===r.stageId),f=a&&m>=0&&!We[m].season&&!We.slice(m+1).some(y=>y.map&&!y.season);h(),worldBossResultScreen(r,a),f&&qe(d("Continuará..."),"<p>"+d("Has llegado al final de la aventura... por ahora.")+"</p><p>"+d("Tu historia continuará muy pronto: los próximos stages llegarán en una nueva actualización.")+"</p>",[{label:d("Aceptar"),primary:!0}])}// A world boss run's result: its points and rank above the usual summary.
 function worldBossResultScreen(game,win){const run=currentWorldBossRun();if(!run||run.game!==game)return;
-  if(run.lastHitReward===MAYA_CARD)H.play("ef_blessing",.55);
+  if(isBossCard(run.lastHitReward))H.play("ef_blessing",.55);
   run.ended??=win?null:"dead";run.hud?.remove();if(run.ended==="time"||run.ended==="escaped"||arenaEndings(S)[run.ended])Te("go-title").textContent=S("Fin de la caza","Hunt over","討伐結束","Fim da caçada","討伐終了");mountWorldBossResult(run,document.getElementById("go-stats"),S)}
 async function sW(a){Gt.hide();const e=document.querySelector("#loading .loading-text");e.textContent=d("Cargando la demo…"),gt("loading");let t;try{const r=await fetch(new URL(`api/admin/endless-run/${a}`,document.baseURI).href,{credentials:"same-origin"});if(!r.ok)throw new Error(String(r.status));t=await r.json()}catch(i){ve("loading");const r=i.message==="401"||i.message==="403";qe(d("Demo"),"<p>"+(r?d("Entra antes en el panel de control: las demos solo se ven desde allí."):d("No se ha podido cargar la demo de este run."))+"</p>",[{label:d("Vale"),primary:!0}]);return}if(t.build&&t.build!==EV.commit&&!location.pathname.includes("/demos/")){const i=new URL(`demos/${t.build}.html`,document.baseURI);if(await fetch(i.href,{method:"HEAD"}).then(l=>l.ok&&(l.headers.get("content-type")??"").includes("html"),()=>!1))return void location.replace(`${i.href}?demo=${a}${location.search.includes("mute")?"&mute":""}`)}const s={charId:t.char.id,char:t.char,tune:QA(),wave:t.waveStart,seed:t.seed,moves:q1(t.runs),picks:t.picks,ticks:ZA(t.runs),hash:"",checks:t.checks},n=async()=>{W&&cl(),await Zi(s.char,void 0,{...An},"endless",null,s.wave,s)},o=async i=>{const r=W;if(r){gt("loading"),er=!0,H.hush=!0;try{for(;r.ticks<i&&W===r;){for(let l=0;l<900&&r.ticks<i;l++)r.tick(Is.STEP);e.textContent=d("Avanzando la demo… {p} %",{p:Math.floor(r.ticks/Math.max(1,i)*100)}),await new Promise(l=>setTimeout(l,0))}}finally{er=!1,H.hush=!1,ve("loading")}}};await n(),Ko=new o9(t,()=>W,n,o),document.title=`Demo #${t.id} · RO Survivors`,window.addEventListener("pointerdown",()=>H.unlock(),{once:!0})}function Rm(a){const e=a.offer,t=W;if(!(!e||er||!t)){if(trainerAutoTower(t)){
   if(e.kind==="card"&&Ht&&Ht.id!=="dev")_1(a.wave.n-1);

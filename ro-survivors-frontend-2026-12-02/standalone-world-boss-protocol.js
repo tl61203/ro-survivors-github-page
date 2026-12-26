@@ -9,15 +9,15 @@
 //   copy. It keeps the original /world-boss address, so its saved records, its
 //   settings and game pages cached before the split go on working.
 // The rewards are separate so that one event can be tuned without the other.
-// attack and size multiply the queen's own damage and body (worldBossQueen in
+// attack and size multiply the queen's own damage and body (worldBossHunt in
 // build/main); the soldiers she calls are the same in both. They are defaults:
 // the dashboard can change them (server/world-boss-settings.mjs), and the event
 // then carries the values in force (bossStrength).
-// boss names the queen in every title (bossTitle in standalone-world-boss.js).
-// Hints in the wiki (mayaLastHitHint in build/main) state the numbers they share.
+// boss is the key of who appears, in BOSSES below and BOSS_TEXT in
+// standalone-world-boss.js. The last-hit hint there states the numbers they share.
 export const BOSS_MODES = Object.freeze({
   world: Object.freeze({ boss: "maya", path: "shared-boss", startMinute: 30, attack: 3, size: 1.5, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
-  dungeon: Object.freeze({ boss: "maya", path: "world-boss", startMinute: 0, attack: 1, size: 1, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
+  dungeon: Object.freeze({ boss: "phreeoni", path: "world-boss", startMinute: 0, attack: 1, size: 1, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
 });
 
 // The multipliers of the current hunt. An older service does not send them.
@@ -55,28 +55,52 @@ export const WORLD_BOSS_NOTICE_MINUTES = 15;
 // After an event ends the south gate shows how it ended for this long.
 export const WORLD_BOSS_RESULT_MINUTES = 15;
 export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "escaped"]);
+// What belongs to a boss rather than to an event: the stage it is fought on, its
+// card (last hit only), its pet egg (eggIcon is the picture) and its gear.
+// gear weights: burrows and participation use them locally, the battle service for
+// the top-five contribution award. The last hit draws evenly from the same items.
+export const BOSSES = Object.freeze({
+  maya: Object.freeze({ stage: "ant_nest", card: 4146, egg: 9149, eggIcon: 9009, gear: Object.freeze([
+    Object.freeze({ id: 2234, weight: 4 }), // Tiara
+    Object.freeze({ id: 2235, weight: 3 }), // Crown
+    Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
+  ]) }),
+  phreeoni: Object.freeze({ stage: "sograt_desert", card: 4121, egg: 9151, eggIcon: 9151, gear: Object.freeze([
+    Object.freeze({ id: 2288, weight: 4 }), // Mr. Scream
+    Object.freeze({ id: 2248, weight: 3 }), // Western Grace
+    Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
+  ]) }),
+});
+export const bossOf = mode => BOSSES[BOSS_MODES[mode].boss];
+// A request says which boss the player's game has. Pages from before the first
+// change of boss say nothing, and they all have Maya.
+export const FIRST_BOSS = "maya";
+export const isBossCard = id => Object.values(BOSSES).some(boss => boss.card === id);
+export const isBossGear = id => Object.values(BOSSES).some(boss => boss.gear.some(item => item.id === id));
+// Hunt gear is top-tier whatever stage tier the map has (it is not on the stage
+// list, so it would count as tier 1, item level 10): tier 4 at the level of the T4
+// stage (Geffen Dungeon, Lv 56–60). Burrow and participation gear use the usual
+// tier 3+ MVP roll. Contribution and last-hit gear are always Relic.
+export const WORLD_BOSS_LOOT_TIER = 4;
+export const WORLD_BOSS_LOOT_LEVEL = 60;
+export const WORLD_BOSS_RELIC_QUALITY = 5;
+export const WORLD_BOSS_RANK_LIMIT = BOSS_MODES.dungeon.rewards.rankLimit;
 // One server-side draw for the winning report. The separate participation roll
 // has different weights and can never award the card.
-export const MAYA_CARD = 4146;
-export const MAYA_LAST_HIT_GEAR = Object.freeze([2234, 2235, 2615]);
-export function worldBossLastHitItem(random = Math.random, card = BOSS_MODES.dungeon.rewards.lastHitCard) {
-  const roll = random(), each = (1 - card) / 3;
-  if (roll < card) return MAYA_CARD;
-  return MAYA_LAST_HIT_GEAR[roll < card + each ? 0 : roll < card + 2 * each ? 1 : 2];
+export function worldBossLastHitItem(boss, random = Math.random, card = BOSS_MODES.dungeon.rewards.lastHitCard) {
+  const roll = random(), each = (1 - card) / boss.gear.length;
+  if (roll < card) return boss.card;
+  return (boss.gear.find((_, i) => roll < card + (i + 1) * each) ?? boss.gear.at(-1)).id;
 }
-// Burrows and participation use this table locally. The battle service
-// uses it for the top-five contribution award, independently of the last hit.
-export const WORLD_BOSS_RANK_LIMIT = BOSS_MODES.dungeon.rewards.rankLimit;
-export const MAYA_WORLD_LOOT = Object.freeze([
-  Object.freeze({ id: 2234, weight: 4 }), // Tiara
-  Object.freeze({ id: 2235, weight: 3 }), // Crown
-  Object.freeze({ id: 2615, weight: 3 }), // Safety Ring
-]);
-export function mayaWorldGear(random = Math.random) {
-  const total = MAYA_WORLD_LOOT.reduce((sum, item) => sum + item.weight, 0);
+export function worldBossGear(boss, random = Math.random) {
+  const total = boss.gear.reduce((sum, item) => sum + item.weight, 0);
   let roll = random() * total;
-  for (const item of MAYA_WORLD_LOOT) if ((roll -= item.weight) < 0) return item.id;
-  return MAYA_WORLD_LOOT.at(-1).id;
+  for (const item of boss.gear) if ((roll -= item.weight) < 0) return item.id;
+  return boss.gear.at(-1).id;
+}
+// The item one burrow drops, or null.
+export function worldBossBurrowItem(boss, chance, random = Math.random) {
+  return random() < chance ? worldBossGear(boss, random) : null;
 }
 
 // The stream's state is sent at most this often, and only when it changed.
@@ -166,7 +190,8 @@ export function cleanName(value, length = 16) {
 // number and the points earned since the last accepted report. Null if invalid.
 export function validWorldBossRequest(value) {
   if (!value || typeof value !== "object" || !WORLD_BOSS_KINDS.includes(value.kind) || !ID.test(value.id ?? "")) return null;
-  const request = { kind: value.kind, id: value.id, name: cleanName(value.name), job: cleanName(value.job, 24) };
+  const request = { kind: value.kind, id: value.id, name: cleanName(value.name), job: cleanName(value.job, 24),
+    boss: typeof value.boss === "string" && /^[a-z_]{1,24}$/.test(value.boss) ? value.boss : FIRST_BOSS };
   if (value.run === undefined) return request;
   if (!RUN.test(value.run) || !Number.isSafeInteger(value.seq) || value.seq < 1 || value.seq > 1e6) return null;
   if (typeof value.points !== "number" || !Number.isFinite(value.points) || value.points < 0 || value.points > 1e6) return null;

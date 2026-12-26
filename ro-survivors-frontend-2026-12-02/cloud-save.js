@@ -169,6 +169,7 @@ const copy = {
 
 const table = "ro_cloud_saves";
 const passwordProofMs = 10 * 60 * 1000;
+const maxReceipts = 8;
 
 // The local HUD needs no email, internal account UUID or network subscription.
 let localProfile = {signedIn: false, playerId: null};
@@ -286,7 +287,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const guestModeKey = storageKey + ":guest";
   let guestMode = false;
   try { guestMode = sessionStorage.getItem(guestModeKey) === "1"; } catch {}
-  let baseKey, receiptKey, pendingReceipt, importKey, legacyBase, registerSlotTab;
+  let baseKey, receiptKey, importKey, legacyBase, registerSlotTab;
+  // Uploads whose outcome is not settled yet, oldest first.
+  let receipts = [];
   // The synced version while this device has not stored that progress yet.
   let unstoredBase;
   function activateSlot(owner) {
@@ -295,9 +298,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     baseKey = slot.id + "progress";
     receiptKey = baseKey + ":upload";
     importKey = baseKey + ":import";
-    pendingReceipt = null;
+    receipts = [];
     unstoredBase = undefined;
-    try { pendingReceipt = sessionStorage.getItem(receiptKey); } catch {}
+    try { receipts = sessionStorage.getItem(receiptKey)?.split(",") ?? []; } catch {}
     registerSlotTab?.();
   }
   activateSlot();
@@ -1596,11 +1599,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
-  function setReceipt(receipt) {
-    if (pendingReceipt === receipt) return;
-    pendingReceipt = receipt;
+  function setReceipts(next) {
+    receipts = next.slice(-maxReceipts);
     try {
-      if (receipt) sessionStorage.setItem(receiptKey, receipt);
+      if (receipts.length) sessionStorage.setItem(receiptKey, receipts.join(","));
       else sessionStorage.removeItem(receiptKey);
     } catch {
       // Keep in-page recovery working even when the tab's quota is exhausted.
@@ -1611,17 +1613,17 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   // the cloud. If the disk missed the uploaded progress, that would replace the
   // good cloud copy with the old save. Record the base only once it is stored.
   function saveBase(base) {
-    const receipt = pendingReceipt;
+    const settled = receipts;
     const store = () => {
       unstoredBase = undefined;
       const record = JSON.stringify(base);
       if (localStorage.getItem(baseKey) !== record) localStorage.setItem(baseKey, record);
     };
     // The next upload may already have its own receipt when the write ends.
-    const settle = () => { if (pendingReceipt === receipt) setReceipt(null); };
+    const settle = () => setReceipts(receipts.filter(receipt => !settled.includes(receipt)));
     if (!progressStorage.unsaved) {
       store();
-      setReceipt(null);
+      settle();
       return;
     }
     unstoredBase = base;
@@ -1630,7 +1632,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       store();
       settle();
     }, () => {
-      // The receipt would identify the upload as ours and have the same effect.
+      // The receipts would identify the upload as ours and have the same effect.
       if (unstoredBase === base) settle();
     }).catch(error => console.error("Store sync version", error));
   }
@@ -1782,8 +1784,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       }
 
       const cloud = row && {...row, digest: cloudDigest, uploadId: cloudSave?.uploadId};
-      const recovered = pendingReceipt && !imported ? await recoverUpload({
-        owner, base, receipt: pendingReceipt, cloud,
+      const recovered = receipts.length && !imported ? await recoverUpload({
+        owner, base, receipts, cloud,
         copies: async uploadId => check(await accountQuery(client, owner, "copies", uploadId)),
       }) : null;
       const common = recovered ?? base;
@@ -1811,7 +1813,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         return;
       }
       if (decision === "missing") {
-        setReceipt(null);
+        setReceipts([]);
         syncState = {key: "syncMissing", error: true};
       } else if (decision === "adopt") {
         remember(owner, row, digest, imported);
@@ -1823,15 +1825,16 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         }
         const valid = validateForSync({...local, uploadId});
         if (!valid) return;
-        setReceipt(receipt);
+        setReceipts([...receipts, receipt]);
         checkpointBudget.sent(Date.now());
         const written = play ? await play.commit(row?.revision, valid) : await writeBackup(client, owner, row?.revision, valid);
         if (!current()) return;
         if (written) remember(owner, written, digest, imported);
         else {
           // A newer revision won the conditional write. Re-read once under
-          // the same sync lock, without retrying the rejected upload.
-          setReceipt(null);
+          // the same sync lock, without retrying the rejected upload. Keep the
+          // receipts: the winner may be this device's own upload, sent twice by
+          // the browser or delivered after its request had timed out here.
           lastSync = 0;
           lastLocal = remote = undefined;
           syncState = {key: "syncPending"};
@@ -1885,7 +1888,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       if (current()) {
         lastLocal = undefined;
         const key = guardError(error);
-        if (key === "assetsRejected") setReceipt(null);
+        if (key === "assetsRejected") setReceipts(receipts.slice(0, -1));
         if (key) retryUploadAt = Date.now() + 60000;
         else remote = undefined;
         syncState = {key: key ?? (navigator.onLine ? "connection" : "syncOffline"), error: true,
@@ -2210,7 +2213,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   window.addEventListener("ro-save-important", queueImportant);
   if (config.confirmedImports) window.addEventListener("ro-local-save-replaced", () => {
     if (!user) return;
-    setReceipt(null);
+    setReceipts([]);
     const marker = crypto.randomUUID();
     unsavedImports.delete(importKey);
     try {

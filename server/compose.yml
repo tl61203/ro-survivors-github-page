@@ -19,6 +19,8 @@ services:
       WORLD_BOSS: ${WORLD_BOSS:-on}
       WORLD_BOSS_TIMES: ${WORLD_BOSS_TIMES:-always}
       WORLD_BOSS_MINUTES: ${WORLD_BOSS_MINUTES:-30}
+      # Prizes until the dashboard changes them: off while Phreeoni is being tested.
+      WORLD_BOSS_PRIZES: ${WORLD_BOSS_PRIZES:-off}
       # PK arena (server/pk-arena.mjs): PK_ARENA=off disables it, CAP is players per room, 4-16.
       PK_ARENA: ${PK_ARENA:-on}
       PK_ARENA_CAP: ${PK_ARENA_CAP:-16}

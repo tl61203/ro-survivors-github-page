@@ -10,7 +10,7 @@
 #pk label { min-width:0; font-size:.9rem; margin-top:14px }
 #pk input { font:inherit; font-weight:450; font-size:1rem; height:43px; margin-top:5px; max-width:100% }
 #pk .hint,#pk-history { color:var(--sub); font-size:.89rem; margin-top:12px }
-#pk #pk-example,#pk #pk-waits { color:var(--ink) }
+#pk #pk-example,#pk #pk-waits,#pk #pk-span { color:var(--ink) }
 #pk-save,#pk-reset,#pk-defaults { margin-top:12px; width:100% }
 #pk-save { min-height:45px; font-size:1rem }
 #pk-status:not(:empty) { padding:11px 15px; margin-bottom:16px; background:var(--tint); color:#005654; border-radius:7px }

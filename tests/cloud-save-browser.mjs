@@ -931,6 +931,91 @@ async function verifyBlockedCloudLoad(base) {
   await page.context().close();
 }
 
+// The server can hold an upload whose acknowledgement never matches it: the
+// browser resends the request after a dropped connection, or a slow upload lands
+// after the next one was prepared. Both answer "conflict", and both are still
+// this device's own progress, so the run on screen must go on.
+async function verifyOwnConflicts(base) {
+  row = null;
+  password = resetPassword;
+  const lease = randomUUID();
+  const commit = args => {
+    if (args.p_revision !== (row?.revision ?? null)) return {conflict: true};
+    const head = {revision: randomUUID(), updated_at: new Date().toISOString()};
+    row = {...head, save: args.p_save};
+    return head;
+  };
+  const protection = {
+    history: [],
+    rpc(name, args) {
+      if (name === "ro_cloud_claim") {
+        return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+      }
+      assert.equal(name, "ro_cloud_commit");
+      return commit(args);
+    },
+  };
+  const page = await startDevice(base, {width: 1024, height: 768}, oldCharacter, true, protection);
+  const panel = await passwordLogin(page, resetPassword);
+  await panel.locator("#cloud-save-close").click();
+  await page.locator("#slots").getByText(oldCharacter.name, {exact: true}).first().click();
+  await page.locator("#btn-play").click();
+  await page.locator("#charselect.hidden").waitFor({state: "attached"});
+  const checkpoint = async name => {
+    await setName(page, name);
+    await page.evaluate(() => window.dispatchEvent(new Event("ro-save-important")));
+  };
+  const blocker = page.locator("#cloud-device[open]");
+  const cloudName = () => row.save.data[charactersKey][0].name;
+  const expectUploaded = async name => {
+    const until = Date.now() + 20000;
+    const status = page.locator("#charselect .cloud-sync-status");
+    while (Date.now() < until && !await blocker.count() &&
+        (cloudName() !== name || await status.textContent() !== "進度已同步。")) await page.waitForTimeout(100);
+    if (await blocker.count()) assert.fail("the player's own upload interrupted play: " + await blocker.innerText());
+    assert.equal(cloudName(), name);
+    assert.equal(await storedName(page), name);
+  };
+  const intercept = handler => page.route("**/rpc/ro_cloud_commit", handler, {times: 1});
+
+  // The first copy was saved, its answer was lost, and the browser sent it again.
+  await intercept(route => {
+    const args = route.request().postDataJSON();
+    commit(args);
+    return route.fulfill({json: commit(args)});
+  });
+  await checkpoint("SentTwice");
+  await expectUploaded("SentTwice");
+  await checkpoint("AfterResend");
+  await expectUploaded("AfterResend");
+
+  // The first upload timed out here but reaches the server just before the second.
+  let late;
+  await intercept(route => {
+    late = route.request().postDataJSON();
+    return route.abort("timedout");
+  });
+  await checkpoint("ArrivesLate");
+  while (!late) await page.waitForTimeout(50);
+  await intercept(route => {
+    commit(late);
+    return route.fulfill({json: commit(route.request().postDataJSON())});
+  });
+  await checkpoint("AfterLate");
+  await expectUploaded("AfterLate");
+
+  // A different device's save in the same position still stops this one.
+  await intercept(route => {
+    row = {...row, revision: randomUUID(), save: structuredClone(row.save)};
+    row.save.data[charactersKey][0].name = "OtherDevice";
+    return route.fulfill({json: commit(route.request().postDataJSON())});
+  });
+  await checkpoint("LocalOnly");
+  await blocker.getByText(/回到首頁後會自動載入雲端存檔/).waitFor({timeout: 8000});
+  assert.equal(cloudName(), "OtherDevice");
+  await page.context().close();
+}
+
 async function verifyProtectedSync(base) {
   row = null;
   let lease = randomUUID();
@@ -1835,6 +1920,8 @@ try {
   await verifyPlayerMail(base);
   console.log("Checking lost save responses and a subsequent cross-device conflict during play");
   await verifyProtectedSync(base);
+  console.log("Continuing play when a conflict comes from this device's own upload");
+  await verifyOwnConflicts(base);
   console.log("Keeping play paused while another tab prevents the cloud save from loading");
   await verifyBlockedCloudLoad(base);
   console.log("Preserving unsynced changes from a linked legacy save at upgrade");

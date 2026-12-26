@@ -21,6 +21,9 @@ try {
   const entry = html.match(/build\/main-[\w-]+\.js/)[0];
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/"+entry, root),"utf8");
   browser = await chromium.launch({executablePath:process.env.CHROME_PATH, args:["--enable-unsafe-swiftshader"]});
+  for(const [stage,mob,map] of [["ant_nest","maya","anthell02"],["sograt_desert","phreeoni","moc_fild17"]])
+    await checkDungeon(stage,mob,map);
+  async function checkDungeon(stage,mob,map){
   const page = await browser.newPage({serviceWorkers:"block"});
   const errors = [];
   page.on("pageerror", error => console.error(error.message));
@@ -28,6 +31,7 @@ try {
   await page.route("**/"+entry,route => route.fulfill({
     contentType:"text/javascript",
     body:main+`
+      const testMob = ${JSON.stringify(mob)}, testSpec = BOSSES[testMob];
       window.nestTest={
         async open(){
           Gt.hide();
@@ -38,14 +42,15 @@ try {
           await ce.world3d.whenReady();
           zV("gm-nest");
         },
-        ready(){return !X0&&W?.stageId===ANT_NEST_STAGE},
+        ready(){return !X0&&W?.stageId===testSpec.stage},
         async battle(){
           Es.ticker.stop();
           const run=W;
           await run.world3d.whenReady();
           const check=(ok,message)=>{if(!ok)throw Error(message)};
           check(run.script.gmSoloNest&&!run.script.worldRun&&!run.coop&&run.localStageLoot&&!run.wbRun,"Unexpected world hunt");
-          check(run.map.name==="anthell02"&&run.maxSkills===8,"Incorrect map or skill slots");
+          check(run.map.name===${JSON.stringify(map)}&&run.maxSkills===8,"Incorrect map or skill slots");
+          check(run.script.bgm===(testMob==="maya"?"ant_hell":"sograt_desert"),"Wrong hunt soundtrack");
           check(!worldBossRunArmed()&&!currentWorldBossRun(),"Online runtime attached");
           const arrival=pt.prontera.bosses.at(-1).t;
           check(run.script.bosses.length===1&&run.script.bosses[0].t===arrival&&arrival===720,"Wrong solo schedule");
@@ -67,55 +72,70 @@ try {
           await resumed.world3d.whenReady();
           resumed.updateRunWeapons=()=>{};
           advance(resumed,59);
-          check(resumed.time<arrival&&!resumed.bosses.length&&!resumed.mvpTimed,"Maya spawned early after resume");
+          check(resumed.time<arrival&&!resumed.bosses.length&&!resumed.mvpTimed,"Boss spawned early after resume");
           advance(resumed,2);
-          const queen=resumed.bosses.find(e=>e.def.id==="maya");
-          check(queen&&!queen.hpFloor&&!queen.wbInit&&resumed.nextBoss===1,"Solo queen unavailable");
+          const boss=resumed.bosses.find(e=>e.def.id===testMob);
+          check(boss&&!boss.hpFloor&&!boss.wbInit&&resumed.nextBoss===1,"Solo boss unavailable");
           check(resumed.mvpTimed&&Math.abs(resumed.secsToTimeUp()-180)<0.05,"Wrong MVP countdown");
-          queen.hp=Math.floor(queen.maxHp*.6);
+          boss.hp=Math.floor(boss.maxHp*.6);
           check(Ts(),"No checkpoint");
           const save=Ah("gm-nest");
-          check(save.difficulty.gmSoloNest&&save.stage==="ant_nest","Missing solo marker");
+          check(save.difficulty.gmSoloNest&&save.stage===testSpec.stage,"Missing solo marker");
           cl();
           await Zi(st("gm-nest"),save,undefined,save.stage);
           const g=W;
           await g.world3d.whenReady();
-          const restored=g.bosses.find(e=>e.def.id==="maya");
-          check(g.script.gmSoloNest&&!g.wbRun&&restored&&restored.hp===queen.hp,"Wrong encounter after resuming");
-          check(g.mvpUntil===save.mvpUntil&&g.bosses.length===1,"Resume reset the MVP timer or duplicated Maya");
+          const restored=g.bosses.find(e=>e.def.id===testMob);
+          check(g.script.gmSoloNest&&!g.wbRun&&restored&&restored.hp===boss.hp,"Wrong encounter after resuming");
+          check(g.mvpUntil===save.mvpUntil&&g.bosses.length===1,"Resume reset the MVP timer or duplicated boss");
           g.state="playing";
-          // Delay the GM attack only while testing both low-HP phases.
-          // Maxed tower stats can otherwise kill Maya on the first swing.
-          const attack=g.updateRunWeapons;
-          g.updateRunWeapons=()=>{};
-          for(let i=0;i<120;i++){g.state="playing";g.tick(1/60);}
-          check(g.enemies.some(e=>e.def.id==="ant_egg"),"Queen did not lay eggs");
-          restored.hp=Math.round(restored.maxHp*.3);
-          for(let i=0;i<720&&restored.sprite.sheet!==re.sheets.get("maya_enraged");i++){g.state="playing";g.tick(1/60);}
-          check(restored.sprite.sheet===re.sheets.get("maya_enraged"),"Queen did not enrage");
-          g.updateRunWeapons=attack;
+          if(testMob==="maya"){
+            // Delay the GM attack only while testing both low-HP phases.
+            // Maxed tower stats can otherwise kill Maya on the first swing.
+            const attack=g.updateRunWeapons;
+            g.updateRunWeapons=()=>{};
+            for(let i=0;i<120;i++){g.state="playing";g.tick(1/60);}
+            check(g.enemies.some(e=>e.def.id==="ant_egg"),"Queen did not lay eggs");
+            restored.hp=Math.round(restored.maxHp*.3);
+            for(let i=0;i<720&&restored.sprite.sheet!==re.sheets.get("maya_enraged");i++){g.state="playing";g.tick(1/60);}
+            check(restored.sprite.sheet===re.sheets.get("maya_enraged"),"Queen did not enrage");
+            // Even with an egg closer than the boss, an active solo hunt
+            // should swing at the boss. Manual movement restores normal aim.
+            const strike=g.weapons.find(w=>w.id===g.basicAttack);
+            const egg=g.enemies.find(e=>e.def.id==="ant_egg"&&!e.dead);
+            check(egg&&g.gmHunt?.active&&g.gmHunt.target===restored,"Boss pursuit did not resume");
+            const {x,y}=egg;
+            egg.x=g.player.x;egg.y=g.player.y;
+            check(strike.aim(g)?.e===restored,"Melee targeted egg instead of Maya");
+            g.gmHunt.active=false;
+            check(strike.aim(g)?.e===egg,"Manual aim changed");
+            g.gmHunt.active=true;
+            egg.x=x;egg.y=y;
+            g.updateRunWeapons=attack;
+          }
           restored.hp=1;
           for(let i=0;i<600&&!restored.dead;i++){g.state="playing";g.tick(1/60);}
-          check(restored.dead,"Attacks cannot defeat the queen");
+          check(restored.dead,"Attacks cannot defeat "+testMob+" distance "+Math.round(Math.hypot(g.player.x-restored.x,g.player.y-restored.y)));
           g.killEnemy(restored);
-          check(!g.pickups.some(p=>p.src==="maya"||p.kind==="card"&&p.ref===MAYA_CARD),"Duplicate prizes on ground");
-          check(g.runCards.filter(id=>id===MAYA_CARD).length===20,"Missing GM card stack");
-          check(!g.pickups.some(p=>p.kind==="egg"&&p.ref===9149),"Duplicate Maya egg");
+          check(!g.pickups.some(p=>p.src===testMob||p.kind==="card"&&p.ref===testSpec.card),"Duplicate prizes on ground");
+          check(g.runCards.filter(id=>id===testSpec.card).length===20,"Missing GM card stack");
+          check(!g.pickups.some(p=>p.kind==="egg"&&p.ref===testSpec.egg),"Duplicate boss egg");
           for(let i=0;i<240&&g.state!=="over";i++){
             g.state="playing";
             g.tick(1/60);
-            if(g.lootUntil>0&&g.runCards.includes(MAYA_CARD)&&g.runLoot.some(it=>it.src==="maya"))g.finishLoot();
+            if(g.lootUntil>0&&g.runCards.includes(testSpec.card)&&g.runLoot.some(it=>it.src===testMob))g.finishLoot();
           }
           check(g.state==="over"&&!g.wbRun,"Solo hunt did not end");
-          const loot=g.runLoot.filter(it=>it.src==="maya");
+          const loot=g.runLoot.filter(it=>it.src===testMob);
+          check(testSpec.gear.some(item=>item.id===loot[0]?.id),"Wrong gear pool");
           check(loot.length===1&&loot[0].tier===4&&loot[0].ilvl===60,"Incorrect world gear tier");
-          check(Pt().cards[MAYA_CARD]===20&&st("gm-nest").record.wins===1,"Settlement did not persist");
-          const savedGear=st("gm-nest").inventory.filter(it=>it.src==="maya");
+          check(Pt().cards[testSpec.card]===20&&st("gm-nest").record.wins===1,"Settlement did not persist");
+          const savedGear=st("gm-nest").inventory.filter(it=>it.src===testMob);
           check(savedGear.length===1&&savedGear[0].itemId===loot[0].id&&savedGear[0].quality===loot[0].quality&&savedGear[0].cards.length===(loot[0].quality===5?6:ig(loot[0].id,loot[0].quality??0)),"Incorrect boss gear sockets");
           check(!Ah("gm-nest"),"Checkpoint still open");
-          return {arrival,countdown:g.script.mvpTime,gear:loot[0].id,cards:Pt().cards[MAYA_CARD],wins:st("gm-nest").record.wins};
+          return {arrival,countdown:g.script.mvpTime,gear:loot[0].id,cards:Pt().cards[testSpec.card],wins:st("gm-nest").record.wins};
         },
-        saved(){return {cards:Pt().cards[MAYA_CARD],wins:st("gm-nest").record.wins,gear:st("gm-nest").inventory.find(it=>it.src==="maya")?.itemId}}
+        saved(){return {cards:Pt().cards[testSpec.card],wins:st("gm-nest").record.wins,gear:st("gm-nest").inventory.find(it=>it.src===testMob)?.itemId}}
       };
     `
   }));
@@ -129,7 +149,7 @@ try {
   await page.goto(url+"?trainer=1");
   await ready();
   await page.evaluate(()=>nestTest.open());
-  const card=page.locator('#sd-list [data-stage="ant_nest"]'),go=page.locator("#sd-go");
+  const card=page.locator(`#sd-list [data-stage="${stage}"]`),go=page.locator("#sd-go");
   assert.equal(await card.locator(".stg-state").textContent(),"單人模式");
   const shared=page.locator('#sd-list [data-stage="shared_boss"]');
   await shared.click();
@@ -141,8 +161,11 @@ try {
   assert.ok(await go.isEnabled());
   assert.equal(await page.locator("#sd-detail [data-world]").count(),0);
   assert.equal(await page.locator("#sd-detail [data-prize]").count(),4);
-  assert.match(await page.locator("#sd-detail [data-nest-rules]").textContent(),/蟻群.*12:00.*03:00/);
-  assert.match(await page.locator('#sd-detail .stg-boss[data-mob="maya"] small').textContent(),/12:00$/);
+  const ids=await page.locator("#sd-detail [data-prize]").evaluateAll(items=>items.map(el=>+el.dataset.prize));
+  assert.deepEqual(ids,mob==="maya"?[2234,2235,2615,4146]:[2288,2248,2615,4121]);
+  assert.match(await page.locator("#sd-detail .wb-prizes").textContent(),mob==="maya"?/蟻后卡片 20 張/:/皮里恩卡片 20 張/);
+  assert.match(await page.locator("#sd-detail [data-nest-rules]").textContent(),mob==="maya"?/蟻群.*12:00.*03:00/:/沙漠魔物.*12:00.*皮里恩.*03:00/);
+  assert.match(await page.locator(`#sd-detail .stg-boss[data-mob="${mob}"] small`).textContent(),/12:00$/);
   await page.locator('#sd-list [data-stage="mvp_arena"]').click();
   assert.notEqual(await go.textContent(),"單人挑戰");
   await card.click();
@@ -151,12 +174,12 @@ try {
     await page.waitForTimeout(200);
     const box=await go.boundingBox();
     assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,JSON.stringify(box));
-    await page.screenshot({path:"test-results/solo-nest-"+width+".png"});
+    await page.screenshot({path:"test-results/solo-"+mob+"-"+width+".png"});
   }
   await go.click();
   await page.waitForFunction(()=>nestTest.ready(),undefined,{timeout:60000});
   const result=await page.evaluate(()=>nestTest.battle());
-  console.log("Solo Maya",result);
+  console.log("Solo",mob,result);
   // Settlement updates the in-memory view synchronously. Wait for the real
   // IndexedDB transaction before destroying the page, then verify a cold read.
   await page.evaluate(async()=>{
@@ -168,4 +191,6 @@ try {
   assert.deepEqual(await page.evaluate(()=>nestTest.saved()),{cards:20,wins:1,gear:result.gear});
   assert.deepEqual(external,[]);
   assert.deepEqual(errors,[]);
+  await page.close();
+  }
 }finally{await browser?.close();server.kill();}

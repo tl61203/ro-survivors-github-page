@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { bossSkills, extraDocs, gameData, pageInput } from "./guide-data.mjs";
 
 const root = new URL("../", import.meta.url);
 const target = new URL("server/guide-corpus.json", root);
@@ -60,19 +61,28 @@ async function readWiki(selector) {
       return [tab.dataset.paneTab, tidy(label.textContent)];
     }));
     for (const node of holder.querySelectorAll(selector)) {
-      // A calculator shows made-up inputs, not facts about the game.
-      if (node.querySelectorAll("input,select").length > 1) continue;
+      if (node.querySelector("[data-curve]")) continue; // Read tab by tab below.
       const entry = (node.dataset.wkEntry || node.querySelector(".box-title,b")?.textContent || page.name()).trim();
       const heading = node.querySelector(":scope > .box-title")?.cloneNode(true);
       heading?.querySelectorAll(".wk-count").forEach(count => count.remove());
       const title = tidy(heading?.textContent || entry);
-      const text = entryText(node, title);
+      // A calculator shows made-up inputs, not facts about the game: keep only its explanation.
+      let source = node;
+      if (node.querySelectorAll("input,select").length > 1) {
+        source = node.cloneNode(true);
+        source.querySelectorAll("[id],label,button").forEach(child => child.remove());
+        source.querySelectorAll("input,select").forEach(child => child.remove());
+        if (!source.textContent.includes("=")) continue;
+      }
+      const text = entryText(source, title);
       if (!text) continue;
       const pane = tabs.get(node.closest("[data-pane]")?.dataset.pane);
       const box = node.parentElement?.closest(".wk-box")?.querySelector(".box-title")?.cloneNode(true);
       box?.querySelectorAll(".wk-count").forEach(count => count.remove());
       const path = [...new Set([page.name(), pane, box && tidy(box.textContent)].filter(name => name && name !== title))];
-      entries.push({ section: page.id, key: node.closest("[data-wk-key]")?.dataset.wkKey.split(" ")[0] ?? "", entry, title, path, rank, text });
+      // Versions of one item share an entry: "1104 1105".
+      const keys = node.closest("[data-wk-key]")?.dataset.wkKey.split(" ") ?? [];
+      entries.push({ section: page.id, key: keys[0] ?? "", keys, entry, title, path, rank, text });
     }
   }
 
@@ -82,6 +92,9 @@ async function readWiki(selector) {
     const render = () => { holder.innerHTML = page.render(); page.bind?.(holder); };
     render();
     const slider = holder.querySelector("#wk-deity-rank");
+    // A chapter's opening lines stand outside its entries.
+    const opening = [...holder.children].filter(node => node.matches("p,.wk-p,.wk-tip,.wk-note") && !node.matches(selector) && !node.querySelector(selector)).map(node => entryText(node, "")).filter(Boolean).join("\n");
+    if (opening && !page.prepare) entries.push({ section: page.id, key: "", entry: page.name(), title: page.name(), path: [], rank: 0, text: opening });
     if (page.prepare) {
       // This chapter builds one job at a time.
       for (const [index, key] of [...holder.querySelectorAll("[data-pane-tab]")].map(tab => tab.dataset.paneTab).entries()) {
@@ -97,12 +110,28 @@ async function readWiki(selector) {
         collect(page, holder, rank);
       }
     } else collect(page, holder);
+    // Each curve is drawn when its tab is opened. Read it at several values.
+    for (const tab of holder.querySelectorAll("[data-curve]")) {
+      tab.click();
+      const box = tab.closest(".wk-box"), value = box.querySelector("input[type=range]"), steps = Number(value.max) <= 10 ? 1 : 25;
+      const rows = [];
+      for (let at = Number(value.min); at <= Number(value.max); at += steps) {
+        value.value = at;
+        value.dispatchEvent(new Event("input"));
+        const reading = tidy(box.querySelector("#wk-curve-read").innerHTML.replace(/<[^>]+>/g, " "));
+        rows.push(/^[+\d]/.test(reading) ? reading : `${tidy(value.closest("label").querySelector("span,b").textContent)} ${at}：${reading}`);
+      }
+      const name = tidy(box.querySelector(".box-title").textContent), note = document.createElement("div");
+      note.innerHTML = box.querySelector("#wk-curve-note").innerHTML.replace(/<\/(?:p|div|li)>|<br\s*\/?>/g, "\n");
+      entries.push({ section: page.id, key: "", entry: name, title: tidy(tab.textContent), path: [page.name(), name], rank: 0,
+        text: [...note.textContent.split("\n").map(tidy).filter(Boolean), ...rows].join("\n") });
+    }
   }
   return entries;
 }
 
-const maximum = 1100;
-function split(text) {
+const longest = 1100;
+function split(text, maximum = longest) {
   const parts = [];
   let part = "";
   for (const line of text.split("\n").flatMap(line => line.length > maximum ? line.match(new RegExp(`.{1,${maximum}}`, "gu")) : [line])) {
@@ -132,8 +161,29 @@ function mergeRanks(entries) {
   });
 }
 
-export function buildCorpus(chinese, english) {
+// Adds the game's own numbers to the Wiki entry they belong to.
+function addFacts(entries, { facts, skills, talents }) {
+  const used = new Set();
+  for (const entry of entries) {
+    const { section, key, keys = [] } = entry, id = `${section}:${key}`;
+    if (!key || used.has(id)) continue;
+    // Skills and talents are keyed "job-skill" and "job:talent".
+    const rows = section === "skills" ? skills[key.slice(key.indexOf("-") + 1)] ?? [] : section === "talents" ? [] : [...new Set(keys.flatMap(key => facts[`${section}:${key}`] ?? []))];
+    // The Wiki calls gear without a ★ plain, even when every copy has bonuses of its own.
+    if (rows[0]?.startsWith("固有加成")) entry.text = entry.text.replace(/^無 ★：只有階級與詞綴\n/u, "");
+    if (rows.length) { entry.text += "\n" + rows.join("\n"); for (const key of keys) used.add(`${section}:${key}`); }
+    if (section !== "talents") continue;
+    // Between the first and the last rank, which the Wiki shows.
+    const ranks = talents[key.slice(key.indexOf(":") + 1)], lines = entry.text.split("\n"), last = lines.findLastIndex(line => /^Lv \d+ ·/.test(line));
+    if (ranks && last > 0) { lines.splice(last, 0, ...ranks); entry.text = lines.join("\n"); used.add(id); }
+  }
+  const lost = Object.keys(facts).filter(id => !used.has(id));
+  if (lost.length) throw Error(`No Wiki entry for ${lost.slice(0, 5).join(", ")}`);
+}
+
+export function buildCorpus(chinese, english, data, extra = []) {
   const zh = mergeRanks(chinese), en = mergeRanks(english), docs = [], used = new Map();
+  if (data) addFacts(zh, data);
   if (zh.length !== en.length) throw Error("The Wiki's languages have different entries");
   zh.forEach((entry, index) => {
     // The English name is only a search term: players mix both languages.
@@ -145,7 +195,12 @@ export function buildCorpus(chinese, english) {
         ...(entry.key ? { key: entry.key } : {}), entry: entry.entry, ...(alias !== entry.title ? { alias } : {}), text });
     });
   });
-  const chapters = Object.fromEntries(docs.map(doc => [doc.section, doc.path[0] ?? doc.title]));
+  for (const { id, text, ...doc } of extra) // One update holds many unrelated changes.
+    split(text, doc.history ? 400 : longest).forEach((part, i) => docs.push({ id: i ? `${id}#${i}` : id, ...doc, text: part }));
+  if (new Set(docs.map(doc => doc.id)).size !== docs.length) throw Error("Two passages share an id");
+  const broken = docs.find(doc => /undefined|NaN|\[object/.test([doc.title, doc.text, ...doc.words ?? []].join("\n")));
+  if (broken) throw Error(`A value is missing in ${broken.id}`);
+  const chapters = Object.fromEntries(docs.toReversed().map(doc => [doc.section, doc.path[0] ?? doc.title]));
   const fingerprint = createHash("sha256").update(JSON.stringify(docs)).digest("hex");
   return { version: 2, source: "wiki", fingerprint, chapters, docs };
 }
@@ -169,19 +224,18 @@ async function read() {
     const selector = (await readFile(new URL("standalone-wiki.js", game), "utf8")).match(/^const entrySelector = "(.+)";$/m)[1];
     const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
     browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), args: ["--enable-unsafe-swiftshader"] });
-    const languages = [];
-    for (const locale of ["zh-TW", "en"]) {
+    const opened = await Promise.all(["zh-TW", "en"].map(async locale => {
       const page = await browser.newPage({ locale, serviceWorkers: "block" });
       await page.addInitScript(lang => localStorage.setItem("ro-survivors:settings", JSON.stringify({ lang, muted: true })), locale);
       await page.route("https://**", route => route.abort());
       await page.route("**/" + bundle, route => route.fulfill({ contentType: "text/javascript", body: main +
-        '\nwindow.guideWiki=async()=>wikiLibrary((await import("../standalone-wiki-library.js")).createWikiLibrary);' }));
+        '\nwindow.guideWiki=async()=>wikiLibrary((await import("../standalone-wiki-library.js")).createWikiLibrary);\nwindow.guideData=' + gameData + '\nwindow.guideBosses=' + bossSkills }));
       await page.goto(url, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => window.guideWiki && !document.querySelector("#sp-play").disabled, null, { timeout: 120000 });
-      languages.push(await page.evaluate(readWiki, selector));
-      await page.close();
-    }
-    return buildCorpus(...languages);
+      return { entries: await page.evaluate(readWiki, selector), data: locale === "zh-TW" && await page.evaluate(input => ({ ...window.guideData(input), bosses: window.guideBosses() }), await pageInput(main)) };
+    }));
+    const [{ data, entries }] = opened;
+    return buildCorpus(...opened.map(({ entries }) => entries), data, await extraDocs(data, entries));
   } finally {
     await browser?.close();
     server.kill("SIGTERM");

@@ -26,13 +26,13 @@ const designerName = say => say("DiseÃ±adora de trajes", "Costume Designer", "æ™
 export const costumes = {
   id: "costumes", apiVersion: 1,
   // An id this copy of the game does not know is left to the normal look.
-  async composeLook({ look, Sheet, assets }) {
+  async composeLook({ look, ...engine }) {
     if (typeof look?.costume !== "string") return null;
     const { COSTUMES } = await catalog();
     const costume = Object.hasOwn(COSTUMES, look.costume) ? COSTUMES[look.costume] : null;
     if (!costume || !["any", look.gender].includes(costume.gender)) return null;
     const { compose } = await load("renderer", () => import("./renderer.js"));
-    return compose(look, costume.version, Sheet, assets);
+    return compose(look, costume.version, engine);
   },
   hooks: {
     async town({ map, say, addNpc, openStylist }) {

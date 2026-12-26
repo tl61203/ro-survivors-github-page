@@ -487,6 +487,14 @@
         "damageReduction": 0.04
       }
     },
+    "4121": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "damageMult": 0.1,
+        "dex": 5
+      }
+    },
     "4122": {
       "slot": "headgear",
       "stats": {

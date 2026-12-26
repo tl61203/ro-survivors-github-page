@@ -13,7 +13,7 @@ import { createPkArena, mountPkArena } from "./pk-arena.mjs";
 import { pkPower } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { ARENA_CAP } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-arena-protocol.js";
 import {createWorldBoss} from "./world-boss.mjs";
-import {validWorldBossRequest,validWorldBossRankClaim,WORLD_BOSS_STREAM_SECS} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
+import {BOSS_MODES,validWorldBossRequest,validWorldBossRankClaim,WORLD_BOSS_STREAM_SECS} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -340,7 +340,9 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
     if(request.method==="GET" && path==="/pk-arena"){
       if(!pk)return json(404,{error:"disabled"});
       if(limited("pk:status:"+clientAddress(request),1,120,60000))return json(429,{error:"rate"});
-      return json(200,pk.status());
+      // war: milliseconds until the running guild war is over. The gate calls players together then.
+      const siege=war?.status();
+      return json(200,{...pk.status(),war:siege?.open?Math.max(0,siege.end-now()):null});
     }
     if(request.method==="GET" && path==="/town/stream"){
       if(townStreams.size>=5000){json(503,{error:"capacity"});return;}
@@ -438,7 +440,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         const tracked=typeof value.trackRun==="string"&&historyRunId.test(value.trackRun)
           &&(!ask.run||ask.run===value.trackRun)&&boss.registerRun(key,value.trackRun,value.eventId);
         const result=ask.run?boss.report({...ask,key}):null;
-        json(200,{...boss.view(key),...extra(),...tracked?{tracked:true}:{},...result?{report:result}:{}});
+        json(200,{...boss.view(key,undefined,ask.boss),...extra(),...tracked?{tracked:true}:{},...result?{report:result}:{}});
       }catch(error){json(errors[error.code] ?? 500,{error:error.code ?? "internal"});}
       return;
     }
@@ -674,7 +676,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         if(member.mid!==room.leader)return reject("leader_only");
         if(room.mode!=="pvp"&&room.members.size>partyTripLimit(room.trip))return reject("party_too_large");
         // The shared pool can close while the party readies up or between runs.
-        if(room.trip.stage===PARTY_WORLD_BOSS_STAGE&&!worldBoss?.view().active)return reject("world_boss_closed");
+        if(room.trip.stage===PARTY_WORLD_BOSS_STAGE&&!worldBoss?.view(null,undefined,BOSS_MODES.dungeon.boss).active)return reject("world_boss_closed");
         const ground=grounds[room.trip.stage];
         if(ground&&!ground.open())return reject(ground.error+"closed");
         if((room.mode==="pvp"&&(room.members.size!==pvpRoomLimit(room)||[0,1].some(team=>[...room.members.values()].filter(m=>m.team===team).length!==pvpTeamSize(room)))) ||
@@ -764,6 +766,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
     times:env[name+"_TIMES"]==="always"?"always":env[name+"_TIMES"]?env[name+"_TIMES"].split(",").map(time=>time.trim()).filter(time=>/^\d{2}:\d{2}$/.test(time)):undefined,
     minutes:env[name+"_MINUTES"]?Number(env[name+"_MINUTES"]):undefined,
     firstPool:env[name+"_FIRST_POOL"]?Number(env[name+"_FIRST_POOL"]):undefined,
+    prizes:env[name+"_PRIZES"]!=="off",
     file:env[name+"_FILE"]||null,log:message=>console.log(message)});
   const worldBoss=bossFromEnv("WORLD_BOSS","dungeon"),sharedBoss=bossFromEnv("SHARED_BOSS","world");
   const trustedProxies=(env.PARTY_TRUSTED_PROXIES??"").split(",").map(ip=>ip.trim()).filter(Boolean);

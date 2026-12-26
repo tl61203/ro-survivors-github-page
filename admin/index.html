@@ -161,7 +161,12 @@
         <section id="boss-strength" hidden>
           <h2>王的強度</h2>
           <div class="war-grid" id="boss-body"></div>
-          <p class="hint">以原始蟻后為 100。攻擊力包含普攻與所有招式，召喚的兵蟻不受影響。立即生效時，進行中的玩家會在下次回報時更新。</p>
+          <p class="hint">以原始<span id="boss-name"></span>為 100。攻擊力包含普攻與所有招式<span id="boss-summons"></span>。立即生效時，進行中的玩家會在下次回報時更新。</p>
+        </section>
+        <section id="boss-prizes" hidden>
+          <h2>獎品</h2>
+          <label class="war-enabled"><input type="checkbox" name="prizes"><span>發放獎品</span></label>
+          <p class="hint">測試時可以關閉。關閉後照常討伐與計點，但不發最後一擊、參與獎、貢獻獎與鑽地掉落，場上的怪也不掉裝備、卡片和寵物蛋。經驗、金幣與本場限用的寶箱不受影響。以該場結束時的設定為準，之後再開啟不會補發。</p>
         </section>
         <section id="boss-map" hidden>
           <h2>多人同圖</h2>
@@ -214,6 +219,10 @@
     <p id="pk-status" role="status"></p>
     <form id="pk-form" hidden>
       <div>
+        <section id="pk-times"><h2>開放時段</h2><div class="pk-grid" id="pk-hours"></div>
+          <p class="hint" id="pk-span"></p>
+          <p class="hint">只限制公開場，填房號的場全天開放。時間到了不再讓人進公開場，場內的人可以打到自己離開。兩個時間相同代表全天開放，結束早於開始代表到隔天。</p>
+        </section>
         <section><h2>傷害上限</h2><div class="pk-grid" id="pk-damage"></div>
           <p class="hint" id="pk-example"></p>
           <p class="hint">玩家傷害是技能原始傷害打在玩家身上的比例。上限以實際扣掉的 HP 計算，每名攻擊者對每個目標分開計算，用掉的額度每秒恢復。</p>

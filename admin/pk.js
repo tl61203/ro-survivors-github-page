@@ -3,11 +3,15 @@
 // always applies at once.
 const el=id=>document.getElementById("pk-"+id);
 const groups={
+  hours:{openFrom:"開放時間（台灣時間）",openUntil:"結束時間（台灣時間）"},
   damage:{pvp:"玩家傷害（%）",pvpBurst:"瞬間傷害上限",pvpRefill:"每秒恢復額度"},
   respawn:{respawn:"基礎復活（秒）",respawnStep:"每次增加（秒）",respawnMax:"復活上限（秒）"},
   entry:{perAddress:"同一網路人數上限"},
 };
 const labels=Object.assign({},...Object.values(groups));
+// Kept as minutes of the day.
+const isTime=name=>name in groups.hours;
+const clock=minute=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
 const errors={
   invalid:"請檢查數值範圍，復活上限不能短於基礎復活時間。",rate:"操作太頻繁，請稍後再試。",
   changed:"設定已由其他管理員變更，請重新整理並核對後再送出。",
@@ -22,12 +26,15 @@ export function pkDashboard({rpc,denied}){
   const form=el("form"),fields=form.elements,dialog=el("confirm");
   for(const [group,names] of Object.entries(groups))for(const [name,text] of Object.entries(names)){
     const label=make("label",text),input=document.createElement("input");
-    Object.assign(input,{name,type:"number",step:1,required:true});
+    Object.assign(input,isTime(name)?{name,type:"time",required:true}:{name,type:"number",step:1,required:true});
     label.append(input);el(group).append(label);
   }
   let endpoint,state,version,draft,timer,dirty=false,posting=false,serial=0;
-  const read=()=>Object.fromEntries(Object.keys(labels).map(name=>[name,fields[name].valueAsNumber]));
-  const changes=(from,to)=>Object.keys(labels).filter(name=>from[name]!==to[name]).map(name=>labels[name]+"　"+number(from[name])+" → "+number(to[name]));
+  // An older battle service does not know every rule: those are neither shown nor sent.
+  const known=()=>Object.keys(labels).filter(name=>state.limits[name]);
+  const read=()=>Object.fromEntries(known().map(name=>[name,isTime(name)?fields[name].valueAsNumber/60000:fields[name].valueAsNumber]));
+  const shown=(name,value)=>isTime(name)?clock(value):number(value);
+  const changes=(from,to)=>known().filter(name=>from[name]!==to[name]).map(name=>labels[name]+"　"+shown(name,from[name])+" → "+shown(name,to[name]));
   function say(text="",error=false){el("status").textContent=text;el("status").toggleAttribute("data-error",error);}
   function hints(){
     const r=read();
@@ -36,12 +43,18 @@ export function pkDashboard({rpc,denied}){
       "同一人持續打同一目標：瞬間最多 "+number(r.pvpBurst)+"，5 秒內最多 "+number(r.pvpBurst+5*r.pvpRefill)+"，10 秒內最多 "+number(r.pvpBurst+10*r.pvpRefill)+"。";
     const waits=[1,2,3,4].map(n=>Math.min(r.respawnMax,r.respawn+r.respawnStep*(n-1)));
     el("waits").textContent=waits.some(Number.isNaN)?"":"第 1 至 4 次倒下分別等待 "+waits.join("、")+" 秒。";
+    const span=(r.openUntil-r.openFrom+1440)%1440,hour=Math.floor(span/60);
+    el("span").textContent=Number.isNaN(span)?"":!span?"公開場全天開放。":
+      "公開場每天開放 "+(hour?hour+" 小時":"")+(hour&&span%60?" ":"")+(span%60?span%60+" 分鐘":"")+(r.openUntil&&r.openUntil<r.openFrom?"，到隔天 ":"，到 ")+clock(r.openUntil||1440)+"。";
   }
   function fill(rules){
-    for(const name of Object.keys(labels)){
+    for(const name of known()){
       const [min,max]=state.limits[name];
-      Object.assign(fields[name],{min,max,value:rules[name]});
+      if(isTime(name))fields[name].value=clock(rules[name]);
+      else Object.assign(fields[name],{min,max,value:rules[name]});
     }
+    el("times").hidden=!state.limits.openFrom;
+    for(const name of Object.keys(groups.hours))fields[name].disabled=!state.limits[name];
     version=state.version;hints();
   }
   function load(rules){
@@ -53,7 +66,7 @@ export function pkDashboard({rpc,denied}){
     el("open").textContent=data.players?"對戰中":"目前無人";
     el("open").classList.toggle("idle",!data.players);
     el("players").textContent=data.players+" 人 / "+data.rooms+" 場";
-    el("levels").textContent="公開場　"+levels.map((name,i)=>name+"："+data.levels[i]+" 人").join("　");
+    el("levels").textContent=(data.hours?.open===false?"公開場（未開放）　":"公開場　")+levels.map((name,i)=>name+"："+data.levels[i]+" 人").join("　");
     el("synced").textContent="台灣時間 "+display(data.now);
     if(reset||!dirty){fill(data.rules);dirty=false;}
     else if(version!==data.version)say(errors.changed,true);
@@ -115,7 +128,7 @@ export function pkDashboard({rpc,denied}){
   function close(){
     serial++;clearInterval(timer);dialog.close();endpoint=state=draft=null;
     dirty=posting=false;form.inert=false;form.hidden=true;form.reset();
-    for(const name of ["status","players","levels","history","changes","synced","example","waits"])el(name).replaceChildren();
+    for(const name of ["status","players","levels","history","changes","synced","example","waits","span"])el(name).replaceChildren();
   }
   return {close,open(url){
     close();

@@ -68,6 +68,14 @@ test("a whole table can be listed and cited in one block", async () => {
   await assert.rejects(modelWith([draft(block({ items: Array(13).fill("x") }))]).generate(), { status: 503 });
 });
 
+test("advice is asked for, points may be invested, and one off-topic word is corrected", async () => {
+  const advice = modelWith([draft(block()), passed]);
+  await advice.generate({ question: "獵人該點什麼技能最好" });
+  assert.ok(advice.calls.every(call => call.input.advice) && advice.calls[0].input.adviceRule);
+  assert.equal((await modelWith([draft(block({ title: "優先投資 STR" })), passed]).generate()).status, "answered");
+  assert.equal((await modelWith([draft(block({ title: "股票投資" })), draft(block()), passed], { maxCorrections: 1 }).generate()).status, "answered");
+});
+
 test("only a how-to question asks for steps", async () => {
   for (const [text, steps] of [["精煉要怎麼做？", true], ["How do I refine?", true], ["精煉有什麼風險？", false]]) {
     const { generate, calls } = modelWith([draft(block()), passed]);
@@ -93,6 +101,22 @@ test("one correction is allowed and is checked again", async () => {
   assert.ok(answer.evidenceCorrected);
   assert.ok(calls[2].input.revision.correction);
   assert.equal(calls.length, 4);
+});
+
+test("an author that gives up is asked once more, and the second answer is checked like any other", async () => {
+  const unknown = { status: "unknown", paragraphs: [] }, found = modelWith([unknown, draft(block()), passed], { maxCorrections: 1 });
+  assert.equal((await found.generate()).status, "answered");
+  assert.ok(found.calls[1].input.revision.correction);
+  const none = modelWith([unknown, unknown], { maxCorrections: 1 });
+  assert.equal((await none.generate()).status, "unknown");
+  assert.equal(none.calls.length, 2);
+  assert.equal((await modelWith([unknown, draft(block()), { ...passed, grounded: false }], { maxCorrections: 1 }).generate()).status, "unknown");
+});
+
+test("a question about a named item's drop rate is not answered with the player's own stat", async () => {
+  const ask = "洛奇的指甲掉率多少", { generate, calls } = modelWith([draft(block()), passed]), context = rag.modelContext({ question: ask });
+  await generate({ question: ask, result: context }).catch(() => {});
+  assert.match(calls[0].input.wording, /每次擊殺/);
 });
 
 test("a bare topic reaches the writer and the checker as an introduction", async () => {

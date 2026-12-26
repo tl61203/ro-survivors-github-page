@@ -8,6 +8,7 @@ import { PNG } from "pngjs";
 import { ACTIONS, catalog, pack, readDesign } from "../scripts/costumes.mjs";
 import { COSTUMES } from "../ro-survivors-frontend-2026-12-02/extensions/costumes/catalog.js";
 import { costumes } from "../ro-survivors-frontend-2026-12-02/extensions/costumes/index.js";
+import { createBattle } from "../ro-survivors-frontend-2026-12-02/extensions/costumes/battle.js";
 import { createLook, glowAlpha } from "../ro-survivors-frontend-2026-12-02/extensions/costumes/renderer.js";
 import { createRegistry } from "../ro-survivors-frontend-2026-12-02/extensions/registry.js";
 import { costumeFields, validatePartyProfile, withoutCostume } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
@@ -64,13 +65,16 @@ for (const [id, costume] of Object.entries(COSTUMES)) test(`${id}: every pose ha
   const files = readdirSync(folder).filter(file => file.endsWith(".webp")).sort(), digest = createHash("sha256").update(JSON.stringify(info));
   for (const file of files) digest.update(file).update(readFileSync(new URL(file, folder)));
   assert.equal(digest.digest("hex").slice(0, 12), version);
-  assert.deepEqual(files, ["portrait.webp", ...["body", "glow", "aura", "hit"].filter(layer => info[layer]).map(layer => info[layer].image)].sort());
+  assert.deepEqual(files, ["portrait.webp", ...["body", "glow", "aura", "front", "hit", "battle", "ground"].filter(layer => info[layer]).map(layer => info[layer].image)].sort());
   for (const action of ACTIONS) {
     const { delay, dirs } = info.actions[action];
     assert.ok(delay >= 30 && dirs.length === 8);
     for (const dir of dirs) assert.ok(dir.length && dir.every(frame => info.body.frames[frame] && (!info.glow || info.glow.frames[frame])));
   }
-  for (const layer of ["body", "glow", "aura", "hit"]) for (const frame of info[layer]?.frames ?? []) {
+  for (const { delay, frames } of Object.values(info.battle ?? {}).filter(part => part.delay)) {
+    assert.ok(delay >= 30 && frames.length && frames.every(frame => info.battle.frames[frame]));
+  }
+  for (const layer of ["body", "glow", "aura", "front", "hit", "battle"]) for (const frame of info[layer]?.frames ?? []) {
     assert.ok(frame.every(Number.isInteger), "cells and foot points are whole pixels");
   }
 });
@@ -106,6 +110,82 @@ test("basic attacks cycle their flashes, skills use their own, and players do no
   assert.equal(plain.overlay(sprite, 0), null);
 });
 
+test("each flash may have its own speed", () => {
+  const custom = createLook({ id: "x", info: { ...info, hit: { ...info.hit, delays: [10, 20, 30, 40] } }, body, hit: {} }), sprite = { dir: 0, actionName: "attack" };
+  const lasts = kind => { custom.cue(sprite, kind, 0); let ms = 0; while (custom.overlay(sprite, ms)) ms += 10; return ms; };
+  assert.deepEqual([lasts("attack"), lasts("attack"), lasts("attack"), lasts("cast")], [60, 120, 180, 240]);
+});
+
+test("an aura in front replaces nothing and does not count as the character's size", () => {
+  const custom = createLook({ id: "x", info: { ...info, front: info.aura }, body, aura: {}, front: {} });
+  assert.deepEqual(custom.pose("idle", 0, 0, 0).layers.map(layer => [layer.role, !!layer.effect]), [["customBack", false], ["body", false], ["customFront", true]]);
+  assert.deepEqual(roles(custom, "dead"), ["body"]);
+});
+
+// ---- The player's shots and targets
+class Container { children = []; addChild(child) { this.children.push(child); } destroy() { this.destroyed = true; } }
+class Sprite {
+  constructor(texture) { this.texture = texture; this.visible = true; }
+  anchor = { copyFrom() {} }; scale = { set: n => { this.size = n; } }; position = { set: (x, y) => { this.at = [x, y]; } };
+}
+function fight({ room = true } = {}) {
+  const part = { delay: 50, frames: [0, 1] }, textures = [{}, {}], circles = [];
+  const battle = createBattle({ info: { battle: { arrow: part, "arrow-launch": part, "arrow-hit": part, "enemy-hit": part } }, sheet: { textures }, ground: {}, Container, Sprite });
+  const game = { fx: [], player: { x: 5, y: 6 }, fxRoom: () => room, addFx(fx) { this.fx.push(fx); }, pixelScale: () => 2,
+    groundSprite: () => { const circle = { dispose() { this.gone = true; } }; circles.push(circle); return circle; },
+    world3d: { heightAt: () => 0, spriteLift: () => 1, project: (x, y, lift) => ({ x, y: y - lift }) } };
+  const run = ms => { game.fx = game.fx.filter(fx => !fx.update(ms)); };
+  return { battle, game, circles, run };
+}
+
+test("a costume arrow follows the shot it replaces and leaves its timing alone", () => {
+  const { battle, game } = fight(), part = { visible: true }, seen = [];
+  const fx = { view: new Container(), update(ms) { seen.push(ms); return seen.length === 3; } };
+  battle.shot(game, fx, { parts: [part], arrows: [{ at: t => ({ x: 100 * t, y: 0, z: 0 }), delay: 0, ms: 100 }] });
+  const [arrow] = fx.view.children;
+  assert.deepEqual([part.visible, arrow.visible, arrow.at, arrow.rotation], [false, true, [0, 0], 0]);
+  assert.equal(fx.update(50), false);
+  assert.deepEqual(arrow.at, [25, 0], "half way, in the scaled view");
+  assert.equal(fx.update(60), false);
+  assert.equal(arrow.visible, false);
+  assert.equal(fx.update(10), true);
+  assert.deepEqual(seen, [50, 60, 10]);
+});
+
+test("a bow projectile changes only its picture", () => {
+  const { battle, game } = fight(), old = new Container();
+  let disposed = 0;
+  const shot = { x: 1, y: 2, vx: 3, vy: 4, life: 5, radius: 10, damage: 7, pierce: 0, sound: "hit_arrow", view: old, model: { dispose() { disposed++; } }, orient: null, spin: 0, baseScale: 1 };
+  const { view, model, orient, ...rules } = shot;
+  battle.projectile(game, shot);
+  assert.ok(old.destroyed && disposed === 1 && shot.view !== old && shot.model === undefined);
+  assert.deepEqual(Object.fromEntries(Object.keys(rules).map(key => [key, shot[key]])), rules);
+  for (const other of [{ sound: "hit_sword" }, { sound: "hit_arrow", ghost: true }, { sound: "hit_arrow", returns: true }]) {
+    const kept = { ...other, view: old };
+    battle.projectile(game, kept);
+    assert.equal(kept.view, old);
+  }
+});
+
+test("hits and circles are limited, end by themselves, and skip a busy screen", () => {
+  const { battle, game, circles, run } = fight(), enemy = { x: 0, y: 0, sprite: { height: 60 } };
+  for (const [damage, hit] of [[0, { src: "bash" }], [5, {}], [5, undefined]]) battle.hit(game, enemy, damage, hit);
+  assert.equal(game.fx.length, 0);
+  for (let i = 0; i < 99; i++) { battle.hit(game, enemy, 5, { src: "bash" }); battle.hit(game, enemy, 5, { src: "arrow_rain" }); battle.ground(game, 200); }
+  assert.deepEqual([game.fx.length, circles.length], [12 + 20 + 3, 3]);
+  battle.ground(game, 0);
+  assert.equal(circles.length, 3);
+  run(100);
+  assert.equal(game.fx.length, 3);
+  run(600);
+  assert.ok(game.fx.length === 0 && circles.every(circle => circle.gone));
+  battle.hit(game, enemy, 5, { src: "bash" });
+  assert.equal(game.fx.length, 1, "there is room again");
+  const busy = fight({ room: false });
+  busy.battle.hit(busy.game, enemy, 5, { src: "bash" });
+  assert.equal(busy.game.fx.length, 0);
+});
+
 // ---- The tool for new designs
 function design(files, json = {}) {
   const folder = mkdtempSync(join(tmpdir(), "ro-design-"));
@@ -131,6 +211,18 @@ test("a design needs only idle.png, and borrows the poses it leaves out", () => 
   const more = design({ idle: grid(1, 1), attack: grid(2, 8), hit: grid(2, 8), skill: grid(4, 1), aura: grid(5, 1) }, { speed: { aura: 60 } });
   assert.deepEqual([more.actions.attack3.dirs[7].length, red(more.actions.cast.dirs[7][1])], [2, 7 * 16 + 2]);
   assert.deepEqual([more.hit.basic.length, more.hit.skill[0].length, more.aura.delay], [1, 4, 60]);
+});
+
+test("battle pictures, speeds and circle sizes are read from a design", () => {
+  const idle = grid(1, 1);
+  const { front, hit, battle, ground } = design({ idle, "aura-front": grid(2, 1), hit: grid(1, 1), hit2: grid(1, 1), arrow: grid(3, 1), "enemy-hit": grid(2, 1), ground: grid(1, 1) },
+    { speed: { hit: 50, hit2: 60, arrow: 70 }, ground: { hit2: 176, skill: 202 } });
+  assert.deepEqual([front.dirs[0].length, hit.delay, hit.delays], [2, 50, [50, 60, 50]]);
+  assert.deepEqual([battle.scale, battle.parts.arrow.delay, battle.parts.arrow.frames.length, battle.parts["enemy-hit"].frames.length], [1, 70, 3, 2]);
+  assert.deepEqual(ground.sizes, { basic: [0, 176, 0], skill: 202 });
+  assert.throws(() => design({ idle, arrow: grid(1, 8) }), /single row/);
+  assert.throws(() => design({ idle, arrow: idle, "arrow-hit": idle }, { arrow: { scale: 2 } }), /same "scale"/);
+  assert.throws(() => design({ idle, ground: idle }, { ground: { skill: -1 } }), /ground\.skill/);
 });
 
 test("five rows are mirrored around the feet, and trailing empty cells are ignored", () => {

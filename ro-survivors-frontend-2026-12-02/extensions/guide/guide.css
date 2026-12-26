@@ -18,6 +18,7 @@
 .guide-link b { font-size: 13px; }
 .guide-link small { font-size: 11px; color: #56698a; }
 .guide-save { padding: 3px 9px; border-radius: 6px; font-size: 12px; color: #4b5d3a; background: #edf4e2; }
+.guide-message .guide-asked { margin-bottom: 8px; font-size: 13px; color: #56698a; }
 .guide-message .guide-related { margin-top: 10px; font-size: 13px; color: #56698a; }
 .guide-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .guide-examples .ro-btn, .guide-message > .ro-btn { margin: 0; }

@@ -20,7 +20,7 @@ const sent = [];
 events.old = { manage(actor, request) {
   sent.push(request);
   const state = structuredClone(events.dungeon.manage(actor, { mode: "read" }));
-  for (const key of [...strong, ...tuning, ...rate]) delete state.rules[key];
+  for (const key of [...strong, ...tuning, ...rate, "prizes"]) delete state.rules[key];
   delete state.adaptivePart;
   return state;
 } };
@@ -28,7 +28,7 @@ events.old = { manage(actor, request) {
 events.strong = { manage(actor, request) {
   sent.push(request);
   const state = structuredClone(events.dungeon.manage(actor, { mode: "read" }));
-  for (const key of [...tuning, ...rate]) delete state.rules[key];
+  for (const key of [...tuning, ...rate, "prizes"]) delete state.rules[key];
   return state;
 } };
 // The siege, current and from before the player cap was adjustable.
@@ -156,25 +156,37 @@ try {
   await page.getByText("已排入待生效清單。").waitFor();
   assert.equal(events.dungeon.manage("tester", { mode: "read" }).queue[0].rules.attack, 150);
   assert.equal(events.dungeon.strength.attack, 1);
+  // The prizes can be turned off for a test.
+  await page.locator("#war-reset").click();
+  assert.equal(await field("prizes").isChecked(), true);
+  await field("prizes").uncheck();
+  await page.locator('#war-form [value="now"]').check();
+  await shot("boss-prizes-admin");
+  await page.locator("#war-save").click();
+  assert.match(await page.locator("#war-changes").innerText(), /獎品　發放 → 不發放/);
+  await page.locator("#war-commit").click();
+  await page.getByText("設定已生效。").waitFor();
+  assert.equal(events.dungeon.view().event.prizes, false);
+  assert.equal(await field("prizes").isChecked(), false);
 
   // An older service neither shows nor receives the fields.
   await open("strong", "world");
   assert.ok(await page.locator("#boss-strength").isVisible());
-  for (const id of ["boss-tuning", "boss-rate"]) assert.ok(!await page.locator("#" + id).isVisible());
+  for (const id of ["boss-tuning", "boss-rate", "boss-prizes"]) assert.ok(!await page.locator("#" + id).isVisible());
   await field("duration").fill("45");
   await page.locator("#war-save").click(); await page.locator("#war-commit").click();
   await page.waitForFunction(() => /生效|排入/.test(document.querySelector("#war-status").textContent));
   const partial = sent.find(request => request.mode !== "read");
-  assert.ok([...tuning, ...rate].every(key => !(key in partial.rules)) && partial.rules.attack === 100);
+  assert.ok([...tuning, ...rate].every(key => !(key in partial.rules)) && !("prizes" in partial.rules) && partial.rules.attack === 100);
   sent.length = 0;
   await open("old", "world");
-  for (const id of ["boss-strength", "boss-map", "boss-crowd", "boss-tuning", "boss-rate"]) assert.ok(!await page.locator("#" + id).isVisible(), id);
+  for (const id of ["boss-strength", "boss-map", "boss-crowd", "boss-tuning", "boss-rate", "boss-prizes"]) assert.ok(!await page.locator("#" + id).isVisible(), id);
   await field("duration").fill("45");
   await page.locator("#war-save").click(); await page.locator("#war-commit").click();
   await page.waitForFunction(() => /生效|排入/.test(document.querySelector("#war-status").textContent));
   const write = sent.find(request => request.mode !== "read");
   assert.equal(write.rules.duration, 45);
-  assert.ok([...strong, ...tuning, ...rate].every(key => !(key in write.rules)));
+  assert.ok([...strong, ...tuning, ...rate, "prizes"].every(key => !(key in write.rules)));
   assert.deepEqual(errors, []);
   console.log("Boss strength dashboard: OK");
 } finally {

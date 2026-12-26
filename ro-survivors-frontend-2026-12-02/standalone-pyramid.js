@@ -181,7 +181,8 @@ export function updatePyramidPartyFlow(game) {
   const key = `${cells.join(",")}|${walk.warpsKey}`;
   walk.flowPlayers = players;
   if (walk.flowCell === MULTI_FLOW && walk.partyFlowKey === key) return true;
-  const { w, h, mask, dist, queue } = walk;
+  // The party field replaces an unfinished search from the player.
+  const dist = walk.flow?.abandon() ?? walk.dist, { w, h, mask, queue } = walk;
   const owner = walk.flowOwner ?? (walk.flowOwner = new Uint8Array(w * h));
   dist.fill(UNREACHED);
   let head = 0, tail = 0;

@@ -1,4 +1,6 @@
 // Loads one costume and draws its layers. All layers share the body's foot point.
+import { createBattle } from "./battle.js";
+
 export const artURL = (id, file, version) => new URL(`./art/${id}/${file}?v=${version}`, import.meta.url).href;
 
 const loading = new Map(), ready = new Map();
@@ -23,7 +25,7 @@ async function picture(response) {
   return canvas;
 }
 
-export async function compose(look, version, Sheet, assets) {
+export async function compose(look, version, { Sheet, assets, Container, Sprite, Texture }) {
   const id = look.costume, key = `${id}/${version}/`, file = name => artURL(id, name, version);
   const info = await once(key + "info", () => assets.read(file("costume.json"), response => response.json()));
   const sheet = name => info[name] ? once(key + name, async () => {
@@ -33,11 +35,13 @@ export async function compose(look, version, Sheet, assets) {
     return new Sheet(canvas, { frames, scale, actions });
   }) : null;
   const effects = look.costumeFx !== false;
-  const [body, glow, portrait, aura, hit] = await Promise.all([
+  const [body, glow, portrait, aura, hit, front, shots, ground] = await Promise.all([
     sheet("body"), sheet("glow"), once(key + "portrait", () => assets.read(file("portrait.webp"), picture)),
-    effects ? sheet("aura") : null, effects ? sheet("hit") : null,
+    ...["aura", "hit", "front", "battle"].map(name => effects ? sheet(name) : null),
+    effects && info.ground ? once(key + "ground", async () => Texture.from(await assets.read(file(info.ground.image), picture))) : null,
   ]);
-  return { body, custom: createLook({ id, info, body, glow, aura, hit, portrait }) };
+  const battle = shots || ground ? createBattle({ info, sheet: shots, ground, Container, Sprite }) : null;
+  return { body, custom: createLook({ id, info, body, glow, aura, front, hit, portrait, battle }) };
 }
 
 const facing = dir => ((Math.round(dir) % 8) + 8) % 8;
@@ -50,11 +54,16 @@ export function glowAlpha(now) {
 }
 
 // What the engine asks of a custom look. See "Custom looks" in docs/extensions.md.
-export function createLook({ id, info, body, glow, aura, hit, portrait }) {
+export function createLook({ id, info, body, glow, aura, front, hit, portrait, battle }) {
   // Attack flashes belong to one character, while the art is shared by all of them.
   const flashes = new WeakMap();
   return {
     id, portrait, ownWalkSpeed: true,
+    // The circle belongs to the flash that the same attack has just started.
+    battle: battle && { ...battle, release(game, skill) {
+      const step = flashes.get(game.player.sprite)?.step ?? 0, { basic = [], skill: other } = info.ground ?? {};
+      battle.ground(game, skill.id === game.basicAttack ? basic[step] : other);
+    } },
     pose(action, dir, index, now) {
       const { delay, dirs } = body.action(action), line = dirs[facing(dir) % dirs.length];
       const [frame] = line[Math.max(0, Math.floor(index)) % line.length];
@@ -62,19 +71,24 @@ export function createLook({ id, info, body, glow, aura, hit, portrait }) {
       if (aura && action !== "dead") {
         layers.unshift({ role: "customBack", sheet: aura, frame: frameOf(info.aura.dirs, dir, Math.floor(now / info.aura.delay)), x: 0, y: 0 });
       }
-      if (glow) layers.push({ role: "customFront", sheet: glow, frame, x: 0, y: 0, alpha: glowAlpha(now) });
+      // Effects in front are left out of the character's size, like the aura behind.
+      if (front && action !== "dead") {
+        layers.push({ role: "customFront", sheet: front, frame: frameOf(info.front.dirs, dir, Math.floor(now / info.front.delay)), x: 0, y: 0, effect: true });
+      } else if (glow) layers.push({ role: "customFront", sheet: glow, frame, x: 0, y: 0, alpha: glowAlpha(now) });
       return { layers, count: line.length, delay };
     },
     // Basic attacks go through the hit variants in turn; every other skill has its own.
     cue(sprite, kind, now) {
       if (!hit) return;
       const last = flashes.get(sprite)?.step ?? -1, step = kind === "attack" && info.hit.basic.length ? (last + 1) % info.hit.basic.length : last;
-      flashes.set(sprite, { step, start: now, dir: sprite.dir, dirs: (kind === "attack" && info.hit.basic[step]) || info.hit.skill });
+      const basic = kind === "attack" && info.hit.basic[step];
+      flashes.set(sprite, { step, start: now, dir: sprite.dir, dirs: basic || info.hit.skill,
+        delay: info.hit.delays?.[basic ? step : info.hit.basic.length] ?? info.hit.delay });
     },
     overlay(sprite, now) {
       const flash = hit && sprite.actionName !== "dead" && flashes.get(sprite);
       if (!flash) return null;
-      const line = flash.dirs[facing(flash.dir) % flash.dirs.length], index = Math.floor((now - flash.start) / info.hit.delay);
+      const line = flash.dirs[facing(flash.dir) % flash.dirs.length], index = Math.floor((now - flash.start) / flash.delay);
       return line[index] === undefined ? null : { role: "customTop", sheet: hit, frame: line[index], x: 0, y: 0 };
     },
   };

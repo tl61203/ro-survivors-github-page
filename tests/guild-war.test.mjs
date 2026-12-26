@@ -238,7 +238,9 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
   assert.deepEqual([4220,4246,4305,4311,4315,4319,4331].map(id=>WAR_CARDS[id].slot),
     ["armor","weapon","weapon","headgear","armor","shoes","accessory"]);
   assert.deepEqual(WAR_CARDS[4305], {slot:"weapon",mvp:true,stats:{physicalDamage:.12}});
-  assert.equal(Object.keys(WAR_CARDS).length,195);
+  // Phreeoni, the dungeon boss.
+  assert.deepEqual(WAR_CARDS[4121], {slot:"weapon",mvp:true,stats:{damageMult:.1,dex:5}});
+  assert.equal(Object.keys(WAR_CARDS).length,196);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{

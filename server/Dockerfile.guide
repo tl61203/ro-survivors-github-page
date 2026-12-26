@@ -1,7 +1,7 @@
 FROM node:24.23.0-alpine3.25
 WORKDIR /app
 ENV NODE_ENV=production GUIDE_HOST=0.0.0.0 GUIDE_PORT=8789
-COPY server/guide-server.mjs server/guide-rag.mjs server/guide-model.mjs server/guide-account.mjs server/guide-corpus.json ./server/
+COPY server/guide-server.mjs server/guide-rag.mjs server/guide-model.mjs server/guide-account.mjs server/guide-lists.mjs server/guide-corpus.json ./server/
 COPY ro-survivors-frontend-2026-12-02/extensions/guide/progress.js ./ro-survivors-frontend-2026-12-02/extensions/guide/
 USER node
 EXPOSE 8789

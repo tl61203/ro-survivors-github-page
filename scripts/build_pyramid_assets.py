@@ -417,8 +417,9 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
 
 
 def build_sprite(client,name,target,manifest,source=None,effect=False,sound_files=None,
-                 folder="pyramid",truecolor=False,states=None,front_only=False):
-    """front_only keeps only the first (south-facing) direction: for NPCs that never turn.
+                 folder="pyramid",truecolor=False,states=None,front_only=False,clips=None):
+    """clips: {state: (action group, first step, last step)}, extra states cut from a longer native action.
+    front_only keeps only the first (south-facing) direction: for NPCs that never turn.
     The lobby picks dirs[dir % len(dirs)], so a one-direction sheet works for any facing."""
     # Pet atlases sit directly in sprites/ while map actors are in sprites/<map>/.
     assets_root = target.parent if target.name == "sprites" else target.parent.parent
@@ -432,12 +433,14 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
     if states is None:
         states = ("a0",) if effect else ("idle","walk","attack","hurt","die")
     rendered,lookup,exported = [],{},{}
-    for group,state in enumerate(states):
+    cuts = [(state,group,0,None) for group,state in enumerate(states)]
+    cuts += [(state,group,first,last+1) for state,(group,first,last) in (clips or {}).items()]
+    for state,group,first,end in cuts:
         dirs,events = [],{}
         for direction in range(1 if front_only else directions):
             action = actions[group*directions+direction]
             sequence = []
-            for step,(layers,sound) in enumerate(action["frames"]):
+            for step,(layers,sound) in enumerate(action["frames"][first:end]):
                 parts = []
                 for layer in layers:
                     if layer["index"] < 0:

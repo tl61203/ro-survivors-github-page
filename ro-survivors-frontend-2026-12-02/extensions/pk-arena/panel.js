@@ -1,18 +1,14 @@
 // The registration window of the PK arena manager NPC, and the way in for a party.
-import { partyServerURL } from "../../standalone-party-client.js";
 import { PARTY_PK_ARENA_STAGE, validatePartyTrip } from "../../standalone-party-protocol.js";
 import { PK_CAP, PK_LEVEL_NAMES, PK_MAP, PK_TEAM_CAP, pkLevel, pkTag } from "./protocol.js";
 import { savedChoice, savedRoom, saveRoom } from "./picks.js";
 import { mountArena } from "./arena.js";
+import { closingText, hoursText, nextOpening } from "./hours.js";
+import { arenaServer, arenaStatus, closedText } from "./service.js";
 
-const TITLE = "PK 場", CHOICE_SECONDS = 20;
-let dialog = null;
+const TITLE = "PK 場", CHOICE_SECONDS = 20, REFRESH_MS = 15000;
+let dialog = null, visits = 0;
 
-async function arenaServer() {
-  const config = await (await fetch(new URL("../../standalone-party-config.json", import.meta.url), { signal: AbortSignal.timeout(6000) })).json();
-  if (config?.enabled !== true) throw Error("disabled");
-  return new URL("pk-arena", partyServerURL(config.serverUrl)).href;
-}
 const launch = (context, options) => context.launchScene({
   ...PK_MAP, target: "orc_warrior", title: TITLE, loading: "正在前往 PK 場…", startSkills: false,
   mount: (game, native) => mountArena({ game, native, heroId: context.character().id, ...options }),
@@ -43,16 +39,17 @@ function build() {
     <header class="ro-title"><strong id="pka-entry-title">${TITLE}</strong><button type="button" id="pka-entry-close" aria-label="關閉">×</button></header>
     <form method="dialog">
       <p id="pka-entry-status" role="status"></p>
+      <div id="pka-entry-crowds" role="group" aria-label="公開場各級人數">${PK_LEVEL_NAMES.map(name => `<div><span>${name}</span><b>–</b></div>`).join("")}</div>
+      <p id="pka-entry-level"></p>
       <ul>
+        <li id="pka-entry-hours"></li>
         <li>最多 ${PK_CAP} 人同場，隨時進出；裝備、卡片、天賦和寵物都照角色現況生效。</li>
         <li>戰鬥規則和公會戰相同，傷害、補血和冷卻都由伺服器計算。</li>
-        <li>公開場依戰力（裝備分數）分成三級：${PK_LEVEL_NAMES.join("、")}。</li>
         <li>點一下其他玩家就會鎖定，技能優先攻擊鎖定的人；點別人即可換目標。</li>
         <li><span id="pka-entry-respawn"></span>這裡不會獲得或損失任何經驗、物品。</li>
       </ul>
       <label>房號<input id="pka-entry-code" maxlength="12" autocomplete="off" placeholder="不填＝公開場"></label>
       <p class="pka-help">填同一個房號就會進到同一場，不分戰力。</p>
-      <p id="pka-entry-level"></p>
       <p class="pka-team" id="pka-entry-team"></p>
       <p id="pka-entry-note" role="alert"></p>
       <div class="pka-actions">
@@ -85,26 +82,42 @@ export function openPanel(context) {
   get("code").value = party?.trip?.stage === PARTY_PK_ARENA_STAGE ? party.trip.code ?? "" : savedRoom(); get("code").disabled = !signs;
   get("team").textContent = teamText(party);
   const level = pkLevel(hero?.gearScore ?? 0);
-  get("level").textContent = `你的戰力 ${hero?.gearScore ?? 0}，${party ? "隊伍進公開場時，依戰力最高的隊員分級" : `公開場會進「${PK_LEVEL_NAMES[level]}」`}。`;
+  get("level").textContent = `你的戰力（裝備分數）${hero?.gearScore ?? 0}，${party ? "隊伍進公開場時，依戰力最高的隊員分級" : `公開場會進「${PK_LEVEL_NAMES[level]}」，不會遇到其他級別的人`}。`;
   get("pick").hidden = !!party; get("last").hidden = !!party || !last; get("party").hidden = !party;
   get("pick").classList.toggle("primary", !last);
-  note.textContent = ""; get("respawn").textContent = respawnText();
-  let server = null;
-  const ready = value => { for (const button of start) button.disabled = !value || !signs; };
+  note.textContent = ""; get("respawn").textContent = respawnText(); get("hours").textContent = hoursText();
+  // The party's own level is only known when everybody is ready.
+  const crowds = [...get("crowds").children];
+  crowds.forEach((crowd, i) => { crowd.classList.toggle("own", !party && i === level); crowd.lastElementChild.textContent = "–"; });
+  const visit = ++visits;
+  let server = null, open = null, timer = null;
+  // Closed: only a room code leads in now. A party may already choose where it goes later.
+  const ready = () => {
+    const shut = open === null || !signs, wait = !open && !get("code").value.trim();
+    get("pick").disabled = get("last").disabled = shut || wait; get("party").disabled = shut;
+  };
   async function check() {
-    ready(false); status.textContent = "正在查詢 PK 場…";
     try {
-      server = await arenaServer();
-      const response = await fetch(server, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-      if (!response.ok) throw Error(String(response.status));
-      const { players, levels, respawn } = await response.json();
-      get("respawn").textContent = respawnText(respawn);
-      status.textContent = players > 0 ? `開放中 · 目前 ${players} 人在場內${party ? "" : `，你的級別 ${levels[level]} 人`}` : "開放中 · 目前沒有人，邀朋友一起來吧";
-      ready(true);
+      server ??= await arenaServer();
+      const { players, levels, respawn, hours } = await arenaStatus(server), coded = players - levels.reduce((sum, n) => sum + n, 0);
+      if (visit !== visits) return;
+      get("respawn").textContent = respawnText(respawn); get("hours").textContent = hoursText(hours);
+      crowds.forEach((crowd, i) => { crowd.lastElementChild.textContent = `${levels[i]} 人`; });
+      open = hours?.open !== false;
+      status.textContent = (open ? `公開場開放中${closingText(hours)}` : `公開場${nextOpening(hours)} 開放`)
+        + (coded > 0 ? ` · 填房號的場有 ${coded} 人` : open && !players ? " · 目前沒有人，邀朋友一起來吧" : "")
+        + (open ? "" : party ? "。可以先設為隊伍目標，開放後再出發" : "。填房號現在就能進場");
     } catch (error) {
-      status.textContent = ["404", "disabled"].includes(error.message) ? "PK 場尚未開放。" : "連不上 PK 場，請檢查網路後重新打開這個視窗。";
+      if (visit !== visits) return;
+      open = null; status.textContent = closedText(error) ?? "連不上 PK 場，請檢查網路，稍後會自動重試。";
+      for (const crowd of crowds) crowd.lastElementChild.textContent = "–";
     }
+    ready();
+    // The counts change, and somebody may be waiting for the doors to open.
+    if (dialog.open) timer = setTimeout(check, REFRESH_MS);
   }
+  get("code").oninput = ready;
+  dialog.onclose = () => clearTimeout(timer);
   function roomCode() {
     const code = pkTag(get("code").value);
     if (code === undefined) { note.textContent = "房號只能用文字、數字、空格、- 和 _，最多 12 個字。"; get("code").focus(); return undefined; }
@@ -127,6 +140,7 @@ export function openPanel(context) {
     if (!context.party()?.setTrip(trip)) { note.textContent = "目前無法設定隊伍目標，請確認你是隊長、隊伍連線正常，再試一次。"; return; }
     dialog.close();
   };
+  status.textContent = "正在查詢 PK 場…"; ready();
   dialog.showModal();
   void check();
 }

@@ -765,15 +765,14 @@ body:not(.in-standalone-party-battle) #hud.has-battle-controls #speed-btn { disp
 #sd-list .stg-card.open .stg-state { color: #8f4b4f; border-color: #ebbfc1; }
 #sd-list .stg-card.cleared .stg-state { background: #9e5f62; border-color: #7d3d41; }
 #sd-detail .stg-banner-lv { background: #9e5f62; text-shadow: 1px 1px 0 #461e20; }
-/* 副本王 is being retired: mark its card and banner. */
+/* A hunt that gives no prizes for now: its card and banner. */
 #sd-list .stg-card, #sd-detail .stg-banner { position: relative; }
-.special-dungeons-window .sd-closing { position: absolute; top: 8px; right: 8px; z-index: 1; font-style: normal; font-size: var(--fs-xs); font-weight: 900; line-height: 1.5; padding: 0 8px; border-radius: 8px; background: #c0392b; color: #fff; text-shadow: none; white-space: nowrap; }
-#sd-list .sd-closing { top: auto; bottom: 8px; }
+.special-dungeons-window .sd-prizes-off { position: absolute; top: 8px; right: 8px; z-index: 1; font-style: normal; font-size: var(--fs-xs); font-weight: 900; line-height: 1.5; padding: 0 8px; border-radius: 8px; background: #c0392b; color: #fff; text-shadow: none; white-space: nowrap; }
+#sd-list .sd-prizes-off { top: auto; bottom: 8px; }
 /* The phone strip's cards are too narrow for the status and this tag side by side. */
 @media (max-width: 479px), (max-width: 720px) and (min-height: 451px) {
-  #sd-list .stg-card:has(.sd-closing) { width: min(248px, 90%); }
+  #sd-list .stg-card:has(.sd-prizes-off) { width: min(248px, 90%); }
 }
-
 .special-dungeons-window .sd-rules { margin: 0; padding-left: 18px; font-size: var(--fs-md); line-height: 1.5; }
 .special-dungeons-window .sd-rules li { margin: 2px 0; }
 .special-dungeons-window .sd-prize { display: flex; align-items: center; gap: 10px; font-size: var(--fs-md); }

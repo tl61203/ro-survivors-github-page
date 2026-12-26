@@ -199,6 +199,7 @@ try {
     await shot("phone-costume-tab");
     await page.locator("#st-ok").click();
     assert.deepEqual(errors, []);
+    await page.waitForTimeout(1500); // Saves are written in the background.
     await page.route("**/extensions/costumes/art/**", route => route.abort());
     await title();
     await page.locator("#btn-play").click();
@@ -207,10 +208,70 @@ try {
     assert.equal(await page.evaluate(() => costumeTest.look("phone").costume), "mint", "a failed download keeps the choice");
     assert.ok(errors.length && errors.every(text => text.includes("composeLook")));
   }
-  const outcomes = await Promise.allSettled([desktop(), phone()]);
+  // A costume with its own arrows: every bow skill, the hits, and a fight with the effects off.
+  async function arrows() {
+    const { page, errors, title, town, shot } = await open({ viewport: { width: 1280, height: 850 } });
+    await title();
+    await page.evaluate(() => { costumeTest.make("gothic-f", 0, "archer", "f"); const c = costumeTest.character("gothic-f"); c.look.costume = "gothic"; costumeTest.save(c); });
+    await page.locator("#btn-play").click();
+    await town();
+    await page.waitForTimeout(500);
+    await shot("gothic-plaza");
+    await page.evaluate(() => costumeTest.fight("gothic-f"));
+    await page.evaluate(() => {
+      const world = costumeTest.world(), { battle } = world.player.sprite.sheets.custom, seen = window.arrowSeen = { shot: {}, projectile: 0, release: 0, hit: 0, sources: {} };
+      for (const name of ["projectile", "release", "hit"]) {
+        const run = battle[name];
+        battle[name] = (...args) => { seen[name]++; if (name === "hit") seen.sources[args[3].src] = (seen.sources[args[3].src] ?? 0) + 1; return run(...args); };
+      }
+      const run = battle.shot;
+      battle.shot = (game, fx, shot) => {
+        run(game, fx, shot);
+        const kind = fx.constructor.name, row = seen.shot[kind] ??= { count: 0, drawn: 0 };
+        row.count++;
+        if (shot.parts.every(part => !part.visible) && fx.view.children.length === shot.arrows.length) row.drawn++;
+      };
+    });
+    // Nobody dies, or a level up would open the cards and pause the fight. Retreat needs an enemy within 260.
+    await page.evaluate(() => { window.arrowTarget = () => {
+      const world = costumeTest.world(), { x, y } = world.player, enemies = world.nearestEnemies(99, 5000);
+      for (const enemy of enemies) enemy.hp = 1e9;
+      if (enemies[0] && Math.hypot(enemies[0].x - x, enemies[0].y - y) > 200) Object.assign(enemies[0], { x: x + 150, y });
+    }; });
+    await page.waitForFunction(() => { arrowTarget(); return arrowSeen.projectile > 1 && arrowSeen.hit > 1; }, null, { timeout: 40000 });
+    await shot("gothic-bow");
+    // One skill at a time, so its shots cannot be mistaken for another's.
+    const skills = { double_strafe: "R1", fire_arrow: "R1", arcane_shot: "R1", arrow_shower: "F7", retreat: "pT", arrow_rain: "L1" };
+    for (const [skill, kind] of Object.entries(skills)) {
+      await page.evaluate(id => {
+        const world = costumeTest.world();
+        world.weapons = world.weapons.filter(weapon => weapon.id === world.basicAttack);
+        world.addWeapon(id);
+        arrowSeen.shot = {};
+      }, skill);
+      await page.waitForFunction(name => { arrowTarget(); return arrowSeen.shot[name]?.drawn; }, kind).catch(() => { throw Error(`${skill} was never drawn`); });
+      const { count, drawn } = await page.evaluate(name => arrowSeen.shot[name], kind);
+      assert.equal(drawn, count, skill);
+      await page.waitForTimeout(90);
+      await shot(`gothic-${skill}`);
+    }
+    assert.ok(await page.evaluate(() => arrowSeen.release > 0));
+
+    // Without effects the engine draws its own arrows again.
+    await page.evaluate(() => { const c = costumeTest.character("gothic-f"); c.look.costumeFx = false; costumeTest.save(c); });
+    await page.waitForTimeout(1500);
+    await title();
+    await page.locator("#btn-play").click();
+    await town();
+    await page.evaluate(() => costumeTest.fight("gothic-f"));
+    assert.deepEqual(await page.evaluate(() => { const { custom } = costumeTest.world().player.sprite.sheets; return [custom.id, custom.battle]; }), ["gothic", null]);
+    await page.waitForFunction(() => costumeTest.world().projectiles.some(shot => shot.model));
+    assert.deepEqual(errors, []);
+  }
+  const outcomes = await Promise.allSettled([desktop(), phone(), arrows()]);
   for (const { reason } of outcomes) if (reason) console.error(reason);
   assert.ok(outcomes.every(({ status }) => status === "fulfilled"));
-  console.log("Costumes: designer, stylist, save, plaza, battle, phone and fallback passed.");
+  console.log("Costumes: designer, stylist, save, plaza, battle, arrows, phone and fallback passed.");
 } finally {
   await browser?.close();
   server.kill();

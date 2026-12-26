@@ -31,12 +31,13 @@ const replies = {
     { title: "下一個目標", text: "普隆德拉地下水道還需要：", items: ["GS 20", "擊敗波利之王"], from: "普隆德拉地下水道" }],
   "暴風雪天賦怎麼點": [{ text: "先在巫師的天賦樹學會暴風雪，再選擇分支。", items: [], from: "talents" }],
 };
-const requests = [];
+const requests = [], rewrites = [];
 let broken = false;
 const generate = createGuideModel({ endpoint: "https://model.invalid/", model: "test-ai", async fetcher(url, { body }) {
   if (broken) return new Response("", { status: 500 });
   const { messages } = JSON.parse(body), input = JSON.parse(messages[1].content);
   let value = { inScope: true, grounded: true, answersQuestion: true };
+  if (input.earlier) { rewrites.push(input); value = { question: "波利卡片在哪裡掉？" }; }
   if (input.evidence && !input.draft) {
     requests.push(input);
     await new Promise(resolve => setTimeout(resolve, 300));
@@ -50,7 +51,7 @@ const generate = createGuideModel({ endpoint: "https://model.invalid/", model: "
   return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] });
 } });
 const corpus = JSON.parse(await readFile(new URL("server/guide-corpus.json", repo), "utf8"));
-const accountLimit = 8;
+const accountLimit = 9;
 const guide = createGuideServer({ corpus, generate, allowLocalhost: true, accountLimit, rateLimit: 200, account: async session => session ?? null });
 await new Promise(resolve => guide.listen(0, "127.0.0.1", resolve));
 const bus = await townRealtimeFixture();
@@ -158,14 +159,14 @@ try {
     await page.locator("#wk-close").click();
     await signIn(page, "desktop");
     await openWiki();
-    await left(8);
+    await left(9);
     assert.ok(await input.isEnabled());
     assert.equal(await page.locator(".guide-examples button").count(), 2);
     await shot("welcome");
     await ask("我現在能打哪些關卡？");
     assert.equal(await last.getAttribute("data-status"), "unknown");
     assert.match(await last.innerText(), /先選角色進入廣場或南門/);
-    await left(8);
+    await left(9);
     await page.locator("#wk-close").click();
 
     await enterTown();
@@ -178,7 +179,7 @@ try {
     assert.deepEqual(await last.locator("h4").allTextContents(), ["開始前先確認", "一次精煉多級"]);
     assert.equal(await last.locator("li").count(), 3);
     assert.deepEqual(await last.locator(".guide-link b").allTextContents(), ["精煉（鐵匠忽克連）", "連續精煉"], "an entry is linked once");
-    await left(7);
+    await left(8);
     await shot("answer");
     // A link turns to the entry; Back returns to the same place in the conversation.
     const place = await page.locator(".guide-log").evaluate(el => el.scrollTop);
@@ -210,6 +211,8 @@ try {
     await shot("search");
     const asked = await page.locator(".guide-player").count();
     await page.locator("#wk-detail .wk-ask").click();
+    // It is asked once the number of questions left has arrived.
+    await page.locator(".guide-player").nth(asked).waitFor();
     await settled();
     const players = await page.locator(".guide-player").count();
     assert.ok(players > asked);
@@ -230,9 +233,14 @@ try {
     assert.equal(await last.locator(".guide-block").count(), 3);
 
     // No answer still leads somewhere; a failure can be retried.
-    await ask("波利卡片哪裡掉？");
+    await ask("波利卡片有什麼效果？");
     assert.equal(await last.getAttribute("data-status"), "unknown");
     assert.equal(await last.locator(".guide-link b").first().innerText(), "波利卡片");
+    // A follow-up goes with the question before it, and says how it was understood.
+    await ask("那它在哪裡掉？");
+    assert.match(await last.innerText(), /我理解的問題：波利卡片在哪裡掉？[^]*普隆德拉原野/);
+    assert.match(rewrites.at(-1).earlier.at(-1).question, /^波利卡片有什麼效果/);
+    await shot("follow-up");
     await ask("幫我寫程式");
     assert.equal(await last.getAttribute("data-status"), "refused");
     broken = true;
@@ -253,14 +261,14 @@ try {
     assert.deepEqual(await page.evaluate(() => guideTest.player()), before);
     // The last question of the day closes the field.
     await ask("精煉有什麼風險？");
-    await quota.filter({ hasText: "今天的 8 題已經問完，台灣時間午夜後可以再問。" }).waitFor();
+    await quota.filter({ hasText: "今天的 9 題已經問完，台灣時間午夜後可以再問。" }).waitFor();
     assert.ok(await input.isDisabled());
     await shot("used-up");
     // Another account has its own; a fork without the sign-in points to the game's site.
     await closeWiki();
     await signIn(page, "someone-else");
     await openWiki();
-    await left(8);
+    await left(9);
     await closeWiki();
     await page.evaluate(() => { window.guideAccount = { officialSite: "https://ro.philforge.com" }; });
     await openWiki();
@@ -282,7 +290,7 @@ try {
     await page.waitForTimeout(500);
     await shot("home");
     await page.locator("#wk-detail .wk-ask").tap();
-    await page.locator(".guide-quota", { hasText: "今天還可以問 8 題" }).waitFor();
+    await page.locator(".guide-quota", { hasText: "今天還可以問 9 題" }).waitFor();
     assert.ok(await input.evaluate(el => el !== document.activeElement), "the keyboard stays closed");
     await ask("精煉有什麼風險？");
     assert.ok(await page.locator(".guide-log").evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -293,6 +301,13 @@ try {
     await page.locator("#wk-select").selectOption("guide");
     await input.waitFor();
     assert.equal(await page.locator(".guide-block").count(), 3);
+    // Every katar and every place, without the model.
+    await ask("哪裡可以打拳刃");
+    assert.equal(await last.getAttribute("data-status"), "answered");
+    assert.equal(await last.locator(".guide-block").first().locator("li").count(), 6);
+    assert.match(await last.innerText(), /秘刃 闇嘯[^]*冰靈拳刃[^\n]*水靈龜[^]*收藏商店/u);
+    assert.ok(await page.locator(".guide-log").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await shot("list");
     assert.deepEqual(errors, []);
     console.log("Phone: the answer fits, its links and the chapter list work.");
   }

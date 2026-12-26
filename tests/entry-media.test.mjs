@@ -59,8 +59,9 @@ test("all optional media match the shipped index, use independent keys and reduc
       const expected=Object.keys(manifest.sprites).filter(key=>!/^(fx|ui|chest)_/.test(key));
       assert.deepEqual([...used].sort(),expected.sort());
       assert.ok(index.media.portraits.keys.includes("maya"));
-      // 400 000 bytes until the seven residents of Sphinx Dungeon B5, 410 000 until those of Turtle Island.
-      assert.ok(packed < 425000);
+      // 400 000 bytes until the seven residents of Sphinx Dungeon B5, 410 000 until those of Turtle Island,
+      // 425 000 until Phreeoni's desert.
+      assert.ok(packed < 430000);
     }
     else assert.ok(packed < original * 0.85 && list.length < used.size / 5);
   }
@@ -194,8 +195,8 @@ test("each icon and 96x128 card thumbnail ships once outside the combat packs", 
   }
   assert.equal(originals.size + art.size, 0);
   // 850 000 bytes until the nine Abyss Lake cards, 880 000 until the seven Sphinx Dungeon ones,
-  // 905 000 until the seven Turtle Island ones.
-  assert.ok(size < 935000, "media packs hold " + size + " bytes");
+  // 905 000 until the seven Turtle Island ones, 935 000 until Phreeoni's.
+  assert.ok(size < 942000, "media packs hold " + size + " bytes");
   for (const pack of index.battle.packs) {
     const data = JSON.parse(gunzipSync(await read(pack.file)));
     assert.ok(Object.keys(data).every(key => !key.startsWith("items/")));
@@ -232,7 +233,7 @@ test("plaza loads share in-flight requests, pause on exit and resume without rep
   await media.loadItems();
   assert.equal(peak, 2);
   const packs = [portraits, rewards, items, banners, ...morePortraits, ...cards];
-  assert.deepEqual(banners.keys, ["stages/prontera.jpg","stages/ant_hell.jpg"]);
+  assert.deepEqual(banners.keys, ["stages/prontera.jpg","stages/ant_hell.jpg","stages/sograt_desert.jpg"]);
   assert.ok((await read(banners.file)).length < 105000);
   for (const key of banners.keys) assert.match(media.thumbnail("assets/"+key), /^data:image\/webp/);
   assert.equal(media.thumbnail("assets/stages/geffen.jpg"), "assets/stages/geffen.jpg");

@@ -50,9 +50,9 @@ const chatRelay=await createTownChatRelay({config:town,identity:relayIdentity,he
 const hook=`
 window.__wbParty={
  world:()=>W,run:()=>currentWorldBossRun(),speed:()=>qc,setSpeed:oW,
- ownMaya(){ww({pets:{maya:{intimacy:925,name:"小后"}}});},
- cards(){return Pt().cards[4146]??0;},
- rewards(){return {pet:Bc().pets.maya,gear:st(Ht.id).inventory.filter(item=>item.src==="maya")};},
+ ownMaya(){ww({pets:{phreeoni:{intimacy:925,name:"小后"}}});},
+ cards(){return Pt().cards[4121]??0;},
+ rewards(){return {pet:Bc().pets.phreeoni,gear:st(Ht.id).inventory.filter(item=>item.src==="phreeoni")};},
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'f',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:50,jobLevel:50};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));return c.id;},
  talk(id){const npc=ce?.npcs?.find(n=>n.id===id);if(!npc)return false;npc.onTalk();return true;},
  // Keep background auto-attacks out of the scripted damage batches. An
@@ -68,7 +68,7 @@ window.__wbParty={
      return true;
    }});
  },
- maya:()=>W?.bosses?.find(b=>b.def.id==="maya"&&!b.removed)??null,
+ maya:()=>W?.bosses?.find(b=>b.def.id==="phreeoni"&&!b.removed)??null,
 };`;
 const report={errors:[]};let browser;
 async function person(name){
@@ -97,7 +97,7 @@ async function openPartyUI(person){if(!await person.page.locator(".standalone-pa
 // Talks to the Special Dungeon NPC, picks Ant Hell and sets the target directly.
 async function enterWorldBoss(person){
   await person.page.evaluate(()=>window.__wbParty.talk("event"));
-  await person.page.locator('#sd-list .stg-card[data-stage="ant_nest"]').click();
+  await person.page.locator('#sd-list .stg-card[data-stage="sograt_desert"]').click();
   await person.page.locator("#sd-detail .wb-head").waitFor({timeout:15000});
   const note=await person.page.locator('#sd-detail [data-out="nest"]').textContent();
   assert.equal(await person.page.locator("[data-nest]").count(),0);
@@ -113,10 +113,10 @@ try{
   for(const p of [leader,member])await enterTown(p);
   // The south gate subscribes to the world boss stream: the ticker shows the open
   // event, and a phase change by other players arrives as a chat line at once.
-  for(const p of [leader,member])await p.page.locator("#town-wb-ticker:not([hidden])").filter({hasText:"副本王：蟻后出現中"}).waitFor({timeout:20000});
+  for(const p of [leader,member])await p.page.locator("#town-wb-ticker:not([hidden])").filter({hasText:"副本王：皮里恩出現中"}).waitFor({timeout:20000});
   report.ticker=await member.page.locator("#town-wb-ticker").textContent();
   for(let i=0;i<7;i++)boss.report({key:`anon:outside-${String(i).padStart(14,"0")}`,name:`外部${i}`,job:"wizard",run:`run-outside-${i}`,seq:1,points:1000});
-  for(const p of [leader,member])await p.page.waitForFunction(()=>document.body.innerText.includes("全服蟻后進入產卵期"),null,{timeout:10000});
+  for(const p of [leader,member])await p.page.waitForFunction(()=>document.body.innerText.includes("全服皮里恩餓了"),null,{timeout:10000});
   await member.page.locator("#town-wb-ticker").filter({hasText:/ 6\d%/}).waitFor({timeout:12000});
   report.tickerAfter=await member.page.locator("#town-wb-ticker").textContent();
   await member.page.screenshot({path:fileURLToPath(new URL("south-gate-ticker.png",results))});
@@ -145,7 +145,7 @@ try{
   report.leaderNote=await enterWorldBoss(leader);
   assert.match(report.leaderNote,/由隊長設定隊伍目標/);
   for(const p of [leader,member]){
-    await p.page.waitForFunction(()=>document.querySelector('.standalone-party .party-trip-text')?.textContent.includes("副本王：蟻后"),null,{timeout:15000});
+    await p.page.waitForFunction(()=>document.querySelector('.standalone-party .party-trip-text')?.textContent.includes("副本王：皮里恩"),null,{timeout:15000});
   }
   report.trip=await member.page.locator('.standalone-party .party-trip-text').textContent();
   assert.match(report.trip,/2 倍速.*一場 15 分鐘/);
@@ -158,7 +158,7 @@ try{
     catch(error){report.partyDebug=await Promise.all([leader,member].map(p=>p.page.evaluate(()=>({text:document.querySelector(".standalone-party")?.innerText,buttons:[...document.querySelectorAll("[data-party-action]")].map(b=>`${b.dataset.partyAction}:${b.disabled}`)}))));throw error;}
     await leader.page.locator('[data-party-action="start"]').click();
     for(const p of [leader,member]){
-      await p.page.waitForFunction(()=>{const w=window.__wbParty.world();return w?.coop?.started&&w.stageId==="ant_nest";},null,{timeout:90000});
+      await p.page.waitForFunction(()=>{const w=window.__wbParty.world();return w?.coop?.started&&w.stageId==="sograt_desert";},null,{timeout:90000});
       await run(p,async()=>{const w=window.__wbParty.world();await w.world3d.whenReady();window.__wbParty.guard();});
     }
     const hostFirst=await run(leader,()=>window.__wbParty.world().coop.isHost);
@@ -170,7 +170,7 @@ try{
       window.__wbParty.setSpeed(3);
       return{world:o.world,start:w.script.start,bossAt:w.script.bosses[0].t,standard:[o.count,o.hp,o.damage,o.speed,o.events].every(v=>v===1),
         speeds:[initial,afterSlow,window.__wbParty.speed(),o.pace],speedButton:!!document.querySelector('[data-battle-control="speed"]')};})));
-    for(const layout of report.layout)assert.deepEqual(layout,{world:1,start:[150,136],bossAt:0,standard:true,speeds:[2,2,2,2],speedButton:false},"world layout on both: "+JSON.stringify(report.layout));
+    for(const layout of report.layout)assert.deepEqual(layout,{world:1,start:[158,177],bossAt:0,standard:true,speeds:[2,2,2,2],speedButton:false},"world layout on both: "+JSON.stringify(report.layout));
 
     // No warm-up or test clock jump. Each replica receives the opening boss.
     for(const p of [host,mate])await p.page.waitForFunction(()=>!!window.__wbParty.maya()&&!!window.__wbParty.run()&&!!document.querySelector("#wb-hud"),null,{timeout:20000});
@@ -262,7 +262,7 @@ try{
   // Leave the member's winning points unsent until the host reaches 15:00.
   await run(finalMate,async()=>{const r=window.__wbParty.run();await r.flush();r.add(500);});
   await run(finalHost,()=>{const w=window.__wbParty.world();w.time+=window.__wbParty.run().left();});
-  const victory="全服已擊敗蟻后！ 最後一擊: "+finalMate.name+"，獲得[蟻后卡片]";
+  const victory="全服已擊敗皮里恩！ 最後一擊: "+finalMate.name+"，獲得[皮里恩卡片]";
   await Promise.all([leader,member].map(async p=>{
     await p.page.locator("#wb-hud .wb-feed").filter({hasText:victory}).waitFor({timeout:30000});
     assert.equal(await run(p,()=>window.__wbParty.cards()),0);
@@ -302,7 +302,7 @@ try{
   const [owner,first]=report.rewards;
   assert.deepEqual(owner.pet,{name:"小后",intimacy:925});
   assert.equal(owner.gear.length,2);
-  assert.ok([2234,2235,2615].includes(owner.gear[0].itemId));
+  assert.ok([2288,2248,2615].includes(owner.gear[0].itemId));
   assert.equal(owner.gear[0].tier,4);
   assert.equal(first.pet?.intimacy,250);
   assert.equal(first.gear.length,1);

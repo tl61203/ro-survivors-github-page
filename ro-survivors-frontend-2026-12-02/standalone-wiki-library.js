@@ -9,11 +9,12 @@ import { AWAKENING, AWAKENING_JOBS } from "./standalone-awakening.js";
 import { isRaidStage, PARTY_LIMIT, RAID_LIMIT, PARTY_STAGES } from "./standalone-party-protocol.js";
 import { QUICK_PARTY_STAGES, QUICK_PARTY_PACE, QUICK_PARTY_WAIT } from "./standalone-town-quick-party.js";
 import { TIME_STOP } from "./standalone-time-stop.js";
-import { MAYA_CARD, MAYA_WORLD_LOOT, WORLD_BOSS_RANK_LIMIT, WORLD_BOSS_BURROW_BONUS,
+import { BOSSES, bossOf, WORLD_BOSS_PHASES, WORLD_BOSS_RANK_LIMIT, WORLD_BOSS_BURROW_BONUS,
   WORLD_BOSS_POINTS_PER_BAR, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE } from "./standalone-world-boss-protocol.js";
 import { FURY_SECONDS, BOSS_FURY_MULTIPLIER } from "./standalone-boss-fury.js";
 import { ARENA_CAP } from "./standalone-world-boss-arena-protocol.js";
 import { ANT_NEST_WORLD_WAVES, MAYA_EGGS, MAYA_PHASES, WORLD_BOSS_BURROW_LOOT_CHANCE } from "./standalone-ant-hell.js";
+import { PHREEONI, SOGRAT_WAVES } from "./standalone-phreeoni.js";
 import { PVP_SECONDS, PVP_DELAY_MS, PVP_FORWARD_HP, PVP_FORWARD_DAMAGE, PVP_CHEST_SECONDS, PVP_TRIP } from "./standalone-pvp-protocol.js";
 import { STANDALONE_TOWER_RESUME_WINDOW } from "./standalone-tower.js";
 import { ADVANCED_DAMAGE_NEWS } from "./standalone-wiki-news.js";
@@ -174,10 +175,13 @@ export function createWikiLibrary(data) {
     if (!locations.has(id)) locations.set(id,[]);
     locations.get(id).push(s);
   }
-  const world = {name:t("螞蟻地獄","Ant Hell", "Formigueiro Infernal")};
-  for (const id of new Set(["maya","ant_egg", ...ANT_NEST_WORLD_WAVES.flatMap(wave=>wave.pool)])) {
+  const huntGrounds = [
+    [{name:t("螞蟻地獄","Ant Hell", "Formigueiro Infernal")}, ["maya","ant_egg", ...ANT_NEST_WORLD_WAVES.flatMap(wave=>wave.pool)]],
+    [{name:t("蘇克拉特沙漠","Sograt Desert", "Deserto de Sograt")}, ["phreeoni", ...SOGRAT_WAVES.flatMap(wave=>wave.pool)]],
+  ];
+  for (const [place, ids] of huntGrounds) for (const id of new Set(ids)) {
     if (!locations.has(id)) locations.set(id,[]);
-    locations.get(id).push(world);
+    locations.get(id).push(place);
   }
   const alice = KNIGHTS_STAGE.rareMob;
   const aliceNote = t(`${clock(alice.t)} 有 ${percent(alice.chance)} 機率出現一隻${mob(alice.id).name}。尚未擁有她時，各難度掉蛋機率皆為 ${percent(ALICE_PET.fixedEggChance)}。`,
@@ -296,14 +300,14 @@ export function createWikiLibrary(data) {
     `<div class="wk-monsters">${[...locations].map(([id,maps])=>{
       const m = mob(id);
       const sources = maps.map(s=>{
-        if (s===world) return wikiLink("special",s.name);
+        if (!s.id) return wikiLink("special",s.name);
         const {level,hp} = data.encounter(s,id);
         return `<div class="wk-location">${wikiLink("stages",s.name,s.id)}
           ${level ? `<small>Lv ${level}</small>` : ""}${hp}</div>`;
       });
-      const gear = id==="maya" ? MAYA_WORLD_LOOT.map(g=>g.id) : m.gear;
+      const gear = BOSSES[id]?.gear.map(g=>g.id) ?? m.gear;
       const drops = gear.map(g=>wikiLink("equip",item(g),String(g)));
-      const cardId = id==="maya" ? MAYA_CARD : m.card;
+      const cardId = BOSSES[id]?.card ?? m.card;
       if (cardId) drops.push(wikiLink("cards",card(cardId),String(cardId)));
       if (m.ball != null) drops.push(wikiLink("festival",data.ball(m.ball).name));
       if (m.pet) drops.push(wikiLink("pets",m.pet,id));
@@ -351,20 +355,23 @@ export function createWikiLibrary(data) {
         wikiLink("stages",s.name,s.id));
     }).join(""));
 
-  add("special",t("特殊副本、世界王與副本王","Dungeons & event bosses", "Masmorras e chefes de eventos"),t("螞蟻地獄、蟻后與 Ms008","Ant Hell, Maya & Ms008", "Formigueiro Infernal, Maya e Ms008"),"maya","ant_hell",()=>
-    article(t("螞蟻地獄｜世界王與副本王","Ant Hell · World boss & dungeon boss", "Formigueiro Infernal · Chefes mundial e de masmorra"),
-      t(`到南門城牆旁的「特殊副本」查場次。世界王是大家進入同一張地圖打同一隻，每張最多 ${ARENA_CAP} 人，可單人或整隊進場，隊友一定在同一張地圖，補血與增益會互相生效，也能用隊伍聊天，討伐點各自計算；先倒下的人可從組隊視窗回到隊友身邊。選卡片時戰鬥不會暫停。副本王則是單人或組隊，在自己的地圖各打各的。兩者的時段、全服血量、排名和獎勵各自獨立，現在都是蟻后。進場就會遇到她，固定標準難度、${WORLD_BOSS_PACE} 倍速，個人倒數 ${WORLD_BOSS_RUN_SECS/60} 分鐘（遊戲時間）。全服活動另有倒數。`,
-      `Check both events at Special Dungeons by the South Gate wall. The world boss puts everyone on one map against the same queen, up to ${ARENA_CAP} players each. Join alone or as a party, which always lands on the same map with separate points. The fight goes on while you pick cards. For the dungeon boss, each player or party fights on a map of their own. The two have separate schedules, shared HP, rankings and rewards. Both are Maya for now, and she is there from the start. Normal difficulty, ${WORLD_BOSS_PACE}× speed, ${WORLD_BOSS_RUN_SECS/60} in-game minutes. The shared event has a separate timer.`,
-        `Veja os eventos em Masmorra especial, junto ao muro do Portão Sul. No chefe mundial, até ${ARENA_CAP} jogadores enfrentam a mesma rainha por mapa. Entre a sós ou em grupo. O grupo fica no mesmo mapa, com pontos individuais. A luta continua durante a escolha das cartas. No chefe de masmorra, cada jogador ou grupo tem seu próprio mapa. Os horários, o HP compartilhado, a classificação e os prêmios são separados. Por enquanto, a chefe dos dois eventos é Maya, presente desde o início. Dificuldade normal, velocidade ${WORLD_BOSS_PACE}× e duração de ${WORLD_BOSS_RUN_SECS/60} minutos de jogo. O evento compartilhado tem um cronômetro próprio.`),
-      t(`兩種活動都是全服一起扣血，每人各自計點。打掉相當於一條個人血量計 ${WORLD_BOSS_POINTS_PER_BAR} 點，鑽地另加 ${WORLD_BOSS_BURROW_BONUS} 點，有 ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} 機會掉裝。全服剩 ${percent(MAYA_PHASES.eggs)} 開始產卵，在 ${MAYA_EGGS.hatchSecs} 秒內清掉蟻卵。剩 ${percent(MAYA_PHASES.enraged)} 時進入狂暴。`,
-      `Individual contributions reduce a shared bar. Each full personal bar earns ${WORLD_BOSS_POINTS_PER_BAR} points, plus ${WORLD_BOSS_BURROW_BONUS} per burrow with a ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} gear chance. Destroy eggs within ${MAYA_EGGS.hatchSecs}s from ${percent(MAYA_PHASES.eggs)}. Maya enrages at ${percent(MAYA_PHASES.enraged)}.`,
-        `Cada contribuição reduz a barra coletiva. Esgotar uma barra pessoal rende ${WORLD_BOSS_POINTS_PER_BAR} pontos. Cada mergulho de Maya dá mais ${WORLD_BOSS_BURROW_BONUS} pontos e ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} de chance de equipamento. A partir de ${percent(MAYA_PHASES.eggs)} de HP, destrua os ovos em ${MAYA_EGGS.hatchSecs} s. Maya entra em fúria com ${percent(MAYA_PHASES.enraged)}.`)) +
+  add("special",t("特殊副本、世界王與副本王","Dungeons & event bosses", "Masmorras e chefes de eventos"),t("蟻后、皮里恩與 Ms008","Maya, Phreeoni & Ms008", "Maya, Phreeoni e Ms008"),"maya","ant_hell",()=>
+    article(t("世界王與副本王","World boss & dungeon boss", "Chefes mundial e de masmorra"),
+      t(`到南門城牆旁的「特殊副本」查場次。世界王是蟻后，在螞蟻地獄，大家進入同一張地圖打同一隻，每張最多 ${ARENA_CAP} 人，可單人或整隊進場，隊友一定在同一張地圖，補血與增益會互相生效，也能用隊伍聊天，討伐點各自計算；先倒下的人可從組隊視窗回到隊友身邊。選卡片時戰鬥不會暫停。副本王是皮里恩，在蘇克拉特沙漠，單人或組隊，在自己的地圖各打各的。兩者的時段、全服血量、排名和獎勵各自獨立。進場就會遇到頭目，固定標準難度、${WORLD_BOSS_PACE} 倍速，個人倒數 ${WORLD_BOSS_RUN_SECS/60} 分鐘（遊戲時間）。全服活動另有倒數。`,
+      `Check both events at Special Dungeons by the South Gate wall. The world boss is Maya in Ant Hell. Everyone is on one map against the same queen, up to ${ARENA_CAP} players each. Join alone or as a party, which always lands on the same map with separate points. The fight goes on while you pick cards. The dungeon boss is Phreeoni in Sograt Desert, and each player or party fights on a map of their own. The two have separate schedules, shared HP, rankings and rewards. The boss is there from the start. Normal difficulty, ${WORLD_BOSS_PACE}× speed, ${WORLD_BOSS_RUN_SECS/60} in-game minutes. The shared event has a separate timer.`,
+        `Veja os eventos em Masmorra especial, junto ao muro do Portão Sul. O chefe mundial é Maya, no Formigueiro Infernal: até ${ARENA_CAP} jogadores enfrentam a mesma rainha por mapa. Entre a sós ou em grupo. O grupo fica no mesmo mapa, com pontos individuais. A luta continua durante a escolha das cartas. O chefe de masmorra é Phreeoni, no Deserto de Sograt: cada jogador ou grupo tem seu próprio mapa. Os horários, o HP compartilhado, a classificação e os prêmios são separados. O chefe aparece desde o início. Dificuldade normal, velocidade ${WORLD_BOSS_PACE}× e duração de ${WORLD_BOSS_RUN_SECS/60} minutos de jogo. O evento compartilhado tem um cronômetro próprio.`),
+      t(`兩種活動都是全服一起扣血，每人各自計點。打掉相當於一條個人血量計 ${WORLD_BOSS_POINTS_PER_BAR} 點，鑽地另加 ${WORLD_BOSS_BURROW_BONUS} 點，有 ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} 機會掉裝。蟻后在全服剩 ${percent(MAYA_PHASES.eggs)} 開始產卵，在 ${MAYA_EGGS.hatchSecs} 秒內清掉蟻卵。剩 ${percent(MAYA_PHASES.enraged)} 時進入狂暴。`,
+      `Individual contributions reduce a shared bar. Each full personal bar earns ${WORLD_BOSS_POINTS_PER_BAR} points, plus ${WORLD_BOSS_BURROW_BONUS} per burrow with a ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} gear chance. Destroy Maya’s eggs within ${MAYA_EGGS.hatchSecs}s from ${percent(MAYA_PHASES.eggs)}. Maya enrages at ${percent(MAYA_PHASES.enraged)}.`,
+        `Cada contribuição reduz a barra coletiva. Esgotar uma barra pessoal rende ${WORLD_BOSS_POINTS_PER_BAR} pontos. Cada vez que o chefe se esconde rende mais ${WORLD_BOSS_BURROW_BONUS} pontos e ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} de chance de equipamento. A partir de ${percent(MAYA_PHASES.eggs)} de HP, destrua os ovos em ${MAYA_EGGS.hatchSecs} s. Maya entra em fúria com ${percent(MAYA_PHASES.enraged)}.`)) +
     box(t("勝利獎勵","Victory rewards", "Prêmios de vitória"),
-      p(t(`擊敗時仍在討伐者獲得蟻后寵物蛋，已持有則改得 T4 裝備。當次活動累積討伐點前 ${WORLD_BOSS_RANK_LIMIT} 名且仍在場者，額外取得一件 T4 聖物。參與、貢獻與最後一擊可同時領取。`,
-        `Players still in the hunt on victory earn a Maya egg or T4 gear if already owned. Active players in the top ${WORLD_BOSS_RANK_LIMIT} by event points receive another T4 Relic. These stack with the last hit.`,
-          `Quem ainda estiver lutando na vitória ganha um ovo de Maya ou equipamento T4 se já tiver a mascote. Jogadores ativos entre os ${WORLD_BOSS_RANK_LIMIT} primeiros em pontos do evento recebem mais uma relíquia T4. Os prêmios se acumulam com o do último golpe.`)) +
-      p(data.lastHit()) + '<div class="wk-links">' + wikiLink("cards",card(MAYA_CARD),String(MAYA_CARD)) +
-      MAYA_WORLD_LOOT.map(({id})=>wikiLink("equip",item(id),String(id))).join("") + "</div>") +
+      p(t(`擊敗時仍在討伐者獲得該頭目的寵物蛋，已持有則改得 T4 裝備。當次活動累積討伐點前 ${WORLD_BOSS_RANK_LIMIT} 名且仍在場者，額外取得一件 T4 聖物。參與、貢獻與最後一擊可同時領取。`,
+        `Players still in the hunt on victory earn that boss’s egg, or T4 gear if already owned. Active players in the top ${WORLD_BOSS_RANK_LIMIT} by event points receive another T4 Relic. These stack with the last hit.`,
+          `Quem ainda estiver lutando na vitória ganha o ovo desse chefe ou equipamento T4 se já tiver a mascote. Jogadores ativos entre os ${WORLD_BOSS_RANK_LIMIT} primeiros em pontos do evento recebem mais uma relíquia T4. Os prêmios se acumulam com o do último golpe.`)) +
+      p(t(`皮里恩在全服剩 ${percent(WORLD_BOSS_PHASES.eggs)} 開始會用「大口吞食」：張口 ${PHREEONI.swallow.secs} 秒把人吸過去，再咬下地上的紅色範圍，傷害高達 ${PHREEONI.swallow.damage} 倍。從正面打嘴巴傷害 +${percent(PHREEONI.swallow.mouth-1)}，期間打掉他 ${percent(PHREEONI.swallow.choke)} 血量，他會噎住並暈眩 ${PHREEONI.swallow.stun} 秒。石化的圓圈 ${PHREEONI.stone.warning} 秒後生效，走出去就沒事。剩 ${percent(WORLD_BOSS_PHASES.enraged)} 時進入暴食，甩著舌頭追人時要退開，轉完會頭暈 ${PHREEONI.whirl.dizzy} 秒。`,
+        `From ${percent(WORLD_BOSS_PHASES.eggs)} shared HP, Phreeoni uses Big Swallow: he sucks players in for ${PHREEONI.swallow.secs}s, then bites the red area for ${PHREEONI.swallow.damage}× damage. Hitting his mouth from the front deals +${percent(PHREEONI.swallow.mouth-1)} damage, and taking ${percent(PHREEONI.swallow.choke)} of his HP meanwhile chokes and stuns him for ${PHREEONI.swallow.stun}s. Leave the Petrify circle before its ${PHREEONI.stone.warning}s run out. From ${percent(WORLD_BOSS_PHASES.enraged)} he is ravenous: back away from his whirling tongue, which leaves him dizzy for ${PHREEONI.whirl.dizzy}s.`,
+          `A partir de ${percent(WORLD_BOSS_PHASES.eggs)} do HP compartilhado, Phreeoni usa Grande Bocada: suga os jogadores por ${PHREEONI.swallow.secs} s e morde a área vermelha com ${PHREEONI.swallow.damage}× de dano. Acertar a boca de frente causa +${percent(PHREEONI.swallow.mouth-1)} de dano, e tirar ${percent(PHREEONI.swallow.choke)} do HP dele nesse tempo o engasga e atordoa por ${PHREEONI.swallow.stun} s. Saia do círculo de Petrificar antes dos ${PHREEONI.stone.warning} s. Com ${percent(WORLD_BOSS_PHASES.enraged)} ele fica voraz: afaste-se da língua giratória, que o deixa tonto por ${PHREEONI.whirl.dizzy} s.`)) +
+      ["world","dungeon"].map(mode => p(data.lastHit(mode)) + '<div class="wk-links">' + wikiLink("cards",card(bossOf(mode).card),String(bossOf(mode).card)) +
+      bossOf(mode).gear.map(({id})=>wikiLink("equip",item(id),String(id))).join("") + "</div>").join("")) +
     article(data.arena.name,t(`到「特殊副本」選 Ms008。前 45 秒先打波利，菁英寶箱只要 ${data.arena.cost} Zeny。第 1 分鐘同時出現 ${data.arena.count} 位頭目。沒有時間限制、一般掉落或角色經驗。全部擊敗可領巴風特卡片［獎品］，每份存檔限一次。`,
       `Choose Ms008 at Special Dungeons. Fight Porings for 45 seconds and open elite chests for ${data.arena.cost} Zeny. All ${data.arena.count} bosses arrive at 1:00. No timer, regular loot or character EXP. Win a Baphomet Card [Prize] once per save.`,
         `Escolha Ms008 em Masmorra especial. Enfrente Porings por 45 segundos e abra baús de elite por ${data.arena.cost} Zeny. Os ${data.arena.count} chefes chegam juntos em 1:00. Sem limite de tempo, saque normal ou EXP de personagem. Ganhe uma Carta Bafomé [Prêmio] por arquivo de progresso.`)) +

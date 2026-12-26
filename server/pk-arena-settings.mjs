@@ -5,9 +5,10 @@ import { defaults as WAR, limits as WAR_LIMITS, openCommands } from "./guild-war
 
 const COMBAT = ["pvp", "pvpBurst", "pvpRefill", "respawn", "respawnStep", "respawnMax"];
 export const pkDefaults = Object.freeze({ ...Object.fromEntries(COMBAT.map(key => [key, WAR[key]])),
-  perAddress: 8 });  // players from one network at the same time
+  perAddress: 8,                        // players from one network at the same time
+  openFrom: 1230, openUntil: 1380 });   // the public rooms: 20:30 to 23:00 in Taiwan, see pkHours()
 export const pkLimits = Object.freeze({ ...Object.fromEntries(COMBAT.map(key => [key, WAR_LIMITS[key]])),
-  pvp: [1, 100], perAddress: [1, 320] });
+  pvp: [1, 100], perAddress: [1, 320], openFrom: [0, 1439], openUntil: [0, 1439] });
 const KEYS = Object.keys(pkDefaults);
 export const validPkRules = rules => !!rules && typeof rules === "object" && Object.keys(rules).length === KEYS.length &&
   KEYS.every(key => Number.isInteger(rules[key]) && rules[key] >= pkLimits[key][0] && rules[key] <= pkLimits[key][1]) && rules.respawn <= rules.respawnMax;
@@ -30,16 +31,18 @@ export function createPkSettings({ file = null, now = Date.now, log = () => {} }
     get rules() { return rules; },
     respawnMs: defeats => 1000 * Math.min(rules.respawnMax, rules.respawn + rules.respawnStep * Math.max(0, defeats - 1)),
     // request: {mode: "read"} or {mode: "now", version, rules}. version is the one the
-    // administrator was looking at, so two of them cannot overwrite each other.
+    // administrator was looking at, so two of them cannot overwrite each other. An admin
+    // page from before a rule existed does not send it, and it stays what it is.
     manage(actor, request = {}) {
       if (!actor) return { error: "denied" };
       if (failed) return { error: "unavailable" };
       try {
         if (request.mode !== "read") {
-          if (request.mode !== "now" || !validPkRules(request.rules)) return { error: "invalid" };
+          const wanted = request.rules && typeof request.rules === "object" ? { ...rules, ...request.rules } : null;
+          if (request.mode !== "now" || !validPkRules(wanted)) return { error: "invalid" };
           if (request.version !== version) return { error: "changed" };
-          if (KEYS.some(key => request.rules[key] !== rules[key])) {
-            const next = Object.freeze(Object.fromEntries(KEYS.map(key => [key, request.rules[key]])));
+          if (KEYS.some(key => wanted[key] !== rules[key])) {
+            const next = Object.freeze(Object.fromEntries(KEYS.map(key => [key, wanted[key]])));
             version = Number((journal ??= openCommands(null)).record(actor, now(), { mode: "now", rules: next }, rules).id);
             rules = next;
           }

@@ -337,20 +337,28 @@ try {
   const pkSaved=()=>page.waitForFunction(()=>!document.getElementById("pk-form").inert);
   assert.deepEqual(await Promise.all(["pvp","pvpBurst","pvpRefill","respawn","perAddress"].map(n=>pkField(n).inputValue())),["3","400","200","7","8"]);
   await loc("pk-example").getByText("瞬間最多 400，5 秒內最多 1,400，10 秒內最多 2,400").waitFor();
+  assert.deepEqual(await Promise.all(["openFrom","openUntil"].map(n=>pkField(n).inputValue())),["20:30","23:00"]);
+  await loc("pk-span").getByText("公開場每天開放 2 小時 30 分鐘，到 23:00。").waitFor();
   await shot("pk-settings");
   await click("pk-save");
   await page.getByText("設定沒有變更。").waitFor();
   await pkField("respawnMax").fill("3");await click("pk-save");
   assert.ok(!await loc("pk-confirm").isVisible(),"the maximum cannot be below the first wait");
   await pkField("respawnMax").fill("30");
+  await pkField("openFrom").fill("22:00");await pkField("openUntil").fill("01:00");
+  await loc("pk-span").getByText("公開場每天開放 3 小時，到隔天 01:00。").waitFor();
+  await pkField("openUntil").fill("22:00");await loc("pk-span").getByText("公開場全天開放。").waitFor();
+  await pkField("openFrom").fill("20:00");await pkField("openUntil").fill("23:00");
   await pkField("pvpBurst").fill("600");await pkField("pvpRefill").fill("150");
   await click("pk-save");
+  await loc("pk-changes").getByText("開放時間（台灣時間）　20:30 → 20:00").waitFor();
   await loc("pk-changes").getByText("瞬間傷害上限　400 → 600").waitFor();
   await shot("pk-confirm");
   await click("pk-back");assert.equal(pkRules().pvpBurst,400);
   await click("pk-save");await click("pk-commit");
   await page.getByText("設定已生效。").waitFor();
   assert.deepEqual([pkRules().pvpBurst,pkRules().pvpRefill,pkRules().respawnMax],[600,150,30]);
+  assert.deepEqual([pkRules().openFrom,pkRules().openUntil],[1200,1380]);
   assert.equal(pkArena.manage("test",{mode:"read"}).history[0].actor,"reviewer");
   // Another administrator changes something behind this page.
   const {version,rules}=pkArena.manage("other",{mode:"read"});
@@ -367,7 +375,20 @@ try {
   assert.equal(await pkField("pvpBurst").inputValue(),"600");
   await click("pk-defaults");await click("pk-save");await click("pk-commit");
   await page.getByText("設定已生效。").waitFor();await pkSaved();
-  assert.deepEqual([pkRules().pvpBurst,pkRules().pvpRefill,pkRules().respawn],[400,200,7]);
+  assert.deepEqual([pkRules().pvpBurst,pkRules().pvpRefill,pkRules().respawn,pkRules().openFrom],[400,200,7,1230]);
+  // A battle service from before the opening hours: not shown, and not sent either.
+  const sent=[],older=async route=>{
+    const answer=await route.fetch(),data=await answer.json(),request=route.request().postDataJSON();
+    if(request.rules)sent.push(Object.keys(request.rules));
+    for(const part of [data.rules,data.limits,data.defaults])for(const name of ["openFrom","openUntil"])delete part?.[name];
+    await route.fulfill({response:answer,json:data});
+  };
+  await page.route("**/pk-arena/control",older);
+  await click("pk-refresh");await loc("pk-times").waitFor({state:"hidden"});
+  await pkField("pvpBurst").fill("410");await click("pk-save");await click("pk-commit");
+  await page.getByText("設定已生效。").waitFor();await pkSaved();
+  assert.deepEqual([pkRules().pvpBurst,pkRules().openFrom,sent[0].includes("openFrom")],[410,1230,false]);
+  await page.unroute("**/pk-arena/control",older);await click("pk-refresh");await loc("pk-times").waitFor();
   await shot("pk-history");
   await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,0));
   await shot("pk-mobile");
