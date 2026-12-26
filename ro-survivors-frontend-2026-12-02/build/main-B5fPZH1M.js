@@ -11228,42 +11228,62 @@ function trainerSkillRanks(run){
   for(const id of run.loadout.advancedCatalog??[])ranks.set(id,100);
   return ranks;
 }
+// Damage on a card is independent of the combat rotation. Some heals and
+// control skills also deal damage, while some attack animations deal none.
+const trainerMixedDamageCards=new Set(["heal","aqua_benedicta","decrease_agi","demoralizing_shout"]);
+const trainerRetaliationCards=new Set(["auto_counter","counter_kick","advanced_reflect_shield","advanced_poison_react","advanced_reject_sword"]);
+function trainerCardDamage(id){
+  if(trainerMixedDamageCards.has(id))return 2;
+  if(trainerRetaliationCards.has(id))return 1;
+  if(id==="frost_diver"||id==="advanced_slim_pitcher")return 0;
+  return we[id]&&ActiveWeapon.trainerAttackDefinition(we[id])?2:0;
+}
 function trainerAutoSkillChoices(choices,rankFor){
   const highest=Math.max(0,...choices.map(rankFor));
-  return highest>0?choices.filter(choice=>rankFor(choice)===highest):choices;
+  if(!highest)return choices;
+  // Finish acquiring the top job's skills before repeatedly upgrading one.
+  // Ties prefer direct damage, then retaliation, then utility.
+  const top=choices.filter(choice=>rankFor(choice)===highest);
+  const score=choice=>(choice.isNew?3:0)+trainerCardDamage(choice.id);
+  const best=Math.max(...top.map(score));
+  return top.filter(choice=>score(choice)===best);
 }
 function trainerPrepareSkillOffers(run,offers,rankFor){
   const available=[...offers,...run.freshChoices(),...run.upgradeChoices()];
-  const highest=Math.max(0,...available.map(rankFor));
-  if(!highest)return offers;
-  const hasTop=choices=>choices.some(choice=>rankFor(choice)===highest);
-  if(!hasTop(offers)){
-    const target=available.find(choice=>rankFor(choice)===highest);
-    run.focusCard(target);
-    // Limit the synchronous search so rare offers cannot stall a run.
-    for(let attempt=0;attempt<2&&!hasTop(offers);attempt++){
-      const next=run.rerollDeck(offers);
-      if(next?.length)offers=next;
-    }
-    for(let attempt=0;attempt<2&&!hasTop(offers)&&offers.length>1;attempt++){
-      const lower=offers.find(choice=>choice.isNew&&rankFor(choice)<highest&&!run.focused.has(choice.id));
-      if(!lower)break;
-      const replacement=run.banishCard(lower,offers);
-      offers=offers.flatMap(choice=>choice===lower?(replacement?[replacement]:[]):[choice]);
-    }
+  const best=trainerAutoSkillChoices(available,rankFor);
+  if(!best.length||!rankFor(best[0]))return offers;
+  const wanted=new Set(best.map(choice=>choice.id));
+  const matches=choice=>wanted.has(choice.id);
+  const inHand=offers.filter(matches);
+  // freshChoices already enforces gear, bans, learned skills and empty slots.
+  // Missing attacks come directly from that pool, without spending a perk.
+  if(best[0].isNew&&trainerCardDamage(best[0].id))return inHand.length?inHand:best;
+  const preferred=cards=>cards.find(choice=>run.focused.has(choice.id))??cards[0];
+  const target=preferred(inHand.length?inHand:best);
+  if(!run.focused.has(target.id))run.focusCard(target);
+  if(inHand.length)return inHand;
+  // Keep the search bounded. Never banish a skill of the selected job tier.
+  for(let attempt=0;attempt<2&&!offers.some(matches);attempt++){
+    const next=run.rerollDeck(offers);
+    if(next?.length)offers=next;
   }
-  const top=offers.find(choice=>rankFor(choice)===highest&&run.focused.has(choice.id))??
-    offers.find(choice=>rankFor(choice)===highest);
-  if(top)run.focusCard(top);
-  return offers;
+  for(let attempt=0;attempt<2&&!offers.some(matches)&&offers.length>1;attempt++){
+    const lower=offers.find(choice=>choice.isNew&&rankFor(choice)<rankFor(target)&&!run.focused.has(choice.id));
+    if(!lower)break;
+    const replacement=run.banishCard(lower,offers);
+    offers=offers.flatMap(choice=>choice===lower?(replacement?[replacement]:[]):[choice]);
+  }
+  const found=offers.filter(matches);
+  // A missed reroll must not consume a slot with a lower job's skill.
+  return found.length?found:best;
 }
 function dE(a,e){
   let choices=e;
-  if(globalThis.roBattleTrainer&&trainerSolo(a)){
+  if(globalThis.roBattleTrainer&&trainerSolo(a)&&!a.serverDrops&&!a.pvp&&!a.replayMoves){
     const ranks=trainerSkillRanks(a);
     const rankFor=choice=>ranks.get(choice.id)??0;
-    const offers=trainerUnlimitedPicker(a)?trainerPrepareSkillOffers(a,e,rankFor):e;
-    choices=trainerAutoSkillChoices(offers,rankFor);
+    // Tower picks are recorded by index and must stay inside the actual hand.
+    choices=trainerUnlimitedPicker(a)?trainerPrepareSkillOffers(a,e,rankFor):trainerAutoSkillChoices(e,rankFor);
   }
   for(const choice of choices)if(a.focused.has(choice.id))return choice;
   return choices[Math.floor(Math.random()*choices.length)];

@@ -1,0 +1,137 @@
+// Automatic skill acquisition with a disposable local GM profile.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const root=new URL("../",import.meta.url);
+const game=new URL("ro-survivors-frontend-2026-12-02/",root);
+const entry=(await readFile(new URL("index.html",game),"utf8")).match(/build\/main-[\w-]+\.js/)[0];
+const source=await readFile(new URL(entry,game),"utf8");
+const server=spawn(process.platform==="win32"?"python":"python3",["serve_local.py","--no-browser","--port","0"],{cwd:root});
+let browser;
+try {
+  const url=await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error("Server startup timeout")),15000);
+    server.stdout.on("data",chunk=>{
+      const match=chunk.toString().match(/http:\/\/127\.0\.0\.1:\d+\//);
+      if(match){clearTimeout(timeout);resolve(match[0])}
+    });
+    server.once("error",reject);
+  });
+  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
+  const page=await browser.newPage({serviceWorkers:"block",locale:"zh-TW"});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:source+`
+    window.pickAudit=async()=>{
+      Es.ticker.stop();Gt.hide();
+      const check=(ok,label)=>{ if(!ok)throw Error(label); };
+      const make=(job,advanced=false,gender="m")=>{
+        const hero={...OI(job),id:"auto-test",name:"Cards",job,slot:0,
+          look:{gender,hair:1,hairColor:0,cloth:0},createdAt:Date.now(),record:II(),level:80,jobLevel:70};
+        if(_e(job).base)hero.promotion=job;
+        if(advanced){hero.glastRescued=true;hero.advancedJob=glastAdvancement(hero).id;}
+        hero.talents=trainerMaxTalents(hero);
+        return hero;
+      };
+      const wizard=make("wizard",true);
+      wizard.inventory.push({...Lh(1601),uid:"wand"});
+      wizard.equipped={weapon:"wand"};
+      io(wizard);
+      await Zi(st(wizard.id),undefined,{...An},"prontera");
+      const run=W;
+      await run.world3d.whenReady();
+      Es.ticker.stop();
+      const actions=[];
+      for(const key of ["focusCard","rerollDeck","banishCard"]){
+        const apply=run[key];
+        run[key]=function(...args){actions.push([this.slots.length,key]);return apply.apply(this,args)};
+      }
+      const attacks=["advanced_ganbantein","advanced_gravity","advanced_napalm_vulcan","advanced_magic_crasher","advanced_soul_drain"];
+      const fresh=id=>({id,isNew:true,rank:1,rarity:0,power:1});
+      const low=fresh("firebolt"),buff=fresh("advanced_magic_power");
+      // Existing focus and a hand with no new damage must not consume an action or a slot.
+      const restricted=Object.assign(Object.create(run),{banished:new Set(attacks.slice(1)),focused:new Set([buff.id])});
+      check(dE(restricted,[buff,low]).id===attacks[0]&&!actions.length,"banished attack was selectable");
+      run.focused.add(buff.id);
+      run.focused.add(low.id);
+      for(let i=0;i<attacks.length;i++){
+        const hand=[low,buff,fresh("storm_gust")];
+        run.pendingLevelUps=1;run.state="levelup";
+        run.events.onLevelUp(hand);
+        await Promise.resolve();
+        check(run.state==="playing"&&run.slots.length===i+1,"level-up stalled "+i);
+        check(attacks.includes(run.slots[i])&&!actions.length,"early action or non-attack "+JSON.stringify([run.slots,actions]));
+      }
+      check(new Set(run.slots).size===5,"repeated an attack");
+      run.focused.clear();
+      run.pendingLevelUps=1;run.openLevelUp();await Promise.resolve();
+      check(run.slots[5]===buff.id&&actions[0]?.[0]===5,"did not resume perks after the fifth attack");
+      const upgrades=run.upgradeChoices().filter(c=>attacks.includes(c.id));
+      const selected=dE(run,[low,...upgrades]);
+      check(upgrades.includes(selected),"lower job beat a top upgrade");
+      const before=run.skillLevel(selected.id);
+      run.pendingLevelUps=1;run.choose(selected);
+      check(run.skillLevel(selected.id)>before,"upgrade not applied");
+      const top=upgrades[0],support={...buff,isNew:false};
+      const tower=Object.assign(Object.create(run),{endless:{},focused:new Set([low.id,buff.id])});
+      const count=actions.length;
+      check(dE(tower,[low,support,top])===top&&actions.length===count,"tower hand changed or wrong tier");
+      check(dE(tower,[low,support])===support,"low damage trumped higher class in tower");
+      for(const flags of [{coop:{}},{standaloneParty:{}},{pvp:true},{replayMoves:[]},{serverDrops:true},{guildWar:{}}]){
+        const other={...run,...flags,focused:new Set([low.id])};
+        check(dE(other,[low,top])===low,"local preference leaked");
+      }
+      for(const id of ["heal","decrease_agi","aqua_benedicta","demoralizing_shout","summon_flora","advanced_basilica","counter_kick"]){
+        check(trainerCardDamage(id)>0,"damage missed "+id);
+      }
+      for(const id of ["frost_diver","provoke","advanced_slim_pitcher","advanced_assumptio","sandman","potion_pitcher"]){
+        check(!trainerCardDamage(id),"support classified as damage "+id);
+      }
+      const full=Object.assign(Object.create(run),{slots:Array(8).fill("occupied"),focused:new Set([top.id])});
+      check(!full.freshChoices().length&&dE(full,[top])===top,"ignored the slot cap");
+      // Force both redraws and both banishes to miss the only eligible top-tier card.
+      const calls=[];
+      const missed={classDef:_e("wizard"),loadout:run.loadout,focused:new Set(),slots:[],banished:new Set(),
+        freshChoices:()=>[buff],upgradeChoices:()=>[],focusCard(){calls.push("focus")},
+        rerollDeck(h){calls.push("reroll");return h},banishCard(){calls.push("banish");return null}};
+      check(dE(missed,[low,fresh("coldbolt"),fresh("fire_wall")])===buff,"reroll fell back to lower skill");
+      check(calls.join()==="focus,reroll,reroll,banish,banish","perk bounds "+calls);
+      const potion=fresh("potion");
+      check(dE({...missed,freshChoices:()=>[]},[potion])===potion&&calls.length===5,"empty skill pool");
+      const catalog=[];
+      for(const job of [...Wt,...za]){
+        for(const gender of (job.id==="bard"?["m","f"]:["m"])){
+          for(const advanced of (job.base?[false,true]:[false])){
+            const h=make(job.id,advanced,gender);
+            const loadout=trainerFlexibleSkillLoadout(yg(h));
+            const sim={classDef:job,loadout,focused:new Set(),banished:new Set(),slots:[],maxSkills:8,
+              skillLevel(id){return Number(this.slots.includes(id))},freshChoices:Co.prototype.freshChoices,
+              upgradeChoices:()=>[],focusCard(){throw Error("premature focus "+job.id)},
+              rerollDeck(){throw Error("premature reroll")},banishCard(){throw Error("premature banish")}};
+            const ranks=trainerSkillRanks(sim);
+            const all=sim.freshChoices();
+            const highest=Math.max(0,...all.map(c=>ranks.get(c.id)??0));
+            const targets=all.filter(c=>ranks.get(c.id)===highest&&trainerCardDamage(c.id));
+            for(let i=0;i<Math.min(targets.length,sim.maxSkills);i++){
+              const available=sim.freshChoices();
+              const offer=available.filter(c=>!targets.some(t=>t.id===c.id)).slice(0,3);
+              const chosen=dE(sim,offer.length?offer:available.slice(-2));
+              check(targets.some(t=>t.id===chosen.id)&&!sim.slots.includes(chosen.id),"wrong job skill "+job.id+" "+chosen.id);
+              sim.slots.push(chosen.id);
+            }
+            catalog.push([job.id,advanced,highest,sim.slots.length]);
+          }
+        }
+      }
+      return {learned:run.slots,actions,misses:calls,builds:catalog.length,firstPicks:catalog.reduce((sum,row)=>sum+row[3],0)};
+    };
+  `}));
+  await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded"});
+  await page.locator("#sp-play:enabled").waitFor({state:"attached",timeout:90000});
+  const result=await page.evaluate(()=>window.pickAudit());
+  assert.ok(result.builds>=37);
+  assert.deepEqual(errors,[]);
+  console.log("Auto skill picks passed",JSON.stringify(result));
+}finally{await browser?.close();server.kill()}
