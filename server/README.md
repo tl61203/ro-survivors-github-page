@@ -406,6 +406,28 @@ insert into ro_guard.guild_emblem_reviewers(owner_id) values (:'reviewer'::uuid)
 
 公開戰況的 `meritRules` 和排名列的 `merit` 表示戰功規則與該場戰功。結算城主的 `merit` 已包含 `winnerMerit`。帳號資料庫自行按戰績計算入帳金額，調整戰功單價時須同步更新戰鬥服務與 SQL。只有會員的 `ro_guild_snapshot` 會回傳 `guild.war_merit`，包含公會識別碼、累積總額 `total` 和可用餘額 `available`。備份帳號資料庫時請保留 `ro_guard.guilds` 與逐場紀錄 `ro_guard.guild_war_merit`。
 
+### 神器材料寶箱
+
+帳號資料庫完成公會戰功、公會研發及 [guild-application-chat.sql](guild-application-chat.sql) 後，執行一次 [guild-artifact-chest.sql](guild-artifact-chest.sql)，再更新遊戲前端。沿用原有公會讀寫 RPC 與結算服務。舊資料庫沒有 `guild.artifact_chest`，前端會隱藏寶箱分頁。
+
+`ro_guild_snapshot` 回傳的 `guild.artifact_chest` 包含價格、獎池、保底進度、庫存及最近 5 筆紀錄。`ro_guild_action('artifact_chest', …)` 接收本次會籍 `member_id`、箱數 `count`（1 或 10）、畫面單價 `cost` 與已開箱總數 `opened`。服務鎖定同一筆公會資料，核對會長、單價與開箱總數後才抽取、扣款並寫入紀錄。兩個分頁同時確認或重送舊請求時，只有第一筆會成交。未收到結果時請重新讀取公會快照查核。
+
+**鍛造及租借。** 同一支 `ro_guild_action` 處理下列操作，均需傳入 `member_id` 和 `item`。資料庫先鎖定公會，再核對會籍和權限。
+
+| 操作 | 參數 | 權限與效果 |
+| --- | --- | --- |
+| `artifact_forge` | 畫面上的 `recipe` 與該品項總數 `total` | 會長每次鍛造一件，每件都扣料。核對總數防止重送 |
+| `artifact_rent` | 本人當前的 `rent_seq` | 分配一件可借成品，成功時遞增會籍的租用序號。每人同時限借一件，免費 2 小時 |
+| `artifact_return` | 指定租約的 `version` | 本人歸還或會長收回。只結束該筆有效租約 |
+
+`guild.artifact_chest.artifacts` 按品項回傳總數 `total` 和有效租約清單 `loans`，兩者相減即為可借數量。未鍛造的品項總數視為 0。每件裝備有獨立的編號 `copy_no`、租用者及期限。租約以伺服器時間為準。快照和租用操作都將過期物品視為可借，無需排程清理。會員離會時外鍵清空租用者。前端使用快照中的 `artifact_now` 和 `expires_at` 計時，收到異動通知時重讀快照，持有租約時每 15 秒補查一次。
+
+**伺服器對帳。** 開箱和鍛造都先鎖定公會並核實操作者的遊玩工作階段與會長資格。伺服器以公會戰結算紀錄核對累積戰功，扣除開箱紀錄的支出後核對餘額，逐箱核對所得材料，再扣除已鍛造的成本。若不一致，回傳 `artifact_unbalanced` 並停止操作。管理者可在唯讀連線執行 `select count(*) from ro_guard.guilds where ro_guard.guild_artifact_balanced(id) is not true` 確認異常公會數。若非零，先比對該會的結算、開箱與鍛造紀錄，保留原始紀錄供查核。
+
+**租約查核。** 伺服器決定租用者與到期時間，公會成員離會時釋出神器。連續 60 秒無法確認租約時，前端暫停加成，待重新連線並取得有效租約後恢復。南門外觀封包與本機存檔都不能建立租約。一般遠征在玩家裝置上計算傷害，這項查核只保護伺服器管理的資產和正常客戶端的租約同步。
+
+**備份。** 請包含 `ro_guard.guild_artifact_chests`、`ro_guard.guild_artifacts`、`ro_guard.guild_artifact_events`。開箱紀錄保存逐箱結果、累計取得量和保底進度。成品資料保存每次實際消耗的配方和目前租約。事件紀錄保存鍛造、租用、歸還與會長收回時的會籍、成品編號和對應租約，僅供管理查核。快照從累計取得量扣除每件成品實際支付的鍛造成本。調整價格和機率時更新 `ro_guard.guild_chest_rules()` 與[機率表](../docs/guild-design.md#神器材料寶箱)，保留已發行的材料編號。可用 `npm run test:guilds` 驗證[權限與開箱](../tests/guild-artifact-chest.sql)、併發扣款、同款多人租用、搶借及指定收回。
+
 ### 公會戰歷史戰績
 
 戰鬥節點使用 Node.js 24 內建的 SQLite。啟用公會戰後，歷史資料庫與現行快照同目錄，檔名為 `<GUILD_WAR_FILE>.history.sqlite`。Compose 預設位置是 `/data/guild-war.json.history.sqlite`。掛載既有持久磁碟即可，無須變更帳號資料庫。備份時請連同戰場快照一起保存，線上備份請使用 SQLite 備份機制。

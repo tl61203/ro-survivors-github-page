@@ -146,8 +146,9 @@ function farmTo(war,target){
 // The service must know how fast each player really walks, battle loot included,
 // or it would hold back honest ones.
 async function verifyWalking(page,war,label){
-  const speed=()=>page.evaluate(()=>{const g=window.__warGame();return {me:g.guildWar.me,own:g.classDef.speed*1.3*g.stats.speedMult};});
-  const {me,own}=await speed(),p=war.arena.player(me);
+  const speed=()=>page.evaluate(()=>{const g=window.__warGame();return {me:g.guildWar.me,own:g.classDef.speed*1.3*g.stats.speedMult,artifact:g.guildArtifact};});
+  const {me,own,artifact}=await speed(),p=war.arena.player(me);
+  assert.ok(!artifact,`${label}: guild artifacts cannot boost guild war movement`);
   assert.ok(Math.abs(walkPace(p)-own)<.01,`${label}: the game walks ${own}, the service expects ${walkPace(p)}`);
   const {control}=war.arena;let steps=0,refused=0,far=0;
   war.arena.control=(id,input)=>{

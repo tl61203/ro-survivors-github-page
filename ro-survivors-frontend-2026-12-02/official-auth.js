@@ -1,3 +1,4 @@
+import {fullSaveFetch} from "./cloud-full-transport.js";
 import {officialSite, officialAPI} from "./official-account.js";
 import {siteSessions} from "./official-session.js";
 import {startPairing, reviewPairing} from "./official-pairing.js";
@@ -73,7 +74,7 @@ async function officialClient(refresh, saved, config) {
   return createClient(officialAPI, publishableKey, {
     auth:{persistSession:Boolean(saved), autoRefreshToken:refresh, detectSessionInUrl:false,
       storageKey:saved?.key ?? "ro-grant-" + state},
-    global:{fetch:request},
+    global:{fetch:fullSaveFetch(request)},
   });
 }
 

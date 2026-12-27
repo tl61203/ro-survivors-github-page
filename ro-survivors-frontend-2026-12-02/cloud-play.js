@@ -12,7 +12,7 @@ const returnRetryMs = 1200;
 const reloadGapMs = 15000; // never reload in a loop
 const quietReasons = ["syncBusy", "deviceOffline", "handoffWait"];
 
-export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, retry, exit, flush, confirmedImports, onLeaseChange, onFriend, onGuild}) {
+export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, retry, exit, flush, confirmedImports, onLeaseChange, onFriend, onGuild, beforeReload = () => true}) {
   const dialog = document.getElementById("cloud-device");
   const again = dialog.querySelector("#cloud-device-retry");
   const leave = dialog.querySelector("#cloud-device-exit");
@@ -99,6 +99,19 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     setPlayBlocked(false);
   }
 
+  async function returnToTitle() {
+    if (leaving) return;
+    const current = player;
+    leaving = true;
+    block("syncBusy");
+    const saved = await beforeReload();
+    if (player !== current) return;
+    if (saved) return location.reload();
+    leaving = false;
+    block("deviceReload");
+    dialog.querySelector("p").textContent = label("notSavedHere");
+  }
+
   // The cloud save is newer than the run on screen, and it can only load at
   // the title. Right after a switch, go there without asking.
   function reload() {
@@ -106,9 +119,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     const last = Number(sessionStorage.getItem(reloadKey) ?? 0);
     if ((tookOver || (arriving && !seen)) && !document.hidden && Math.abs(Date.now() - last) > reloadGapMs) {
       sessionStorage.setItem(reloadKey, String(Date.now()));
-      leaving = true;
-      block("syncBusy");
-      return location.reload();
+      return returnToTitle();
     }
     block("deviceReload");
   }
@@ -253,6 +264,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
   }
 
   function reset(owner) {
+    leaving = false;
     clearTimeout(timer);
     clearTransfer();
     completed = undefined;
@@ -369,7 +381,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
   dialog.oncancel = event => event.preventDefault();
   dialog.onkeydown = event => event.stopPropagation();
   again.onclick = () => {
-    if (reason === "deviceReload") return location.reload();
+    if (reason === "deviceReload") return returnToTitle();
     clearTransfer();
     retry();
   };

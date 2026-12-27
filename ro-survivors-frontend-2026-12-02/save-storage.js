@@ -136,15 +136,19 @@ class ProgressConflict extends Error {}
 
 // The battle loop reads its own writes synchronously. Group changes made in
 // the same turn so a character and the corresponding inventory commit together.
-class ProgressStorage {
+class ProgressStorage extends EventTarget {
   #db;
   #records;
   #pending = new Map();
   #writing;
   #notice;
   #channel;
+  #state = "idle";
+  #replacing = false;
+  #slow;
 
   constructor(db, records) {
+    super();
     this.#connect(db);
     this.#records = records;
     if (typeof BroadcastChannel === "function") {
@@ -154,6 +158,7 @@ class ProgressStorage {
         for (const key of this.#pending.keys()) if (prefixOf(key) === prefix) return;
         this.#apply(changes);
         records.set(prefix, revision);
+        this.dispatchEvent(new CustomEvent("externalchange", {detail: prefix}));
       };
     }
   }
@@ -180,7 +185,30 @@ class ProgressStorage {
   }
 
   // Changes the game already shows but the disk does not have yet.
-  get unsaved() { return this.#pending.size > 0; }
+  get unsaved() { return this.#pending.size > 0 || this.#replacing; }
+  get state() { return this.#state; }
+
+  // This must be installed synchronously, before the first IDB callback.
+  // Browsers choose the wording and may suppress the prompt on mobile.
+  #warnOnExit = event => {
+    if (!this.unsaved) return;
+    event.preventDefault();
+    event.returnValue = true;
+  };
+
+  #stateChanged(state) {
+    if (this.#state === state) return;
+    this.#state = state;
+    clearTimeout(this.#slow);
+    if (this.unsaved) window.addEventListener("beforeunload", this.#warnOnExit);
+    else window.removeEventListener("beforeunload", this.#warnOnExit);
+    if (state === "saving") {
+      this.#slow = setTimeout(() => {
+        if (this.unsaved) this.#stateChanged("slow");
+      }, 10000);
+    }
+    this.dispatchEvent(new Event("change"));
+  }
 
   *keys() {
     for (const key of this.#records.keys()) if (prefixOf(key) !== null) yield key;
@@ -212,18 +240,27 @@ class ProgressStorage {
       versions.set(prefix, this.#records.get(prefix) ?? 0);
     }
     await this.#write((store, guard) => {
+      let remaining = versions.size;
       for (const [prefix, expected] of versions) {
         const version = store.get(prefix);
         version.onsuccess = guard(() => {
           if ((version.result ?? 0) !== expected || (check && !check())) {
             throw new ProgressConflict("Local progress changed during save");
           }
+          if (--remaining) return;
+          // The transaction may have waited behind another writer. Include
+          // the latest completed actions for the checked slots before issuing
+          // any put. Never merge gameplay into an import or cloud restore.
+          if (!check) {
+            for (const [key, value] of this.#pending) {
+              if (versions.has(prefixOf(key))) changes.set(key, value);
+            }
+          }
           for (const [key, value] of changes) {
-            if (prefixOf(key) !== prefix) continue;
             if (value === null) store.delete(key);
             else store.put(value, key);
           }
-          store.put(expected + 1, prefix);
+          for (const [slot, revision] of versions) store.put(revision + 1, slot);
         });
       }
     });
@@ -239,7 +276,9 @@ class ProgressStorage {
   }
 
   flush() {
-    if (!this.#writing) this.#writing = Promise.resolve().then(async () => {
+    if (this.#writing) return this.#writing;
+    if (!this.#pending.size) return Promise.resolve();
+    this.#writing = Promise.resolve().then(async () => {
       try {
         while (this.#pending.size) {
           const changes = new Map(this.#pending);
@@ -256,8 +295,10 @@ class ProgressStorage {
         throw error;
       } finally {
         this.#writing = null;
+        this.#stateChanged(this.unsaved ? "failed" : "saved");
       }
     });
+    this.#stateChanged("saving");
     return this.#writing;
   }
 
@@ -268,16 +309,22 @@ class ProgressStorage {
     if (!check()) throw new Error("Local progress changed before restore");
     if (!changes.size) return;
     if (this.#writing) throw new Error("Local progress is busy");
+    this.#replacing = true;
     this.#writing = this.#commit(changes, check);
+    this.#stateChanged("saving");
+    let applied = false;
     try {
       await this.#writing;
       this.#apply(changes);
       // Gameplay can enqueue another edit in the time between the last
       // transaction callback and oncomplete. Keep it visible and persist next.
       this.#apply(this.#pending);
+      applied = true;
     } finally {
       this.#writing = null;
+      this.#replacing = false;
       if (this.#pending.size) this.flush().catch(() => {});
+      else this.#stateChanged(applied ? "saved" : "idle");
     }
   }
 }

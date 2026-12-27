@@ -174,7 +174,15 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   let captainUI = null;
   let servicesUI = null;
   let quickParty = null;
-  let currentLook = look, lookSeq = 0;
+  const townLook = base => ({ ...base, artifact: guildService?.currentArtifact() });
+  let currentLook = townLook(look), lookSeq = 0;
+  function publishLook(base) {
+    const next = townLook(base);
+    if (disposed || JSON.stringify(next) === JSON.stringify(currentLook)) return;
+    currentLook = next;
+    lookSeq++;
+    void network?.sendLook(currentLook, lookSeq).catch(() => {});
+  }
   let seq = 0;
   const motionGate = createMotionGate(area.speed);
   let previous = { x: lobby.player.x, y: lobby.player.y }, velocity = { x: 0, y: 0 };
@@ -203,6 +211,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     busy: () => !!(partyUI?.working || quickParty?.seeking || pvpChallenges?.busy),
     warParty: () => partyUI?.room ? partyUI.warParty() : undefined,
     takeWarParty: () => partyUI?.takeWarParty(),
+    refreshArtifact: () => publishLook(currentLook),
     syncGuild: chatUI.syncGuild, readingGuild: () => chatUI.chat.currentChannel === "guild",
     refresh() {
       paintGuildBadge(lobby.nameLabel, guildService.badge());
@@ -265,10 +274,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     nativeSetAvatar.call(lobby, parts, nextLook, profile);
     captainUI?.refresh();
     servicesUI?.refresh();
-    if (nextLook && JSON.stringify(nextLook) !== JSON.stringify(currentLook)) {
-      currentLook = nextLook; lookSeq++;
-      void network?.sendLook(currentLook, lookSeq).catch(() => {});
-    }
+    if (nextLook) publishLook(nextLook);
   };
   function setMotion(peerId, motion) {
     const peer = remote.get(peerId);
@@ -334,7 +340,14 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
           paintGuildBadge(lobby.others.get(peerId)?.label, badge);
           if (lobby.menu?.id === peerId) lobby.menu.updateGuild?.();
         },
-        onLook: (peerId, nextLook) => { if (!disposed) lobby.others.get(peerId)?.setLook(nextLook); },
+        onLook: (peerId, nextLook) => {
+          const peer = lobby.others.get(peerId);
+          if (disposed || !peer) return;
+          // A cosmetic-only change keeps the current sprite, animation and pose.
+          const previous = { ...peer.look, artifact: undefined };
+          if (JSON.stringify(previous) === JSON.stringify({ ...nextLook, artifact: undefined })) peer.look = nextLook;
+          else peer.setLook(nextLook);
+        },
         onStatus: value => { if (!disposed && generation === bootGeneration) ui.status(value); },
         onCount: number => { if (!disposed && generation === bootGeneration) ui.count(number); },
         onChat: message => { if (!disposed) { chatUI.message(message); if(message.origin!=="battle"&&remote.has(message.id))lobby.bubble(message.id, message.text); } },

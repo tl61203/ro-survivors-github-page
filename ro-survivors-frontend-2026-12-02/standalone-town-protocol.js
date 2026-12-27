@@ -1,3 +1,4 @@
+import { isGuildArtifact } from "./standalone-guild-artifacts.js";
 import { validQuickSeek } from "./standalone-town-quick-party.js";
 import { FALCON_JOBS } from "./standalone-falcon.js";
 import {validPvpParty} from "./standalone-town-pvp-protocol.js";
@@ -110,6 +111,7 @@ export function validateLook(value, jobs, equipment) {
     result[key] = number;
   }
   if (value.promotion) result.promotion = value.promotion;
+  if (isGuildArtifact(value.artifact)) result.artifact = value.artifact;
   if (value.peco === true) result.peco = true;
   if (value.advancedOutfit === true) result.advancedOutfit = true;
   Object.assign(result, costumeFields(value));

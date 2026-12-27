@@ -218,6 +218,10 @@ try{
  for(const seconds of [0,300,599]){
   time=room.pvp.view().startAt+seconds*1000;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.publish();
   await a.page.waitForFunction(left=>Math.abs(window.__challengeTest.world().pvp.remaining()-left)<1,600-seconds);
+  // The network callback updates remaining() immediately. Movement speed
+  // uses that clock on the next simulation tick, even at the 15 FPS cap.
+  const tick=await a.page.evaluate(()=>window.__challengeTest.world().time);
+  await a.page.waitForFunction(previous=>window.__challengeTest.world().time>previous,tick,{timeout:3000});
   growth.push(await a.page.evaluate(()=>{const g=window.__challengeTest.world(),e=g.spawnEnemy('orc_warrior',g.mobHp,false);if(!e)throw Error('Orc Village spawn failed');const base=Object.getPrototypeOf(g).spawnEnemy.call(g,'orc_warrior',g.mobHp,false);const stats={hp:e.maxHp,damage:e.damage,baseHp:base.maxHp,baseDamage:base.damage,speed:e.def.speed,worldSpeed:g.difficulty.speed,def:e.def.def??0,mdef:e.def.mdef??0};g.vanishEnemy(e);g.vanishEnemy(base);return stats;}));
  }
  for(const [i,seconds]of [0,300,599].entries()){

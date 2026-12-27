@@ -16,7 +16,7 @@ function element() {
 }
 
 // The smallest page cloud-play needs, on a clock the test controls.
-async function startPlay(t, {signal, locked = false} = {}) {
+async function startPlay(t, {signal, locked = false, beforeReload} = {}) {
   t.mock.timers.enable({apis: ["setTimeout", "Date"], now: 1_000_000});
   const state = {reloads: 0};
   const parts = new Map(), docEvents = new EventTarget(), store = new Map();
@@ -59,6 +59,7 @@ async function startPlay(t, {signal, locked = false} = {}) {
     } catch {}
   };
   const play = createCloudPlay({
+    beforeReload,
     getClient: () => ({
       rpc: async (name, args) => {
         if (name === "ro_cloud_handoff") {
@@ -95,6 +96,7 @@ async function startPlay(t, {signal, locked = false} = {}) {
     // A locked phone stops timers: the clock moves but nothing runs until later.
     suspend(ms) { t.mock.timers.setTime(Date.now() + ms); },
     newerCloudSave() { play.reload(); play.ready(); },
+    retryReload() { return parts.get("#cloud-device-retry").onclick(); },
   }));
   return state;
 }
@@ -230,6 +232,26 @@ test("a newer cloud save loads by itself after a switch, but not out of the blue
   assert.equal(page.reloads, 1);
   assert.equal(page.blocked, true, "the outdated run must not resume while the page reloads");
   assert.equal(page.shown, false);
+});
+
+test("return to the title waits for local storage, stays blocked on failure and allows retry", async t => {
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  let first = true;
+  const page = await startPlay(t, {beforeReload: () => first ? pending : true});
+  page.newerCloudSave();
+  await page.hide();
+  page.show();
+  await flushTasks();
+  assert.equal(page.reloads, 0);
+  assert.equal(page.blocked, true);
+  finish(false);
+  await flushTasks();
+  assert.equal(page.text, "notSavedHere");
+  assert.equal(page.reloads, 0);
+  first = false;
+  await page.retryReload();
+  assert.equal(page.reloads, 1);
 });
 
 test("returning to the game takes over, but a page left open does not", async t => {

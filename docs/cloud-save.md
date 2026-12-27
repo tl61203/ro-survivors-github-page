@@ -111,6 +111,8 @@
 
 如需降低關卡自動存檔的流量及資料庫記憶體用量，完成其他存檔與公會遷移後，可選用[關卡進度同步](cloud-run-sync.md)。預設關閉。安裝會變更實體表位置，請先確認備份涵蓋 `ro_guard`。
 
+完成關卡進度同步的遷移後，可另外安裝[大型完整存檔雙軌傳輸](cloud-full-transport.md)，降低大型完整自動上傳時解析請求的記憶體需求。舊版、匯入和還原沿用原流程。
+
 南門好友邀請還需要 [遊戲防護](../server/game-guard/README.md)。套用 [town-friends.sql](../server/town-friends.sql) 後，啟用 `townFriendsEnabled`、`friendsEnabled` 與 `saveProtection`。南門只公開本次造訪的隨機代碼。開啟選單和送出邀請時，伺服器會核對裝置、玩家與好友狀態。通知沿用帳號的私人連線，漏接時仍可在好友清單回覆。
 
 接著套用 [friend-presence.sql](../server/friend-presence.sql)，更新遊戲防護服務與前端。只在角色或場景改變、重新取得遊玩權限時回報狀態，沿用 60 秒的遊玩權限判斷是否在線。開啟名單期間每 6 秒更新一次。只有已互相接受的好友能讀到角色與所在位置，邀請中的玩家看不到。若伺服器還沒更新，名單顯示「狀態未知」。

@@ -16536,6 +16536,10 @@
       "18903": {
         "m": "parts/equip/acc_18903_m.json",
         "f": "parts/equip/acc_18903_f.json"
+      },
+      "5022": {
+        "m": "parts/equip/acc_5022_m.json",
+        "f": "parts/equip/acc_5022_f.json"
       }
     },
     "weapons": {

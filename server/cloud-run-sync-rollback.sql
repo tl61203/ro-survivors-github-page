@@ -11,6 +11,9 @@ begin
   if exists(select from ro_guard.run_sync where enabled) then
     raise exception 'Disable run sync before physical rollback';
   end if;
+  if to_regclass('ro_guard.full_transport') is not null then
+    raise exception 'Remove full transport before physical rollback of run sync';
+  end if;
 end;
 $$;
 

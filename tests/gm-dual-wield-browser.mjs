@@ -218,7 +218,10 @@ try {
               const next=first==="weapon"?"shield":"weapon";
               if(!X5(hero,"a",first)||X5(hero,"a",next)||!X5(hero,"b",next)||
                  hero.equipped[first]!=="a"||hero.equipped[next]!=="b"||Dc(hero)||
-                 Qs(hero,{}).offhand!==item.id) throw Error([job,item.id,first].join("/"));
+                 Qs(hero,{}).offhand!==(Vo(item)?undefined:item.id)) throw Error([job,item.id,first].join("/"));
+              const look=Qs(hero,{});
+              if(look.weapon!==item.id||!!look.dualWield===Vo(item)||!trainerSecondWeapon(hero))
+                throw Error("rendering changed the second weapon "+[job,item.id,first]);
             }
             if(Vo(item)&&Ao(hero,Ae[2103])){
               hero.inventory.push({uid:"buckler",itemId:2103});
@@ -227,6 +230,8 @@ try {
                 const sword=()=>X5(hero,"a","weapon"),shield=()=>X5(hero,"buckler","shield");
                 if(!(first==="weapon"?sword()&&shield():shield()&&sword())||
                   hero.equipped.weapon!=="a"||hero.equipped.shield!=="buckler"||!Dc(hero))throw Error("lost shield "+[job,item.id,first].join("/"));
+                const look=Qs(hero,{});
+                if(look.shield||look.offhand||look.weapon!==item.id)throw Error("visible off hand "+[job,item.id,first]);
               }
               withShield++;
             }
@@ -239,9 +244,9 @@ try {
       },
       async costumeSwap(){
         const look={gender:"f",hair:1,hairColor:0,cloth:0};
-        const equip={weapon:1701,offhand:1701,dualWield:true};
-        const load=costume=>Ta("archer",{...look,costume},equip);
-        const avatar=new fc(_e("archer"),await load());
+        const equip={weapon:1105,offhand:1105,dualWield:true};
+        const load=costume=>Ta("swordsman",{...look,costume},equip);
+        const avatar=new fc(_e("swordsman"),await load());
         const sprite=avatar.sprite;
         const visible=()=>{
           sprite.play("ready",true,true);
@@ -258,7 +263,11 @@ try {
       async sampleLooks(){
         const tested=[];
         for(const [job,weapon,offhand] of [["assassin",1207,1207],["archer",1701,1701],["mage",1601,1601],["gunslinger",13101,13150]]){
-          const parts=await Ta(job,{gender:"m",hair:1,hairColor:0,cloth:0},{weapon,offhand,dualWield:true});
+          const look={gender:"m",hair:1,hairColor:0,cloth:0};
+          const gear=Qs({...handsHero(),job,look,equipped:{weapon:"a",shield:"b"},
+            inventory:[{uid:"a",itemId:weapon},{uid:"b",itemId:offhand}]},{});
+          const parts=await Ta(job,look,gear);
+          if(Vo(Ae[weapon]) && (parts.secondWeapon||parts.shield||gear.dualWield))throw Error("two-handed preview "+job);
           const avatar=new fc(_e(job),parts);
           let mirrored=0;
           for(let d=0;d<8;d++){
@@ -362,6 +371,11 @@ try {
         run.logDamage=log;
         return report;
       },
+      hiddenInTown(){
+        const hero=handsHero(),gear=townGuildGear(hero),shared=Yf(hero,gear).equip;
+        return gear.weapon===1117 && shared.weapon===1117 && !gear.offhand && !gear.dualWield &&
+          !gear.shield && !shared.offhand && !shared.shield;
+      },
       async state(){
         const hero=handsHero(), gear=Qs(hero), look=characterSpriteLook(hero);
         const parts=await Ta(Cn(hero),look,gear);
@@ -435,7 +449,9 @@ try {
   const looks=await page.evaluate(()=>hands.sampleLooks());
   console.log("Off-hand layers by facing",looks);
   assert.deepEqual(looks[0],["assassin",true,false,0],"native dual sprite must not get a third weapon");
-  for(const [job,main,left,dirs] of looks.slice(1))assert.ok(main&&left&&dirs===8,job);
+  assert.deepEqual(looks[1],["archer",true,false,0],"a bow hides the second bow");
+  assert.deepEqual(looks[2],["mage",true,true,8],"a one-handed rod keeps the off hand visible");
+  assert.deepEqual(looks[3],["gunslinger",true,false,0],"the game classifies pistols as two-handed");
   await open();
   const visible=await state();
   assert.equal(visible.shield,8);
@@ -487,7 +503,9 @@ try {
   const pair=await state();
   assert.deepEqual(pair.equipped,{weapon:"other",shield:"left"});
   assert.equal(pair.shield,0);
-  assert.equal(pair.second,8);
+  assert.equal(pair.second,0);
+  assert.equal(pair.idle,"ready");
+  assert.equal(await page.evaluate(()=>hands.hiddenInTown()),true);
   assert.equal(pair.weapon,8);
   const pairPreset=await page.evaluate(()=>hands.preset());
   await page.evaluate(()=>hands.flush());
@@ -496,13 +514,17 @@ try {
   await page.evaluate(p=>hands.restore(p),pairPreset);
   assert.deepEqual(await state(),pair);
   await open();
+  assert.match(await page.locator("#cp-cos-detail").innerText(),/副手外觀會自動隱藏/);
   await click("#cp-cos-shield-eye");
   await click('#charpanel [data-tab="equip"]');
   await click('#cp-slots-right [data-slot="shield"]');
   await click('#cp-eq-list [data-uid="guard"] .cand-eq');
   const blocked=await state();
   assert.deepEqual(blocked.equipped,{weapon:"other",shield:"guard"});
-  assert.equal(blocked.shield,8);
+  assert.equal(blocked.shield,0);
+  assert.equal(blocked.weapon,8);
+  assert.equal(blocked.idle,"ready");
+  assert.ok(await page.evaluate(()=>hands.hiddenInTown()));
   assert.equal(blocked.canShield,true);
   assert.deepEqual(blocked.guardItem,visible.guardItem);
   assert.deepEqual(blocked.left,visible.left);
@@ -510,7 +532,10 @@ try {
   await checkTotal(true);
   await click('#cp-eq-list [data-uid="right"] .cand-eq');
   await checkTotal(false);
-  assert.equal((await state()).canShield,true);
+  const revealed=await state();
+  assert.equal(revealed.canShield,true);
+  assert.equal(revealed.shield,8,"switching back to a single-handed weapon restores the shield");
+  assert.deepEqual(revealed.look,blocked.look);
   await click('#cp-eq-list [data-uid="other"] .cand-eq');
   await checkTotal(true);
   const guardPreset=await page.evaluate(()=>hands.preset());
@@ -526,7 +551,7 @@ try {
   console.log("Two-handed main and shield, equip-only swaps, presets and reload passed");
   const battle=await page.evaluate(()=>hands.battle());
   console.log("Live expedition",battle);
-  assert.deepEqual(battle.slice(0,4),["ready",true,false,1117]);
+  assert.deepEqual(battle.slice(0,4),["ready",false,false,1117]);
   assert.ok(battle[4]>=pair.atk);
   console.log("Actual swings, skill hits, area, DOT, kill",await page.evaluate(()=>hands.dualCombat()));
   await load();

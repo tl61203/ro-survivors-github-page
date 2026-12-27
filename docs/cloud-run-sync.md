@@ -25,6 +25,8 @@ update ro_guard.run_sync set enabled=true where singleton;
 
 ## 停用與回退
 
+若另有安裝[大型完整存檔雙軌傳輸](cloud-full-transport.md)，兩者的開關可各自停用。要回復本功能的實體表結構時，請先依該文件移除文字入口。
+
 隨時可停止接受新的關卡簡化上傳。已分欄的進度仍可完整讀取，內容有變動的完整寫入會自動合併該筆資料。
 
 ```sql

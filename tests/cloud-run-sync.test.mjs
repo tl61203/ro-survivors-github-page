@@ -67,6 +67,13 @@ test("v1 → run checkpoints → v1 keeps every field, history, revision and lea
     apply("save-rejections");
     apply("cloud-run-sync");
     assert.equal(snapshot(), before);
+    apply("cloud-full-transport");
+    assert.equal(claim().full_text, undefined);
+    file("tests/cloud-full-transport.sql");
+    sql("update ro_guard.full_transport set rollout=100");
+    apply("cloud-full-transport");
+    assert.equal(claim().full_text, 1);
+    assert.throws(() => apply("cloud-full-transport-rollback"), /Disable full text/);
     for (const name of ["cloud-save-protection","game-security","save-rejections","cloud-handoff","guild-levels","cloud-run-sync"]) {
       file("tests/" + name + ".sql");
     }
@@ -98,6 +105,12 @@ test("v1 → run checkpoints → v1 keeps every field, history, revision and lea
     sql("update ro_guard.run_sync set enabled=false");
     assert.deepEqual(JSON.parse(sql(login + commit(newest, saves[1-winner].compact))), {full:true});
     const latest = snapshot(), archived = history();
+    assert.throws(() => apply("cloud-run-sync-rollback"), /Remove full transport/);
+    sql("update ro_guard.full_transport set rollout=0");
+    apply("cloud-full-transport-rollback");
+    assert.equal(snapshot(), latest);
+    assert.equal(history(), archived);
+    assert.equal(claim().full_text, undefined);
     apply("cloud-run-sync-rollback");
     assert.equal(snapshot(), latest);
     assert.equal(history(), archived);
