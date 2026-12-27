@@ -47,13 +47,13 @@ try {
             refine,...(jewels?{jewels}:{}),...extra});
         }
         ua.forEach(({id},i)=>{
-          add(id,swapItems[i],99-i,["g.str.4","g.dex.4"]);
+          add(id,swapItems[i],99-i,["g.str.4","g.area.4"]);
           add("new-"+id,swapItems[i],i);
           hero.equipped[id]="swap-"+id;
         });
         const sword=hero.inventory.find(i=>i.uid==="swap-weapon");
         sword.refine=99;
-        sword.jewels=["r.bash.4","g.agi.4","g.dex.4","g.str.4","g.vit.4","g.luk.4"];
+        sword.jewels=["r.bash.4","g.agi.4","g.dex.4","g.str.4","g.vit.4","g.area.4"];
         sword.cards=Array(6).fill(4115);
         add("better",1108,99,["g.vit.4",null]);
         add("one",1104,2,null,{quality:4});

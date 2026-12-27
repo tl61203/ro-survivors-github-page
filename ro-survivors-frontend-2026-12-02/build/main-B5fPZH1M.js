@@ -239,7 +239,7 @@ var V3=Object.defineProperty;var W3=(a,e,t)=>e in a?V3(a,e,{enumerable:!0,config
   }`;let Zk=null;class l_{constructor(e,t){w(this,"mesh",new eo);w(this,"ball");w(this,"mat");w(this,"age",0);w(this,"out",-1);w(this,"gone",!1);this.follow=e,this.left=t,Zk??(Zk=Jf(new Qf(s_,24,16))),this.mat=new ls({vertexShader:i_,fragmentShader:r_,uniforms:{time:{value:0},fade:{value:0},flash:{value:1}},transparent:!0,depthWrite:!1,blending:bh}),this.ball=new Va(Zk,this.mat),this.ball.renderOrder=5,this.ball.frustumCulled=!1,this.ball.position.y=n_,this.mesh.add(this.ball)}renew(){this.age=0,this.out=-1}update(e,t){const s=this.follow();if(!s)return!0;this.mesh.position.copy(t(s.x,s.y));const n=e*1e3,o=this.mat.uniforms;if(o.time.value+=e,this.out<0){this.age+=n;const r=Math.min(1,this.age/Qk);return this.ball.scale.setScalar(.55+.45*r),o.fade.value=r,o.flash.value=1-r,this.age>=Qk&&this.left()<=0&&(this.out=0),!1}this.out+=n;const i=Math.min(1,this.out/o_);return this.ball.scale.setScalar(1+i*.35),o.fade.value=1-i,i>=1}dispose(){this.gone=!0,this.mat.dispose()}}const c_=[3878155011,812906656];function d_(a){let e=2166136261;for(let t=0;t<a.length;t++)e^=a.charCodeAt(t),e=Math.imul(e,16777619)>>>0;return e}let uy=null;function Zc(){return !isStandaloneGame()&&(uy===null&&(uy=c_.includes(d_(location.hostname))),uy)}function u_(){document.title="RO Survivors",document.body.className="",document.body.innerHTML='<div style="min-height:100vh;display:grid;place-items:center;background:#eef3fb;font:600 16px/1.6 system-ui,sans-serif;color:#2b3a55;text-align:center;padding:16px"><div style="max-width:520px;background:#fff;border:1px solid #c9d6ea;border-radius:14px;padding:28px 24px"><h1 style="margin:0 0 8px;color:#3b6cb7">RO Survivors</h1><p>Esta es una copia no oficial. El juego oficial está en ro-survivors.com.</p><p>This is an unofficial copy. The official game is at ro-survivors.com.</p><p>這是非官方的複製版本。官方遊戲在 ro-survivors.com。</p><a href="https://ro-survivors.com/" style="display:inline-block;margin-top:12px;padding:12px 22px;border-radius:10px;background:#4a86d9;color:#fff;text-decoration:none">ro-survivors.com</a></div></div>'}let mw=Date.now();function T5(){mw=Date.now()}const bd=["g","r","y","o","b"],h_={g:null,r:["weapon","shield"],y:["acc"],o:["head_top","head_mid","head_low"],b:["armor","garment","shoes"]},fw={g:["str","agi","vit","int","dex","luk"],o:["crit","cd","area","critDmg"],b:["hp","regen","dr"]},hy={str:[1,2,3,4,5],agi:[1,2,3,4,5],vit:[1,2,3,4,5],int:[1,2,3,4,5],dex:[1,2,3,4,5],luk:[1,2,3,4,5],crit:[.01,.015,.02,.025,.03],cd:[.02,.025,.03,.04,.06],area:[.03,.04,.05,.06,.09],critDmg:[.05,.06,.075,.1,.15],hp:[15,19,23,30,45],regen:[.5,.6,.75,1,1.5],dr:[.005,.0075,.01,.0125,.015],dmg:[.04,.05,.06,.08,.12],"u:haste":[.04,.05,.06,.08,.12],"u:area":[.05,.06,.08,.1,.15],"u:duration":[.05,.06,.08,.1,.15],"u:reach":[.05,.06,.08,.1,.15],"u:pierce":[.01,.02,.03,.04,.05]},Ti="basic",Ke=(a,...e)=>({dmg:a,utils:["haste",...e]}),ex=(a,...e)=>({...Ke(a,...e),legacy:["pierce"]}),Gr={swordsman:{basic:Ke(!0,"reach"),bash:Ke(!0,"reach"),magnum:Ke(!0,"area"),sword_dance:Ke(!0,"area"),provoke:Ke(!1,"area"),demoralizing_shout:Ke(!0,"area"),shield_bash:ex(!0),endure:Ke(!1),hp_recovery:Ke(!1)},mage:{basic:Ke(!0,"pierce"),napalm:Ke(!0,"area"),fire_wall:Ke(!0,"area"),thunderstorm:Ke(!0,"area"),firebolt:Ke(!0),coldbolt:Ke(!0),lightning:Ke(!0),soul_strike:Ke(!0),frost_diver:Ke(!1),sight:Ke(!0)},archer:{basic:Ke(!0,"pierce"),double_strafe:Ke(!0,"pierce"),arrow_repel:ex(!0),retreat:Ke(!0,"pierce"),arrow_shower:Ke(!0,"area"),arrow_rain:Ke(!0,"area"),fire_arrow:Ke(!0,"area"),arcane_shot:Ke(!0),concentration:Ke(!1)},acolyte:{basic:Ke(!0,"reach","pierce"),holy_smite:Ke(!0,"reach"),heal:Ke(!0,"area"),decrease_agi:Ke(!1,"area"),signum_crucis:Ke(!0,"area"),aqua_benedicta:Ke(!0,"area"),holy_light:Ke(!0),ruwach:Ke(!0),blessing:Ke(!1)},thief:{basic:Ke(!0,"reach"),envenom:Ke(!0,"reach"),sand_attack:Ke(!0,"area","reach"),poison_bomb:Ke(!0,"area","reach"),fan_of_knives:Ke(!0,"area"),caltrops:Ke(!0,"area"),throw_stone:Ke(!0,"pierce"),shadowstep:Ke(!1),hiding:Ke(!1)},merchant:{basic:Ke(!0,"reach"),mammonite:Ke(!0,"reach"),cart_revolution:Ke(!0,"area","reach"),cart_rush:Ke(!0,"area","reach"),zeny_rain:Ke(!0,"area"),vending:Ke(!0,"area"),crazy_uproar:Ke(!1),enlarge_weight:Ke(!1)}},Ul=[20,40,70,100,160],Tr=100,Ar=1e3,A5=[35,30,20,11.5,3.5],m_=1,Kl=.33,L5=3;
 function na(a){if(typeof a!="string"||a.length>48)return null;const e=a.split("."),t=e[0],s=Number(e[e.length-1]);if(!Number.isInteger(s)||s<0||s>4)return null;
   // A general area gem uses color.area.quality. Keep the four-part yellow
-  // skill keys separate. Allow retired green area keys for old saves only.
+  // skill keys separate. Read retired red, yellow and blue keys in legacy local saves.
   if(e.length===3&&e[1]==="area"&&t!=="o"&&bd.includes(t)&&localGMGear())
     return {color:t,what:"area",quality:s};
   if(t==="g"||t==="o"||t==="b")return e.length!==3||!fw[t].includes(e[1])?null:{color:t,what:e[1],quality:s};
@@ -810,7 +810,9 @@ function trainerKafraView(stash){
   if(!trainerUnlimitedPoints())return stash;
   return {...stash,[trainerKafraOriginal]:stash.kafra,kafra:trainerKafraBalance};
 }
-function Pt(){var t;const a=Lw(xa(Ir));if(a){const s={inventory:a.inventory??[],cards:a.cards??{},kafra:a.kafra??0,materials:a.materials??{},unlocks:a.unlocks??[]};return a.jewels&&(s.jewels=a.jewels),a.dust!==void 0&&(s.dust=a.dust),a.prizeEnd&&(s.prizeEnd=a.prizeEnd),PL(a.prizeEnd),trainerKafraView(s)}const e={inventory:[],cards:{},kafra:0,materials:{},unlocks:[]};if(xa(Ir)!==Ir)return e;for(const s of Tn()){for(const n of s.inventory??[])e.inventory.push((t=Ae[n.itemId])!=null&&t.starter?{...n,owner:s.id}:n);for(const[n,o]of Object.entries(s.cards??{}))e.cards[Number(n)]=(e.cards[Number(n)]??0)+o}return jw(xa(Ir),e),sd(Tn()),trainerKafraView(e)}function Yo(stash) {
+function Pt(){var t;const a=Lw(xa(Ir));if(a){const s={inventory:a.inventory??[],cards:a.cards??{},kafra:a.kafra??0,materials:a.materials??{},unlocks:a.unlocks??[]};
+  if(a.gmGreenAreaV2===true)s.gmGreenAreaV2=true;
+  return a.jewels&&(s.jewels=a.jewels),a.dust!==void 0&&(s.dust=a.dust),a.prizeEnd&&(s.prizeEnd=a.prizeEnd),PL(a.prizeEnd),trainerKafraView(s)}const e={inventory:[],cards:{},kafra:0,materials:{},unlocks:[]};if(xa(Ir)!==Ir)return e;for(const s of Tn()){for(const n of s.inventory??[])e.inventory.push((t=Ae[n.itemId])!=null&&t.starter?{...n,owner:s.id}:n);for(const[n,o]of Object.entries(s.cards??{}))e.cards[Number(n)]=(e.cards[Number(n)]??0)+o}return jw(xa(Ir),e),sd(Tn()),trainerKafraView(e)}function Yo(stash) {
   KI(stash.inventory);
   const original = stash[trainerKafraOriginal];
   const stored = original === undefined ? stash : {
@@ -882,38 +884,38 @@ function js(){
   }
   if (WI(a.inventory,e)) s=true;
   if (XI(a)) s=true;
-  const migratedJewels=migrateGreenAreaJewels(a);
+  const migratedJewels=migrateAreaJewelsToGreen(a);
   if (s || migratedJewels) Yo(a);
   if (s) sd(e);
   return e;
 }
-// Work on the parsed local stash. A single save covers all characters, spare
-// pieces and loose stacks. Reopening a converted stash requires no writes.
-function migrateGreenAreaJewels(stash) {
-  if (!localGMGear()) return false;
-  let changed=false;
+// Convert the shared bag once, including other characters and spare gear.
+// The flag and sockets commit together so a failed write can be retried.
+// Topaz remains craftable: only convert topazes already fitted at upgrade.
+function migrateAreaJewelsToGreen(stash) {
+  if (!trainerJewelCraft() || stash.gmGreenAreaV2) return false;
   for (const item of stash.inventory) {
     if (!Array.isArray(item.jewels)) continue;
     for (const [index,key] of item.jewels.entries()) {
-      if (typeof key!=="string" || !/^g[.]area[.][0-4]$/.test(key)) continue;
-      const slot=Ae[item.itemId]?.slot;
-      const color=bd.find(c=>c!=="g" && tx(c,slot));
-      if (!color) continue; // Preserve unrecognized equipment for future updates.
-      item.jewels[index]=color+key.slice(1);
-      changed=true;
+      // Four-part keys such as y.magnum.area.4 are skill-specific.
+      if (typeof key==="string" && /^[rybo][.]area[.][0-4]$/.test(key))
+        item.jewels[index]="g"+key.slice(1);
     }
   }
   const loose=stash.jewels;
-  if (loose) for (let q=0;q<A5.length;q++) {
-    const from="g.area."+q, to="o.area."+q;
-    const count=loose[from], existing=loose[to]??0;
-    if (!Number.isSafeInteger(count) || count<0 || !Number.isSafeInteger(existing) ||
-        existing<0 || !Number.isSafeInteger(existing+count)) continue;
-    if (count) loose[to]=existing+count;
-    delete loose[from];
-    changed=true;
+  if (loose) for (const color of ["r","y","b"]) {
+    for (let q=0;q<A5.length;q++) {
+      const from=color+".area."+q, to="g.area."+q;
+      if (!Object.hasOwn(loose,from)) continue;
+      const count=loose[from], existing=loose[to]??0;
+      if (!Number.isSafeInteger(count) || count<0 || !Number.isSafeInteger(existing) ||
+          existing<0 || !Number.isSafeInteger(existing+count)) continue;
+      if (count) loose[to]=existing+count;
+      delete loose[from];
+    }
   }
-  return changed;
+  stash.gmGreenAreaV2=true;
+  return true;
 }
 function uC(a){for(let e=0;e<bg;e++)if(!(a&1<<e))return e;return-1}function VI(a){let e=0,t=!1;for(const o of a){const i=1<<o.slot;e&i&&(t=!0),e|=i}if(!t)return!1;let s=!1,n=0;for(const o of[...a].sort((i,r)=>(i.createdAt??0)-(r.createdAt??0))){if(n&1<<o.slot){const i=uC(e);if(i<0)continue;o.slot=i,e|=1<<i,s=!0}n|=1<<o.slot}return s}function WI(a,e){let t=!1;for(const s of a){const n=Ae[s.itemId];if(!n||n.starter||s.tier&&BL(s.affixes))continue;const o=En(s),i=e.find(r=>Object.values(r.equipped).includes(s.uid))??e[0];s.tier=o,s.affixes=Sh(s.quality??0,o,s.itemId,i==null?void 0:i.job),t=!0}return t}function guestGearCardSlots(item){
   const definition=Ae[item.itemId];
@@ -1477,7 +1479,7 @@ function unsavedNotice(){
   parseJewel:na,
   jewelKey:f_,
   canCraftJewel:(jewel,characterId)=>jewel.what==="area"&&jewel.color!=="o"
-    ? jewel.color!=="g" && trainerJewelCraft() && !!characterId && !!st(characterId)
+    ? jewel.color==="g" && trainerJewelCraft() && !!characterId && !!st(characterId)
     : skillJewels.canCraft(characterId && st(characterId),jewel),
   rules:{craftDust:Tr,craftKafra:Ar,craftWeights:A5,breakDust:Ul},
   errorMessage:code=>code==="missing"?d("Ya no tienes lo necesario para hacerlo."):Cg(),
@@ -6812,15 +6814,14 @@ function QU(a,e){let t=st(a),s=!0,n="";
       <div class="jw-filters"><div class="inv-filters">${_}</div><div class="shop-quality">${Ie}</div></div>
       <div id="jw-grid" class="item-grid shop-grid">${rt||`<div class="empty-note">${G.length?d("No hay gemas con este filtro."):d("No tienes gemas. Las verdes caen de los jefes de los stages de tier 3.")}</div>`}</div>
       <div class="info-panel">${n||ht}</div>`,Dt("jw-total").innerHTML=oe?`${d(oe===1?"{n} seleccionado":"{n} seleccionados",{n:oe})} · <b>${d("{n} de gem dust",{n:Dl(k())})}</b>`:"";const Me=Dt("jw-go");Me.textContent=d("Romper"),Me.disabled=!oe||br,Dt("jw-content").querySelectorAll("[data-color]").forEach(he=>he.onclick=()=>(Wp=he.dataset.color,n="",p())),Dt("jw-content").querySelectorAll("[data-q]").forEach(he=>{he.onclick=()=>{const He=he.dataset.q;if(He==="none")o.clear();else{const zt=He==="all"?ne===J:V[Number(He)]===F[Number(He)];for(const la of A)He!=="all"&&la.j.quality!==Number(He)||(zt?o.delete(la.key):o.set(la.key,la.n))}n="",p()}}),tn(Dt("jw-grid"),"[data-key]",he=>{const He=na(he.dataset.key);return He?`<div class="tip-item"><img class="tip-icon" src="${pu(He.color)}" alt=""><div>${vr(He)}<div class="muted">${Yt(Ue[He.quality].name)}</div></div></div><div>${Yt(yi(He))}</div><div class="tip-price">${d("{n} de gem dust cada una",{n:Ul[He.quality]})}</div>`:""});const fe=(he,He)=>{const zt=na(he),la=f()[he]??0;if(!zt||!la)return;const ii=o.get(he)??0,us=He?ii===la?0:la:Math.max(0,ii-1);us?o.set(he,us):o.delete(he),n=`${vr(zt)} · ${Yt(yi(zt))} · ${d("{n} de gem dust cada una",{n:Ul[zt.quality]})} · ${d("rompes {k} de {have}",{k:us,have:la})}`,p()};Dt("jw-grid").querySelectorAll("[data-key]").forEach(he=>{he.onclick=()=>fe(he.dataset.key,!0),he.oncontextmenu=He=>{He.preventDefault(),fe(he.dataset.key,!1)}})},E=()=>{const G=[...o].filter(([,V])=>V>0);if(!G.length)return;const O=G.reduce((V,[,J])=>V+J,0),A=G.reduce((V,[J,ne])=>{var oe;return V+Ul[((oe=na(J))==null?void 0:oe.quality)??0]*ne},0),F=G.some(([V])=>{var J;return(((J=na(V))==null?void 0:J.quality)??0)>=3})?`<div class="ref-warn">${d("Hay gemas épicas o legendarias entre las marcadas.")}</div>`:"";ga(d("Romper gemas"),`${F}${d("Vas a romper {n} gemas por {d} de gem dust. No se pueden recuperar. ¿Seguro?",{n:O,d:Dl(A)})}`,d("Romper"),()=>b(async()=>{const V=await qB(G);o.clear(),H.ui("bs_refinefailed",.4),n=`<div class="ref-result ok">${d("+{n} de gem dust",{n:Dl(V)})}</div>`}))},$=()=>{
-    const extended=trainerJewelCraft();
+    const greenArea=trainerJewelCraft() && i==="g";
     const groups = skillJewels.groupsFor(t, i);
     const group = groups.find(entry => entry.job === selectedJewelJob) ?? groups.at(-1);
-    const A=bd.map(fe=>`<button class="jw-color${i===fe?" sel":""}" data-col="${fe}"${(fe==="r"||fe==="y")&&!group&&!extended?" disabled":""}>
-        <img src="${pu(fe)}" alt=""><b style="color:${_s[fe].css}">${d(py[fe])}</b><small>${d(b_[fe])}</small></button>`).join("");let _="";if(i==="g"||i==="o"||i==="b"){const fe=extended&&i==="b"?[...fw[i],"area"]:fw[i];fe.includes(r)||(r=fe[0]),_=`<div class="jw-step">${d("Stat")}</div><div class="inv-filters">${fe.map(De=>`<button class="inv-chip${r===De?" active":""}" data-what="${De}">${Yt(j5(De))}</button>`).join("")}</div>`} else if (group) {
-      const globalArea=extended&&r==="area";
+    const A=bd.map(fe=>`<button class="jw-color${i===fe?" sel":""}" data-col="${fe}"${(fe==="r"||fe==="y")&&!group?" disabled":""}>
+        <img src="${pu(fe)}" alt=""><b style="color:${_s[fe].css}">${d(py[fe])}</b><small>${d(b_[fe])}</small></button>`).join("");let _="";if(i==="g"||i==="o"||i==="b"){const fe=greenArea?[...fw[i],"area"]:fw[i];fe.includes(r)||(r=fe[0]),_=`<div class="jw-step">${d("Stat")}</div><div class="inv-filters">${fe.map(De=>`<button class="inv-chip${r===De?" active":""}" data-what="${De}">${Yt(j5(De))}</button>`).join("")}</div>`} else if (group) {
       const jobName = job => job === t.advancedJob ? Ju(t) : La(_e(job), t.look?.gender);
       const recipe = group.entries.find(entry => entry.what === r) ?? group.entries[0];
-      if(!globalArea)r = recipe.what;
+      r = recipe.what;
       _ = groups.length > 1 ? `<div class="jw-step">${glastText("Job", "職業", "Classe")}</div>
         <div class="inv-filters">${groups.map(({job}) =>
           `<button class="inv-chip${job === group.job ? " active" : ""}" data-jewel-job="${job}" aria-pressed="${job === group.job}">${Yt(jobName(job))}</button>`
@@ -6829,18 +6830,15 @@ function QU(a,e){let t=st(a),s=!0,n="";
         <div class="inv-filters">${group.entries.map(({what}) =>
           `<button class="inv-chip${what === r ? " active" : ""}" data-what="${what}" aria-pressed="${what === r}">${Yt(isAdvancedSkill(what) ? we[what].name : Wm(what))}</button>`
         ).join("")}</div>`;
-      if (i === "y"&&!globalArea) {
+      if (i === "y") {
         if (!recipe.utils.includes(l)) l = recipe.utils[0];
         _ += `<div class="jw-step">${d("Utilidad")}</div><div class="inv-filters">${recipe.utils.map(util =>
           `<button class="inv-chip${l === util ? " active" : ""}" data-util="${util}" aria-pressed="${l === util}">${Yt(P5(util))}</button>`
         ).join("")}</div>`;
       }
-    } else if(extended)r="area";
-    else _=`<div class="empty-note">${d("Tu job no tiene gemas de skill.")}</div>`;
-    if(extended&&(i==="r"||i==="y")){
-      _=`<div class="jw-step">${d("Stat")}</div><div class="inv-filters">
-        <button class="inv-chip${r==="area"?" active":""}" data-what="area" aria-pressed="${r==="area"}">${Yt(j5("area"))} · ${S("General","Global","全域","Geral","全体")}</button>
-      </div>`+_;
+    } else {
+      r="";
+      _=`<div class="empty-note">${d("Tu job no tiene gemas de skill.")}</div>`;
     }
     const F=T(),V=F?na(`${F}.0`):null,J=A5.map((fe,De)=>{if(trainerJewelCraft())fe=De===trainerLegendaryJewelQuality?100:0;const he=V?{...V,quality:De}:null;return`<div class="jw-odd"><span style="color:${JA(De)}">${Yt(Ue[De].name)}</span><b>${Qe(fe,1)}%</b><small>${he?Yt(yi(he)):""}</small></div>`}).join(""),oe=trainerJewelCraft()||(Pt().dust??0)>=Tr,Ie=Ho()>=Ar,rt=c?na(c):null;Dt("jw-content").innerHTML=`
       <div class="jw-step">${d("Tipo de gema")}</div>
@@ -6860,7 +6858,7 @@ function QU(a,e){let t=st(a),s=!0,n="";
         p();
       };
     });
-    const ht=Dt("jw-go");if(trainerJewelCraft()){ht.textContent=d("Craftear");bindBatchControls(ht,F)}else bindCraftQuantity(F,ht);Dt("jw-content").querySelectorAll("[data-col]").forEach(fe=>fe.onclick=()=>(i=fe.dataset.col,r="",c=null,n="",p())),Dt("jw-content").querySelectorAll("[data-what]").forEach(fe=>fe.onclick=()=>(r=fe.dataset.what,c=null,n="",p())),Dt("jw-content").querySelectorAll("[data-util]").forEach(fe=>fe.onclick=()=>(l=fe.dataset.util,c=null,n="",p()))},C=G=>`<div class="jw-preview jw-forge" style="--jc:${_s[G].css}"><div class="item-cell jw-cell"><img src="${pu(G)}" alt=""></div><div><b>${d("Creando la gema…")}</b></div></div>`,L=G=>{const O=h?" jw-reveal":"";return h=!1,`<div class="jw-preview jw-got${O}" style="--qc:${G.quality?ia(G.quality):"#9aa8c8"}">${Xp(G)}<div><span>${d("¡Has creado {what}!",{what:vr(G)})}${madeCount>1?` <b>× ${Dl(madeCount)}</b>`:""}</span><small>${Yt(Ue[G.quality].name)} · ${Yt(yi(G))}</small></div></div>`},T=()=>{if(!r)return null;const G=i==="y"&&r!=="area"?`y.${r}.${l}`:`${i}.${r}`;return na(`${G}.0`)?G:null},craftable=()=>Math.max(0,Math.min(MAX_CRAFT_COUNT,Math.floor((Pt().dust??0)/Tr),Math.floor((Ho()??0)/Ar))),bindCraftQuantity=(spec,button)=>{
+    const ht=Dt("jw-go");if(trainerJewelCraft()){ht.textContent=d("Craftear");bindBatchControls(ht,F)}else bindCraftQuantity(F,ht);Dt("jw-content").querySelectorAll("[data-col]").forEach(fe=>fe.onclick=()=>(i=fe.dataset.col,r="",c=null,n="",p())),Dt("jw-content").querySelectorAll("[data-what]").forEach(fe=>fe.onclick=()=>(r=fe.dataset.what,c=null,n="",p())),Dt("jw-content").querySelectorAll("[data-util]").forEach(fe=>fe.onclick=()=>(l=fe.dataset.util,c=null,n="",p()))},C=G=>`<div class="jw-preview jw-forge" style="--jc:${_s[G].css}"><div class="item-cell jw-cell"><img src="${pu(G)}" alt=""></div><div><b>${d("Creando la gema…")}</b></div></div>`,L=G=>{const O=h?" jw-reveal":"";return h=!1,`<div class="jw-preview jw-got${O}" style="--qc:${G.quality?ia(G.quality):"#9aa8c8"}">${Xp(G)}<div><span>${d("¡Has creado {what}!",{what:vr(G)})}${madeCount>1?` <b>× ${Dl(madeCount)}</b>`:""}</span><small>${Yt(Ue[G.quality].name)} · ${Yt(yi(G))}</small></div></div>`},T=()=>{if(!r)return null;const G=i==="y"?`y.${r}.${l}`:`${i}.${r}`;return na(`${G}.0`)?G:null},craftable=()=>Math.max(0,Math.min(MAX_CRAFT_COUNT,Math.floor((Pt().dust??0)/Tr),Math.floor((Ho()??0)/Ar))),bindCraftQuantity=(spec,button)=>{
     const input=Dt("jw-qty"),update=()=>{
       const dust=Pt().dust??0,kafra=Ho()??0,enoughDust=dust>=Tr*craftQty,enoughKafra=kafra>=Ar*craftQty;
       Dt("jw-cost").innerHTML=`<span class="${enoughDust?"":"jw-short"}">${d("{n} de gem dust",{n:Dl(Tr*craftQty)})}</span> + <span class="${enoughKafra?"":"jw-short"}">${d("{n} Puntos Kafra",{n:Dl(Ar*craftQty)})}</span>${craftQty>1&&!(enoughDust&&enoughKafra)?`<div class="jw-short">${glastText("Not enough. You can craft up to","材料不足，最多可製作")} ${Dl(craftable())}</div>`:""}`;

@@ -1,4 +1,4 @@
-// Test the four craftable global area gems, live stats, and one-click socket returns in a disposable browser.
+// Check global area recipes, legacy saves, live stats and socket returns in a disposable browser.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -55,7 +55,7 @@ try {
           };
         },
         check(){
-          for(const color of ["r","o","b","y"]){
+          for(const color of ["g","r","o","b","y"]){
             for(let q=0;q<5;q++){
               const jewel=na(color+".area."+q),orange=na("o.area."+q);
               if(!jewel||pg(jewel)!==pg(orange)||yi(jewel)!==yi(orange)||
@@ -63,19 +63,25 @@ try {
             }
           }
           const legacy=na("y.magnum.area.4");
-          if(!legacy||pg(legacy)!==.15||pg(na("y.area.4"))!==.09)throw Error("skill-specific area changed");
+          if(!legacy||pg(legacy)!==.15||pg(na("g.area.4"))!==.09)throw Error("skill-specific area changed");
         },
         seedLegacy(){
           const stash=JSON.parse(bag.getItem(Ir));
+          delete stash.gmGreenAreaV2;
           const sockets={
-            weapon:["g.area.4",null,"g.str.2","g.area.0"],
-            head_top:["g.area.1"],armor:["g.area.2"],acc1:["g.area.3","y.magnum.area.4"],
-            spare:Array(6).fill("g.area.4")
+            weapon:["r.area.4",null,"g.str.2","r.area.0"],
+            head_top:["o.area.1"],armor:["b.area.2"],acc1:["y.area.3","y.magnum.area.4"],
+            spare:Array(6).fill("r.area.4")
           };
           for(const item of stash.inventory)if(sockets[item.uid])item.jewels=sockets[item.uid];
           stash.inventory.push({...Lh(2103,6),uid:"shield",quality:5,tier:4,ilvl:60,refine:99,
             affixes:[],cards:Array(6).fill(null),jewels:["g.area.4"]});
-          for(let q=0;q<5;q++)stash.jewels["g.area."+q]=10+q;
+          for(let q=0;q<5;q++){
+            stash.jewels["r.area."+q]=10+q;
+            stash.jewels["b.area."+q]=20+q;
+            stash.jewels["y.area."+q]=30+q;
+          }
+          stash.jewels["y.magnum.area.4"]=3;
           write.call(bag,Ir,JSON.stringify(stash));
           writes=0;
           return stash;
@@ -84,11 +90,11 @@ try {
           hero();
           return {writes,stash:JSON.parse(bag.getItem(Ir))};
         },
-        async rejectGreenArea(){
-          for(const count of [1,6]){
+        async rejectRetiredArea(){
+          for(const color of ["r","y","b"])for(const count of [1,6]){
             let rejected=false;
-            try{await PB("g.area",id,count)}catch{rejected=true}
-            if(!rejected)throw Error("Green area craft succeeded");
+            try{await PB(color+".area",id,count)}catch{rejected=true}
+            if(!rejected)throw Error("Retired area craft succeeded for "+color);
           }
         },
         async battle(){
@@ -124,16 +130,19 @@ try {
   await open();
   await page.evaluate(()=>gemTest.check());
   await click('#jw-tabs [data-tab="craft"]');
-  const slots={r:"weapon",o:"head_top",b:"armor",y:"acc1"};
-  await click('[data-col="b"]');
-  await click('[data-what="area"]');
+  const slots=["weapon","head_top","armor","acc1"];
+  for(const color of ["r","y","b"]){
+    await click('[data-col="'+color+'"]');
+    assert.equal(await page.locator('[data-what="area"]').count(),0);
+    assert.ok(await page.locator("[data-what]").count()>0);
+  }
   await click('[data-col="g"]');
   assert.deepEqual(await page.locator("[data-what]").evaluateAll(nodes=>nodes.map(n=>n.dataset.what)),
-    ["str","agi","vit","int","dex","luk"]);
+    ["str","agi","vit","int","dex","luk","area"]);
   const beforeCraft=await read();
-  await page.evaluate(()=>gemTest.rejectGreenArea());
+  await page.evaluate(()=>gemTest.rejectRetiredArea());
   assert.deepEqual(await read(),beforeCraft);
-  for(const color of Object.keys(slots)){
+  for(const color of ["g","o"]){
     await click('[data-col="'+color+'"]');
     await click('[data-what="area"]');
     await click('[data-jw-count="6"]');
@@ -146,33 +155,32 @@ try {
   const choose=uid=>click('#jw-pieces [data-uid="'+uid+'"]');
   const six=key=>page.locator('.jw-row[data-key="'+key+'"] [data-jw-six]');
   const stock=(key,count)=>page.evaluate(([key,count])=>gemTest.stock(key,count),[key,count]);
+  const green="g.area.4";
   await choose("weapon");
   assert.equal(await six("o.area.4").count(),0);
   for(const width of [390,1280]){
     await page.setViewportSize({width,height:830});
-    assert.ok(await six("r.area.4").evaluate(button=>{
+    assert.ok(await six(green).evaluate(button=>{
       const r=button.getBoundingClientRect(),row=button.closest(".jw-row");
       return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&button.scrollWidth<=button.clientWidth+1&&row.scrollWidth<=row.clientWidth+1;
     }),"six-gem button overflow at "+width);
   }
   // The displayed quantity may have been changed by another action.
-  const red="r.area.4";
-  await stock(red,5);
+  await stock(green,5);
   const short=await read();
-  await six(red).click();
+  await six(green).click();
   await page.locator("#jw-content .ref-result.fail").waitFor();
   assert.deepEqual(await read(),short);
-  assert.ok(await six(red).isDisabled());
-  await stock(red,7);
+  assert.ok(await six(green).isDisabled());
+  await stock(green,7);
   await choose("weapon");
   const unchanged=await read();
   await page.evaluate(()=>gemTest.fail(true));
-  await six(red).click();
+  await six(green).click();
   await page.locator("#jw-content .ref-result.fail").waitFor();
   assert.deepEqual(await read(),unchanged);
   await page.evaluate(()=>gemTest.fail(false));
-  for(const [color,uid] of Object.entries(slots)){
-    const key=color+".area.4";
+  for(const [uid,key] of [...slots.map(uid=>[uid,green]),["head_top","o.area.4"]]){
     await choose(uid);
     const prev=await read();
     await six(key).click();
@@ -182,11 +190,11 @@ try {
     assert.deepEqual(next.gear[uid],[Array(6).fill(key),4115]);
     assert.equal(next.writes,prev.writes+1);
     assert.equal(next.loose[key]??0,prev.loose[key]-6);
-    if(key===red){
-      assert.ok(await six("r.area.4").isDisabled());
+    if(uid==="weapon"){
+      assert.ok(await six(green).isDisabled());
       await click("#jw-close");
       const bonus=await page.evaluate(()=>gemTest.battle());
-      assert.ok(Math.abs(bonus-1.08)<1e-6,"six red gems on a two-handed weapon "+bonus);
+      assert.ok(Math.abs(bonus-1.08)<1e-6,"six green gems on a two-handed weapon "+bonus);
       await page.evaluate(()=>gemTest.flush());
       await open();
       assert.deepEqual(await read(),{...next,writes:0});
@@ -196,16 +204,17 @@ try {
     await click('[data-jw-remove="piece"]');
     assert.deepEqual((await read()).loose,prev.loose);
   }
-  await stock(red,6);
+  await stock(green,6);
   await choose("spare");
-  assert.ok(await six(red).isDisabled(),"existing jewel protected");
-  console.log("Six gems in one write, four area colors, stale count, occupied slot, rollback and reload passed");
-  for(const [color,uid] of Object.entries(slots)){
+  assert.ok(await six(green).isDisabled(),"existing jewel protected");
+  console.log("Six gems in one write, green on every slot type and orange on headgear, stale count, occupied slot, rollback and reload passed");
+  for(const uid of slots){
     await choose(uid);
-    const key=color+".area.4";
+    const key=uid==="head_top"?"o.area.4":green;
+    const balance=(await read()).loose[key]-1;
     await click('.jw-row[data-key="'+key+'"]');
     await page.locator("#npc-dialog:not(.hidden) button").last().click();
-    await page.waitForFunction(key=>gemTest.read().loose[key]===5,key);
+    await page.waitForFunction(([key,n])=>gemTest.read().loose[key]===n,[key,balance]);
     assert.ok((await read()).gear[uid][0].includes(key));
   }
   await click("#jw-close");
@@ -232,19 +241,17 @@ try {
   let after=await read();
   assert.equal(after.writes,1);
   assert.deepEqual(after.gear.weapon,[[],4115]);
-  assert.equal(after.loose["r.area.4"],6);
-  assert.equal(after.loose["g.area.4"],undefined);
-  assert.equal(after.loose["b.area.4"],5);
+  assert.equal(after.loose[green],4);
+  assert.equal(after.loose["o.area.4"],5,"newly fitted orange stays orange after reload");
   assert.ok(await page.locator(piece).isDisabled());
   await click(worn);
   after=await read();
   assert.equal(after.writes,2);
   assert.ok(await page.locator(worn).isDisabled());
   assert.deepEqual(after.gear.spare,[["g.dex.4"],4115]);
-  for(const [color,slot] of Object.entries(slots)){
-    assert.deepEqual(after.gear[slot],[[],4115]);
-    assert.equal(after.loose[color+".area.4"],6);
-  }
+  for(const slot of slots)assert.deepEqual(after.gear[slot],[[],4115]);
+  assert.equal(after.loose[green],6);
+  assert.equal(after.loose["o.area.4"],6);
   await choose("spare");
   await click('[data-unset="0"]');
   const single=await read();
@@ -257,14 +264,17 @@ try {
   // Seed the old save format directly, including a nonempty orange stack.
   const old=await page.evaluate(()=>gemTest.seedLegacy());
   const converted=structuredClone(old);
-  const colors={weapon:"r",shield:"r",spare:"r",head_top:"o",armor:"b",acc1:"y"};
-  for(const item of converted.inventory)if(colors[item.uid]){
-    item.jewels=item.jewels.map(key=>key?.startsWith("g.area.")?colors[item.uid]+key.slice(1):key);
-  }
+  converted.gmGreenAreaV2=true;
+  const expected={
+    weapon:["g.area.4",null,"g.str.2","g.area.0"],
+    head_top:["g.area.1"],armor:["g.area.2"],acc1:["g.area.3","y.magnum.area.4"],
+    spare:Array(6).fill(green),shield:[green]
+  };
+  for(const item of converted.inventory)if(expected[item.uid])item.jewels=expected[item.uid];
   for(let q=0;q<5;q++){
-    const key="o.area."+q;
-    converted.jewels[key]=(converted.jewels[key]??0)+10+q;
-    delete converted.jewels["g.area."+q];
+    const key="g.area."+q;
+    converted.jewels[key]=(converted.jewels[key]??0)+60+3*q;
+    for(const color of ["r","b","y"])delete converted.jewels[color+".area."+q];
   }
   const reloadStash=()=>page.evaluate(()=>gemTest.reloadStash());
   await page.evaluate(()=>gemTest.fail(true));
@@ -275,7 +285,10 @@ try {
   await page.evaluate(()=>gemTest.flush());
   await open();
   assert.deepEqual(await reloadStash(),{writes:0,stash:converted});
-  console.log("Old green area stacks and sockets converted once, including spare gear, five qualities and failed save retry");
+  await click("#jw-close");
+  const migratedBonus=await page.evaluate(()=>gemTest.battle());
+  assert.ok(Math.abs(migratedBonus-.39)<1e-6,"migrated sockets in combat "+migratedBonus);
+  console.log("Old area sockets and stacks converted once, five qualities, spare gear, failed save retry, live area",migratedBonus);
   await open(false);
   await click('#jw-tabs [data-tab="craft"]');
   for(const color of ["g","r","y","b"]){
@@ -286,5 +299,5 @@ try {
   assert.equal(await page.locator("[data-jw-remove]").count(),0);
   assert.equal(await page.locator("[data-jw-six]").count(),0);
   assert.deepEqual(errors,[]);
-  console.log("4 area colors, 20 strengths, green restricted to six stats, combat area delta",delta,"one write per return, rollback, spare item and reload passed");
+  console.log("Green and orange craftable, retired colors blocked, combat area delta",delta,"one write per return, rollback, spare item and reload passed");
 }finally{await browser?.close();server.kill()}
