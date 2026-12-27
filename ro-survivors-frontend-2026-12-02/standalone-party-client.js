@@ -97,6 +97,17 @@ export function waitingPartyBattle(serverUrl, name, storage=sessionStore(), now=
   return left>5000 && left<=value.hold ? {...value,left} : null;
 }
 
+export const loadPartyConfig=configLoader=>configLoader?configLoader():fetch(new URL("./standalone-party-config.json",import.meta.url)).then(r=>r.json());
+
+// The central plaza asks this on entry: a party battle this tab dropped out of
+// (a reload, a lost connection) that the south gate can still take it back to.
+export async function waitingStandalonePartyBattle(name,{configLoader=null}={}) {
+  try{
+    const config=await loadPartyConfig(configLoader);
+    return config?.enabled===true ? waitingPartyBattle(config.serverUrl,name) : null;
+  }catch{return null;}
+}
+
 // One heartbeat tick. Only a ping left unanswered for 12 s counts against the
 // connection: a background tab's timer may tick once a minute, long after the
 // last reply arrived, and that alone is not a dead connection.

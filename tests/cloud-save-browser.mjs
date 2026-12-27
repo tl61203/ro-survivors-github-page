@@ -618,7 +618,8 @@ async function verifyImportantActions(base) {
   const lease = randomUUID();
   const stashKey = "ro-survivors.account.v1";
   const runKey = "ro-survivors.run.v1." + oldCharacter.id;
-  const writes = [];
+  const writes = [], checkpoints = [];
+  let requireFull = false;
   row = null;
   const page = await startDevice(base, {width: 1280, height: 900}, oldCharacter, true, {
     gameHook: `
@@ -647,12 +648,20 @@ async function verifyImportantActions(base) {
         },
       };`,
     rpc(name, args) {
-      if (name === "ro_cloud_claim") return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+      if (name === "ro_cloud_claim") return {lease_id: lease, run_sync: 1, head: row && {revision: row.revision, updated_at: row.updated_at}};
       assert.equal(name, "ro_cloud_commit");
       assert.equal(args.p_lease, lease);
       assert.equal(args.p_revision, row?.revision ?? null);
       const head = {revision: randomUUID(), updated_at: new Date().toISOString()};
-      row = {...head, save: args.p_save};
+      let save = args.p_save;
+      if (save.format === "ro-survivors-run-v1") {
+        assert.equal(save.data, undefined, "a checkpoint cannot pass for a full save");
+        assert.ok(!Object.hasOwn(save.body.data, stashKey));
+        checkpoints.push(save.body);
+        if (requireFull) return {full: true};
+        save = {...save.body, data: {...save.body.data, [stashKey]: row.save.data[stashKey]}};
+      }
+      row = {...head, save};
       writes.push(row.save.data);
       return head;
     },
@@ -673,11 +682,15 @@ async function verifyImportantActions(base) {
   const dialog = await passwordLogin(page, resetPassword);
   await dialog.getByText(synced).waitFor();
   await dialog.locator("#cloud-save-close").click();
+  const body = response => {
+    const save = response.request().postDataJSON().p_save;
+    return save.body ?? save;
+  };
   const commit = async (action, matches = () => true) => {
     const saved = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
-      matches(r.request().postDataJSON().p_save.data), {timeout: 1800});
+      matches(body(r).data), {timeout: 1800});
     await action();
-    return (await saved).request().postDataJSON().p_save.data;
+    return body(await saved).data;
   };
   await page.locator("#btn-vendor").click();
   await page.locator('#shop-items [data-uid="sell"]').click();
@@ -738,23 +751,33 @@ async function verifyImportantActions(base) {
   await commit(spend);
   const sentAt = Date.now(), beforeDrop = writes.length;
   const paced = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
-    found(r.request().postDataJSON().p_save.data) === 3, {timeout: 12000});
+    found(body(r).data) === 3, {timeout: 12000});
   for (let i = 1; i <= 3; i++) {
     await drop();
     await page.waitForFunction(() => new Promise(done => setTimeout(() => done(true), 700)));
     assert.equal(await localLoot(), i);
   }
   assert.equal(writes.length, beforeDrop, "drops wait for the run interval");
-  const loot = (await paced).request().postDataJSON().p_save.data;
+  const loot = body(await paced).data;
+  assert.equal(checkpoints.length, 1, "only drops use the compact path");
+  assert.equal(loot[stashKey], undefined);
+  assert.deepEqual(row.save.data[stashKey], writes[beforeDrop - 1][stashKey]);
   assert.ok(Date.now() - sentAt > 9000 && Date.now() - sentAt < 11500, `paced upload after ${Date.now() - sentAt} ms`);
   assert.equal(writes.length, beforeDrop + 1, "one upload carries every waiting drop");
 
   // Settlement, sales and refinement do not wait, and take the drop along.
   await drop();
   assert.equal(found(await commit(spend)), 4);
+  assert.equal(checkpoints.length, 1, "a currency change stays atomic with the latest loot");
+  // A disabled server can decline without writing. Retry the same receipt in full.
+  requireFull = true;
   // Neither does leaving the page.
   await drop();
-  assert.equal(found(await commit(() => page.evaluate(() => window.dispatchEvent(new Event("pagehide"))))), 5);
+  const fallback = await commit(() => page.evaluate(() => window.dispatchEvent(new Event("pagehide"))),
+    data => !!data[stashKey] && found(data) === 5);
+  assert.equal(checkpoints.length, 2);
+  assert.equal(row.save.uploadId, checkpoints.at(-1).uploadId);
+  assert.deepEqual(row.save.data, fallback);
   assert.equal(loot[runKey].runLoot.at(-1).id, 2311);
   assert.deepEqual(loot[runKey].runCards, [4115, 4115, 4115]);
   assert.deepEqual(loot[runKey].runEggs, [9001, 9001, 9001]);

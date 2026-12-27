@@ -115,7 +115,7 @@ async function selectCharacter(options){
 
 async function checkChatControls(page,keyboard=0){
   const blocked=await page.evaluate(kb=>{
-    const selectors=['#town-room-open','#town-character','#town-party','#town-exit','#town-quick','#town-quick-pvp','#chat-input','#chat-emote'];
+    const selectors=['#town-room-open','#town-character','#town-party','#town-exit','#town-quick','#town-quick-pvp','#chat-input','#chat-emote','#chat-form .phone-send'];
     if(!kb)selectors.push('#chat-toggle','#lobby-prompt');
     if(innerHeight-kb>=250)selectors.push('#chat-tabs .general','#chat-tabs .whisper');
     if(!document.querySelector('#emote-panel').classList.contains('hidden'))selectors.push('#emote-panel .emote-cell');
@@ -136,6 +136,8 @@ async function verifyMobileChat(){
   await page.locator('#loading').waitFor({state:'hidden'});
   await page.locator('#chat-toggle').tap();
   await page.locator('#lobby-chat').waitFor();
+  const send=page.locator('#chat-form .phone-send');
+  assert.ok(await send.isHidden(),'the plaza keeps its existing chat controls');
   await page.locator('#lobby-town').tap();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});
   await page.locator('#loading').waitFor({state:'hidden'});
@@ -143,6 +145,10 @@ async function verifyMobileChat(){
   const prompt=page.locator('#lobby-prompt'),input=page.locator('#chat-input');
   await prompt.waitFor();
   await page.locator('#chat-toggle').tap();
+  await input.fill('南門手機送出測試');
+  await send.tap();
+  await page.locator('#chat-log .self').filter({hasText:'南門手機送出測試'}).waitFor();
+  assert.equal(await input.inputValue(),'');
   await page.evaluate(()=>{
     const chat=window.__servicesTest.lobby().chat;
     for(let i=0;i<8;i++)chat.system('聊天版面測試 '+i);

@@ -49,6 +49,8 @@ export const PK_SPAWNS = Object.freeze([
 // A player's row in every frame: [id, x, y, facing, hp, state]. Ids start at 1.
 export const PK_IN = 1, PK_DOWN = 2, PK_SAFE = 4, PK_HELD = 8, PK_AWAY = 16;
 // An effect row: [from, to, amount, kind].
+// Private damage rows in welcome.damage and {t: "damage", rows} are
+// [skill id, cumulative HP removed, largest hit], before display rounding.
 export const PK_HIT = 0, PK_MISS = 1, PK_HEAL = 2, PK_REVIVE = 3;
 
 const pkNumber = (n, max = 1e9) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;

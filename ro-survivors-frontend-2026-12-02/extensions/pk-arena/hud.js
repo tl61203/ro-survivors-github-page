@@ -27,9 +27,6 @@ export function createHud({ onLock, onUnlock }) {
   const notice = el("div"); notice.id = "pka-notice"; notice.hidden = true; notice.setAttribute("role", "status");
   root.append(target, board, feed, down, notice);
   document.getElementById("hud").append(root);
-  // A ring at the locked player's feet, below the name labels.
-  const reticle = el("div"); reticle.id = "pka-reticle"; reticle.hidden = true;
-  document.getElementById("run-labels").prepend(reticle);
   for (const type of ["pointerdown", "pointerup", "dblclick"]) for (const node of [target, board, avenge]) node.addEventListener(type, event => event.stopPropagation());
 
   const timers = new Set();
@@ -94,14 +91,12 @@ export function createHud({ onLock, onUnlock }) {
       return node;
     },
     picks(n) { picking = n; root.classList.toggle("picking", n !== null); count(); },
-    frame({ online, joining, reviveIn, safeIn, held, reticle: at }) {
+    frame({ online, joining, reviveIn, safeIn, held }) {
       if (reviveIn !== null) { const text = online ? uiText("{0} 秒後復活", Math.ceil(reviveIn / 1000)) : uiText("等待重新連線…"); if (wait.textContent !== text) wait.textContent = text; }
       show(notice, joining && !online ? uiText("正在連線到 PK 場…") : !online ? uiText("重新連線中…") : held ? uiText("被控制了，暫時無法使用技能") : safeIn > 0 ? uiText("保護中 {0} 秒 · 鎖定玩家可提前開戰", Math.ceil(safeIn / 1000)) : null);
       notice.classList.toggle("bad", !online || held);
       count(); // A reroll writes the picker's title again.
-      reticle.hidden = !at;
-      if (at) reticle.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(-50%, -50%)`;
     },
-    destroy() { for (const timer of timers) clearTimeout(timer); root.remove(); reticle.remove(); },
+    destroy() { for (const timer of timers) clearTimeout(timer); root.remove(); },
   };
 }

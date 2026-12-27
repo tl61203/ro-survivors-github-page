@@ -69,7 +69,7 @@ export function createConversation() {
       <textarea class="ro-input" rows="1" maxlength="500" enterkeyhint="send" aria-label="想問的遊戲問題" placeholder="職業、裝備、關卡、機制…"></textarea>
       <button class="ro-btn primary" type="submit">送出</button>
       <p class="guide-quota" role="status"></p>
-      <small>AI 依 Wiki 與角色進度回答，可能出錯。登入只用來計算題數，不會交給 AI。</small>
+      <small>AI 依 Wiki 與角色進度回答，可能出錯。登入資訊只用來驗證身分和計算每日提問次數，不會傳給 AI。</small>
     </form>`;
   const log = panel.querySelector(".guide-log"), form = panel.querySelector("form");
   const input = form.querySelector("textarea"), send = form.querySelector("button");

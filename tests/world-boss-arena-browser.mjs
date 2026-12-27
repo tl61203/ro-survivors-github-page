@@ -16,6 +16,7 @@ import { createWorldBoss } from "../server/world-boss.mjs";
 import { createWorldBossArena } from "../server/world-boss-arena.mjs";
 import { RAID_OPEN } from "../ro-survivors-frontend-2026-12-02/standalone-raid-menu.js";
 import { joinBots } from "./fixtures/world-boss-bots.mjs";
+import { observeMvpCues } from "./fixtures/mvp-cues.mjs";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const results = new URL("../test-results/", import.meta.url);
@@ -39,6 +40,7 @@ const url = await new Promise((resolve, reject) => {
 // Start through the real Special Dungeon panel, as a player would.
 const hook = `
 window.__arena={st,io,OI,II,_e,hideSplash:()=>Gt.hide(),world:()=>W,openSpecialDungeons,
+ watchMvp(){this.mvp=(${observeMvpCues})(W,H);},
  make(job,name){const c={...OI(job),id:'arena-test',name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},
   record:II(),createdAt:Date.now(),level:50,jobLevel:50};if((_e(job).rank??1)===2)c.promotion=job;io(c);return st(c.id);},
  state(){const w=W,b=w?.bosses?.find(b=>b.def.id==='maya'),r=w?.wbRun;return b&&{status:r?.arena?.status(),count:r?.arena?.count,x:b.x,y:b.y,
@@ -267,6 +269,7 @@ try {
   await b.close();
   // Winning settles at once with the reward: the closing map must not hold the fight.
   const c = await hunter("hunter", "獵人丙", { width: 1280, height: 860 });
+  await c.page.evaluate(() => window.__arena.watchMvp());
   const settings = boss.manage("test", { mode: "read" });
   assert.equal(boss.manage("test", { mode: "now", version: settings.version, rules: { ...settings.rules, auto: false, hp: 1 } }).error, undefined);
   await sleep(2500);
@@ -274,6 +277,8 @@ try {
   await c.page.locator('#wb-result [data-reward="participation"]').waitFor({ timeout: 45000 });
   assert.match(await c.page.locator("#wb-result").innerText(), /世界王：蟻后[\s\S]*全服已擊敗蟻后/);
   assert.equal(await c.page.locator("#wb-wait:not([hidden])").count(), 0);
+  assert.deepEqual(await c.page.evaluate(() => window.__arena.mvp), { badges: 0, sounds: 0 },
+    "the shared victory belongs to everyone, the MVP cues only to the last hitter");
   // All of it counted for the world boss alone.
   assert.ok(boss.view().event.players >= 2 && boss.view().event.left < boss.view().event.max);
   assert.deepEqual([dungeon.view().event.players, dungeon.view().event.left], [0, dungeon.view().event.max]);

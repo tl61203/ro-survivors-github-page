@@ -219,7 +219,7 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, mode
     id: runId(random), mode, pid, name, state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
     // Set by the battle: seconds left in this run, and how it ended ("time",
     // "escaped", "defeated", "dead", or why the shared map let go), for the HUD and the result screen.
-    left: null, ended: null, lastHitReward: null, participation: null, rankReward: null,
+    left: null, ended: null, landedLastHit: false, lastHitReward: null, participation: null, rankReward: null,
     error: null, retryAt: 0,
     // The shared map (standalone-world-boss-arena.js) and the seat to ask for.
     arena: null, arenaSeat: null,
@@ -284,11 +284,14 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, mode
           // retried, with the original sequence number and original damage.
           if (credited != null) run.sent += credited;
           batch = null;
-          // Only a winning report or its retry carries a private receipt.
-          const reward = answer.report?.lastHitReward;
-          if (!run.lastHitReward && run.over() === "defeated" && reward === answer.event.lastHit?.reward
-              && (reward === bossOf(mode).card || run.loot.gear.some(([id]) => id === reward))) {
-            run.lastHitReward = reward;
+          // Only the winning batch (or its retry) has this private field.
+          // A win with prizes turned off carries null. Other players see no field.
+          const reward = answer.report.lastHitReward;
+          if (run.over() === "defeated" && reward !== undefined && reward === answer.event.lastHit?.reward) {
+            run.landedLastHit = true;
+            if (!run.lastHitReward && (reward === bossOf(mode).card || run.loot.gear.some(([id]) => id === reward))) {
+              run.lastHitReward = reward;
+            }
           }
         }
         for (const listener of listeners) listener(run);
@@ -609,6 +612,7 @@ export function mountWorldBossHud(run, text, doc = globalThis.document) {
   };
   const render = () => {
     const event = run.state?.event, share = run.share(), over = run.over(), boss = bossText(run.mode, text);
+    hud.classList.toggle("wb-defeated", over === "defeated");
     const pool = event?.cancelled ? cancelText(text, run.mode) : over === "defeated" ? boss.defeated
       : over === "escaped" ? boss.retreated : `${boss.pool} ${Math.ceil(share * 100)}%`;
     const serverNow = (run.state?.now ?? Date.now()) + (Date.now() - run.receivedAt);

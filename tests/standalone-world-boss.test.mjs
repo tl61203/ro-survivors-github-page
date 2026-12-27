@@ -1161,11 +1161,38 @@ test("only the winning batch can recover the same reward after a lost response a
     await run.flush();
     assert.equal(draws, 1);
     assert.equal(run.eventId,eventId);
+    assert.equal(run.landedLastHit,true);
     assert.equal(run.lastHitReward,2248);
     assert.equal(run.sent,500);
     assert.equal(run.outstanding,0);
     assert.match(worldBossResultHtml(run, (es,en,zh)=>zh), /最後一擊獎勵.*牛仔帽/);
   } finally { removeBossFixture(folder); }
+});
+
+test("same-name hunters share a victory but only the winning batch confirms the last hit", async () => {
+  for (const mode of ["world", "dungeon"]) for (const prizes of [true, false]) {
+    const boss = createWorldBoss({ mode, now: () => NOON + (BOSS_MODES[mode].startMinute + 1) * 60000, times: "always", firstPool: 100, prizes });
+    const hunter = pid => {
+      const key = "anon:" + pid;
+      return createWorldBossRun({ mode, endpoint: "local", pid, name: "同名", job: "knight", view: boss.view(key),
+        fetchImpl: async (_, {body}) => {
+          const request = validWorldBossRequest(JSON.parse(body));
+          const report = request.run ? boss.report({ ...request, key }) : null;
+          return { ok: true, json: async () => ({ ...boss.view(key), report }) };
+        } });
+    };
+    const winner = hunter(PID), other = hunter(OTHER);
+    winner.add(200);
+    other.add(100);
+    await winner.flush();
+    await other.flush();
+    assert.equal(winner.over(), "defeated");
+    assert.equal(other.over(), "defeated");
+    assert.equal(winner.landedLastHit, true);
+    assert.equal(other.landedLastHit, false);
+    assert.equal(!!winner.lastHitReward, prizes);
+    assert.equal(other.lastHitReward, null);
+  }
 });
 
 test("stale hunt points cannot win a later event", () => {

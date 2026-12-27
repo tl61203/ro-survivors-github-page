@@ -71,7 +71,16 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     else if (kind === "control") { const target = players.get(detail.to); if (target) { target.dirty = true; slowDown(target, now(), detail.slow); say(target, { t: "hold", stun: detail.stun, slow: detail.slow }); } }
   }
   const targets = (p, at) => [...players.values()].filter(q => alive(q) && q.protect <= at && q.guild !== p.guild);
-  const combat = createWarCombat({ players, targets, level: () => PK_BATTLE_LEVEL, random, record, strike });
+  // The public hit numbers are rounded and merged by victim. Keep exact, private
+  // per-skill totals instead, including the largest hit on any one victim.
+  function onDamage(p, skill, amount) {
+    const row = p.damage.get(skill) ?? [skill, 0, 0];
+    row[1] += amount;
+    row[2] = Math.max(row[2], amount);
+    p.damage.set(skill, row);
+    p.changedDamage.add(row);
+  }
+  const combat = createWarCombat({ players, targets, level: () => PK_BATTLE_LEVEL, random, record, strike, onDamage });
 
   // The guild war's rule: a few percent of a skill's damage reach a player, and one
   // attacker takes at most a burst (400 HP) and then so much a second (200) from one
@@ -135,6 +144,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
       // What the guild war's combat works with.
       look: { job: kit.job }, build: kit.build, stats: kit.stats, body: kit.body, skillMods: kit.skillMods, skills: [], picks: [], fields: {}, effects: {},
       ready: false, hp: 0, mhp: kit.stats.mhp,
+      damage: before?.token === token ? before.damage : new Map(), changedDamage: new Set(),
       // The war takes one copy of a card, so one Osiris. Several would be several lives here.
       revive: Math.min(before?.revive ?? 1, kit.stats.revives || 0), x: PK_SPAWNS[0][0], y: PK_SPAWNS[0][1], f: 0, life: 0, respawn: before?.respawn ?? 0, share: before?.share ?? 1, protect: 0,
       lastMove: at, moveCredit: 0, movedAt: 0, putAt: 0, offAt: 0, slowed: null, kills: 0, deaths: before?.deaths ?? 0, streak: 0, best: 0, lastHitBy: null, lastHitAt: 0, dirty: true };
@@ -147,6 +157,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     say(p, { t: "welcome", me: p.id, room: { id, code, level }, cap, team: p.team, entered: p.ready, skills: p.skills, x: p.x, y: p.y, life: p.life, hp: Math.ceil(p.hp),
       dead: p.ready && p.hp <= 0 ? Math.max(0, p.respawn - at) : 0, cooldowns: p.ready ? waits(p, at) : {},
       kit: { power: kit.power, basic: kit.basic, mhp: p.mhp, pool, fixed, max, dropped: kit.dropped },
+      damage: [...p.damage.values()],
       players: [...players.values()].map(row), lives: [...players.values()].map(o => [o.id, o.life]) });
     for (const other of players.values()) other.dirty = true;
   }
@@ -237,6 +248,10 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
       if (p.hp <= 0) { if (at >= p.respawn) place(p, at); }
       else { const { hp } = p; combat.step(p, at); if (Math.ceil(hp) !== Math.ceil(p.hp)) p.dirty = true; }
       if (p.told !== state(p, at)) p.dirty = true;
+      if (p.changedDamage.size) {
+        say(p, { t: "damage", rows: [...p.changedDamage] });
+        p.changedDamage.clear();
+      }
     }
     const all = ticks % REFRESH_TICKS === 0, rows = [];
     for (const p of players.values()) if (p.ready && (p.dirty || all)) {
@@ -307,7 +322,7 @@ export function createPkArena({ now = Date.now, random = Math.random, cap = PK_C
   const gone = [];
   function depart(p) {
     const at = now(), down = p.respawn > at;
-    if (p.ready) gone.push({ at, token: p.token, address: p.address, kills: p.kills, deaths: p.deaths, revive: p.revive, respawn: down ? p.respawn : 0, share: down || p.hp <= 0 ? 1 : p.hp / p.mhp });
+    if (p.ready) gone.push({ at, token: p.token, address: p.address, kills: p.kills, deaths: p.deaths, damage: p.damage, revive: p.revive, respawn: down ? p.respawn : 0, share: down || p.hp <= 0 ? 1 : p.hp / p.mhp });
   }
   function returning(token, address) {
     const recent = gone.filter(old => now() - old.at < PK_SEAT_MS), own = recent.find(old => old.token === token);

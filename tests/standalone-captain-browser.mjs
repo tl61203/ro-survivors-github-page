@@ -126,7 +126,7 @@ try{
   assert.equal(await a.page.locator('#npc-dialog .ro-title').textContent(),'組隊');
   await a.page.locator('[data-party-action="create"]').click();await a.page.locator('.party-members').waitFor();const code=await a.page.locator('#party-current-code').inputValue();
   await b.page.locator('#town-party').click();if(!await b.page.locator('.party-more').evaluate(node=>node.open))await b.page.locator('.party-more summary').click();await b.page.locator('#party-room-code').fill(code);await b.page.locator('[data-party-action="join"]').click();await b.page.locator('.party-members').waitFor();
-  await a.page.locator('[data-party-action="ready"]').click();await a.page.locator('[data-party-action="close"]').click();
+  assert.equal(await a.page.locator('[data-party-action="start"]').isDisabled(),true);await a.page.locator('[data-party-action="close"]').click();
   await talk(a);await a.page.locator('[data-captain-action="solo"]').click();await a.page.locator('[data-captain-action="cancel-solo"]').waitFor();
   assert.equal(battle.rooms.get(code).members.size,2);await a.page.locator('[data-captain-action="cancel-solo"]').click();assert.equal(battle.rooms.get(code).members.size,2);
   await a.page.locator('[data-captain-action="solo"]').click();await a.page.locator('[data-captain-action="leave-solo"]').click();await a.page.locator('#stages:not(.hidden)').waitFor();

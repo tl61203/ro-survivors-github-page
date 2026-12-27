@@ -122,7 +122,7 @@ try {
   await a.locator("#npc-options button.primary").click();
   for (const page of [a, b]) {
     await page.waitForFunction(() => document.querySelector(".standalone-party .party-trip-text")?.textContent);
-    await page.locator('[data-party-action="ready"]').click();
+    if(page===b)await page.locator('[data-party-action="ready"]').click();
   }
   await a.locator('[data-party-action="start"]').click();
   for (const page of [a, b]) await page.waitForFunction(() => costumeTest.world()?.coop?.started && costumeTest.mate(), null, { timeout: 90000 });

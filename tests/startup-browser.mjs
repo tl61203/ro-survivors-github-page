@@ -57,6 +57,7 @@ try {
     const packed = paths.filter(path => path.startsWith("/assets/packs/"));
     assert.deepEqual(packed.sort(), index.startup.packs.map(pack => "/assets/" + pack.file).sort());
     assert.ok(!paths.includes("/standalone-town.js"));
+    assert.ok(!paths.includes("/standalone-party-ui.js"), "the party menu loads at the south gate");
     assert.ok(!paths.includes("/standalone-party-chat.js"), "party chat loads when joining a battle");
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
     assert.ok(!paths.some(path => /\/pk-arena\/(?!index\.js)/.test(path)), "the PK arena loads when its NPC is asked");
@@ -65,7 +66,7 @@ try {
     // 126: the Snow Festival module (standalone-xmas.js) registers its stage at startup.
     // 127: its cards (standalone-xmas-cards.js) register with the other monster cards.
     // 128: the raid menus (standalone-raid-menu.js) and interface text
-    // (standalone-ui-text.js) are both imported by the party UI.
+    // (standalone-ui-text.js) are both imported by the game.
     // 129: the Abyss Lake stage and its cards (standalone-abyss-lake.js). The rules of its raid load with the run.
     assert.ok(!paths.includes("/standalone-abyss-raid.js"), "raid rules load when the run starts");
     assert.ok(!paths.includes("/standalone-dark-lord-raid.js"), "raid battles load when the run starts");

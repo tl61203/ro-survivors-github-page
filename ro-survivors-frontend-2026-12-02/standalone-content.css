@@ -993,6 +993,17 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 #wb-result .wb-result-grid small { grid-column: 1 / -1; justify-self: end; color: var(--ro-muted, #6c7896); }
 #wb-result .wb-off { margin: 6px 0 0; color: #b3541e; }
 @media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }
+/* Keep the victory notice clear of the MVP above the player's head. */
+#wb-hud.wb-defeated .wb-bar, #wb-hud.wb-defeated .wb-run { display: none; }
+@media (orientation: landscape) {
+  #wb-hud.wb-defeated { left: 12px; width: min(32vw, 420px); transform: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #wb-hud.wb-defeated { top: 158px; width: 28vw; font-size: 11px; }
+}
+@media (orientation: portrait) {
+  #wb-hud.wb-defeated { top: 55%; }
+}
 
 /* Keep the selected job, skill and effect readable on hover and touch. */
 #jw-content .inv-chip.active {

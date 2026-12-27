@@ -1,12 +1,14 @@
 import {accountMode, accountQuery, officialSite} from "./official-account.js";
 import {createWhispers} from "./standalone-whisper-panel.js";
-import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, sameProgress, uploadReceipt} from "./cloud-save-sync.js";
+import * as sync from "./cloud-save-sync.js";
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
 import {saveKey, selectSaveSlot} from "./save-slots.js";
 import {progressStorage} from "./save-storage.js";
 
+// A cached pre-checkpoint helper still supports full v1 uploads.
+const {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, runCheckpoint, sameProgress, uploadReceipt} = sync;
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
 const domainHints = new Map([
@@ -312,7 +314,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const pendingImport = () => config.confirmedImports && (unsavedImports.get(importKey) ?? localStorage.getItem(importKey));
   const syncInterval = 4000;
   const remoteInterval = 20000;
-  let syncPromise, syncState, lastLocal;
+  let syncPromise, syncState, lastLocal, confirmedProgress;
   let lastSync = 0;
   let urgentTimer, urgentPending = false;
   let checkpointBudget = createCheckpointBudget();
@@ -1202,6 +1204,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       clearTimeout(runTimer);
       runTimer = undefined;
       checkpointBudget = createCheckpointBudget();
+      confirmedProgress = undefined;
       retryUploadAt = 0;
       historyRows = undefined;
       whispers.clear();
@@ -1651,7 +1654,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }).catch(error => console.error("Store sync version", error));
   }
 
-  function remember(owner, row, digest, imported) {
+  function remember(owner, row, digest, imported, confirmed) {
+    confirmedProgress = confirmed && {owner, revision: row.revision, ...confirmed};
     // A slower response must not clear the confirmation for a later import.
     if (imported && pendingImport() === imported) {
       localStorage.removeItem(importKey);
@@ -1830,7 +1834,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         setReceipts([]);
         syncState = {key: "syncMissing", error: true};
       } else if (decision === "adopt") {
-        remember(owner, row, digest, imported);
+        remember(owner, row, digest, imported, {entries, lease});
       } else if (decision === "upload") {
         if (pauseProgressSync() || afterRace || (!force && Date.now() < retryUploadAt)) {
           lastLocal = undefined;
@@ -1839,11 +1843,28 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         }
         const valid = validateForSync({...local, uploadId});
         if (!valid) return;
+        const checkpoint = !imported && !receipts.length && play?.supportsRunSync?.() &&
+          runCheckpoint?.(confirmedProgress, {owner, lease, revision: row?.revision, entries, save: valid});
+        // The receipt always identifies the full logical save, including when
+        // the server explicitly declines a checkpoint without advancing it.
         setReceipts([...receipts, receipt]);
         checkpointBudget.sent(Date.now());
-        const written = play ? await play.commit(row?.revision, valid) : await writeBackup(client, owner, row?.revision, valid);
+        let written = play ? await play.commit(row?.revision, checkpoint || valid)
+          : await writeBackup(client, owner, row?.revision, valid);
         if (!current()) return;
-        if (written) remember(owner, written, digest, imported);
+        if (checkpoint && written?.full === true) {
+          if (lease !== play.saveLease() || imported !== pendingImport() || pauseProgressSync() ||
+              !sameProgress(entries, readLocal())) {
+            lastLocal = remote = undefined;
+            lastSync = 0;
+            queueImportant();
+            return;
+          }
+          checkpointBudget.sent(Date.now());
+          written = await play.commit(row.revision, valid);
+          if (!current()) return;
+        }
+        if (written) remember(owner, written, digest, imported, {entries, lease});
         else {
           // A newer revision won the conditional write. Re-read once under
           // the same sync lock, without retrying the rejected upload. Keep the

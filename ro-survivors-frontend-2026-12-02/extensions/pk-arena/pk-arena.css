@@ -36,6 +36,10 @@ body.pka-on :is(#zeny, .hud-exp, #runitems .run-slot, #finish-btn, #bank-btn) { 
 .phone-ui body.pka-on #runitems { display: none !important; }
 /* Names go behind the windows. */
 body.pka-on #hud { z-index: 4; }
+/* Leave space for fractional HP and for the target panel in the middle. */
+body.pka-on #dps { width: clamp(190px, 50% - 342px, 266px); font-variant-numeric: tabular-nums; }
+body.pka-on #dps .dps-row { height: auto; min-height: 19px; flex-wrap: wrap; row-gap: 0; }
+body.pka-on #dps .dps-val { margin-left: auto; }
 #pka-hud [hidden] { display: none !important; }
 #pka-target { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 62px); transform: translateX(-50%); width: min(300px, 62vw); padding: 7px 10px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; pointer-events: auto; animation: none; border-color: #c2452f; }
 #pka-target div { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
@@ -85,11 +89,6 @@ body.pka-on #hud { z-index: 4; }
 #run-labels .pka-name.pka-locked b { padding: 1px 10px; border-radius: 999px; background: #b3301b; color: #fff; text-shadow: none; }
 #run-labels .pka-name.pka-locked b::before { content: "◎ "; }
 #run-labels .pka-name.pka-locked i { width: 72px; height: 7px; }
-#pka-reticle { position: absolute; left: 0; top: 0; width: 84px; height: 42px; border: 3px solid #ff4a2e; border-radius: 50%; box-sizing: border-box; box-shadow: 0 0 8px #ff4a2e, inset 0 0 8px #ff4a2e80; }
-#pka-reticle[hidden] { display: none; }
-#pka-reticle::before { content: ""; position: absolute; inset: -9px; border: 3px solid transparent; border-left-color: #ffd23e; border-right-color: #ffd23e; border-radius: 50%; animation: pka-lock .9s ease-in-out infinite alternate; }
-@keyframes pka-lock { to { inset: -3px; } }
-@media (prefers-reduced-motion: reduce) { #pka-reticle::before { animation: none; } }
 /* Phones: portrait keeps the lock below the minimap, landscape puts it between the panels. */
 /* A party picks its cards in the small picker, which needs the place of the standings. */
 @media (max-width: 720px), (max-height: 500px) { #pka-board { width: 176px; } #pka-hud.picking #pka-board { display: none; } }

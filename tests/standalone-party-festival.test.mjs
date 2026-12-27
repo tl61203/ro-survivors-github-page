@@ -113,6 +113,50 @@ test("an MVP defeat cues one badge and sound even when the party echoes the kill
   }
 });
 
+test("a broken MVP effect is dropped instead of stopping every later frame",t=>{
+  const {game,enemy}=fixture(),boss=enemy();
+  native.pE=t.mock.fn();
+  t.after(()=>{delete native.pE;});
+  const update=t.mock.fn(()=>{throw new TypeError("missing clip");});
+  game.shake=()=>{};
+  game.mvpBadge={restart(){throw new TypeError("missing clip");},update};
+  game.killEnemy(boss);
+  game.state="playing";
+  for(let frame=0;frame<3;frame++)game.renderMvp(.05);
+  assert.equal(native.pE.mock.callCount(),1);
+  assert.equal(update.mock.callCount(),0);
+  assert.equal(game.mvpPending,false);
+  assert.equal(game.mvpBadge,null);
+  assert.equal(game.bossKills,1);
+});
+
+test("world and dungeon MVP cues wait for the winning player’s private receipt",t=>{
+  const play=t.mock.method(native.H,"play");
+  for(const mode of ["world","dungeon"])for(const won of [false,true]) {
+    const {game,enemy}=fixture(),boss=enemy(mode==="world"?"maya":"phreeoni");
+    const restart=t.mock.fn(),shake=t.mock.fn();
+    game.mvpBadge={restart,update(){return false;}};
+    game.shake=shake;
+    const hunt=game.wbRun={mode,over:()=>null,landedLastHit:false};
+    game.netKill(boss);
+    play.mock.resetCalls();
+    game.renderMvp(.05);
+    assert.equal(restart.mock.callCount(),0);
+    assert.equal(play.mock.callCount(),0);
+    assert.equal(shake.mock.callCount(),0);
+    hunt.over=()=>"defeated";
+    hunt.landedLastHit=won;
+    game.renderMvp(.05);
+    game.netKill(boss);
+    game.renderMvp(.05);
+    assert.equal(game.bossKills,1);
+    assert.equal(game.mvpPending,false);
+    assert.equal(restart.mock.callCount(),Number(won));
+    assert.equal(shake.mock.callCount(),Number(won));
+    assert.deepEqual(play.mock.calls.map(c=>c.arguments[0]),won?["mvp"]:[]);
+  }
+});
+
 test("the paired festival bosses award one ball only after both deaths",()=>{
   const f=fixture(),a=f.enemy("rice_cake_boy","pair"),b=f.enemy("spring_rabbit","pair");
   f.game.netKill(a);assert.deepEqual(balls(f.game),[]);

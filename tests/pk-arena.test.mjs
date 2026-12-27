@@ -360,6 +360,75 @@ test("the service works out hits; allies, protected and distant players stay unh
   Object.assign(b.p, { y: 1616 + 1000 }); b.p.hp = b.p.mhp; run(8000); a.fight(b); assert.equal(lost(b), 0, "out of range");
 });
 
+const closeTo = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} vs ${expected}`);
+test("private damage rows split same-tick skills, cap overkill and sum AoE without rounding", () => {
+  const { enter, gather, arena, run } = setup();
+  const a = enter("A"), b = enter("B"), c = enter("C");
+  gather(a, b, c); a.p.levels = {};
+  a.fight(b, ["atk_sword"]);
+  const basic = lost(b);
+  a.fight(b, ["magnum"]);
+  const first = lost(b) - basic, second = lost(c);
+  a.fight(b, ["bash"]);
+  const capped = lost(b) - basic - first;
+  assert.equal(lost(b), WAR.pvpBurst);
+  arena.tick();
+  const rows = a.of("damage").at(-1).rows;
+  assert.deepEqual(rows.map(([skill]) => skill), ["atk_sword", "magnum", "bash"]);
+  closeTo(rows[0][1], basic); closeTo(rows[1][1], first + second);
+  closeTo(rows[1][2], Math.max(first, second)); closeTo(rows[2][1], capped);
+  assert.equal(b.of("damage").length + c.of("damage").length, 0);
+  // The same tick has just one public hit on B, with no skill breakdown.
+  assert.equal(b.of("f").at(-1).e.filter(([, to]) => to === b.p.id).length, 1);
+  run(3000); b.p.hp = .25;
+  a.fight(b, ["atk_sword"]); arena.tick();
+  assert.equal(b.p.hp, 0);
+  const update = a.of("damage").at(-1).rows;
+  assert.equal(update.length, 1);
+  closeTo(update[0][1], basic + .25); closeTo(update[0][2], basic);
+  assert.equal(a.of("damage").length, 2);
+  arena.leave(a.p);
+  const rejoined = enter("A");
+  assert.deepEqual(rejoined.of("welcome")[0].damage, [update[0], ...rows.slice(1)]);
+  arena.leave(rejoined.p); run(P.PK_OFFLINE_MS + 200);
+  assert.deepEqual(enter("A").of("welcome")[0].damage, [update[0], ...rows.slice(1)]);
+});
+
+test("misses and protected targets earn nothing, reflected damage belongs to the defender", () => {
+  const { enter, gather, arena, clock } = setup();
+  const a = enter("A"), b = enter("B", { stay: true, address: "192.0.2.1" });
+  b.p.stats.reflect = .2;
+  const { pool, max } = b.of("welcome")[0].kit;
+  b.say({ t: "enter", skills: pool.slice(0, max), picks: PICKS });
+  gather(a, b); a.p.levels = {};
+  b.p.effects.advanced_reflect_shield = { until: clock.at + 10000, advancedReject: .3 };
+  b.p.effects.mirror_image = { until: clock.at + 10000, charges: 1 };
+  a.fight(b, ["atk_sword"]); arena.tick();
+  assert.equal(a.of("damage").length + b.of("damage").length, 0);
+  a.fight(b, ["magnum"]); arena.tick();
+  const [attack] = a.of("damage").at(-1).rows, [counter, passive] = b.of("damage").at(-1).rows;
+  assert.equal(attack[0], "magnum"); closeTo(attack[1], lost(b));
+  assert.equal(counter[0], "advanced_reflect_shield"); closeTo(counter[1], lost(a) * .6);
+  assert.equal(passive[0], "reflect"); closeTo(passive[1], lost(a) * .4);
+  b.p.protect = clock.at + 5000;
+  a.fight(b, ["bash"]); arena.tick();
+  assert.equal(a.of("damage").length, 1);
+  arena.leave(b.p, true);
+  const neighbor = enter("C", { address: "192.0.2.1" });
+  assert.deepEqual(neighbor.of("welcome")[0].damage, [], "a shared IP never inherits a private combat log");
+});
+
+test("Hindsight shares one real hit with the basic attack and cannot inflate its total", () => {
+  const { enter, gather, arena, clock } = setup({ random: () => .27 });
+  const a = enter("A"), b = enter("B");
+  gather(a, b);
+  a.p.effects.hindsight = { until: clock.at + 1000, hindsight: 1 };
+  a.fight(b, ["atk_sword"]); arena.tick();
+  const rows = a.of("damage").at(-1).rows;
+  assert.deepEqual(rows.map(([id]) => id), ["atk_sword", "hindsight"]);
+  closeTo(rows[0][1] + rows[1][1], lost(b));
+});
+
 test("firing faster, inventing skills or aiming at an old life does nothing", () => {
   const { enter, run, gather, clock } = setup(); const a = enter("A"), b = enter("B"); gather(a, b);
   a.fight(b); const once = lost(b); assert.ok(once > 0);

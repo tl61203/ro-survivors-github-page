@@ -109,6 +109,8 @@
 
 存檔檢查及警告紀錄須依序套用新版 [game-security.sql](../server/game-security.sql) 和 [save-rejections.sql](../server/save-rejections.sql)，再更新前端。`game-security.sql` 也會在寫入時把超過 Lv 99 的角色改存為 Lv 99，並扣除多出的素質點；原本送來的等級仍留在警告紀錄。規則須與前端 `trimStats` 一致。每個帳號最多 20 個角色，前端與 `game-security.sql` 的上限必須一致。若先更新前端，擁有第 16 個以上角色的存檔會被伺服器拒絕。主專案的發布流程會確認這兩個檔案已套用，未套用時停止發布，步驟見[發布前更新帳號資料庫](ci-publication.md#發布前更新帳號資料庫)。自架站請自行確認順序。舊的拒絕紀錄仍會保留。管理員可按[後台操作說明](../server/game-guard/README.md)查詢。
 
+如需降低關卡自動存檔的流量及資料庫記憶體用量，完成其他存檔與公會遷移後，可選用[關卡進度同步](cloud-run-sync.md)。預設關閉。安裝會變更實體表位置，請先確認備份涵蓋 `ro_guard`。
+
 南門好友邀請還需要 [遊戲防護](../server/game-guard/README.md)。套用 [town-friends.sql](../server/town-friends.sql) 後，啟用 `townFriendsEnabled`、`friendsEnabled` 與 `saveProtection`。南門只公開本次造訪的隨機代碼。開啟選單和送出邀請時，伺服器會核對裝置、玩家與好友狀態。通知沿用帳號的私人連線，漏接時仍可在好友清單回覆。
 
 接著套用 [friend-presence.sql](../server/friend-presence.sql)，更新遊戲防護服務與前端。只在角色或場景改變、重新取得遊玩權限時回報狀態，沿用 60 秒的遊玩權限判斷是否在線。開啟名單期間每 6 秒更新一次。只有已互相接受的好友能讀到角色與所在位置，邀請中的玩家看不到。若伺服器還沒更新，名單顯示「狀態未知」。

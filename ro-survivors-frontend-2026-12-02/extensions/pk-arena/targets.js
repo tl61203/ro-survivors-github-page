@@ -31,6 +31,54 @@ export function aimAtLocked(g, lockedTarget) {
   });
 }
 
+// One reusable ground decal. The world camera projects it with the same frame,
+// zoom, perspective and depth as the avatar, including during camera shake.
+let marker;
+function markerCanvas() {
+  if (marker) return marker;
+  marker = document.createElement("canvas");
+  marker.width = marker.height = 256;
+  const ctx = marker.getContext("2d");
+  ctx.translate(128, 128);
+  const fade = ctx.createRadialGradient(0, 0, 64, 0, 0, 117);
+  fade.addColorStop(0, "#ff392000");
+  fade.addColorStop(.65, "#ff271d70");
+  fade.addColorStop(1, "#ff392000");
+  ctx.fillStyle = fade;
+  ctx.fillRect(-128, -128, 256, 256);
+  ctx.lineJoin = "round";
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, 98, .17, Math.PI / 2 - .17);
+    for (const [color, width] of [["#5d1019", 12], ["#ff3328", 8], ["#ffceaa", 3]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+    }
+    // Four inward points remain legible against both carpet and pale stone.
+    ctx.beginPath();
+    ctx.moveTo(74, 0); ctx.lineTo(115, -16); ctx.lineTo(108, 0); ctx.lineTo(115, 16); ctx.closePath();
+    ctx.strokeStyle = "#5d1019"; ctx.lineWidth = 9; ctx.stroke();
+    ctx.fillStyle = "#ff3228"; ctx.fill();
+    ctx.strokeStyle = "#fff2dc"; ctx.lineWidth = 3; ctx.stroke();
+  }
+  return marker;
+}
+
+export function createReticle(native) {
+  let ring;
+  return {
+    follow(peer) {
+      const view = peer?.avatar?.player?.view;
+      if (!view?.visible || peer.down) { if (ring) ring.visible = false; return; }
+      ring ??= native.groundMarker(markerCanvas());
+      ring.visible = true;
+      ring.x = view.x; ring.y = view.y;
+      ring.size = peer.look.peco ? 110 : 86;
+    },
+    destroy() { ring?.dispose(); },
+  };
+}
+
 // Tapping a player: feet at (x, y) on screen, the body stands above them.
 export function playerAt(people, x, y, touch = false) {
   const side = touch ? 48 : 34, up = touch ? 128 : 112, down = touch ? 34 : 20;

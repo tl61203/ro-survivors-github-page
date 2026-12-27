@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, uploadReceipt} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
+import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, runCheckpoint, uploadReceipt} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 
 test("important changes can upload back to back while sustained drops stay below the save limit", () => {
   const budget = createCheckpointBudget();
@@ -113,4 +113,39 @@ test("the history snapshot a device handoff takes is not a restored copy", async
   const copies = async id => id === cloud.uploadId ? [{revision: "r2"}] : [];
   assert.deepEqual(await recoverUpload({owner, base: null, receipts: [receipt], cloud, copies}),
     {owner, revision: "r2", digest: "checkpoint"});
+});
+
+test("compact checkpoints require the acknowledged account, lease, revision and unchanged non-run entries", async () => {
+  const account = "ro-survivors.account.v1", run = "ro-survivors.run.v1.hero", chars = "ro-survivors.characters.v1";
+  const shared = {inventory:[{uid:"blade",itemId:1101,cards:[4001,null]}],kafra:10};
+  const old = {[chars]:[{id:"hero"}], [account]:shared, [run]:{time:1}};
+  const data = {...old, [run]:{time:2}};
+  const entries = value => new Map(Object.entries(value).map(([k,v]) => [k,JSON.stringify(v)]));
+  const id = {owner:"alice",lease:"lease-a",revision:"r2"};
+  const confirmed = {...id, entries:entries(old)};
+  const args = (value = data) => ({...id, entries:entries(value),
+    save:{format:"ro-survivors-save",version:1,exportedAt:"2026-12-26T00:00:00Z",uploadId:"attempt",data:value}});
+  const small = runCheckpoint(confirmed,args());
+  assert.equal(small.format,"ro-survivors-run-v1");
+  assert.equal(small.data,undefined);
+  assert.equal(small.body.data[account],undefined);
+  assert.equal(data[account],shared);
+  assert.equal(small.body.uploadId,"attempt");
+  const merged = {...small.body.data,[account]:shared};
+  assert.deepEqual(merged,data);
+  const digest = await progressDigest(data);
+  const receipt = await uploadReceipt({...id,digest,uploadId:"attempt"});
+  const cloud = {revision:"r3",uploadId:small.body.uploadId,digest:await progressDigest(merged)};
+  assert.deepEqual(await recoverUpload({owner:id.owner,base:id,receipts:[receipt],cloud,copies:async () => []}),
+    {owner:id.owner, revision:"r3",digest});
+  assert.equal(runCheckpoint(null,args()),null);
+  for (const mismatch of [{owner:"bob"},{lease:"new"},{revision:"r1"},{lease:null},{revision:null}]) {
+    assert.equal(runCheckpoint(confirmed,{...args(),...mismatch}),null);
+  }
+  for (const changed of [old, {...data,[account]:{...shared,kafra:11}}, {...data,[chars]:[{id:"new"}]},
+      {...data,"ro-survivors.pets.v1":{}}, {[chars]:old[chars],[account]:shared}, {[chars]:old[chars],[run]:data[run]}]) {
+    assert.equal(runCheckpoint(confirmed,args(changed)),null);
+  }
+  const legacy = {...data,[chars]:[{id:"hero",inventory:[]}]};
+  assert.equal(runCheckpoint({...id,entries:entries({...legacy,[run]:old[run]})},args(legacy)),null);
 });

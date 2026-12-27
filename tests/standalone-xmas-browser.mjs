@@ -133,6 +133,16 @@ try {
       throw Error("The native MVP lettering did not reach the screen");
     w.renderMvp(2);
     if (badges().length || !badge.destroyed) throw Error("MVP badge did not expire");
+    // An older cached effect module has no clip(). The scene must keep drawing.
+    const { clip } = t.skillFX, draw = w.world3d.render;
+    let frames = 0;
+    w.world3d.render = function (...args) { frames++; return draw.apply(this, args); };
+    delete t.skillFX.clip;
+    w.mvpPending = true;
+    for (let frame = 0; frame < 3; frame++) w.renderWorld();
+    t.skillFX.clip = clip;
+    delete w.world3d.render;
+    if (frames !== 3 || w.mvpPending || w.mvpBadge) throw Error("A broken MVP effect stopped the scene");
     run(20);
     const kills = Object.fromEntries(w.killsBy);
     const runBalls = [...w.runBalls];

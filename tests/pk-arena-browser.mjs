@@ -327,6 +327,11 @@ try {
     await until(async () => (await b.state()).locked === seat("獵人丙").id);
     assert.match(await b.page.locator("#pka-target").innerText(), /獵人丙/);
     assert.equal(await b.page.evaluate(() => window.pkTest.world().movePath), null, "the click did not also walk");
+    const ring = await b.page.waitForFunction(() => {
+      const g = window.pkTest.world(), { people, locked } = g.modScene.state;
+      const { view } = people.find(p => p.id === locked).avatar.player;
+      return g.world3d.groundSprites.find(r => r.visible && r.size === 86 && r.x === view.x && r.y === view.y);
+    });
     await b.shot("locked");
     const aimed = await b.page.evaluate(() => { const g = window.pkTest.world(); return [g.nearestEnemies(1, 600)[0], g.priorityEnemies(1, 600)[0], g.priorityEnemiesOrVisible(1, 600)[0], g.randomEnemiesOrVisible(1, 600)[0], g.randomVisibleEnemies(1)[0], g.clusterSpot(90).e, g.clusterTargets(1, 90)[0], g.strongestVisibleEnemies(1)[0], g.nearestEnemy(600), g.clusterTarget()].map(e => e.nid); });
     assert.deepEqual(aimed, Array(10).fill(pkNid(seat("獵人丙").id)));
@@ -359,7 +364,13 @@ try {
     await b.page.evaluate(() => { window.pkTest.world().movePath = null; });
     await put(b, 2000, 1600); await b.page.waitForTimeout(400);
     await b.page.locator("#pka-target button").click(); assert.equal((await b.state()).locked, null);
+    await b.page.waitForFunction(r => !r.visible, ring);
     await b.page.keyboard.press("Tab"); assert.equal((await b.state()).locked, seat("騎士甲").id);
+    await b.page.waitForFunction(r => {
+      const { people, locked } = window.pkTest.arena().state, { view } = people.find(p => p.id === locked).avatar.player;
+      return r.visible && r.mesh.position.x === view.x && r.mesh.position.z === view.y;
+    }, ring);
+    check("the same ground marker follows the new player's feet and hides on unlock");
     await b.page.locator("#pka-target button").click(); assert.equal((await b.state()).locked, null);
     await b.page.locator("#pka-board button", { hasText: "獵人丙" }).click(); assert.equal((await b.state()).locked, seat("獵人丙").id);
     // Allies cannot be locked.
@@ -394,11 +405,25 @@ try {
   // --- A dropped connection: same place, same score, still locked
   const slot = seat("巫師乙").id, target = (await b.state()).locked, deaths = seat("巫師乙").deaths;
   for (const p of [...pkArena.rooms.values()][0].players.values()) p.protect = Infinity;
+  const totals = [...seat("巫師乙").damage.values()];
+  assert.ok(totals.length >= 2);
+  const damage = () => b.page.evaluate(() => {
+    const g = window.pkTest.world();
+    return [...g.dmgLog].map(([id, parts]) => [id, parts.get("Golpe"), g.dmgMax.get(id + "|Golpe")]);
+  });
+  await b.page.keyboard.press("k");
+  await until(async () => await b.page.locator("#dps .dps-row").count() === totals.length);
+  assert.deepEqual(await damage(), totals);
+  assert.equal(await b.page.locator("#dps .dps-empty").count(), 0);
+  assert.doesNotMatch(await b.page.locator("#dps").innerText(), /其他/);
+  await b.shot("damage"); await b.page.keyboard.press("k");
   b.link.down = true; for (const ws of b.link.open) await ws.close({ code: 1011 }).catch(() => {});
   await b.page.locator("#pka-notice").filter({ hasText: "重新連線中" }).waitFor(); await b.shot("lost");
   b.link.down = false;
   await until(async () => (await b.state()).online, 15000);
   assert.deepEqual([(await b.state()).id, (await b.state()).locked, seat("巫師乙").deaths], [slot, target, deaths]);
+  assert.deepEqual(await damage(), totals);
+  check("the damage panel matches the server per skill, including after reconnect");
   check("a dropped player returns to the same place, score and lock");
   // Defeated, dropped, and revived before the connection is back.
   const fallen = seat("巫師乙");

@@ -15,7 +15,7 @@ const url=await new Promise((resolve,reject)=>{
 });
 const hook=`
 window.__towerTest={
- st,io,Pt,Yo,OI,II,Ps,Wc,Xn,mA,rf,ve,Rw,MI,sC,e3,b9,g9,Cn,Qs,Ta,Rf,iS,yv,Al,
+ st,io,Pt,Yo,Tn,OI,II,Ps,Wc,Xn,mA,rf,ve,Rw,MI,sC,e3,b9,g9,Cn,Qs,Ta,Rf,iS,yv,Al,
  app:Es,scene:()=>re,world:()=>W,character:()=>Ht,transport:()=>Qt,
  store:standaloneTower,close:cl,settle:Pc,suspend:QV,skills:dB,upgrade:lB,reset:LB,resetFloors:cB,
  syncDyes:syncStandaloneTowerDyes,rewards:towerDyeRewards,
@@ -141,6 +141,22 @@ try{
     'Folding the tower minimap leaves the regular minimap alone');
   await page.evaluate(()=>window.__towerTest.suspend());
   await page.locator('#npc-options button').last().click();
+  // Older versions stored the whole shared bag with the run, twice while suspended.
+  const stored=()=>page.evaluate(()=>{
+    const t=window.__towerTest,saved=JSON.stringify(t.Tn().find(hero=>hero.id==='tower-browser').standaloneTower);
+    return {copied:saved.split('"spare-').length-1,bag:t.Pt().inventory.filter(item=>item.uid.startsWith('spare-')).length};
+  });
+  await page.evaluate(()=>{
+    const t=window.__towerTest,hero=t.st('tower-browser'),session=hero.standaloneTower.session;
+    for(let i=0;i<300;i++)hero.inventory.push({...hero.inventory[0],uid:`spare-${i}`,owner:undefined,cards:[]});
+    session.char.inventory=structuredClone(hero.inventory);
+    session.checkpoint.char=structuredClone(session.char);
+    t.io(hero);
+  });
+  assert.deepEqual(await stored(),{copied:600,bag:300});
+  await page.reload({waitUntil:"domcontentloaded"});await ready();
+  await page.evaluate(()=>window.__towerTest.st('tower-browser'));
+  assert.deepEqual(await stored(),{copied:0,bag:300});
   // Use a cold scene for each dependency, preserving the same saved run.
   for (const [file, status] of [
     ["maps/endless/map.json", 503], ["maps/endless/walk.bin", 503],
@@ -178,6 +194,7 @@ try{
   assert.equal(report.resumed.ticks,report.scoreCheckpoint.cut);
   assert.equal(report.resumed.checkpoint,report.scoreCheckpoint.cut);
   assert.equal(report.resumed.earned,report.scoreCheckpoint.earned);
+  assert.deepEqual(await stored(),{copied:0,bag:300});
   // Finish the restored skill choice and resume play before tapping the HUD.
   await page.evaluate(()=>window.__towerTest.choose());
   await page.locator('#btn-resume').click();
@@ -185,6 +202,8 @@ try{
   assert.equal(await page.locator('#minimap canvas').isVisible(),true);
   await page.evaluate(()=>{const t=window.__towerTest;t.settle(false,true);t.close();t.hideOver();});
   assert.equal(await page.evaluate(()=>window.__towerTest.store.info('tower-browser').suspended),null);
+  assert.equal(await page.evaluate(()=>'char' in window.__towerTest.Tn()[0].standaloneTower.session),false);
+  assert.deepEqual(await stored(),{copied:0,bag:300});
 
   await page.evaluate(()=>window.__towerTest.show());
   await page.locator('#tk-nav [data-tab="floors"]').click();await page.locator('#tk-floor').click();await worldReady();

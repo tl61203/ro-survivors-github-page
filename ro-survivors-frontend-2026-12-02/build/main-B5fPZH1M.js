@@ -7,7 +7,7 @@ function loadGmBattleModules(){
     .catch(error=>{gmBattleModules=null;throw error});
 }
 import { skillFX } from "./soul_linker-JI7_ZzFw.js";
-import { createMvpBadge } from "../standalone-mvp.js";
+import { createMvpBadge } from "../standalone-battle-effects.js";
 import { uiText, uiLabel, loadUiText } from "../standalone-ui-text.js";
 import { BOSSES } from "../standalone-world-boss-protocol.js";
 import { SKILL_TEST, practiceStage, practiceBattle, openPractice, mountPractice } from "../standalone-skill-test.js";
@@ -48,7 +48,7 @@ import { installPartyInvitationHint } from "../standalone-party-invite.js";
 import { loadStandaloneReleaseNotes, loadReleaseTranslations, standaloneReleaseNotes, standaloneLatestRelease, renderSplashRelease } from "../standalone-news.js";
 import { capturePyramidPlayer, restorePyramidPlayer, restorePyramidDeityChoice, finishPyramidDeityChoice } from "../standalone-pyramid-player.js";
 import { BOSS_MODES, bossOf, bossStrength, isBossCard, defaultLoot, worldBossGear, worldBossBurrowItem, WORLD_BOSS_LOOT_TIER, WORLD_BOSS_LOOT_LEVEL, WORLD_BOSS_RELIC_QUALITY, WORLD_BOSS_BURROW_BONUS, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, worldBossPoints } from "../standalone-world-boss-protocol.js";
-import { partyErrorText } from "../standalone-party-client.js";
+import { partyErrorText, waitingStandalonePartyBattle } from "../standalone-party-client.js";
 import { worldBossPlayerId, worldBossServer, askWorldBoss, createWorldBossRun, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun, closeWorldBossRun, currentWorldBossRun, worldBossRunArmed, mountWorldBossHud, mountWorldBossResult, worldBossAvailability, worldBossPanelHtml, bossText, bossTitle, bossModeName, arenaEndings, worldBossPrizesHtml, worldBossLastHitHint, nameBossGear, noPrizes, saveWorldBossRewards } from "../standalone-world-boss.js";
 import { ANT_NEST_STAGE, ANT_NEST_WORLD_LAYOUT, soloAntNestScript, ANT_HELL_TRAITS, MAYA_ENRAGED_SPRITE, MAYA_PHASES, MAYA_ENRAGE, MAYA_EGGS, MAYA_PET, mayaPhase, mayaEggSpots } from "../standalone-ant-hell.js";
 import { SOGRAT_STAGE, SOGRAT_WORLD_LAYOUT, SOGRAT_TRAITS, PHREEONI_PET, createPhreeoniSkills, phreeoniMouth } from "../standalone-phreeoni.js";
@@ -67,7 +67,6 @@ import { progressSaved } from "../save-storage.js";
 import { canContinueCloudPlay, playerSession } from "../cloud-save.js";
 import { installSaveTransfer } from "../save-transfer.js";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
-import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-raid-menu.js";
 import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, PARTY_LIMIT, PARTY_STAGES, PARTY_WORLD_BOSS_STAGE, PARTY_SHARED_BOSS_STAGE, costumeFields, withoutCostume, partyHuntTrip, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
 import { quickPartyTrip, QUICK_PARTY_STAGES } from "../standalone-town-quick-party.js";
@@ -77,7 +76,7 @@ import { installPartyPickerTaps } from "../standalone-party-picker-taps.js";
 import { createSkillJewelCatalog } from "../standalone-skill-jewels.js";
 import { createStandaloneJeweler, MAX_CRAFT_COUNT } from "../standalone-jeweler.js";
 import { towerSkillSelection } from "../standalone-tower-skills.js";
-import { createStandaloneTowerStore, StandaloneTowerError } from "../standalone-tower.js";
+import { compactTowerSession, createStandaloneTowerStore, StandaloneTowerError } from "../standalone-tower.js";
 import { createStandaloneTowerRuntime } from "../standalone-tower-runtime.js";
 import { battlePace } from "../standalone-battle-pace.js";
 import { FlowField } from "../standalone-flow-field.js";
@@ -369,7 +368,7 @@ for(let level=1,bonus=0;level<=GM_REFINE_LIMIT;level++){
 function ed(level){return refineMultipliers[refineLevel(level)]}
 function Ri(a){var t;const e=ed(a.refine);return[...((t=Ae[a.itemId])==null?void 0:t.bonuses)??[],...ng(a.itemId,En(a)),...Vv(a.affixes)].map(s=>vL(s,e))}function ea(a){const e=to(a.itemId,vh(a.affixes));return a.refine?`+${a.refine} ${e}`:e}function D_(a){const e=a.refine??0;if(!au(Ae[a.itemId])||!Number.isInteger(e)||e<0||e>=refineLimit())return!1;const t=Math.random()*100<ic(e+1);return t&&(a.refine=e+1),t}const bw="ro-survivors.pets.v1",Fo=[];function Ft(a,e,t,s,n,o){Fo.push({id:a,egg:e,acc:t,bonuses:s,from:n,...o})}Ft("poring",9001,10013,[eg(3),ar(.01)]);Ft("lunatic",9004,10007,[ar(.02),wh(.02)]);Ft("drops",9002,10013,[wh(.04)]);Ft("picky",9005,10012,[sg(2),wh(.02)]);Ft("savage_babe",9009,10015,[ag(2),Zf(40)]);Ft("baby_desert_wolf",9010,10003,[dl(2),Uv(.02)]);Ft("rocker",9011,10014,[Gv(.5),Zf(25)]);Ft("familiar",9138,10031,[dl(3)]);Ft("mastering",9069,void 0,[eg(4),ar(.02),Wv(.02)],"poring");Ft("whisper",9045,10027,[Wv(.05)]);Ft("spore",9012,10017,[tg(3)]);Ft("poison_spore",9013,10017,[sg(2),dl(2)]);Ft("poporing",9003,10013,[eg(2),Hv(.03)]);Ft("smokie",9015,10019,[Kv(2),Wv(.02)]);Ft("dokebi",9019,10005,[dl(2),kL(.03)]);Ft("nine_tail",9095,10040,[ar(.02),tg(2)]);Ft("willow",9103,10023,[dl(3)]);Ft("angeling",9088,void 0,[xL(.05),SL(.15)],"mastering");Ft("munak",9018,10008,[ML(2),dl(2)]);Ft("bon_gun",9025,10020,[ag(3),Zf(20)]);Ft("sohee",9020,10016,[sg(2),tg(2)]);Ft("hyegun",9093,void 0,[ag(4),Hv(.04)],"bon_gun");Ft("cat_o_nine_tail",9096,void 0,[ar(.04),Gv(.6)],"nine_tail");Ft("moonlight",9112,void 0,[ar(.04),$L(.6),SE(.03)]);Ft("petite",9022,10011,[Kv(2),Uv(.02)]);Ft("goblin_leader",9046,10028,[wh(.05)]);Ft("dark_snake_lord",9148,void 0,[wh(.04),ar(.03),SE(.03)],void 0,{secret:!0,scale:.55});
 if(isStandaloneGame())Ft("maya",9149,void 0,[ML(3),xL(.08),Gv(8)],void 0,MAYA_PET);
-if(isStandaloneGame())Ft("phreeoni",BOSSES.phreeoni.egg,void 0,[wh(.03),ar(.02)],void 0,PHREEONI_PET);
+if(isStandaloneGame())Ft("phreeoni",BOSSES.phreeoni.egg,void 0,[wh(.03),ar(.04),eg(4)],void 0,PHREEONI_PET);
 if(isStandaloneGame()){
   const aliceBonuses = [ML(2), Hv(.02)];
   const alizaHealing = {
@@ -870,6 +869,8 @@ function js(){
   const e = characters.map(BI), t = new Set(a.inventory.map(n => n.uid));
   for (const hero of e) if (hero.mvpsDefeated) hero.mvpsDefeated = hallClearIds(hero.mvpsDefeated);
   let s = VI(e)||characters.some(n=>n.level>kh);
+  // Older versions left a copy of the whole bag in each character's tower run.
+  for (const hero of e) if (compactTowerSession(hero.standaloneTower?.session)) s = true;
   for(const n of e){if(n.inventory=a.inventory,n.cards=a.cards,Jm.set(n,Qr()),!n.starterGiven){rC(n);for(const r of n.inventory)t.add(r.uid);s=!0}const o=Object.keys(pt).find(r=>{var l;return pt[r].jobWeapon&&((l=n.stagesCleared)==null?void 0:l.includes(r))});for(const r of o?NI(n,o):[])n.inventory.push({...Lh(r.id,ig(r.id,r.quality)),quality:r.quality,affixes:r.affixes,ilvl:r.ilvl,tier:r.tier,isNew:!0}),s=!0;for(const[r,l]of Object.entries(n.equipped))l&&!t.has(l)&&(delete n.equipped[r],s=!0);if(equipSoulLinkerRod(n))s=!0;
     if (n.equipped.shield) {
       const main = Y5(n,"weapon");
@@ -1129,12 +1130,12 @@ const ux=a=>a==="endless"?Th(a):d(zL[a]??a),hx=[1,2,4],yy=new Map;function iR(a)
           <span class="dps-name">${c+1}. ${wg(l)}</span>
           <span class="dps-val">${Ha(l.total)} (${Ha(l.total/i)}, ${Qe(u,u<10?1:0)}%)</span>
         </div>`}).join("")+`<div class="dps-total"><span>${d("Total del grupo")}</span><b>${Ha(o)} · ${Ha(o/i)} ${d("DPS")}</b></div>`}function kR(a,e){const{rows:t}=mC(a),s=t.find(l=>l.key===e);if(!s)return"";const n=t.reduce((l,c)=>l+c.total,0)||1,o=we[s.src===Zu?"envenom":s.src],i=o?re.icons.get(o.icon??o.id)??"":"",r=l=>Math.round(l).toLocaleString(d("es-ES"));return`<div class="st-head">${i?`<img src="${i}" alt="">`:""}<div><b>${wg(s)}</b><small>${s.who.replace(/[&<>"]/g,"")}${s.me?` (${d("Tú")})`:""}</small></div></div>
-    <div class="st-rows"><span>${d("Daño total")}</span><b>${r(s.total)}</b><span>${d("DPS")}</span><b>${r(s.total/Math.max(1,a.time))}</b><span>${d("% del daño del grupo")}</span><b>${Qe(s.total/n*100,1)}%</b></div>`}function xR(a){let e=0;for(const t of a.dmgLog.values())for(const s of t.values())e+=s;return`${Ha(e)} · ${Ha(e/Math.max(1,a.time))} ${d("DPS")}`}function Dw(a){const e=new Map;for(const[t,s]of a.dmgLog){const n=a.dmgSince.get(t)??0;for(const[o,i]of s){const r=o===pR?Bw:mR(o)?Zu:"",l=uR.has(o)||o===hR&&bn(t)?ef:o.endsWith("(Deity)")?"Deity":o,c=r||`${t}|${l}`,u=a.dmgMax.get(`${t}|${o}`)??0,h=e.get(c);h?(h.total+=i,h.since=Math.min(h.since,n),h.max=Math.max(h.max,u)):e.set(c,{key:c,src:r||t,part:l,total:i,since:n,max:u,from:r?new Map:void 0});const m=e.get(c).from;m&&m.set(t,(m.get(t)??0)+i)}}return[...e.values()].filter(t=>t.total>=1).sort((t,s)=>s.total-t.total)}function wg(a){const e=we[a.src],t=e?e.name:d("Otros");return a.src===Zu?d("Venenos"):a.src===Bw?Eb("Quemadura (Combustión)"):a.part===ef?t:`${t} · ${Eb(a.part)}`}function SR(a,e){const t=Dw(a),s=t.find(m=>m.key===e);if(!s)return"";const n=t.reduce((m,f)=>m+f.total,0),o=we[s.src===Zu?"envenom":s.src],i=o?re.icons.get(o.icon??o.id)??"":"",r=s.src===Zu?d("Todos tus venenos"):s.src===Bw?d("Todos tus hechizos de fuego"):s.src==="provoke"&&s.part===ef?d("Daño extra que reciben"):s.part===ef?d("Golpe de la habilidad"):`${d("Proc")} · ${Eb(s.part)}`,l=s.total/n*100,c=Math.max(1,a.time-s.since),u=m=>`${Math.floor(m/60)}:${String(Math.floor(m%60)).padStart(2,"0")}`,h=m=>Math.round(m).toLocaleString(d("es-ES"));return`<div class="st-head">${i?`<img src="${i}" alt="">`:""}<div><b>${wg(s)}</b><small>${r}</small></div></div>
-    <div class="st-rows"><span>${d("Daño total")}</span><b>${h(s.total)}</b><span>${d("DPS")}</span><b>${h(s.total/c)}</b>${s.max?`<span>${d("Golpe más alto")}</span><b>${h(s.max)}</b>`:""}<span>${d("% del daño")}</span><b>${Qe(l,1)}%</b><span>${d("Hace daño desde")}</span><b>${d("min")} ${u(s.since)}</b></div>${MR(s)}`}function MR(a){if(!a.from||a.from.size<2)return"";const e=[...a.from].sort((t,s)=>s[1]-t[1]);return`<div class="st-sub">${d("De dónde viene")}</div><div class="st-rows">${e.map(([t,s])=>{var n;return`<span>${((n=we[t])==null?void 0:n.name)??d("Otros")}</span><b>${Qe(s/a.total*100,1)}%</b>`}).join("")}</div>`}function fC(a,e=!1){const t=Dw(a),s=t.reduce((r,l)=>r+l.total,0);if(!s)return`<div class="dps-empty">${d("Aún no has hecho daño.")}</div>`;const n=Math.max(1,a.time),o=r=>Math.max(1,a.time-r),i=t[0].total;return t.map((r,l)=>{const c=wg(r),u=r.total/s*100,h=r.total/i*100,{light:m,cls:f}=pC(u,h);return`<div class="dps-row${f}" data-key="${r.key}"${e?` title="${c}"`:""}>
+    <div class="st-rows"><span>${d("Daño total")}</span><b>${r(s.total)}</b><span>${d("DPS")}</span><b>${r(s.total/Math.max(1,a.time))}</b><span>${d("% del daño del grupo")}</span><b>${Qe(s.total/n*100,1)}%</b></div>`}function xR(a){let e=0;for(const t of a.dmgLog.values())for(const s of t.values())e+=s;return`${Ha(e)} · ${Ha(e/Math.max(1,a.time))} ${d("DPS")}`}function Dw(a){const e=new Map;for(const[t,s]of a.dmgLog){const n=a.dmgSince.get(t)??0;for(const[o,i]of s){const r=o===pR?Bw:mR(o)?Zu:"",l=uR.has(o)||o===hR&&bn(t)?ef:o.endsWith("(Deity)")?"Deity":o,c=r||`${t}|${l}`,u=a.dmgMax.get(`${t}|${o}`)??0,h=e.get(c);h?(h.total+=i,h.since=Math.min(h.since,n),h.max=Math.max(h.max,u)):e.set(c,{key:c,src:r||t,part:l,total:i,since:n,max:u,from:r?new Map:void 0});const m=e.get(c).from;m&&m.set(t,(m.get(t)??0)+i)}}return[...e.values()].filter(t=>t.total>=1||a.modScene?.formatDamage&&t.total>0).sort((t,s)=>s.total-t.total)}function wg(a){const e=we[a.src],t=e?e.name:d("Otros");return a.src===Zu?d("Venenos"):a.src===Bw?Eb("Quemadura (Combustión)"):a.part===ef?t:`${t} · ${Eb(a.part)}`}function SR(a,e){const t=Dw(a),s=t.find(m=>m.key===e);if(!s)return"";const n=t.reduce((m,f)=>m+f.total,0),o=we[s.src===Zu?"envenom":s.src],i=o?re.icons.get(o.icon??o.id)??"":"",r=s.src===Zu?d("Todos tus venenos"):s.src===Bw?d("Todos tus hechizos de fuego"):s.src==="provoke"&&s.part===ef?d("Daño extra que reciben"):s.part===ef?d("Golpe de la habilidad"):`${d("Proc")} · ${Eb(s.part)}`,l=s.total/n*100,c=Math.max(1,a.time-s.since),u=m=>`${Math.floor(m/60)}:${String(Math.floor(m%60)).padStart(2,"0")}`,h=m=>a.modScene?.formatDamage?.(m)??Math.round(m).toLocaleString(d("es-ES"));return`<div class="st-head">${i?`<img src="${i}" alt="">`:""}<div><b>${wg(s)}</b><small>${r}</small></div></div>
+    <div class="st-rows"><span>${d("Daño total")}</span><b>${h(s.total)}</b><span>${d("DPS")}</span><b>${h(s.total/c)}</b>${s.max?`<span>${d("Golpe más alto")}</span><b>${h(s.max)}</b>`:""}<span>${d("% del daño")}</span><b>${Qe(l,1)}%</b><span>${d("Hace daño desde")}</span><b>${d("min")} ${u(s.since)}</b></div>${MR(s)}`}function MR(a){if(!a.from||a.from.size<2)return"";const e=[...a.from].sort((t,s)=>s[1]-t[1]);return`<div class="st-sub">${d("De dónde viene")}</div><div class="st-rows">${e.map(([t,s])=>{var n;return`<span>${((n=we[t])==null?void 0:n.name)??d("Otros")}</span><b>${Qe(s/a.total*100,1)}%</b>`}).join("")}</div>`}function fC(a,e=!1){const t=Dw(a),s=t.reduce((r,l)=>r+l.total,0);if(!s)return`<div class="dps-empty">${d("Aún no has hecho daño.")}</div>`;const n=Math.max(1,a.time),o=r=>Math.max(1,a.time-r),i=t[0].total,amount=value=>a.modScene?.formatDamage?.(value,true)??Ha(value);return t.map((r,l)=>{const c=wg(r),u=r.total/s*100,h=r.total/i*100,{light:m,cls:f}=pC(u,h);return`<div class="dps-row${f}" data-key="${r.key}"${e?` title="${c}"`:""}>
           <div class="dps-fill" style="width:${h}%;background:hsl(222, 62%, ${m}%)"></div>
           <span class="dps-name">${l+1}. ${c}</span>
-          ${e?`<span class="dps-val"><small>${Ha(r.total)} · ${Ha(r.total/o(r.since))} ${d("DPS")}</small><b>${Qe(u,u<10?1:0)}%</b></span>`:`<span class="dps-val">${Ha(r.total)} (${Ha(r.total/o(r.since))}, ${Qe(u,u<10?1:0)}%)</span>`}
-        </div>`}).join("")+(e?"":`<div class="dps-total"><span>${d("Total")}</span><b>${Ha(s)} · ${Ha(s/n)} ${d("DPS")}</b></div>`)}const $R='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="3" width="12" height="2" rx="1"/><rect x="2" y="7" width="9" height="2" rx="1"/><rect x="2" y="11" width="11" height="2" rx="1"/></svg>',ER=()=>`<button type="button" class="run-slot run-stats-btn" id="run-stats-btn" title="${d("Estadísticas de la partida")} (C)" aria-label="${d("Estadísticas de la partida")}">${$R}</button>`,CR=500,gx=["damage","weaponBreak","morale","blessing","wallRage","lastBreath","ambush","brace","haste","castHaste","speed","slow","crit","trueSight","flee","armor","reduction","soulWard","lifesteal","regen"];globalThis.roBattleTrainerGuest = () => !en();
+          ${e?`<span class="dps-val"><small>${amount(r.total)} · ${amount(r.total/o(r.since))} ${d("DPS")}</small><b>${Qe(u,u<10?1:0)}%</b></span>`:`<span class="dps-val">${amount(r.total)} (${amount(r.total/o(r.since))}, ${Qe(u,u<10?1:0)}%)</span>`}
+        </div>`}).join("")+(e?"":`<div class="dps-total"><span>${d("Total")}</span><b>${amount(s)} · ${amount(s/n)} ${d("DPS")}</b></div>`)}const $R='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="3" width="12" height="2" rx="1"/><rect x="2" y="7" width="9" height="2" rx="1"/><rect x="2" y="11" width="11" height="2" rx="1"/></svg>',ER=()=>`<button type="button" class="run-slot run-stats-btn" id="run-stats-btn" title="${d("Estadísticas de la partida")} (C)" aria-label="${d("Estadísticas de la partida")}">${$R}</button>`,CR=500,gx=["damage","weaponBreak","morale","blessing","wallRage","lastBreath","ambush","brace","haste","castHaste","speed","slow","crit","trueSight","flee","armor","reduction","soulWard","lifesteal","regen"];globalThis.roBattleTrainerGuest = () => !en();
 function middleCameraReset(defaultZoom,canReset){
   let last=null;
   return event=>{
@@ -3938,7 +3939,18 @@ placePlayerBar(motion){this.playerBar||(this.playerBar={g:new no,frac:-1},this.p
     if (e.def.boss === "mvp" && !this.player.dead && !er) this.mvpPending = true;
     this.rareBossDown(e);
   }
+  // Runs before the 3D scene is drawn: an error here would freeze the picture
+  // while the run plays on to its settlement. Give up on the badge instead.
   renderMvp(dt) {
+    if (this.mvpFailed) return;
+    try { this.drawMvp(dt); } catch (error) {
+      this.mvpFailed = true;
+      this.mvpPending = false;
+      this.mvpBadge = null;
+      pE("mvp", error);
+    }
+  }
+  drawMvp(dt) {
     // Scheduled, scripted and replicated bosses all appear in the HUD.
     if (!this.mvpPrepared && this.bosses.length && this.bosses.some(b => b.def.boss === "mvp")) {
       this.mvpPrepared = true;
@@ -3949,6 +3961,13 @@ placePlayerBar(motion){this.playerBar||(this.playerBar={g:new no,frac:-1},this.p
     // The loot reveal or level picker can open on the very same simulation tick.
     const covered = this.state === "reveal" || this.state === "levelup" || this.state === "paused" || this.state === "partywait";
     if (this.mvpPending && !covered) {
+      // A replicated death can precede our private damage receipt. Only the
+      // last hitter gets the badge, sound and shake in either boss event.
+      const hunt = this.wbRun;
+      if (hunt && !hunt.landedLastHit) {
+        if (hunt.over() || hunt.finished || hunt.closed) this.mvpPending = false;
+        return;
+      }
       this.mvpPending = false;
       if (this.player.dead) return;
       this.mvpBadge ??= createMvpBadge(this, skillFX);
@@ -4938,7 +4957,7 @@ function EG(a,e,t){
     const available = !!p.map && b.unlocked;
     C.classList.toggle("hidden", !!p.storyOnly);
     C.disabled = !available || !!T && !cleared;
-    C.textContent = p.map ? d("Partir") : d("Próximamente");
+    C.textContent = p.map ? (t?.goLabel ?? d("Partir")) : d("Próximamente");
     C.title = T && !cleared ? d("Supera antes la historia") : "";
     C.classList.toggle("primary", !T || cleared);
     L.classList.toggle("hidden", t?.party ? !p.storyOnly : !T);
@@ -9108,7 +9127,7 @@ function chooseStandalonePartyTrip(characterId, done, cancel) {
     };
     propose.cancel = cancel;
     Hg(current, stage, propose);
-  }, { party: true, only: standalonePartyStages, canSkip: () => false, onSkip: () => {}, onClose: cancel });
+  }, { party: true, only: standalonePartyStages, goLabel: uiText("設定難度"), canSkip: () => false, onSkip: () => {}, onClose: cancel });
 }
 // Quick party asks only for the map. quickPartyTrip fixes difficulty and speed.
 function chooseStandaloneQuickTrip(characterId, done, cancel) {
@@ -9118,7 +9137,7 @@ function chooseStandaloneQuickTrip(characterId, done, cancel) {
     const trip = quickPartyTrip(stage);
     if (!trip) { qe(uiText("快速組隊"), uiText("這個地圖目前不開放快速組隊。"), [{ label: uiText("確定"), primary: true, run: cancel }]); return; }
     done(trip);
-  }, { party: true, only: standaloneQuickStages, canSkip: () => false, onSkip: () => {}, onClose: cancel });
+  }, { party: true, only: standaloneQuickStages, goLabel: uiText("開始配對"), canSkip: () => false, onSkip: () => {}, onClose: cancel });
 }
 const worldBossRunMinutes = WORLD_BOSS_RUN_SECS / 60;
 function standalonePartyTripSummary(characterId, trip) {
@@ -9449,6 +9468,23 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         abandonRun: () => abandonStandalonePartyPendingRun(characterId),
         stageName: stage => stage === PARTY_WORLD_BOSS_STAGE || stage === PARTY_SHARED_BOSS_STAGE || extensions.partyTrip(stage) ? worldBossTripName(stage) : Th(stage),
         jobName: look => La(_e(look.promotion ?? look.job), look.gender),
+        windowLabels: {
+          ready: S("Listo","Ready","準備","Pronto","準備"),
+          cancel: S("Cancelar","Cancel","取消準備","Cancelar","解除"),
+          depart: S("Ir","Go","出發","Partir","出発"),
+        },
+        drawPortrait: async (canvas, look) => {
+          const job = look.promotion ?? look.job;
+          const body = look.peco ? `${job}_peco` : job;
+          const {headTop,headMid,headLow} = look.equip ?? {};
+          const gear = {headTop,headMid,headLow};
+          // Only the standing pose and headgear are needed for the battle HUD portrait.
+          const idle = re.entryMedia?.selection?.idle;
+          const preview = idle && await Ta(body,look,gear,idle).catch(() => null);
+          const parts = preview ?? await Ta(body,look,gear);
+          jC(canvas,parts);
+          if (!parts.custom && !parts.headgear?.length) canvas.className = "pw-closeup";
+        },
         chooseTrip: (done,cancel) => chooseStandalonePartyTrip(characterId,done,cancel),
         chooseRaid: getParty => openSpecialDungeons(characterId,()=>qe(uiText("組隊"),uiText("這個目的地最多 3 人。請改選大型遠征，或先將隊伍減至 3 人。"),[{label:uiText("確定"),primary:true}]),getParty),
         chooseQuickTrip: (done,cancel) => chooseStandaloneQuickTrip(characterId,done,cancel),
@@ -10012,6 +10048,7 @@ async function launchModScene(characterId, back, {map, bgm, mood, areas, target,
       skill:(cards, done, auto) => {game.pendingLevelUps=1;game.state="levelup";Gw(game, cards, pick => {game.choose(pick);done(pick);}, undefined, auto);},
       announce:message => yt?.announce(message),
       number:(amount, x, y, color, scale) => game.addNumber(Math.ceil(amount), x, y, 90, color, scale),
+      groundMarker:canvas => game.groundSprite(Mn.from(canvas), false, false),
       ring:(x, y, radius, color, ms) => Kn(game, {x, y}, radius, color, ms),
       sound:(name, volume=.5) => H.play(name, volume, 2),
       avatar:(row, label, delay) => {
@@ -10019,7 +10056,10 @@ async function launchModScene(characterId, back, {map, bgm, mood, areas, target,
         peer.cast=(cast, targets) => ghost.play(cast, targets);
         return peer;
       },
-      place:avatar => FU.prototype.place.call({game}, avatar.label, avatar.x, avatar.y),
+      place:avatar => {
+        FU.prototype.place.call({game}, avatar.label, avatar.x, avatar.y);
+        if(avatar.look.peco) avatar.label.style.translate=`0 ${-28*game.pixelScale(avatar.x, avatar.y)}px`;
+      },
       room:() => game.fxRoom(true),
       // The chat of the party that came along, or null. mates: slot -> {name, avatar}.
       partyChat:mates => {

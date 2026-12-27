@@ -9,7 +9,7 @@ import {
   PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE, pkNid,
 } from "./protocol.js";
 import { arenaName } from "../../standalone-world-boss-arena.js";
-import { aimAtLocked, playerAt } from "./targets.js";
+import { aimAtLocked, playerAt, createReticle } from "./targets.js";
 import { bestUpgrade, ordered, saveChoice, skillPlan, stillFits, upgradeHands } from "./picks.js";
 import { createHud } from "./hud.js";
 
@@ -50,6 +50,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
 
   document.body.classList.add("pka-on");
   const hud = createHud({ native, onLock: id => lock(people.get(id)), onUnlock: () => lock(null) });
+  const reticle = createReticle(native);
   const say = message => { if (online && ws?.readyState === 1) ws.send(JSON.stringify(message)); };
   const playing = () => online && own.entered && !dead && !ended;
   // Protected players do not start a fight by themselves: skills fire on their own
@@ -73,7 +74,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
   g.spawnEnemy = () => null;
   g.needsSkillDeity = g.askSkillDeity = () => false;
   // Nothing calculated here may change HP or show a number: that is the service's part.
-  for (const name of ["spawn", "dropPickup", "gainExp", "revivePlayer", "hurtPlayer", "healPlayer", "trickleHeal", "flushHeal", "damageEnemy", "killEnemy", "shareParty"]) g[name] = () => {};
+  for (const name of ["spawn", "dropPickup", "gainExp", "revivePlayer", "hurtPlayer", "healPlayer", "trickleHeal", "flushHeal", "damageEnemy", "killEnemy", "shareParty", "logDamage"]) g[name] = () => {};
   const recompute = g.recomputeStats.bind(g);
   g.recomputeStats = () => { recompute(); if (kit) { g.stats.maxHp = kit.mhp; g.hp = Math.min(kit.mhp, Math.max(dead ? 0 : 1, hp)); } };
 
@@ -210,9 +211,23 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     native.releaseKeys(); if (!g.player.dead) g.player.die();
   }
 
+  // Only the service can credit damage. Absolute totals also cover hits missed
+  // while disconnected, without counting the last frame again on reconnect.
+  function damage(rows) {
+    for (const [id, total, max] of rows) {
+      if (!(total > 0) || !/^[a-z0-9_]+$/.test(id)) continue;
+      // "Golpe" is the engine's primary hit (one named row per skill).
+      const part = id === "reflect" ? uiText("反射傷害") : "Golpe";
+      if (!g.dmgSince.has(id)) g.dmgSince.set(id, g.time);
+      g.dmgLog.set(id, new Map([[part, total]]));
+      g.dmgMax.set(`${id}|${part}`, max);
+    }
+  }
   function receive(m) {
     if (m.t === "welcome") {
       online = true; failures = 0; sentKey = ""; own.id = m.me; own.entered = m.entered; own.team = m.team; kit = m.kit; g.recomputeStats();
+      if (!m.damage?.length) { g.dmgLog.clear(); g.dmgSince.clear(); g.dmgMax.clear(); }
+      else damage(m.damage);
       const again = locked && people.has(locked.id) ? locked.name : null, at = locked?.id;
       for (const peer of [...people.values()]) { if (peer === locked) locked = null; forget(peer); }
       m.players.forEach(meet); self = null;
@@ -237,6 +252,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     else if (m.t === "again") { choice = null; last = null; if (!picking) choose(); }
     else if (m.t === "put") move(m.x, m.y);
     else if (m.t === "wait") wait(m.cooldowns);
+    else if (m.t === "damage") damage(m.rows);
     else if (m.t === "hold") { if (m.slow) g.addBuff("slow", .5, m.slow); if (m.stun) { heldUntil = clock() + m.stun * 1000; g.addBuff("silence", 1, m.stun); } }
     else if (m.t === "kill") defeated(m);
     else if (m.t === "f") { m.p?.forEach(rowUpdate); m.c?.forEach(castShown); m.e?.forEach(effectShown); }
@@ -366,6 +382,13 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
 
   return {
     get quitLabel() { return uiText("離開 PK 場"); },
+    // Defence and the per-target limit can leave less than one HP of damage.
+    // Keep normal abbreviations for long totals; hovering shows the full number.
+    formatDamage(value, compact = false) {
+      if (compact && value >= 1000) return;
+      const digits = compact && value >= 1 ? 1 : 2;
+      return value > 0 && value < .01 ? "&lt;0.01" : String(Number(value.toFixed(digits)));
+    },
     // The test and the console can read the state; nothing in the game uses it.
     get state() { return { online, entered: own.entered, dead, hp, life, id: own.id, kit, choice, locked: locked?.id ?? null, kills: own.kills, deaths: own.deaths, people: [...people.values()] }; },
     start: () => { g.state = "partywait"; connect(); },
@@ -402,8 +425,8 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
       if (changed) g.enemies = [...g.enemies.filter(enemy => !byTarget.has(enemy)), ...[...people.values()].filter(peer => peer.avatar && hittable(peer)).map(peer => peer.target)];
       if (own.entered && !dead) { g.hp = Math.max(1, hp); if (!online) g.addBuff("slow", 1, .1); }
       chat?.frame();
-      const reticle = locked?.avatar && !locked.down ? g.world3d.project(locked.avatar.x, locked.avatar.y) : null;
-      hud.frame({ online, joining: own.id === null, reviveIn: dead ? Math.max(0, reviveAt - at) : null, safeIn: !dead && !engaged && own.entered ? Math.max(0, safeUntil - at) : 0, held: at < heldUntil, reticle, combat: at - hurtAt < PK_COMBAT_MS });
+      reticle.follow(locked);
+      hud.frame({ online, joining: own.id === null, reviveIn: dead ? Math.max(0, reviveAt - at) : null, safeIn: !dead && !engaged && own.entered ? Math.max(0, safeUntil - at) : 0, held: at < heldUntil, combat: at - hurtAt < PK_COMBAT_MS });
       send(at);
     },
     drawMinimap(ctx, project, scale) {
@@ -422,7 +445,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     },
     quit: () => finish(""),
     destroy() {
-      ended = true; clearTimeout(retry); events.abort(); chat?.destroy(); picker?.remove(); hud.destroy(); document.body.classList.remove("pka-on");
+      ended = true; clearTimeout(retry); events.abort(); chat?.destroy(); picker?.remove(); hud.destroy(); reticle.destroy(); document.body.classList.remove("pka-on");
       const socket = ws; ws = null; online = false; socket?.close(1000);
       for (const peer of people.values()) { peer.avatar?.destroy(); peer.label?.remove(); }
       people.clear(); byTarget.clear(); mates.clear();

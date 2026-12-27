@@ -444,6 +444,13 @@ declare
 begin
   perform ro_guard.check_backup_shape(new.save);
   if tg_op='UPDATE' then
+    -- A full upload following a compact checkpoint must compare against the
+    -- preceding complete save. Never compare an account to an empty stash.
+    if tg_table_schema='ro_guard' then
+      if old.run_account is not null then
+        old.save := jsonb_set(old.save,'{data,ro-survivors.account.v1}',old.run_account);
+      end if;
+    end if;
     replacing := exists(select from ro_guard.replacements
       where owner_id=new.owner_id and revision=old.revision);
     if replacing and not exists(select from public.ro_cloud_history
@@ -477,8 +484,19 @@ begin
 end;
 $$;
 revoke all on all functions in schema ro_guard from public, anon, authenticated;
-create or replace trigger ro_asset_check before insert or update of save on public.ro_cloud_saves
-  for each row execute function ro_guard.validate_save();
+-- Optional cloud-run-sync.sql moves the original table behind a v1 view.
+-- Only the locked, validated run writer can produce a non-null run_account.
+do $$
+begin
+  if to_regclass('ro_guard.ro_cloud_saves') is null then
+    create or replace trigger ro_asset_check before insert or update of save on public.ro_cloud_saves
+      for each row execute function ro_guard.validate_save();
+  else
+    create or replace trigger ro_asset_check before insert or update of save on ro_guard.ro_cloud_saves
+      for each row when (new.run_account is null) execute function ro_guard.validate_save();
+  end if;
+end;
+$$;
 
 -- Normal and replacement writes use the same structural checks. The
 -- replacement path reuses the lease, revision, archival and retention logic.
@@ -511,7 +529,7 @@ revoke all on ro_guard.schema_versions from public, anon, authenticated;
 -- save-rejections.sql replaces a function defined above, so it must run again.
 delete from ro_guard.schema_versions;
 insert into ro_guard.schema_versions(file,version)
-  values ('game-security.sql',3); -- fingerprint f0515c045407
+  values ('game-security.sql',4); -- fingerprint 123ccb445460
 create or replace function public.ro_schema_versions() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_object_agg(file,version),'{}') from ro_guard.schema_versions

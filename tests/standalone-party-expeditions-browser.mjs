@@ -219,7 +219,7 @@ async function expedition(players,stage,map,mvp){
     return {
       summary:document.querySelector(".party-trip-text").textContent,
       footer:document.querySelector(".pw-trip").textContent,
-      blocked:["ready","trip","start"].every(key=>document.querySelector(`[data-party-action="${key}"]`).disabled),
+      blocked:["trip","start"].every(key=>document.querySelector(`[data-party-action="${key}"]`).disabled),
     };
   });
   assert.ok(pending.summary.includes("x"+pace),pending.summary);
@@ -230,7 +230,7 @@ async function expedition(players,stage,map,mvp){
     await p.locator(".party-trip-text").filter({hasText:turtle?"烏龜島":sphinx?"人面獅身像 地下 5 樓":prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
     await p.locator(".pw-trip").filter({hasText:`目的地：${pace}×`}).waitFor();
     assert.ok((await p.locator(".party-trip-text").textContent()).includes("x"+pace));
-    await action(p,"ready").click();
+    if(p!==leader)await action(p,"ready").click();
   }
   await action(leader,"start").click();
   for(const p of players){

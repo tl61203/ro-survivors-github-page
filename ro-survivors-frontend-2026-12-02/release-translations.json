@@ -1,4 +1,34 @@
 {
+  "2.12.0": {
+    "en": [
+      "[New] In South Gate chat on mobile, tap the blue paper plane to the right of the emoji button to send a message. You can still send it from the keyboard.",
+      "[Change] Your Phreeoni pet now grants +2% critical chance and +2 LUK at Neutral, rising to +4% critical chance and +4 LUK at Loyal. This applies to pets you already own.",
+      "[Change] For world and dungeon bosses, only the player who lands the final hit sees the MVP effect overhead and hears the victory sound. Everyone in the hunt still sees the final hit announcement.",
+      "[Fix] Fixed a freeze after defeating an MVP that could send you straight to the results screen. If the effect fails, the game skips it so you can still pick up loot.",
+      "[Fix] Endless Tower saves no longer duplicate your entire inventory. Loading an older save removes extra copies while keeping your items, score and saved progress."
+    ],
+    "es": [
+      "[Nuevo] En el chat de la Puerta Sur en móviles, toca el avión de papel azul a la derecha del botón de emojis para enviar mensajes. También puedes usar el teclado.",
+      "[Cambio] La mascota Phreeoni ahora da +2% de probabilidad de crítico y +2 LUK en estado Neutral. En Leal da +4% de crítico y +4 LUK. También se aplica si ya la tienes.",
+      "[Cambio] Al derrotar a un jefe mundial o de mazmorra, solo quien da el último golpe ve el efecto MVP sobre su personaje y oye el sonido de victoria. Todos los participantes siguen viendo el aviso del último golpe.",
+      "[Arreglo] Corregimos un bloqueo al derrotar a un MVP que podía llevarte directamente a los resultados. Si falla la animación, se omite y puedes seguir recogiendo el botín.",
+      "[Arreglo] La Torre Sin Fin ya no duplica todo el inventario al guardar. Al cargar una partida anterior se eliminan las copias sobrantes y se conservan tus objetos, tu puntuación y tu progreso."
+    ],
+    "pt-BR": [
+      "[Novo] No chat do Portão Sul pelo celular, toque no avião de papel azul à direita do botão de emojis para enviar mensagens. Você também pode usar o teclado.",
+      "[Ajuste] Phreeoni dá +2% de chance de crítico e +2 de LUK quando Neutro e +4% de crítico e +4 de LUK quando Leal. Vale também para quem já tem o mascote.",
+      "[Ajuste] Contra chefes mundiais e de masmorra, só quem dá o golpe final vê o efeito MVP e ouve o som de vitória. Todos ainda veem o aviso do golpe final.",
+      "[Correção] Corrigimos um travamento ao derrotar um MVP que podia levar você direto aos resultados. Se a animação falhar, o jogo pula o efeito e você ainda pode recolher os itens.",
+      "[Correção] Os saves da Torre sem Fim não duplicam mais o inventário inteiro. Ao carregar um save antigo, o jogo remove as cópias extras e mantém seus itens, sua pontuação e seu progresso."
+    ],
+    "ja": [
+      "[新規] スマホ版の南門チャットでは、絵文字ボタンの右にある青い紙飛行機をタップして送信できます。キーボードからも引き続き送信できます。",
+      "[調整] ペットのフリオニは親密度が「中立」でクリティカル率 +2%・LUK +2、「忠誠」でクリティカル率 +4%・LUK +4 になりました。すでに仲間にしたフリオニにも適用されます。",
+      "[調整] ワールドボスとダンジョンボスでは、とどめを刺したプレイヤーだけに頭上のMVP演出と勝利の効果音が流れます。誰がとどめを刺したかは引き続き参加者全員に表示されます。",
+      "[修正] MVPを倒した後に画面が固まり、そのままリザルト画面に移る問題を修正しました。演出の再生に失敗してもアニメーションをスキップし、引き続きアイテムを拾えます。",
+      "[修正] エンドレスタワーのセーブデータに所持品が重複して保存される問題を修正しました。古いデータを読み込むと余分なコピーだけが削除され、所持品、スコア、中断した地点は保持されます。"
+    ]
+  },
   "2.11.0": {
     "en": [
       "[New] Talk to the PK Arena Manager at Prontera South Gate to fight solo or in a party of 2–3. Public rooms open daily from 20:30 to 23:00 (Taiwan time). To battle friends at any time, enter the same room code, regardless of Gearscore.",
