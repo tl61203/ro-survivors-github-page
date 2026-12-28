@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkMapMusic } from "./helpers/map-music.mjs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -28,8 +29,6 @@ try {
   const page = await browser.newPage({ locale: "zh-TW", viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
   const errors = [];
   page.on("pageerror", error => { errors.push(error.message); console.error(error); });
-  const music = new Set();
-  page.on("request", r => { if (r.url().includes("/assets/bgm/")) music.add(r.url().split("/").at(-1).split("?")[0]); });
   page.on("response", r => { if (r.status() >= 400 && r.url().includes("/assets/")) errors.push(r.url()); });
   const source = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", root), "utf8");
   const cardRoll = "guaranteed||ge()<u";
@@ -96,23 +95,7 @@ try {
   });
   assert.deepEqual(start, ["ice_dun03", 4, 95, 100, true]);
   await page.waitForFunction(() => window.ice.world().time > .4);
-  await page.waitForFunction(() => {
-    const a = window.ice.audio();
-    return a?.dataset.id === "ice_dun03" && a.loop && !a.paused && !a.error &&
-      a.currentTime > .15 && Math.abs(a.duration - 155) < 1;
-  }, null, { timeout: 12000 });
-  const track = await page.evaluate(() => {
-    const a = window.ice.audio();
-    const file = a.canPlayType('audio/webm; codecs="opus"') ? "ice_dun03.webm" : "ice_dun03.mp3";
-    a.currentTime = a.duration - .3;
-    return file;
-  });
-  assert.ok(music.has(track), "the cave loads " + track + " from " + [...music]);
-  await page.waitForFunction(() => {
-    const a = window.ice.audio();
-    return !a.seeking && !a.paused && a.currentTime > .05 && a.currentTime < 2;
-  }, null, { timeout: 12000 });
-  console.log("Ice Dungeon track started and looped", track);
+  await checkMapMusic(page, "ice", "ice_dun03", 155.02);
   assert.equal(await page.locator("#minimap-name").textContent(), menu.name);
   await page.screenshot({ path: output + "start.png" });
 

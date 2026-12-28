@@ -1,5 +1,6 @@
 // Regression checks for the local GM save, run only in a disposable browser context.
 import assert from "node:assert/strict";
+import { checkMapMusic } from "./helpers/map-music.mjs";
 import {spawn} from "node:child_process";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
@@ -33,6 +34,7 @@ try {
     body:main+`
       const testMob = ${JSON.stringify(mob)}, testSpec = BOSSES[testMob];
       window.nestTest={
+        audio: () => H.bgmEl,
         async open(){
           Gt.hide();
           const job="knight";
@@ -147,7 +149,7 @@ try {
     if(/world-boss|worldboss|\/hunt/i.test(route.request().url()))external.push(route.request().url());
     return route.abort();
   });
-  await page.addInitScript(()=>localStorage.setItem("ro-survivors:settings",JSON.stringify({lang:"zh-TW",muted:true})));
+  await page.addInitScript(muted=>localStorage.setItem("ro-survivors:settings",JSON.stringify({lang:"zh-TW",muted})),mob==="maya");
   const ready=()=>page.waitForFunction(()=>window.nestTest&&!document.querySelector("#sp-play").disabled);
   await page.goto(url+"?trainer=1");
   await ready();
@@ -181,6 +183,7 @@ try {
   }
   await go.click();
   await page.waitForFunction(()=>nestTest.ready(),undefined,{timeout:60000});
+  if (mob === "phreeoni") await checkMapMusic(page, "nestTest", "sograt_desert", 143.91);
   const result=await page.evaluate(()=>nestTest.battle());
   console.log("Solo",mob,result);
   // Settlement updates the in-memory view synchronously. Wait for the real

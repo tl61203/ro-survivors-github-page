@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkMapMusic } from "./helpers/map-music.mjs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -28,8 +29,6 @@ try {
   const page = await browser.newPage({ locale: "zh-TW", viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
   const errors = [];
   page.on("pageerror", error => { errors.push(error.message); console.error(error); });
-  const music = new Set();
-  page.on("request", r => { if (r.url().includes("/assets/bgm/")) music.add(r.url().split("/").at(-1).split("?")[0]); });
   page.on("response", r => { if (r.status() >= 400 && r.url().includes("/assets/")) errors.push(r.url()); });
   const source = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", root), "utf8");
   const cardRoll = "guaranteed||ge()<u";
@@ -39,6 +38,7 @@ try {
       .replace(cardRoll, "guaranteed||(window.turtle.cardRoll??ge())<u")
  + `
       window.turtle = {
+        audio: () => H.bgmEl,
         SHELL_SPIN, shellSpinPath, jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, S1, close: ve,
         We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(save) {
@@ -95,7 +95,7 @@ try {
   });
   assert.deepEqual(start, ["tur_dun01", 4, 90, 100, true]);
   await page.waitForFunction(() => window.turtle.world().time > .4);
-  assert.ok(music.has("tur_dun01.mp3"), "the island plays its own theme: " + [...music]);
+  await checkMapMusic(page, "turtle", "tur_dun01", 179.36);
   assert.equal(await page.locator("#minimap-name").textContent(), menu.name);
   await page.screenshot({ path: output + "start.png" });
 

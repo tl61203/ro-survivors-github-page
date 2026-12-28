@@ -2628,7 +2628,9 @@
     "biolab_b1": "bgm/biolab_b1.mp3",
     "xmas": "bgm/xmas.mp3",
     "tur_dun01": "bgm/tur_dun01.mp3",
+    "tur_dun01_opus": "bgm/tur_dun01.webm",
     "sograt_desert": "bgm/sograt_desert.mp3",
+    "sograt_desert_opus": "bgm/sograt_desert.webm",
     "ice_dun03": "bgm/ice_dun03.mp3",
     "ice_dun03_opus": "bgm/ice_dun03.webm"
   },

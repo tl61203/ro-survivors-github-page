@@ -32,7 +32,10 @@ test("the dungeon boss is Phreeoni in his desert, and the world boss is still Ma
 });
 
 test("every shipped file of the desert is covered by the client import provenance", () => {
-  const files = ["bgm/sograt_desert.mp3"];
+  const files = ["bgm/sograt_desert.mp3", "bgm/sograt_desert.webm"];
+  assert.equal(manifest.bgm[SOGRAT_SCRIPT.bgm], files[0]);
+  assert.equal(manifest.bgm[SOGRAT_SCRIPT.bgm + "_opus"], files[1]);
+  assert.deepEqual([provenance.bgm.track, provenance.bgm.opus].map(f => "bgm/" + f), files);
   const collect = relative => {
     for (const entry of readdirSync(new URL(relative, assets), { withFileTypes: true })) {
       if (entry.isDirectory()) collect(relative + entry.name + "/");

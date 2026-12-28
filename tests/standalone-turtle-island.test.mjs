@@ -28,6 +28,9 @@ test("Turtle Island loads its map, preview, sounds and complete directional anim
   assert.ok(read("stages/" + TURTLE_ID + ".jpg").length);
   assert.equal(manifest.bgm[stage.bgm], "bgm/tur_dun01.mp3");
   assert.equal(manifest.bgm[stage.bgm], "bgm/" + provenance.bgm.track);
+  assert.equal(manifest.bgm[stage.bgm + "_opus"], "bgm/tur_dun01.webm");
+  assert.equal(manifest.bgm[stage.bgm + "_opus"], "bgm/" + provenance.bgm.opus);
+  assert.ok(provenance.outputs.some(r => r.file === manifest.bgm[stage.bgm + "_opus"]));
   const models = json(folder + map.models).models.map(model => model.file);
   for (const name of ["거북_등대.rsm", "거북_던젼입구.rsm", "이지루드-배.rsm"]) {
     assert.ok(models.some(file => file.endsWith(name)), "the lighthouse, the cave and the ship stay: " + name);
