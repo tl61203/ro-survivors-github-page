@@ -66,6 +66,7 @@ function fixture(route, roll = 0, index = null) {
   registerAdvancedSkills(registry, class {
     constructor(id) { this.level = 1; this.id = id; }
     mod() { return { dmg: 0, area: 0, duration: 0, hit: { src: this.id } }; }
+    hitWithSplash(game, target, damage, hit) { game.damageEnemy(target, damage, hit); }
   }, {
     text: (_english, chinese) => chinese, ring() {}, decal() {}, sound() {}, random: () => roll,
   });

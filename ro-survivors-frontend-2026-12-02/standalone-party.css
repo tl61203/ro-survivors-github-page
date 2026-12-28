@@ -663,6 +663,10 @@ body:has(#npc-dialog:not(.hidden) .raid-lobby) #town-party-window { visibility:h
 #dark-lord-raid > div { flex-wrap:nowrap }
 #dark-lord-raid > div > strong { flex-shrink:0; max-width:73% }
 #dark-lord-raid header progress { min-width:0 }
+/* Keep the raid status clear of the extra button below the desktop clock. */
+@media (min-width:721px) and (min-height:501px) {
+  #hud:has(#bank-btn:not(.hidden)) #dark-lord-raid { top:110px }
+}
 @media (max-width:940px), (max-height:500px) {
   #hud #run-party.raid-compact { width:154px; gap:3px }
   #run-party.raid-compact .rp-row { height:22px; padding:0 5px }
@@ -672,8 +676,11 @@ body:has(#npc-dialog:not(.hidden) .raid-lobby) #town-party-window { visibility:h
 /* On a narrow portrait screen, fit a 2×2 roster between the clock and
    the boss. The minimap and its zoom buttons retain their own column. */
 @media (orientation:portrait) and (max-width:720px) {
+  .phone-ui #hud:has(#bank-btn:not(.hidden)):has(#run-party.raid-compact) {
+    --raid-upgrades:42px;
+  }
   #hud:has(#dark-lord-raid) {
-    --raid-top:calc(var(--ph-top,6px) + max(160px, var(--ph-map,112px) + 48px));
+    --raid-top:calc(var(--ph-top,6px) + max(160px, var(--ph-map,112px) + 48px) + var(--raid-upgrades,0px));
   }
   #hud #dark-lord-raid {
     top:var(--raid-top); width:calc(100vw - 24px); max-width:420px;
@@ -681,13 +688,13 @@ body:has(#npc-dialog:not(.hidden) .raid-lobby) #town-party-window { visibility:h
   #hud:has(#dark-lord-raid) #run-party.raid-compact {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
     width:calc(100vw - var(--ph-left,12px) - var(--ph-right,12px) - var(--ph-map,120px) - 8px);
-    max-width:350px; left:var(--ph-left,12px); top:calc(var(--ph-top,6px) + 106px);
+    max-width:350px; left:var(--ph-left,12px); top:calc(var(--ph-top,6px) + 106px + var(--raid-upgrades,0px));
   }
   #hud:has(#dark-lord-raid):has(#run-party.raid-compact) {
     --party-buff-offset:0px;
   }
   #hud:has(#dark-lord-raid):has(#run-party.raid-compact) > #buffs {
-    top:calc(var(--raid-top) + 56px);
+    top:calc(var(--raid-top) + 56px); margin-top:0;
   }
   #run-party.raid-compact .rp-row:not(.raid-tank) small { display:none }
   #run-party.raid-compact .rp-row { gap:3px; padding-inline:4px }
@@ -702,6 +709,9 @@ body:has(#npc-dialog:not(.hidden) .raid-lobby) #town-party-window { visibility:h
   }
 }
 @media (orientation:landscape) {
+  html.phone-ui #hud:has(#dark-lord-raid) #timer-box #bank-btn {
+    top:0; left:calc(100% + 8px);
+  }
   html.phone-ui #hud #dark-lord-raid {
     --raid-left:calc(var(--ph-left) + var(--ph-vitals) + 8px);
     top:var(--ph-top); left:var(--raid-left); transform:none;

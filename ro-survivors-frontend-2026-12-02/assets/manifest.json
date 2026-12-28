@@ -2947,11 +2947,11 @@
       "high_priest": {
         "m": {
           "json": "parts/body_high_priest_m.json",
-          "palettes": 1
+          "palettes": 4
         },
         "f": {
           "json": "parts/body_high_priest_f.json",
-          "palettes": 1
+          "palettes": 4
         }
       },
       "sniper": {

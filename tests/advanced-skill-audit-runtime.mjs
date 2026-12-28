@@ -292,6 +292,36 @@ export async function auditAdvancedSkills(api, expected) {
           const during=hurt();close(during,Math.round((1000-(e.armor??0))*(1-(e.reduction??0))),'Protection did not prevent expected damage');
           game.time+=spec.duration+.01;close(hurt(),before,'Protection persisted');return {before,during};
         });
+        if(e.reduction)check('本局素質的減傷隨技能生效、疊加及到期更新，並與實際扣血一致',()=>{
+          reset(id);
+          const panel=api.runStats(),base=.394;
+          game.stats.damageReduction=base;
+          panel.toggle();
+          try {
+            panel.base.damageReduction=base;
+            panel.render();
+            const sample=(bonus,armor=0)=>{
+              // Skip the refresh delay but keep the panel's normal change detection.
+              panel.next=0;panel.update();
+              const label=[...panel.body.querySelectorAll('.rs-k')].find(el=>el.textContent===api.damageTakenLabel);
+              require(label,'Missing damage taken row');
+              const cells=[...label.parentElement.children],index=cells.indexOf(label);
+              const row=cells.slice(index+1,index+4).map(el=>el.textContent);
+              const total=Math.min(.75,base+bonus),lost=hurt(mobs.boss);
+              close(lost,Math.round((1000-armor)*(1-total)),'Unexpected damage taken');
+              const pct=value=>Math.round(value*1000)/10+'%';
+              const expectedRow=['-'+pct(base),bonus?'−'+pct(total-base):'—','-'+pct(total)];
+              require(expectedRow.every((cell,i)=>cell===row[i]),'Damage taken row '+row+' expected '+expectedRow);
+              return {row,lost};
+            };
+            const before=sample(0);require(weapon.fire(game),'Protection cast failed');
+            const during=sample(e.reduction,e.armor);
+            game.addBuff('soulWard',.2,1,'soul_strike');
+            const stacked=sample(e.reduction+.2,e.armor);
+            game.time+=spec.duration+.01;
+            return {before,during,stacked,after:sample(0)};
+          } finally {panel.close();}
+        });
         if(e.heal||e.regen)check('立即回復與持續回復會實際增加 HP',()=>{
           reset(id);require(weapon.fire(game),'Healing cast failed');
           close(game.hp,5000+(e.heal??0)*10000,'Immediate healing was wrong');
@@ -389,11 +419,11 @@ export async function auditAdvancedSkills(api, expected) {
             cast(game.weapons.find(w=>w.id==='advanced_shatter'));
             close(left(wp.id),17.5,'Wrong upgraded Weapon Perfection timer');
             close(left(id),10.5,'Wrong mastered Maximum Overthrust timer');
-            close(probe(),before*1.3,'Wrong overlapping damage',2);
+            close(probe(),before*(1+spec.effects.damage),'Wrong overlapping damage',2);
             game.time+=8;
             close(left(wp.id),9.5,'Upgrade lost after War Forge');
             close(left(id),2.5,'Mastery lost after War Forge');
-            close(probe(),before*1.3,'Maximum Overthrust ended early',2);
+            close(probe(),before*(1+spec.effects.damage),'Maximum Overthrust ended early',2);
             game.time+=2.5;
             close(left(id),0,'Mastery persisted');
             close(probe(),before*1.12,'Weapon Perfection lost after Maximum Overthrust',2);
@@ -430,7 +460,7 @@ export async function auditAdvancedSkills(api, expected) {
                 game.time=start+time;
                 const active=skill=>pair.includes(skill)&&time<duration[skill];
                 const poisonTalent=active(enchant)&&time<8,hidden=active(cloak)&&time<4;
-                const damage=Math.max(hidden ? .35 : 0, active(deadly) ? .30 : 0,
+                const damage=Math.max(hidden ? .35 : 0, active(deadly) ? expected[deadly].effects.damage : 0,
                   active(cloak) ? .20 : 0, active(id) ? .12 : 0, poisonTalent ? .06 : 0);
                 const crit=Math.max(active(id) ? .08 : 0, poisonTalent ? .06 : 0, active(cloak) ? .04 : 0);
                 const speed=hidden ? .20 : (active(cloak)||poisonTalent) ? .12 : 0;
@@ -445,8 +475,8 @@ export async function auditAdvancedSkills(api, expected) {
                   require(icons.length===(active(skill)?1:0),'Wrong icons for '+skill+' '+where);
                   if(icons.length)close(icons[0].left,duration[skill]-time,'Timer '+skill+' '+where);
                 }
-                if(active(deadly)&&hidden)require(hud.find(buff=>buff.skill===deadly).text.includes('35%'),
-                  'Tooltip must show the stronger Cloaking bonus');
+                if(active(deadly)&&hidden)require(hud.find(buff=>buff.skill===cloak).text.includes('40%'),
+                  'Tooltip must show the stronger Deadly Poison bonus');
               }
             }
           });

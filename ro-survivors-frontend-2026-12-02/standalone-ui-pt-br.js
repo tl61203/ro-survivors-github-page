@@ -1707,7 +1707,7 @@ export default {
   "等待重新連線…": "Aguardando reconexão…",
   "正在連線到 PK 場…": "Conectando à Arena PK…",
   "重新連線中…": "Reconectando…",
-  "被控制了，暫時無法使用技能": "Imobilizado! Você não pode usar habilidades agora",
+  "受控制中，暫時無法移動、普攻或施放技能": "Você não pode se mover, atacar ou usar habilidades enquanto estiver imobilizado",
   "保護中 {0} 秒 · 鎖定玩家可提前開戰": "Proteção: {0} s · Fixe a mira em alguém para lutar antes",
   "這個角色已在另一個視窗進入 PK 場。": "Este personagem entrou na Arena PK em outra janela.",
   "太久沒有操作，已離開 PK 場。": "Você saiu da Arena PK por inatividade.",

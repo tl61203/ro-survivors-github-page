@@ -102,7 +102,8 @@ const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace
 
 // Large expeditions: separate trips, never selectable by the ordinary/quick
 // expedition picker. Their strength is the same for one to five players. The
-// leader picks the level (0 easy, 1 standard, 2 hard, 3 nightmare) and speed of the Abyss Lake.
+// leader picks the level (0 easy, 1 standard, 2 hard, 3 nightmare), speed
+// and level-up mode for Abyss Lake. Trips without bank use immediate picks.
 export const DARK_LORD_RAID = "dark_lord_raid";
 export const ABYSS_RAID = "abyss_03";
 export const RAID_STAGES = Object.freeze([DARK_LORD_RAID, ABYSS_RAID]);
@@ -124,8 +125,8 @@ export function partyRoomMinimum(room) {
   return isRaidStage(room.trip?.stage) ? 1 : 2;
 }
 export const RAID_LEVELS = Object.freeze([0,1,2,3]);
-export const raidTrip = (stage, {pace = 1, raid = 1} = {}) => Object.freeze({stage,
-  diff:stage === ABYSS_RAID ? Object.freeze({...STANDARD_DIFF, pace, raid}) : STANDARD_DIFF});
+export const raidTrip = (stage, {pace = 1, raid = 1, bank} = {}) => Object.freeze({stage,
+  diff:stage === ABYSS_RAID ? Object.freeze({...STANDARD_DIFF, pace, raid, ...bank === undefined ? {} : {bank}}) : STANDARD_DIFF});
 export const RAID_TRIP = raidTrip(DARK_LORD_RAID);
 
 function worldBossTrip(value) {
@@ -169,9 +170,10 @@ export const partyDecider = (leader, members) =>
 export function validatePartyTrip(value) {
   if (record(value) && isRaidStage(value.stage)) {
     if (!record(value.diff)) return null;
-    const {pace, raid} = value.diff, choice = value.stage === ABYSS_RAID;
+    const {pace, raid, bank} = value.diff, choice = value.stage === ABYSS_RAID;
     if (choice && !(PARTY_PACES.includes(pace) && RAID_LEVELS.includes(raid))) return null;
-    const {diff} = raidTrip(value.stage, choice ? {pace, raid} : undefined);
+    if (bank !== undefined && ![0,1].includes(bank)) return null;
+    const {diff} = raidTrip(value.stage, choice ? {pace, raid, bank} : undefined);
     if (Object.keys(value.diff).length !== Object.keys(diff).length
         || !Object.entries(diff).every(([key, expected]) => value.diff[key] === expected)) return null;
     return {stage:value.stage, diff:{...diff}};

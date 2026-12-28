@@ -35,6 +35,7 @@
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
     "test:tower-defense": "node --test tests/standalone-tower-defense.test.mjs && node tests/tower-defense-browser.mjs",
     "test:skill-test": "node tests/skill-test-browser.mjs",
+    "test:skill-seals": "node --test tests/standalone-skill-seals.test.mjs && node tests/skill-seals-browser.mjs",
     "test:revive": "node --test tests/standalone-revive-perk.test.mjs && node tests/revive-perk-browser.mjs",
     "test:guild-war": "node scripts/build-guild-war-catalog.mjs --check && node tests/game-friends-browser.mjs --guilds --war",
     "build:admin": "node scripts/build-emblem-admin.mjs",

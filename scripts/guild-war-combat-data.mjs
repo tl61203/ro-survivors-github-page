@@ -22,10 +22,25 @@ const selfAreas={heal:140,sanctuary:130,aqua_benedicta:110,signum_crucis:135,sig
   call_spirits:105,call_homunculus:240,detecting:300,sandman:190,lullaby:220,lokis_veil:220,
   divest_weapon:180,venom_dust:140,volcano:150,deluge:150,warmth_sun:140,graffiti:140};
 const range={charge_attack:420,bowling_bash:145,shield_charge:360,back_stab:300,new_moon_kick:180,
-  blitz_beat:520,tracking:650,cart_rush:330,estun:420};
+  blitz_beat:520,tracking:650,cart_rush:330,estun:420,shadowstep:420};
 const multipliers={new_moon_kick:1.3,full_moon_kick:1.3,kunai:1.3,shuriken:1.3,lightning_strike:2,
   flaming_petals:2,tornado_kick:6,heel_drop:6,roundhouse:6,counter_kick:6};
 const round=n=>Math.round(n*1e6)/1e6;
+// Only read the native hit callbacks whose stun is available before firing.
+// Scripted echoes, charges and first-pulse effects resolve in the siege volley.
+function stunProfile(id,adv,w){
+  if(adv)return {stun:adv.stun,primaryStun:adv.primaryStun};
+  if(id==="napalm")return {stun:.8};
+  if(id==="cart_rush")return {stun:1};
+  if(id==="charge_attack"||id==="shadowstep")return {stun:w.eff("stun")};
+  if(id==="shield_charge")return {stun:1,stunChance:w.eff("stun")};
+  if(w.cfg?.onceHit?.stun)return {stun:w.cfg.onceHit.stun};
+  if(["holy_smite","throw_stone","heel_drop","meteor_storm","intimidate","rush_quake","estun"].includes(id)){
+    const {stun,stunChance}=w.cfg.hit(1,w);
+    if(!(stun>0))throw Error("Review war stun "+id);
+    return {stun,stunChance};
+  }
+}
 // Siege play runs these shields on a timer, so their duration upgrade still works
 // there. The main game keeps them until spent and offers no duration.
 const siegeUpgrades={safety_wall:["cd","duration"],kaupe:["cd","duration"]};
@@ -49,7 +64,7 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
       reach:round(reach),radius:round(radius),count,school:tags.includes("magic")?"magic":
         tags.includes("hybrid")?"hybrid":tags.includes("melee")?"melee":"ranged",
       basic:basic||undefined,self:self||undefined,cast:adv?.castTime||w?.castTime||undefined,
-      duration:adv?.duration||undefined,element:actions[id]?.element??"neutral"};
+      duration:adv?.duration||undefined,element:actions[id]?.element??"neutral",...stunProfile(id,adv,w)};
     if(adv?.hpCostRatio){
       profile.hpCostRatio=adv.hpCostRatio;
       profile.damagePerHp=adv.damagePerHp;
@@ -67,7 +82,7 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
   }
   for(const [id,t] of Object.entries(talents)){
     if(siegeModifiers[id]){modifiers[id]=siegeModifiers[id];continue;}
-    const rows=[];
+    const rows=[],hits=[];
     for(let rank=1;rank<=t.maxRank;rank++){
       const s=neutral({ext:neutral({})});
       t.stat?.(s,rank);
@@ -75,10 +90,14 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
       const row=Object.fromEntries(Object.entries({...stats,...ext}).filter(([key,value])=>
         !["maxHp","maxHpPct","revives"].includes(key)&&Number.isFinite(value)&&value!==0));
       rows.push(row);
+      // Some talents add time per rank, others add a fixed stun with a
+      // rank-dependent chance. Keep the actual native value at each rank.
+      const {stun,stunChance}=t.mod?.hit?.(rank)??{};
+      if(stun)hits[rank-1]={stun:round(stun),stunChance:stunChance==null?undefined:round(stunChance)};
     }
     const stats=rows.some(row=>Object.keys(row).length)?rows:undefined;
     const per=t.mod?.per;
-    if(stats||per&&Object.keys(per).length)modifiers[id]={stats,skill:t.mod?.skill,per,
+    if(stats||hits.length||per&&Object.keys(per).length)modifiers[id]={stats,skill:t.mod?.skill,per,hit:hits.length?hits:undefined,
       shield:t.needsShield||undefined,weapons:t.weapons&&weapons.filter(w=>t.weapons.includes(items[w.id].wtype)).map(w=>w.id)};
   }
   for(const found of [.1,.75,3]){

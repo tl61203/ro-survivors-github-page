@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, matchesGlob, normalize } from "node:path/posix";
 import test from "node:test";
+import { ORIGINAL_ADVANCED_SKILL_NAMES } from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 import { shellLabels, uiText, uiLabel, loadUiText } from "../ro-survivors-frontend-2026-12-02/standalone-ui-text.js";
 
 const repo = new URL("../", import.meta.url);
@@ -129,7 +130,7 @@ test("Japanese covers every advanced class and skill", () => {
   for (const [, zh] of read("standalone-advanced-skills.js").matchAll(/description: \["(?:[^"\\]|\\.)*", "((?:[^"\\]|\\.)*)"/g)) {
     for (const language of ["es", "ja"]) assert.ok(Object.hasOwn(tables[language], zh), `${language}: ${zh}`);
   }
-  for (const [, name] of read("standalone-advanced-skill-names.js").matchAll(/: "([^"]+)"/g)) assert.ok(Object.hasOwn(tables.ja, name), name);
+  for (const name of Object.values(ORIGINAL_ADVANCED_SKILL_NAMES)) assert.ok(Object.hasOwn(tables.ja, name), name);
 });
 
 test("a language is used once it has loaded, and an unknown string keeps its source", async t => {

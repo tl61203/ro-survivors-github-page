@@ -170,6 +170,40 @@ try {
           }
         }
       }
+      // A Kafra switch must keep all GM branches, but never draft a sealed attack.
+      cl();
+      for (let i=0;i<3;i++) check(PI("skill_seal",i),"seal slot "+i);
+      const account=wa();
+      check(kb(account)===Infinity && Yu(account,"skill_seal")===3 && !PI("skill_seal",3),"seal limits");
+      const hero=st(wizard.id);
+      hero.sealedSkills=[attacks[0],attacks[1],"firebolt"];
+      for (const stat of da) hero.stats[stat.id]=ul;
+      const preset=v9(hero), keys=Object.keys(preset.t);
+      check(keys.length>0 && preset.sealedSkills.length===3,"empty preset");
+      hero.sealedSkills=[]; hero.talents={};
+      for (const stat of da) hero.stats[stat.id]=el;
+      const notes=w9(hero,preset);
+      const restored=st(hero.id);
+      check(da.every(stat=>restored.stats[stat.id]===ul),"capped preset stats");
+      check(chosenSpecializations(restored).length===3 && keys.every(id=>restored.talents[id]===preset.t[id]),
+        "lost GM talents "+JSON.stringify(notes));
+      check(restored.sealedSkills.join()===preset.sealedSkills.join(),"lost preset seals");
+      await Zi(restored,undefined,{...An},"prontera");
+      await W.world3d.whenReady(); Es.ticker.stop();
+      const blocked=id=>preset.sealedSkills.includes(id);
+      const available=W.freshChoices().map(c=>c.id);
+      check(!W.slots.length && !available.some(blocked) && attacks.slice(2).every(id=>available.includes(id)),
+        "sealed skill in GM pool");
+      for (let i=0;i<3;i++) {
+        const pick=dE(W,[low,buff].filter(c=>!blocked(c.id)));
+        check(attacks.slice(2).includes(pick.id),"GM auto selected wrong skill "+pick.id);
+        W.addWeapon(pick.id);
+      }
+      check(![...W.focused,...W.slots].some(blocked),"GM focused or learned a sealed skill");
+      const snap=JSON.parse(JSON.stringify(W.snapshot()));
+      check(snap.perks.sealedSkills.join()===preset.sealedSkills.join(),"seal checkpoint");
+      W.sealedSkills=[]; W.restore(snap);
+      check(!W.freshChoices().some(c=>blocked(c.id)) && W.sealedSkills.length===3,"unsealed after resume");
       return {learned:run.slots,focusOrder:order.slice(0,4),actions,misses:calls,builds:catalog.length,firstPicks:catalog.reduce((sum,row)=>sum+row[3],0),focuses:catalog.reduce((sum,row)=>sum+row[4],0)};
     };
   `}));

@@ -62,6 +62,11 @@ window.pkTest = {
       if (card) gear.cards[0] = card;
       hero.inventory.push(gear); hero.equipped[slot] = gear.uid;
     }
+    // A relic ring can hold two jewels even though the smith cannot refine it.
+    if (job === "swordsman") {
+      const ring = { ...Lh(2678, ig(2678, 5)), quality: 5, tier: 4, affixes: [], jewels: ["g.int.4", "g.int.4"] };
+      hero.inventory.push(ring); hero.equipped.acc1 = ring.uid;
+    }
     if (pet) { const all = Ln(); all.pets[pet] = { intimacy: 100, at: Date.now() }; ww(all); hero.pet = pet; }
     io(hero);
     window.dispatchEvent(new Event("ro-local-save-imported"));
@@ -261,6 +266,8 @@ try {
   // Both sides have the same skills and upgrades, and the service came to the same power.
   assert.deepEqual([...kit.slots].sort(), [...known.skills].sort()); assert.deepEqual(kit.choice.picks, known.training);
   assert.equal(known.kit.power, power); assert.equal(known.kit.dropped, 0); assert.equal(known.mhp, kit.max); assert.ok(kit.pet, "the pet comes along");
+  assert.ok(kit.equipped.some(([slot, id]) => slot === "acc1" && id === 2678));
+  assert.equal(kit.kit.dropped, 0);
   assert.equal(known.shown.equip.weapon, 1105);
   check("skills, 15 upgrades, gear and the pet reach the arena, and the service counts the same power");
   await a.shot("alone");
@@ -356,11 +363,16 @@ try {
     assert.deepEqual(aimed, Array(10).fill(pkNid(seat("獵人丙").id)));
     // A skill keeps the target its cast began with: let those from before the lock finish.
     await b.page.evaluate(async () => { const g = window.pkTest.world(), begun = [...g.casts]; while (begun.some(cast => g.casts.includes(cast))) await new Promise(resolve => setTimeout(resolve, 30)); });
-    await b.page.waitForTimeout(300);
-    assert.deepEqual(await b.page.evaluate(name => {
-      const canvas = document.querySelector("#minimap canvas"), { avatar } = window.pkTest.arena().state.people.find(p => p.name === name), at = (value, start) => Math.floor((value / 32 - start) / 90 * canvas.width);
-      return [...canvas.getContext("2d").getImageData(at(avatar.x, 25), at(avatar.y, 12), 1, 1).data].slice(0, 3);
-    }, "獵人丙"), [255, 210, 62], "the locked player is the yellow dot on the minimap");
+    // The hunter can jump between minimap redraws. Wait for a frame with the
+    // yellow dot at the locked player's current position.
+    await b.page.waitForFunction(name => {
+      const { people, locked } = window.pkTest.arena().state;
+      const peer = people.find(p => p.name === name);
+      if (!peer?.avatar || peer.id !== locked) return false;
+      const canvas = document.querySelector("#minimap canvas"), at = (value, start) => Math.floor((value / 32 - start) / 90 * canvas.width);
+      const [r, g, b] = canvas.getContext("2d").getImageData(at(peer.avatar.x, 25), at(peer.avatar.y, 12), 1, 1).data;
+      return r === 255 && g === 210 && b === 62;
+    }, "獵人丙");
     log.length = casts.length = 0;
     await until(() => casts.filter(cast => cast.from === "巫師乙").length >= 12, 40000);
     const aims = casts.filter(cast => cast.from === "巫師乙"); console.log("wizard casts, hunter locked:", aims.map(cast => `${cast.skill}>${cast.to}@${cast.away}`).join(" "));
@@ -467,16 +479,30 @@ try {
   const peace = setInterval(() => { for (const p of walker.room.players.values()) p.protect = Infinity; }, 40);
   await put(a, 2240, 1200); // open floor in every direction
   await until(async () => walker.hp > 0 && !(walker.slowed?.until > Date.now()) && !(await a.state()).dead);
-  for (const [i, key] of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft"].entries()) {
-    // A stun only stops skills: the last two walks happen during one.
-    if (i > 2) { walker.effects.stun = { silence: 1, from: Date.now(), until: Date.now() + 2000 }; send(JSON.stringify({ t: "hold", stun: 2, slow: 0 })); }
+  for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft"]) {
     const { x, y } = walker; await a.page.keyboard.down(key); await a.page.waitForTimeout(1300); await a.page.keyboard.up(key);
     await until(async () => { const at = await a.page.evaluate(() => { const { x, y } = window.pkTest.world().player; return { x, y }; }); return Math.hypot(at.x - walker.x, at.y - walker.y) < 3; }, 3000);
     walked += Math.hypot(walker.x - x, walker.y - y);
   }
   console.log("walked", Math.round(walked), "at", Math.round(walker.kit.pace), "a second, corrected", pulled, "times");
-  assert.equal(pulled, 0); assert.ok(walked > 400, String(walked)); walker.send = send; clearInterval(peace);
-  check("walking at full speed is never pulled back, stunned or not");
+  assert.equal(pulled, 0); assert.ok(walked > 400, String(walked)); walker.send = send;
+  check("walking at full speed is never pulled back");
+  const { x, y } = walker;
+  walker.stunnedUntil = Date.now() + 1500;
+  send(JSON.stringify({ t: "hold", stun: 1.5, slow: 0, x, y }));
+  const stunned = () => a.page.evaluate(() => !!window.pkTest.world().player.stunMark?.visible);
+  await until(stunned);
+  await a.page.keyboard.down("ArrowRight");
+  await a.page.waitForTimeout(450);
+  await a.page.keyboard.up("ArrowRight");
+  assert.deepEqual(await a.page.evaluate(() => {
+    const p = window.pkTest.world().player;
+    return [p.x, p.y, p.stunMark.visible];
+  }), [x, y, true]);
+  assert.deepEqual([walker.x, walker.y], [x, y]);
+  await until(async () => !(await stunned()));
+  clearInterval(peace);
+  check("stun pins the player and shows stars only until expiry");
 
   // --- Leaving from the pause menu, and nothing written to the save
   await a.page.keyboard.press("Escape");

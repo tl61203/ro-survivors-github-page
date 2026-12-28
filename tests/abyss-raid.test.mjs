@@ -66,11 +66,15 @@ test("both large expeditions take one to five players, outside the regular picke
   assert.equal(partyOverTrip({ ...four, members: [1, 2, 3] }), false);
   assert.equal(partyOverTrip({ ...four, mode: "pvp" }), false);
   // Only the Abyss Lake lets the leader choose. The Dark Lord trial stays as it is.
-  for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2, 3]) {
-    const trip = raidTrip(ABYSS_RAID, { pace, raid });
-    assert.deepEqual([trip.diff.pace, trip.diff.raid], [pace, raid]);
+  for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2, 3]) for (const bank of [undefined, 0, 1]) {
+    const trip = raidTrip(ABYSS_RAID, { pace, raid, bank });
+    assert.deepEqual([trip.diff.pace, trip.diff.raid, trip.diff.bank], [pace, raid, bank]);
     assert.deepEqual(validatePartyTrip(trip), trip);
   }
+  assert.ok(!("bank" in raidTrip(ABYSS_RAID).diff), "legacy immediate trips keep their original shape");
+  for (const bank of [-1, 2, true, "1", null])
+    assert.equal(validatePartyTrip({ stage: ABYSS_RAID, diff: { ...raidTrip(ABYSS_RAID).diff, bank } }), null);
+  assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, bank: 1 } }), null);
   assert.deepEqual(RAID_LEVELS, ABYSS_LEVELS.map((_, raid) => raid));
   assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, pace: 2 } }), null);
   assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, raid: 1 } }), null);

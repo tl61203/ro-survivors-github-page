@@ -88,6 +88,27 @@ try{
  assert.ok(room.pvp.view().players.find(p=>p.team===1).hp<before);assert.ok(await b.page.evaluate(()=>window.__duelGhosts>0),'the opponent receives native skill visuals');report.checks.push('native automatic attacks and chosen skills hit the visible opposing character, replay native skill visuals and reduce shared server HP');
  await a.page.evaluate(()=>{const g=window.__duelTest.world();g.updateRunWeapons=()=>{};});
  if(combatFast){
+  // Exercise native status collection and the real server's defender VIT,
+  // including touch input that cannot be stopped just by clearing keyboard keys.
+  await b.page.evaluate(()=>{const g=window.__duelTest.world();g.buffs.clear();});
+  for(let i=0;i<100&&room.pvp.view().players[1].immuneUntil>Date.now();i++)await a.page.waitForTimeout(50);
+  await a.page.waitForTimeout(250);
+  await a.page.evaluate(()=>{const g=window.__duelTest.world();g.applyStatus(g.enemies[0],{stun:1.4});});
+  await b.page.waitForFunction(()=>window.__duelTest.world().player.stunMark?.visible,null,{timeout:5000});
+  const defender=room.pvp.view().players[1];
+  assert.equal(defender.vit,await b.page.evaluate(()=>window.__duelTest.world().stats.vit));
+  assert.ok(defender.stunnedUntil>Date.now());
+  await b.page.evaluate(()=>{
+    const g=window.__duelTest.world();
+    g.touchMove.x=1;g.keys.add("d");g.movePath=[{x:g.player.x+80,y:g.player.y}];
+  });
+  await b.page.waitForTimeout(170);
+  assert.deepEqual(await b.page.evaluate(()=>{
+    const g=window.__duelTest.world();g.touchMove.x=0;
+    return [g.player.x,g.player.y,g.movePath,g.weapons.some(w=>g.canUseRunWeapon(w))];
+  }),[defender.x,defender.y,null,false]);
+  await b.page.waitForFunction(()=>{const g=window.__duelTest.world();return !g.player.stunMark.visible&&g.weapons.every(w=>g.canUseRunWeapon(w));},null,{timeout:5000});
+  report.checks.push('native stun shows the status, blocks attacks and touch movement until the server deadline, then releases both');
   await a.page.evaluate(()=>{const g=window.__duelTest.world();g.damageEnemy=()=>{};g.killEnemy=()=>{};g.updateEnemies=()=>{};});
   for(const p of people)await p.page.evaluate(()=>{const g=window.__duelTest.world();g.updateRunWeapons=()=>{};g.buffs.clear();g.stats.flee=g.stats.armor=g.stats.damageReduction=g.stats.regen=g.stats.regen5=g.stats.regenStill=g.stats.regenMoving=0;g.stats.endureReflect=0;});
   await a.page.evaluate(()=>{const g=window.__duelTest.world(),e=g.enemies[0];g.player.x=e.x-20;g.player.y=e.y;});await a.page.waitForTimeout(250);

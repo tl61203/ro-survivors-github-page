@@ -7,12 +7,22 @@
 import { JOBS, RULES, ITEMS, AFFIXES, CARDS, JEWELS, PETS, PACE } from "./pk-arena-data.mjs";
 import { WAR_JOBS, WAR_CARDS, WAR_WEAPONS, WAR_ACTIONS, validWarTalents, warSkillSelection, warTotals } from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import { AWAKENING, isAwakeningJob, trimStats } from "../ro-survivors-frontend-2026-12-02/standalone-awakening.js";
+import { applyKnightsCardStats } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 
 const ABILITIES = ["str", "agi", "vit", "int", "dex", "luk"], ISSUED = 30, MAX_LEVEL = 99, MAX_REFINE = RULES.refine.length;
 const GEAR = new Map(RULES.slots), GROUP_MAX = [2, 1, 1], SKILL_ROLL = .2, BASIC_ROLL = .05;
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const whole = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
-const add = (out, values, times = 1) => { for (const [key, n] of Object.entries(values ?? {})) out[key] = (out[key] ?? 0) + n * times; };
+// The game rounds each scaled attribute or count before stacking bonuses.
+// Rates, armor and regeneration keep their fractions.
+const INTEGER_BONUSES = new Set([...ABILITIES, "extraProjectiles", "revives"]);
+function add(out, values, times = 1) {
+  for (const [key, n] of Object.entries(values ?? {})) {
+    const amount = n * times;
+    out[key] = (out[key] ?? 0) + (INTEGER_BONUSES.has(key) ? Math.round(amount) : amount);
+  }
+}
+const knownId = (table, id) => (typeof id === "number" || typeof id === "string") && Object.hasOwn(table, id);
 const points = n => Math.max(0, Math.round(n));
 
 // Stat points, as the character screen counts them.
@@ -23,10 +33,10 @@ function pieces(list, line, gender) {
   const worn = new Map();
   let dropped = 0;
   for (const row of list) {
-    const [slot, id, tier, quality, refine, affixes, cards, jewels] = row, item = Object.hasOwn(ITEMS, id) ? ITEMS[id] : null, gear = GEAR.get(slot);
+    const [slot, id, tier, quality, refine, affixes, cards, jewels] = row, item = knownId(ITEMS, id) ? ITEMS[id] : null, gear = GEAR.get(slot);
     const second = gear === "shield" && item?.slot === "weapon" && !!RULES.offhand[line[0]]?.includes(item.type);
     if (!item || !gear || worn.has(slot) || item.slot !== gear && !second || item.gender && item.gender !== gender || item.jobs && !item.jobs.includes(line[0])) { dropped++; continue; }
-    worn.set(slot, { slot, id, item, tier: whole(tier, 1, 4) ? tier : 1, quality: whole(quality, 0, 5) ? quality : 0, refine: item.refine && whole(refine, 0, MAX_REFINE) ? refine : 0, affixes, cards, jewels });
+    worn.set(slot, { slot, id, item, tier: whole(tier, 1, RULES.tiers.length) ? tier : 1, quality: whole(quality, 0, RULES.quality.length - 1) ? quality : 0, refine: item.refine && whole(refine, 0, MAX_REFINE) ? refine : 0, affixes, cards, jewels });
   }
   if (worn.get("weapon")?.item.two && worn.delete("shield")) dropped++;
   return { worn: RULES.slots.map(([slot]) => worn.get(slot)).filter(Boolean), dropped };
@@ -52,6 +62,7 @@ export function pkKit(look, value) {
   if (!validWarTalents(job, talents, spec, gender, { advancedJob, secondarySpec, ...awakened ? { points: AWAKENING.jobCap } : {} })) return { error: "talents" };
 
   // --- Gear, cards, jewels and the pet
+  const forJob = scores => Array.isArray(scores) ? scores[scored] : scores;
   const { worn, dropped: refused } = pieces(value.gear, line, gender), total = {}, skillMods = {}, seen = new Set();
   let dropped = refused, power = 0;
   const improve = (skill, key, n) => { const mods = skillMods[skill] ??= {}; mods[key] = (mods[key] ?? 0) + n; };
@@ -65,20 +76,22 @@ export function pkKit(look, value) {
       score += RULES.score.atk[scored] * atk + RULES.score.matk[scored] * matk + RULES.score.def * def;
     }
     add(total, item.stats, better); add(total, item.special, mult * better);
-    let rolled = (item.score?.[scored] ?? 0) + (item.specialScore?.[scored] ?? 0) * mult;
+    let rolled = forJob(item.score[tier - 1]);
     const groups = [0, 0, 0], rolls = new Set();
     let special = false;
     for (const affix of affixes) {
-      const [stat, amount, skill] = Array.isArray(affix) ? affix : [], row = Object.hasOwn(AFFIXES, stat) ? AFFIXES[stat] : null;
-      if (typeof amount !== "number" || !(amount > 0)) { dropped++; continue; }
+      const [stat, amount, skill] = Array.isArray(affix) ? affix : [], row = typeof stat === "string" && Object.hasOwn(AFFIXES, stat) ? AFFIXES[stat] : null;
+      if (!Number.isFinite(amount) || amount <= 0) { dropped++; continue; }
       if (row) {
         if (rolls.has(stat) || rolls.size >= RULES.affixes[quality] || ++groups[row.group] > GROUP_MAX[row.group]) { dropped++; continue; }
         rolls.add(stat);
-        const n = Math.min(amount, row.max * mult);
-        add(total, row.stats, n * better); rolled += row.score[scored] * n;
+        const max = row.max[tier - 1], n = Math.min(amount, max);
+        add(total, row.stats, n * better);
+        // Keep smaller rolls from older saves proportional. Current drops have exact tier scores.
+        rolled += n === max ? forJob(row.rollScore[tier - 1]) : row.score[scored] * n;
       } else {
         const basic = stat === "basic";
-        if (special || quality < 4 || !basic && (stat !== "skill" || !Object.hasOwn(WAR_ACTIONS, skill))) { dropped++; continue; }
+        if (special || quality < 4 || !basic && (stat !== "skill" || typeof skill !== "string" || !Object.hasOwn(WAR_ACTIONS, skill))) { dropped++; continue; }
         special = true;
         const n = Math.min(amount, basic ? BASIC_ROLL * mult : SKILL_ROLL) * better;
         improve(basic ? "basic" : skill, "dmg", n);
@@ -86,32 +99,36 @@ export function pkKit(look, value) {
       }
     }
     score = points(score + rolled * better + extra + (item.starter ? 0 : RULES.score.piece * tier * (1 + RULES.score.pieceQuality * quality)));
-    let sockets = item.sockets[quality];
-    for (const id of cards) {
+    // Empty sockets still occupy their positions in the character save.
+    const sockets = item.sockets[quality];
+    for (const [index, id] of cards.entries()) {
       if (id === null || id === 0) continue;
-      const card = Object.hasOwn(CARDS, id) ? CARDS[id] : null;
-      if (!card || (card.slot ?? WAR_CARDS[id].slot) !== RULES.bodySlots[item.slot] || --sockets < 0) { dropped++; continue; }
+      const card = knownId(CARDS, id) ? CARDS[id] : null;
+      if (!card || (card.slot ?? WAR_CARDS[id].slot) !== RULES.bodySlots[item.slot] || index >= sockets) { dropped++; continue; }
       // The second copy of a unique card stays in its socket without an effect.
-      if (card.unique) { if (seen.has(id)) continue; seen.add(id); }
+      if (card.unique) { if (seen.has(card)) continue; seen.add(card); }
       add(total, card.stats ?? WAR_CARDS[id].stats); score += card.score[scored];
     }
     if (item.two) score = Math.round(score * RULES.score.twoHanded);
-    let holes = tier < JEWELS.minTier ? 0 : refine >= JEWELS.secondAt ? 2 : 1;
+    const holes = JEWELS.sockets[tier - 1][quality];
     const strength = item.two ? JEWELS.twoHanded : 1;
-    for (const key of jewels) {
-      if (!key) continue;
-      const [color, what, ...rest] = String(key).split("."), step = Number(rest.at(-1)), util = rest.length === 2 ? rest[0] : null;
-      if (!Object.hasOwn(JEWELS.slots, color) || JEWELS.slots[color] && !JEWELS.slots[color].includes(item.slot) || !whole(step, 0, 4) || --holes < 0) { dropped++; continue; }
+    for (const [index, key] of jewels.entries()) {
+      if (key === null || key === "" || key === 0) continue;
+      if (index >= holes || typeof key !== "string" || key.length > 48) { dropped++; continue; }
+      const parts = key.split("."), [color, what] = parts, util = color === "y" ? parts[2] : null;
+      if (parts.length !== (color === "y" ? 4 : 3) || !/^[0-4]$/.test(parts.at(-1)) ||
+          !Object.hasOwn(JEWELS.slots, color) || JEWELS.slots[color] && !JEWELS.slots[color].includes(item.slot)) { dropped++; continue; }
+      const step = Number(parts.at(-1));
       if (color === "r" || color === "y") {
         const recipe = Object.hasOwn(JEWELS.recipes, what) ? JEWELS.recipes[what] : null, ruby = color === "r";
-        if (!recipe || !(ruby ? recipe.dmg && !util : recipe.utils.includes(util))) { dropped++; continue; }
+        if (!recipe || !(ruby ? recipe.dmg : recipe.utils.includes(util))) { dropped++; continue; }
         // The bag is shared: a jewel for another class stays in the gear without an effect.
         if (!(ruby && recipe.any) && !recipe.jobs.some(id => line.includes(id) || id === advancedJob)) continue;
         const n = JEWELS.values[ruby ? "dmg" : "u:" + util][step] * strength;
         improve(recipe.skill, ruby ? "dmg" : JEWELS.utils[util], n);
         score += points(n * (ruby ? RULES.score.skill : RULES.score.util));
       } else {
-        if (util || !JEWELS.colors[color].includes(what)) { dropped++; continue; }
+        if (!JEWELS.colors[color].includes(what)) { dropped++; continue; }
         const n = JEWELS.values[what][step] * strength, row = JEWELS.stats[what];
         add(total, row.stats, n); score += row.points[item.two ? 1 : 0][scored][step];
       }
@@ -119,10 +136,10 @@ export function pkKit(look, value) {
     power += score;
   }
   if (value.pet !== null && value.pet !== undefined) {
-    const [id, intimacy, accessory] = Array.isArray(value.pet) ? value.pet : [], pet = Object.hasOwn(PETS, id) ? PETS[id] : null;
+    const [id, intimacy, accessory] = Array.isArray(value.pet) ? value.pet : [], pet = typeof id === "string" && Object.hasOwn(PETS, id) ? PETS[id] : null;
     if (pet && whole(intimacy, 0, 1000)) {
       const bond = RULES.intimacy.findLast(([min]) => intimacy >= min)[1] * (accessory === true && pet.acc ? RULES.petAccessory : 1);
-      add(total, pet.stats, bond); power += points(pet.score[scored] * bond);
+      add(total, pet.stats, bond); power += forJob(pet.points[bond]);
     } else dropped++;
   }
 
@@ -130,6 +147,14 @@ export function pkKit(look, value) {
   const hand = worn.find(piece => piece.slot === "weapon"), off = worn.find(piece => piece.slot === "shield");
   const weapon = hand?.item.war?.[job];
   if (weapon === undefined) return { error: "weapon" };
+  // Card thresholds use the checked allocation, excluding equipment and pets.
+  // PK stores the game's extended stats directly in total and calls ATK power.
+  if (total.giantWhisper || total.counterStunChance) {
+    const card = { ext: total, atk: 0, critChance: 0 };
+    applyKnightsCardStats(card, stats);
+    if (card.atk) add(total, { power: card.atk });
+    if (card.critChance) add(total, { critChance: card.critChance });
+  }
   add(total, Object.fromEntries(ABILITIES.map(key => [key, stats[key] - ISSUED])));
   const combat = warTotals(job, total, talents);
   // The walking speed of the game itself, in map pixels per second.

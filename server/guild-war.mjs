@@ -64,9 +64,10 @@ function migrateSeat(p,catalog){
   p.build=warBuild(job,next,gender,catalog);
   if(!p.build)throw Error("Invalid guild war seat");
 }
-function pose(a){
+function pose(a,at){
   const row=[a.id,a.x,a.y,Math.ceil(a.hp),a.face,a.respawn||0,a.life||0,a.attack||0,a.ready?1:0];
   if(a.respawn)row.push(a.deaths,a.respawnMs);
+  if(a.stunnedUntil>at)row[11]=a.stunnedUntil;
   return row;
 }
 // Damage allowance per attacker and target: a full burst, refilled per second.
@@ -653,7 +654,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   function beginLife(p,at) {
     p.hp=p.mhp;p.face=0;p.respawn=0;p.protect=at+2200;p.life=(p.life||0)+1;
     p.attack=0;p.lastMove=at;
-    p.effects={};p.fields={};p.regenAt=at;p.regen5At=at+5000;
+    p.effects={};p.fields={};p.stunnedUntil=0;p.regenAt=at;p.regen5At=at+5000;
     dirty=true;
   }
   function prepare({user,profile:rawProfile,build:loadout},reconnect) {
@@ -780,7 +781,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     dirty=true;
     // Chest eligibility depends on the original basic attack and skills.
     const rollKit=p.rollKit??[WAR_WEAPONS[build.gear.weapon].attack,...p.skills];
-    return {id:p.id,spawn:pose(p),profile:{name:p.name,look:p.look},rollSeed:p.rollSeed,rollKit,picks:[...p.picks],progress:combatProgress(p)};
+    return {id:p.id,spawn:pose(p,at),profile:{name:p.name,look:p.look},rollSeed:p.rollSeed,rollKit,picks:[...p.picks],progress:combatProgress(p)};
   }
   // The client sends pickup IDs, never an XP amount. A monster can contribute
   // to the whole battlefield once, and only its credited killer can collect it.
@@ -904,7 +905,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     boundary(at);
     if(round.idle||round.restartAt||failed)return "unavailable";
     const p=seats.get(user.seat);
-    if(!p?.ready||p.offline||players.get(p.id)!==p||p.guild!==user.guild)return "denied";
+    if(!p?.ready||p.offline||p.stunnedUntil>at||players.get(p.id)!==p||p.guild!==user.guild)return "denied";
     const skills=skillInfo(user);
     if(!Object.hasOwn(skills,skill))return "denied";
     if(!skills[skill])return "used";
@@ -978,7 +979,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     target.hp-=amount;
     if(target.hp===0){
       const kaizel=target.effects.kaizel?.until>at?target.effects.kaizel.revive:0;
-      target.effects={};target.fields={};
+      target.effects={};target.fields={};target.stunnedUntil=0;
       if(target.revive>0||kaizel){
         if(!kaizel){
           target.revive--;target.revivesUsed=(target.revivesUsed??0)+1;
@@ -1126,7 +1127,8 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(!living(p))return;
     combat.sustain(p,at);
     walkCredit(p,at,walkRate(walkPace(p),p.skills));
-    if(Number.isFinite(input.x)&&Number.isFinite(input.y)){
+    const stunned=p.stunnedUntil>at;
+    if(!stunned&&Number.isFinite(input.x)&&Number.isFinite(input.y)){
       const delta=Math.hypot(input.x-p.x,input.y-p.y);
       if(moved(p,input.x,input.y,p.moveCredit)){
         p.moveCredit-=delta;
@@ -1134,7 +1136,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       }
     }
     if(Number.isInteger(input.face))p.face=input.face&7;
-    if(Array.isArray(input.actions)){
+    if(!stunned&&Array.isArray(input.actions)){
       for(const intent of input.actions.slice(0,8)){
         if(!intent||!living(p)||failed)continue;
         const {skill,target,life}=intent;
@@ -1184,7 +1186,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     const updates=events;events=[];
     return {start:round.start,at,end:round.end,maxMetal:metalMax(),holdPoints:rules.hold,idle:!!round.idle,host,epoch:round.sequence,restartAt:round.restartAt,metalProtectedUntil:round.metalProtectedUntil,hp:round.hp,holder:round.holder,revision,events:updates,
-      level:round.level,exp:round.exp,entities:entities().map(pose),paused:failed};
+      level:round.level,exp:round.exp,entities:entities().map(a=>pose(a,at)),paused:failed};
   }
   function roster(){
     return entities().map(p=>p.id>0?

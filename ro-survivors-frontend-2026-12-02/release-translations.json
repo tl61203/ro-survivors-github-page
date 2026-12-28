@@ -1,4 +1,54 @@
 {
+  "2.14.0": {
+    "en": [
+      "[New] Visit the Chronicler of Deeds in the Fountain Plaza or at the South Gate and choose “Skill seals”. Slots cost 10, 20 and 30 deed points in that order. You can also seal starting skills granted by talents.",
+      "[New] Before a large expedition, choose “Right away” or “Save up”. The party leader chooses for the group. With “Save up”, press “Upgrade” or B to open chests first, then pick upgrade cards.",
+      "[Improvement] Loading a Kafra preset now switches specializations and restores talents and skill seals for free. Older presets keep your current seals until you save them again.",
+      "[Change] We increased the damage of 37 second-job skills and 29 advanced skills. The increases also apply in guild wars and the PK Arena. See Wiki → Balance changes for each multiplier. First-job skills and healing are unchanged.",
+      "[Change] Equipping a katar doubles total critical chance for Assassins and Assassin Crosses, up to 100%. Critical damage is unchanged.",
+      "[Change] In guild wars and the PK Arena, each point of VIT reduces stun duration by 1%. At 100 VIT you’re immune. While stunned, stars appear over your head and you can’t move, attack or use skills.",
+      "[Fix] Deity splash damage now hits enemies around the main target for 10 single-target skills, including New Moon Kick and Back Stab.",
+      "[Fix] The PK Arena now counts the second gem in T3 and T4 Relic gear and correctly applies bonuses from affected equipment, cards and pets.",
+      "[Fix] “Damage taken” in Run stats now includes the reductions from Assumptio and Hermode’s Rod. Actual damage reduction is unchanged.",
+      "[Fix] The Stylist now shows the correct dye swatches after advancing. Dyes are available for male, female and mounted appearances across all 13 advanced jobs."
+    ],
+    "es": [
+      "[Nuevo] Habla con el Cronista de hazañas en la Plaza de la Fuente o la Puerta Sur y elige «Sellos». Las casillas cuestan 10, 20 y 30 puntos de hazaña, en ese orden. También puedes sellar las habilidades iniciales que otorgan los talentos.",
+      "[Nuevo] Antes de partir en una gran expedición, elige «Al momento» o «Acumular». En grupo decide el líder. Con «Acumular», pulsa «Mejorar» o B para abrir primero los cofres y después elegir las cartas de mejora.",
+      "[Mejora] Al cargar un preset de Kafra puedes cambiar de especialización y recuperar tus talentos y sellos gratis. Los presets antiguos conservan tus sellos actuales hasta que vuelvas a guardarlos.",
+      "[Cambio] Aumentó el daño de 37 habilidades de segunda clase y 29 avanzadas. El aumento también se aplica en la guerra de gremios y la Arena PK. Consulta los multiplicadores en Wiki → Cambios de equilibrio. Las habilidades de primera clase y la curación no cambian.",
+      "[Cambio] Los Asesinos y Assassin Cross que equipan un katar duplican su probabilidad total de crítico hasta un máximo del 100%. El daño crítico no cambia.",
+      "[Cambio] En la guerra de gremios y la Arena PK, cada punto de VIT reduce la duración del aturdimiento un 1%. Con 100 de VIT eres inmune. Mientras estás aturdido, ves estrellas sobre tu cabeza y no puedes moverte, atacar ni usar habilidades.",
+      "[Arreglo] El daño de área de la deidad ya alcanza a los enemigos cercanos al objetivo principal en 10 habilidades de objetivo único, entre ellas Patada de luna nueva y Puñalada trasera.",
+      "[Arreglo] La Arena PK ya toma en cuenta la segunda gema de las Reliquias T3 y T4 y calcula correctamente las bonificaciones de los equipos, cartas y mascotas afectados.",
+      "[Arreglo] El daño recibido en las estadísticas de la partida ya refleja las reducciones de Assumptio y Hermode’s Rod. La reducción real no cambia.",
+      "[Arreglo] El estilista ya muestra la paleta de la clase avanzada correcta. Se completaron los tintes de las apariencias masculinas, femeninas y con montura de las 13 clases avanzadas."
+    ],
+    "pt-BR": [
+      "[Novo] Fale com o Cronista de Feitos na Praça da Fonte ou no Portão Sul e escolha “Selos”. Os espaços custam 10, 20 e 30 pontos de feitos, nessa ordem. Você também pode selar as habilidades iniciais concedidas por talentos.",
+      "[Novo] Antes de partir para uma grande expedição, escolha “Na hora” ou “Acumular”. Em grupo, o líder decide. Com “Acumular”, pressione “Melhorar” ou B para abrir os baús antes de escolher as cartas de melhoria.",
+      "[Melhoria] Carregar um preset da Kafra agora permite trocar de especialização e restaurar talentos e selos de habilidades de graça. Presets antigos mantêm seus selos atuais até você salvá-los de novo.",
+      "[Ajuste] Aumentamos o dano de 37 habilidades de segunda classe e 29 avançadas. O aumento também vale no Cerco e na Arena PK. Confira os multiplicadores na Wiki → Ajustes de equilíbrio. As habilidades de primeira classe e a cura continuam iguais.",
+      "[Ajuste] Mercenários e Algozes com katar têm o dobro da chance total de crítico, até o limite de 100%. O dano crítico continua igual.",
+      "[Ajuste] No Cerco e na Arena PK, cada ponto de VIT reduz o tempo de atordoamento em 1%. Com 100 de VIT, você fica imune. Durante o atordoamento, estrelas aparecem sobre a cabeça e você não pode se mover, atacar nem usar habilidades.",
+      "[Correção] O dano em área da Divindade agora atinge os inimigos ao redor do alvo principal em 10 habilidades de alvo único, incluindo Eclipse Lunar e Apunhalar.",
+      "[Correção] A Arena PK agora conta a segunda gema das Relíquias T3 e T4 e calcula corretamente os bônus dos equipamentos, cartas e mascotes afetados.",
+      "[Correção] O dano recebido em Atributos da partida agora inclui a redução de Assumptio e Bastão de Hermod. A redução real continua igual.",
+      "[Correção] O estilista agora exibe as cores da classe avançada correta. Completamos as opções de tingimento dos visuais masculinos, femininos e de montaria das 13 classes avançadas."
+    ],
+    "ja": [
+      "[新規] 噴水広場か南門の「偉業の記録者」で「スキル封印」を選べます。封印枠の解放に必要な実績ポイントは順に10、20、30です。タレントで習得する初期スキルも封印できます。",
+      "[新規] 大型遠征では出発前に「すぐに」か「ためる」を選べます。パーティーではリーダーが設定します。「ためる」なら「強化」ボタンかBキーで宝箱を先に開け、その後で強化カードを選べます。",
+      "[改善] カプラのプリセットを読み込むと、無料で専門を切り替え、タレントとスキル封印を復元できます。古いプリセットでは現在の封印が維持され、保存し直すと封印も記録されます。",
+      "[調整] 二次職のスキル37種と上位二次職のスキル29種のダメージを引き上げました。ギルド戦とPKアリーナにも同じ調整を適用しました。各倍率は「Wiki → バランス調整」で確認できます。一次職スキルと回復量は変わりません。",
+      "[調整] アサシンとアサシンクロスはカタール装備時に合計クリティカル率が倍になり、上限は100%です。クリティカルダメージは変わりません。",
+      "[調整] ギルド戦とPKアリーナではVIT一点につきスタン時間が1%短縮され、VITが100に達するとスタンを無効化できます。スタン中は頭上に星が出て、移動、通常攻撃、スキルの使用ができません。",
+      "[修正] 朔月脚やバックスタブなど単体攻撃スキル10種で、神格の範囲ダメージが主対象の周囲の敵にも正しく入るようになりました。",
+      "[修正] PKアリーナでT3・T4のレリック装備の二つ目の宝石が反映されない問題と、一部の装備、カード、ペットのボーナス計算を修正しました。",
+      "[修正] ランのステータスの被ダメージに、アスムプティオとヘルモードの杖の軽減効果が反映されます。実際の軽減量は変わりません。",
+      "[修正] 転職後もスタイリストに転職前の服の色見本が表示される問題を修正し、上位二次職13職の男女と騎乗時の染色をそろえました。"
+    ]
+  },
   "2.13.0": {
     "en": [
       "[New] Ice Dungeon (T4, Lv. 90–95): defeat the Turtle General on Turtle Island with your chosen character and reach GS 730 to face Ktullanux solo or in a party.",

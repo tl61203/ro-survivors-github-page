@@ -17,8 +17,7 @@ export function walkRate(pace, skills) {
   const own = pace / 1000 * SLACK;
   return Math.max(own, Math.min(TOP, own * (skills.some(id => SWIFT.has(id)) ? SKILL : 1)));
 }
-// The browser halves its own speed. This is for one that does not. A stun is not
-// here: on a player it only stops skills, and everyone keeps walking.
+// The browser halves its own speed. This is for one that does not.
 export function slowDown(p, at, seconds) {
   if (!p || !seconds) return;
   const old = p.slowed;
@@ -26,8 +25,10 @@ export function slowDown(p, at, seconds) {
 }
 // Called for every position that arrives. A connection may stall for a second.
 export function walkCredit(p, at, rate) {
+  // Stunned players cannot bank the missed steps for a burst on release.
+  const since = Math.max(p.lastMove, p.stunnedUntil ?? 0);
   const slowed = p.slowed && at >= p.slowed.from && at < p.slowed.until;
-  p.moveCredit = Math.min(WALK_MAX, p.moveCredit + Math.max(0, Math.min(1000, at - p.lastMove)) * (slowed ? rate / 2 : rate));
+  p.moveCredit = Math.min(WALK_MAX, p.moveCredit + Math.max(0, Math.min(1000, at - since)) * (slowed ? rate / 2 : rate));
   p.lastMove = at;
   return p.moveCredit;
 }

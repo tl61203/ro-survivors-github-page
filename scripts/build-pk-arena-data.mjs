@@ -22,7 +22,7 @@ function part(from, to) {
 }
 const source = [
   // PK uses the service's standard equipment rules, never the local GM slot's overrides.
-  "const trainerUnlimitedPoints = () => false;",
+  "const trainerUnlimitedPoints = () => false, en = () => true;",
   "const isStandaloneGame = () => true, S = (_, english) => english;",
   part('const bd=["g","r","y","o","b"]', "function applyEquippedJewels"),
   part("const Ut={phracon", ",hb={") + ";",
@@ -42,7 +42,7 @@ const tierOf = part("function En(a)", "const gy=new Map").replace("const e=fI(a)
 const game = await import("data:text/javascript," + encodeURIComponent(`${[...new Set(wanted)].join("\n")}
 ${source}
 ${tierOf}
-export { fw, hy, bc, yw, h_, ub, Vl, L5, g_, skillJewels, zs, P_, B_, R5, Fo, tl, gn, Wl, gg, G5, W_, Q_, Z_, xw, sI, oI, It };`))
+export { fw, hy, bc, yw, h_, ub, Vl, skillJewels, zs, P_, B_, R5, Fo, tl, gn, Wl, gg, G5, W_, Q_, Z_, xw, sI, oI, It };`))
   .catch(error => { throw Error("Review the anchors in build-pk-arena-data.mjs: " + error.message); });
 const { bg: items, bG: cards, bq: tiers, bs: quality, bm: tierBonuses, bn: affixBonuses, br: rare, bf: twoHanded, bV: itemJobs, c2: cardSlot, bU: slots,
   cL: assets, d0: itemName, e: settings, cf: sockets, bH: damaging, J: first, c: second, equipmentBaseStats, offhandTypes, cv: rollAffixes, d2: affixCount, f7: walking } = await import(registry);
@@ -71,28 +71,50 @@ function perUnit(name, make) {
   const score = jobs.map(job => { const unit = game.gg(make(1)[0], job); if (!same(game.gg(make(3)[0], job), 3 * unit)) throw Error(`${name} has a curved score`); return round(unit); });
   return { stats: one, score };
 }
-const scoreAll = bonuses => jobs.map(job => round(bonuses.reduce((sum, bonus) => sum + game.gg(bonus, job), 0)));
+// Keep the engine's precision and order of addition up to the final item rounding.
+// Store a single number when the value is the same for every job.
+function byJob(score) {
+  const values = jobs.map(score);
+  return values.every(n => n === values[0]) ? values[0] : values;
+}
+function tierScores(make) {
+  return tiers.map(({ tier }) => {
+    const bonuses = make(tier);
+    return byJob(job => bonuses.reduce((sum, bonus) => sum + game.gg(bonus, job), 0));
+  });
+}
 
 const ITEMS = {};
 for (const item of Object.values(items)) {
   const weapon = item.slot === "weapon", special = tierBonuses(item.id, 1), allowed = itemJobs(item);
-  for (const tier of [2, 3, 4]) for (const [key, n] of Object.entries(amounts(tierBonuses(item.id, tier)))) if (!same(n, amounts(special)[key] * tiers[tier - 1].mult)) throw Error("Uneven tiers: " + item.id);
+  for (const { tier } of tiers.slice(1)) for (const [key, n] of Object.entries(amounts(tierBonuses(item.id, tier)))) if (!same(n, amounts(special)[key] * tiers[tier - 1].mult)) throw Error("Uneven tiers: " + item.id);
   const base = item.starter ? null : equipmentBaseStats(item, 1, 0), stats = amounts(item.bonuses), extra = amounts(special);
   ITEMS[item.id] = { slot: item.slot, jobs: allowed, gender: item.gender, starter: item.starter, rare: rare(item.id) || undefined, two: weapon && twoHanded(item) || undefined, type: item.wtype,
     base: base ? [round(base.atk), round(base.matk), round(base.def)] : undefined, refine: !!game.R5(item) || undefined,
     sockets: Array.from(quality, (_, q) => sockets(item.id, q)), stats: Object.keys(stats).length ? stats : undefined, special: special.length ? extra : undefined,
-    score: item.bonuses.length ? scoreAll(item.bonuses) : undefined, specialScore: special.length ? scoreAll(special) : undefined,
+    score: tierScores(tier => [...item.bonuses, ...tierBonuses(item.id, tier)]),
     // The guild war's representative of this kind of weapon, per job: basic attack and weapon talents.
     war: weapon ? Object.fromEntries(jobs.filter(job => !allowed || allowed.includes(job)).map(job => [job, Object.keys(WAR_WEAPONS).find(i => items[WAR_WEAPONS[i].id].wtype === item.wtype && WAR_WEAPONS[i].jobs.includes(job))]).filter(([, i]) => i !== undefined).map(([job, i]) => [job, Number(i)])) : undefined };
 }
 const NAMES = Object.fromEntries(Object.keys(ITEMS).map(id => [id, chineseName(id)]));
-const AFFIXES = {};
-for (const stat of ["str", "agi", "vit", "int", "dex", "luk", "crit", "pierce", "cd", "area", "hp", "armor", "spd", "flee", "discovery"])
-  AFFIXES[stat] = perUnit("Affix " + stat, value => affixBonuses([{ stat, value }]));
-// The highest roll at tier 1; higher tiers multiply it. Abilities, offence and defence roll separately.
+// The game rolls two distinct attributes, one offensive and one defensive
+// affix on epic armor. Sample each tier directly, including its own rounding.
 const groups = { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0, crit: 1, cd: 1, area: 1, pierce: 1, hp: 2, armor: 2, spd: 2, flee: 2, discovery: 2 };
-for (let i = 0; i < 4000; i++) for (const { stat, value } of rollAffixes(3, 1, 2303)) if (AFFIXES[stat]) Object.assign(AFFIXES[stat], { group: groups[stat], max: value });
-for (const [stat, row] of Object.entries(AFFIXES)) if (!row.max) throw Error("No roll for " + stat);
+const rolls = tiers.map(({ tier }) => {
+  const values = new Map();
+  for (let i = 0; i < 1000; i++) for (const { stat, value } of rollAffixes(3, tier, 2303)) {
+    if (!Object.hasOwn(groups, stat) || values.has(stat) && values.get(stat) !== value) throw Error("Unexpected affix roll: " + stat);
+    values.set(stat, value);
+  }
+  return values;
+});
+const AFFIXES = {};
+for (const [stat, group] of Object.entries(groups)) {
+  const make = value => affixBonuses([{ stat, value }]);
+  const max = rolls.map(values => values.get(stat));
+  if (max.some(n => !(n > 0))) throw Error("No roll for " + stat);
+  AFFIXES[stat] = { ...perUnit("Affix " + stat, make), group, max, rollScore: tierScores(tier => make(max[tier - 1])) };
+}
 const CARDS = {};
 for (const card of Object.values(cards)) CARDS[card.id] = { slot: WAR_CARDS[card.id] ? undefined : card.compound, stats: WAR_CARDS[card.id] ? undefined : amounts(card.bonuses), unique: card.uniquePerCharacter || undefined, score: jobs.map(job => game.Wl(card.id, job)) };
 const recipes = {};
@@ -115,9 +137,19 @@ const JEWELS = { slots: game.h_, values: game.hy, colors: game.fw, stats: Object
   // Points as the game rounds them: [one-handed or worn, two-handed][job][step].
   const points = [1, game.Vl].map(times => jobs.map((job, i) => game.hy[what].map(n => { const exact = game.gg(make(n * times), job); if (!same(exact, score[i] * n * times)) throw Error("Curved jewel score: " + what); return Math.max(0, Math.round(exact)); })));
   return [what, { stats, points }];
-})), utils: game.yw, twoHanded: game.Vl, minTier: game.L5, secondAt: game.g_, recipes };
+})), utils: game.yw, twoHanded: game.Vl, recipes,
+  // Same arguments as the jeweler. Each row is a tier, each column a quality.
+  sockets: tiers.map(({ tier }) => quality.map((_, q) => game.ub(tier, q))),
+};
 const PETS = {};
-for (const pet of game.Fo) PETS[pet.id] = { stats: amounts(pet.bonuses), score: scoreAll(pet.bonuses), acc: !!pet.acc || undefined };
+// The character sheet scores a pet as a whole, with its bond applied before
+// diminishing returns on regeneration. A single per-unit score cannot express this.
+for (const pet of game.Fo) {
+  const scales = game.tl.flatMap(({ mult }) => pet.acc ? [mult, mult * game.gn] : [mult]);
+  const points = {};
+  for (const scale of new Set(scales)) points[scale] = byJob(job => Math.max(0, Math.round(game.gg(pet, job, "pet", scale))));
+  PETS[pet.id] = { stats: amounts(pet.bonuses), acc: !!pet.acc || undefined, points };
+}
 const RULES = {
   slots: slots.map(({ id, gear }) => [id, gear]), offhand: offhandTypes, refine: game.P_, tiers: tiers.map(({ mult, weaponMult }) => [mult, weaponMult]), quality: quality.map(({ baseMult }) => baseMult),
   intimacy: game.tl.map(({ min, mult }) => [min, mult]), petAccessory: game.gn, bodySlots: Object.fromEntries([...new Set(slots.map(({ gear }) => gear))].map(gear => [gear, cardSlot(gear)])),

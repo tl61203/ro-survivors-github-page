@@ -42,20 +42,20 @@ try {
         Sh, itemName: kt, extraSkills: S1,
         openSpecialDungeons, K1, ry, expeditionStageRequirements, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(raidTank = true) {
-          await Zi(st("lake"), undefined, { ...An, raidTank, hp: 3 }, ABYSS_ID);
+          await Zi(st("lake"), undefined, { ...raidTrip(ABYSS_ID, { bank: 1 }).diff, raidTank }, ABYSS_ID);
           await W.world3d.whenReady();
           W.god = true;
-          W.difficulty.bank = 1;
           W.events.onDrop = () => { W.state = "playing"; };
           W.walk.updateFlow(W.player.x, W.player.y);
           return W;
         },
-        // Departs like the panel's button, with the level and speed picked there.
+        // Use the actual solo launch path with the options confirmed in the panel.
         async depart() {
           await new Promise((resolve, reject) => K1(st("lake"), ABYSS_ID, (...args) => Zi(...args).then(resolve, reject)));
           await W.world3d.whenReady();
           W.god = true;
           W.events.onDrop = () => { W.state = "playing"; };
+          W.walk.updateFlow(W.player.x, W.player.y);
           return W;
         },
       };
@@ -107,18 +107,44 @@ try {
   assert.deepEqual(listed.map(text => text.slice(0, 2)), ["簡單", "標準", "困難", "噩夢"]);
   const levelHp = listed.map(text => Number(text.replace(/\D/g, ""))), listedHp = levelHp[1];
   const picked = () => page.locator("#sd-detail .diff-bank .active").allTextContents();
-  assert.deepEqual(await picked(), ["標準", "x1"]);
+  assert.deepEqual(await picked(), ["標準", "x1", "立即"]);
+  await page.locator('#sd-detail [data-bank="1"]').click();
+  assert.deepEqual(await picked(), ["標準", "x1", "累積"]);
+  assert.match(await page.locator('#sd-detail [data-out="bank"]').textContent(), /升級.*B/);
+  await page.locator("#sd-detail [data-raid-tank]").check();
   await page.locator("#sd-go").click();
   assert.deepEqual(await page.evaluate(() => window.abyss.launched), ["abyss_03"]);
 
   const start = await page.evaluate(async () => {
-    const w = await window.abyss.enter();
-    return [w.map.name, w.itemTier(), w.itemLevel(), w.charExp.jobCap, w.spawnable(w.player.x, w.player.y), w.difficulty.hp, w.raid.tank];
+    const w = await window.abyss.depart();
+    return [w.map.name, w.itemTier(), w.itemLevel(), w.charExp.jobCap, w.spawnable(w.player.x, w.player.y), w.difficulty.hp, w.raid.tank, w.banking];
   });
-  assert.deepEqual(start, ["abyss_lake", 4, 80, 100, true, 1, true]);
+  assert.deepEqual(start, ["abyss_lake", 4, 80, 100, true, 1, true, true]);
   await page.waitForFunction(() => window.abyss.world().time > .4);
   assert.equal(await page.locator("#minimap-name").textContent(), "深淵湖地下洞穴 1 樓");
   await page.screenshot({ path: output + "lake.png" });
+  const earnedAt = await page.evaluate(() => {
+    const w = window.abyss.world();
+    w.gainExp((w.expNext - w.exp + .1) / w.stats.expMult);
+    w.zeny = w.chestCost();
+    w.tryOpenChest({});
+    return w.time;
+  });
+  await page.waitForFunction(t => window.abyss.world().time > t + .2, earnedAt);
+  assert.equal(await page.locator("#bank-n").textContent(), "2");
+  assert.equal(await page.locator("#picker").isVisible(), false);
+  await page.keyboard.press("b");
+  await page.waitForFunction(() => window.abyss.world().hand?.chest);
+  // Card animations keep the buttons moving. Wait for the input lock, then use the number shortcut.
+  const choose = async () => {
+    await page.waitForTimeout(1100);
+    await page.keyboard.press("1");
+  };
+  await choose();
+  await page.waitForFunction(() => window.abyss.world().hand?.level);
+  await choose();
+  await page.waitForFunction(() => window.abyss.world().state === "playing" && !window.abyss.world().bankOpen);
+  assert.equal(await page.evaluate(() => window.abyss.world().bankCount), 0);
   if (process.env.ABYSS_PREVIEW) {
     // A scenery view of the yard and its north cells, without the HUD or the hero.
     await page.evaluate(() => {
@@ -459,11 +485,11 @@ try {
     });
     await page.locator(`#sd-detail [data-raid-raid="${raid}"]`).click();
     await page.locator(`#sd-detail [data-raid-pace="${pace}"]`).click();
-    assert.deepEqual(await picked(), [name, "x" + pace]);
+    assert.deepEqual(await picked(), [name, "x" + pace, "累積"]);
     if (raid === 3) await page.screenshot({ path: output + "levels.png", animations: "disabled" });
+    await page.locator("#sd-go").click();
     levels.push(await page.evaluate(async () => {
       const w = await window.abyss.depart(), { raid } = w, enemy = id => w.spawnEnemy(id, 1, false, { x: w.player.x + 200, y: w.player.y });
-      window.abyss.close("special-dungeons");
       const mob = enemy("ferus"), boss = w.spawnBoss("detale", w.player.x + 200, w.player.y);
       const weights = window.abyss.qi.detale.map(({ id, rate }) => window.abyss.ry(id, rate, true) * raid.loot);
       let rolls = 0;
@@ -568,7 +594,17 @@ try {
     const box = await button.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 390, "button inside the phone screen");
   }
-  await page.evaluate(() => window.abyss.close("special-dungeons"));
+  await page.locator('#sd-detail [data-bank="0"]').click();
+  await page.locator("#sd-go").click();
+  assert.equal(await page.evaluate(async () => {
+    const w = await window.abyss.depart();
+    w.gainExp((w.expNext - w.exp + .1) / w.stats.expMult);
+    return w.banking;
+  }), false);
+  await page.waitForFunction(() => window.abyss.world().hand?.level);
+  assert.equal(await page.locator("#bank-btn").isVisible(), false);
+  await choose();
+  await page.waitForFunction(() => window.abyss.world().state === "playing");
   await page.setViewportSize({ width: 1280, height: 900 });
   await verifyAbyssCards(page);
   assert.deepEqual(errors, []);

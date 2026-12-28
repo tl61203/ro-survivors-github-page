@@ -93,7 +93,7 @@ export function createHud({ onLock, onUnlock }) {
     picks(n) { picking = n; root.classList.toggle("picking", n !== null); count(); },
     frame({ online, joining, reviveIn, safeIn, held }) {
       if (reviveIn !== null) { const text = online ? uiText("{0} 秒後復活", Math.ceil(reviveIn / 1000)) : uiText("等待重新連線…"); if (wait.textContent !== text) wait.textContent = text; }
-      show(notice, joining && !online ? uiText("正在連線到 PK 場…") : !online ? uiText("重新連線中…") : held ? uiText("被控制了，暫時無法使用技能") : safeIn > 0 ? uiText("保護中 {0} 秒 · 鎖定玩家可提前開戰", Math.ceil(safeIn / 1000)) : null);
+      show(notice, joining && !online ? uiText("正在連線到 PK 場…") : !online ? uiText("重新連線中…") : held ? uiText("受控制中，暫時無法移動、普攻或施放技能") : safeIn > 0 ? uiText("保護中 {0} 秒 · 鎖定玩家可提前開戰", Math.ceil(safeIn / 1000)) : null);
       notice.classList.toggle("bad", !online || held);
       count(); // A reroll writes the picker's title again.
     },

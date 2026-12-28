@@ -66,6 +66,7 @@ try {
   assert.equal(await page.locator('#wk-select option[value="knights"]').count(),0);
   assert.equal(await detail.locator(".wk-featured button").count(),3);
   assert.equal(await detail.locator(".wk-directory button").count(),ids.length-1);
+  assert.match(await detail.innerText(),/2026-12-28｜二轉與進階二轉/);
   const contents = new Map(), links = [];
   for (const id of ids) {
     await chapter(id);
@@ -95,12 +96,35 @@ try {
       }
     }
     if (id==="news") {
-      const tables = detail.locator(".wk-table");
+      assert.match(result.text,/37 招二轉、29 招進階二轉/);
+      assert.match(result.text,/100 點免疫/);
+      assert.match(result.text,/2026-12-27.*?500%/s);
+      const groups = detail.locator(".wk-damage");
+      assert.equal(await groups.nth(0).locator("tbody tr").count(),37);
+      assert.equal(await groups.nth(1).locator("tbody tr").count(),29);
+      assert.match(await groups.locator('[data-wk-key="factor-advanced_sharpshot"]').textContent(),/主目標 ×1.505 · 貫穿 ×5.6474/);
+      await detail.locator(".wk-archive summary").click();
+      const tables = detail.locator(".wk-archive .wk-table");
       assert.equal(await tables.nth(0).locator("tbody tr").count(),31);
       assert.match(await tables.nth(0).innerText(),/螺旋擊刺\s+18\s+45\.9\s+×2\.55/);
       assert.equal(await tables.nth(1).locator("tbody tr").count(),12);
     }
-    if (id==="more") assert.ok(await detail.locator(".wk-ach").count() >= 158);
+    if (id==="more") {
+      assert.ok(await detail.locator(".wk-ach").count() >= 158);
+      assert.match(await detail.locator('[data-wk-key="skill-seals"]').innerText(),/10、20、30.*60 點/);
+    }
+    if (id==="pvp") assert.match(await detail.locator('[data-wk-key="pk"]').innerText(),/20:30–23:00.*房號/);
+    if (id==="guild") {
+      const chest = detail.locator('[data-wk-key="artifacts"]');
+      assert.equal(await chest.locator("tbody tr").count(),5);
+      assert.match(await chest.innerText(),/25 戰功.*魔法鐵鏈/);
+    }
+    if (id==="special") {
+      const raid = detail.locator('[data-wk-key="abyss-raid"]');
+      assert.match(await raid.locator("tbody tr").last().innerText(),/噩夢\s+×26\.7\s+×8\.4\s+×5/);
+      assert.match(await detail.locator('[data-wk-key="goblin-camp"]').innerText(),/8 人.*7 人/);
+    }
+    if (id==="run") assert.match(await detail.locator('[data-wk-key="banked-upgrades"]').innerText(),/深淵湖.*累積.*B 鍵.*隊長/);
     if (id==="stages") {
       assert.equal(await detail.locator(".wk-map").count(),25);
       const ice = detail.locator('[data-wk-key="ice_dun03"]');
@@ -150,6 +174,15 @@ try {
   assert.deepEqual(broken,[]);
   console.log(`Wiki links verified: ${ids.length} chapters, ${links.length} links, ${contents.get("monsters").size} monsters`);
 
+  await search.fill("技能傷害倍率 螺旋擊刺");
+  await search.press("Enter");
+  const row = detail.locator('.wk-damage[open] tr.wk-found[data-wk-key="factor-advanced_spiral"]');
+  assert.match(await row.innerText(),/單體 ×2.14511 · 群體 ×1.9501/);
+  await row.locator('[data-wk-go="skills"]').click();
+  const spiral = detail.locator('[data-pane="knight"].on .wk-found');
+  assert.match(await spiral.innerText(),/每一刺/);
+  await spiral.locator('[data-target="factor-advanced_spiral"]').click();
+  assert.ok(await row.isVisible());
   // The hall uses the same atlas card and bestiary links as the other expeditions.
   await search.fill("古城騎士團 1 樓");
   await search.press("Enter");
@@ -233,6 +266,15 @@ try {
     await page.selectOption("#wk-select",id);
     assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1),id);
   }
+  await page.selectOption("#wk-select","news");
+  await detail.locator(".wk-damage summary").first().click();
+  const bash = detail.locator('[data-wk-key="factor-bowling_bash"]');
+  assert.match(await bash.innerText(),/60%.*1.75/);
+  assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await bash.locator('[data-wk-go="skills"]').click();
+  assert.ok(await detail.locator(".wk-skill.wk-found[data-sk=bowling_bash]").isVisible());
+  await back();
+  assert.ok(await bash.isVisible());
   await page.selectOption("#wk-select","stages");
   await detail.getByRole("button",{name:"快速組隊",exact:true}).click();
   assert.equal(await detail.locator('.wk-map[data-quick="false"]:visible').count(),0);
@@ -249,6 +291,10 @@ try {
   await page.click(".sp-lang-btn");
   await page.click('#sp-lang [data-lang="en"]');
   await open();
+  await chapter("guild");
+  assert.match(await detail.locator('[data-wk-key="artifacts"]').innerText(),/Helm of the Sun God/);
+  await chapter("news");
+  assert.match(await detail.locator('[data-wk-key="factor-advanced_spiral"]').textContent(),/Isolated ×2.14511/);
   await chapter("stages");
   assert.match(await hallCard.innerText(),/Dark Hunter/);
   await hallCard.locator('[data-target="alice-guide"]').click();
@@ -267,6 +313,20 @@ try {
   assert.match(await detail.locator(".wk-found").innerText(),/Timeholder/i);
   await page.click("#wk-close");
   await page.waitForSelector("#wiki.hidden",{state:"attached"});
+  for (const [name,factor,helm] of [
+    ["Português (BR)","Isolado ×2,14511","Elmo do Deus Sol"],
+    ["Español","Aislado ×2,14511","Casco del dios del sol"],
+    ["日本語","単独 ×2.14511","太陽神の兜"],
+  ]) {
+    await page.click(".sp-lang-btn");
+    await page.locator(".sp-lang-list").getByText(name).click();
+    await open();
+    await chapter("news");
+    assert.ok((await detail.locator('[data-wk-key="factor-advanced_spiral"]').textContent()).includes(factor));
+    await chapter("guild");
+    assert.ok((await detail.locator('[data-wk-key="artifacts"]').innerText()).includes(helm));
+    await page.click("#wk-close");
+  }
   assert.deepEqual(errors,[]);
   console.log("Wiki navigation, search, filters, calculator, mobile layout and language changes passed");
 } finally {

@@ -44,7 +44,12 @@ export async function warDocs({ names, cardLines }) {
     for (const { amount, tick, until, radius } of Object.values(me.fields)) parts.push(`腳下半徑 ${cells(radius)}的範圍持續 ${round(until / 1000)} 秒，每 ${round(tick / 1000)} 秒為同公會玩家回復 HP`);
     read(me, both ? "自己與附近同公會玩家" : ""); if (!both) read(mate, "隊友");
     read(foe, "目標");
-    if (controls.some(({ stun }) => stun)) parts.push("暈眩 1 秒");
+    // A single roll can miss a chance effect. Show its base time before defender VIT.
+    const { stun, primaryStun, stunChance = 1 } = profiles[id];
+    if (stun || primaryStun) {
+      const chance = stunChance < 1 ? percent(stunChance) + " 機率" : "";
+      parts.push(`${chance}使${primaryStun ? "主目標" : "目標"}暈眩 ${stun ?? primaryStun} 秒（基礎）`);
+    } else if (controls.some(row => row.stun)) parts.push("控場 1 秒");
     if (controls.some(({ slow }) => slow)) parts.push("緩速");
     return parts;
   }
@@ -63,6 +68,7 @@ export async function warDocs({ names, cardLines }) {
   const base = { section: "war", entry: "攻守交替", path: ["公會戰", "戰場規則"] }, kit = { section: "war", entry: "天賦與制式裝備", path: ["公會戰", "出戰設定"] };
   const jobs = Object.entries(WAR_JOBS).filter(([id]) => names.jobs[id]), monster = id => names.monsters[id], docs = [
     { ...base, id: "war:hits", words: ["公會戰:"], title: "公會戰的傷害、復活與進場保護", text: ["以下為預設值，管理員可能調整。",
+      "暈眩期間無法移動、普攻或施放技能。每點總 VIT 縮短 1% 暈眩時間，100 點免疫。公會戰基礎 VIT 為 30，受到大地之擊的 1.3 秒暈眩時會縮短為 0.91 秒。",
       `玩家打玩家只算 ${defaults.pvp}% 傷害。同一名對手對你一次最多造成 ${defaults.pvpBurst} 傷害，額度每秒恢復 ${defaults.pvpRefill}，所以被多人集火才會快速倒下。`,
       `對華麗金屬與魔物，每名玩家對每個目標一次最多 ${many(maxHit)} 傷害，額度每秒恢復 ${many(refill)}。金屬基礎 HP ${many(defaults.hp)}，單人全力攻擊至少要 ${Math.ceil((defaults.hp - maxHit) / refill)} 秒，人越多越快。`,
       `金屬連續 ${defaults.regenDelay} 秒沒受傷後，每 ${defaults.regenInterval} 秒回復 ${defaults.regenPercent}%。被攻佔後 ${rules.WAR_RESTART_MS / 1000} 秒重開，金屬有 ${defaults.protection} 秒保護。`,

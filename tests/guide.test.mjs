@@ -45,6 +45,19 @@ test("what the Wiki only shows after a click is in the corpus too", () => {
 
 const passage = id => corpus.docs.filter(doc => doc.id === id || doc.id.startsWith(id + "#")).map(doc => doc.text).join("\n");
 
+test("the librarian can open current skill multipliers and the guides for newer modes", () => {
+  const rows = corpus.docs.filter(doc=>doc.section==="news" && doc.key?.startsWith("factor-"));
+  assert.equal(rows.length,66);
+  assert.match(passage("news:factor-advanced_spiral"),/單體 ×2.14511 · 群體 ×1.9501/);
+  assert.match(passage("skills:knight-advanced_spiral"),/每一刺.*\n技能傷害倍率/);
+  assert.match(passage("more:skill-seals"),/10、20、30/);
+  for (const id of ["pvp:pk-arena","special:goblin-defense","special:raid-roles","online:raid-levels"]) {
+    const extra = corpus.docs.find(doc=>doc.id===id);
+    const target = corpus.docs.find(doc=>doc.id===extra.section+":"+extra.key);
+    assert.equal(target?.entry,extra.entry,id);
+  }
+});
+
 test("the numbers the Wiki does not print come from the game itself", async () => {
   // Drop rates worked out separately in docs/glast-heim-loot-rates.md.
   const documented = await readFile(new URL("../docs/glast-heim-loot-rates.md", import.meta.url), "utf8"), stated = passage("stages:glast_heim-loot");

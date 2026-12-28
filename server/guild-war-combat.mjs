@@ -1,11 +1,14 @@
 // Combat is driven by the arena clock. Only an equipped action ID and an
 // optional target are inputs. Positions, ranks, stats, procs and HP live here.
 import {profiles,modifiers,classes,siegeRankScale,siegeAdvancedScale} from "./guild-war-data.mjs";
+import {applyWeaponCrit,critWithBonus} from "../ro-survivors-frontend-2026-12-02/standalone-stealth.js";
 import {isGuildArtifact,applyGuildAttributes,applyGuildBoots} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
 import {warMaxHp,WAR_ACTIONS,WAR_TALENTS,WAR_JOBS,WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {stunMs} from "./pvp-stun.mjs";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 import {battleSpeed} from "./walking.mjs";
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
+import {BOWLING_COLLISION,CHAIN_CRUSH_FINISHER,skillDamageFactor} from "../ro-survivors-frontend-2026-12-02/standalone-skill-damage.js";
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const basic=p=>WAR_WEAPONS[p.build.gear.weapon].attack;
@@ -75,6 +78,7 @@ function rebuild(p){
     if(!t||(t.weapons&&!t.weapons.includes(weapon))||(t.shield&&p.build.gear.shield===undefined))continue;
     sum(s,t.stats?.[rank-1]);
     if(t.skill)sum(mods[t.skill]??={},t.per,rank);
+    if(t.hit)sum(mods[t.skill],t.hit[rank-1]);
   }
   // Only the PK arena has these: jewels and gear that improve one skill.
   for(const [id,values] of Object.entries(p.skillMods??{}))sum(mods[id]??={},values);
@@ -95,11 +99,12 @@ function rebuild(p){
   s.regen=(s.regen??0)+vit*.1;
   s.flee=Math.min(.5,(s.flee??0)+agi*.002+luk*.001);
   s.critChance=(s.critChance??0)+.03+luk*.003;
+  applyWeaponCrit(s,p.look.job,basic(p));
   s.haste=Math.max(0,s.haste-1-.01*(p.stats.agi??0))+agi*(1/.6-1)/99;
   s.doubleChance=(s.doubleChance??0)+dex*.001+luk*.0005;
   s.potion=1+vit*.02+(s.potionMult??0);
   s.hpScale=(1+(items.hpRatio??0)+(items.flatHp??0)/job.hp)*(1+.02*vit)/(1+.02*(vit-(items.vit??0)));
-  stats.set(p,{s,mods,powers,matk,dex,pace});
+  stats.set(p,{s,mods,powers,matk,dex,vit,pace});
 }
 // How fast this player really walks, in map pixels per second.
 export const walkPace=p=>stats.get(p).pace;
@@ -180,6 +185,21 @@ export function warSkillDamageMultiplier(id,rank=1){
   const ranks=node.advanced?siegeRankScale.advanced:siegeRankScale.second;
   return base*ranks[Math.min(Math.max(1,rank),ranks.length)-1];
 }
+// Use the same lane behind the first enemy as the browser. Keep the server's
+// target filtering and never charge a direct victim for a second hit.
+function addBowlingCollisions(p,primary,enemies,victims,m){
+  const distance=dist(p,primary);
+  if(!distance)return;
+  const dx=(primary.x-p.x)/distance,dy=(primary.y-p.y)/distance;
+  const length=BOWLING_COLLISION.length*(1+(m.area??0));
+  const direct=new Set(victims);
+  for(const q of enemies){
+    if(direct.has(q))continue;
+    const x=q.x-primary.x,y=q.y-primary.y,forward=x*dx+y*dy;
+    if(forward>=0&&forward<=length&&Math.abs(x*dy-y*dx)<=BOWLING_COLLISION.halfWidth)victims.push(q);
+  }
+}
+
 function outgoing(p,id,a,m,target,level,at,random,skillScale){
   const {s,powers}=stats.get(p);
   const strength=a.basic?Math.sqrt(powers[a.school]):powers[a.school];
@@ -197,7 +217,7 @@ function outgoing(p,id,a,m,target,level,at,random,skillScale){
   if(target.kind?.startsWith("orc_"))scale*=1+(s.orcDamage??0);
   scale*=1+buff(target,"marked",at);
   scale*=1-buff(p,"weakened",at);
-  const crit=random()<s.critChance+buff(p,"crit",at)+(id==="advanced_sharpshot" ? .15 : 0);
+  const crit=random()<critWithBonus(s,buff(p,"crit",at)+(id==="advanced_sharpshot" ? .15 : 0));
   if(crit)scale*=1.6+(s.critMult??0)+buff(p,"trueSight",at);
   const repeats=a.count+(a.type==="single"?0:(m.count??0))+(m.bolts??0);
   if(m.repeat)scale*=2;
@@ -296,7 +316,7 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       }
     }
     if(melee&&from.id<0&&!from.guardianGuild&&s.xmasIceGuard&&random()<s.xmasIceGuard){
-      from.stunnedUntil=at+2000;
+      from.stunnedUntil=Math.max(from.stunnedUntil??0,at+2000);
       record("control",{to:from.id,stun:2,slow:0});
     }
   }
@@ -390,13 +410,14 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
     const clone=s.allColdBolt&&(id==="firebolt"||id==="lightning");
     const effect=clone?"coldbolt":id;
     const a=profiles[effect],key=a.basic?"basic":id;
-    if(p.cooldowns[key]>at||buff(p,"silence",at))return;
+    if(p.cooldowns[key]>at||p.stunnedUntil>at||buff(p,"silence",at))return;
     if(id==="advanced_martyr"&&p.hp<=p.mhp*.35)return;
     const m=skillMods(p,id,level());
     const radius=Math.min(520,a.radius*(1+(s.areaMult??0)+(m.area??0)));
     const range=a.self?radius:Math.min(900,a.reach*(1+(s.reachMult??0)+(m.reach??0))+30);
-    const enemies=a.type==="buff"||id==="advanced_slim_pitcher"?[]:targets(p,at);
+    const enemies=(a.type==="buff"&&!a.stun)||id==="advanced_slim_pitcher"?[]:targets(p,at);
     const eligible=enemies.filter(q=>dist(p,q)<=range).sort((x,y)=>dist(p,x)-dist(p,y));
+    if(id==="shadowstep")eligible.sort((x,y)=>(y.hp??0)-(x.hp??0));
     const primary=preferred==null||a.self?eligible[0]:eligible.find(q=>q.id===preferred);
     if(!primary&&!a.self&&a.type!=="buff")return;
     if(support(p,id,a,m,at,radius)===false)return;
@@ -413,18 +434,29 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       primary?[primary,...eligible.filter(q=>q!==primary).slice(0,extra)]:[];
     if(id==="detecting")victims.sort((x,y)=>(y.hp??0)-(x.hp??0)).splice(3+(m.count??0));
     if(id==="divest_weapon")victims.splice(2+(m.count??0));
+    const directCount=victims.length;
+    if(id==="bowling_bash"&&primary)addBowlingCollisions(p,primary,enemies,victims,m);
     const shot=a.self?{r:radius}:primary?{e:victims.slice(0,12).map(q=>targetNid(q.id))}:null;
     record("cast",{from:p.id,cast:[effect,1,shot],delay});
     // Keep healing and HP costs independent of damage. PK shares this engine.
-    const skillScale=siege?warSkillDamageMultiplier(id,p.levels[id]?.rank):1;
+    const rankScale=siege?warSkillDamageMultiplier(id,p.levels[id]?.rank):1;
+    const battle={enemies,time:at};
     if(a.hpCostRatio){
       const spentHp=p.mhp*a.hpCostRatio;
       p.hp-=spentHp;
       m.bonusDamage=spentHp*a.damagePerHp;
     }
-    for(const q of victims){
+    for(const [index,q] of victims.entries()){
       if(!alive(p))break;
-      const {amount,basicShare}=outgoing(p,id,a,m,q,level(),at,random,skillScale);
+      const life=q.life;
+      // This service folds a volley into one strike per victim. Keep one
+      // defence roll and one burst cap, including for poison and finishers.
+      const collision=index>=directCount;
+      let factor=skillDamageFactor(battle,q,{src:id,part:collision?"Bolos":undefined,
+        pierced:q!==primary,finisher:id==="advanced_chain_crush"});
+      if(collision)factor*=BOWLING_COLLISION.ratio;
+      if(id==="advanced_chain_crush")factor=(a.count-1+CHAIN_CRUSH_FINISHER*factor)/a.count;
+      const {amount,basicShare}=outgoing(p,id,a,m,q,level(),at,random,rankScale*factor);
       if(amount>0){
         const dealt=strike(p,q.id,amount,at,false,a.school==="magic",a.element==="fire");
         // An evaded or blocked hit cannot also deliver an on-hit status.
@@ -442,7 +474,7 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
         if(s.humanDrain&&a.school==="melee"&&(q.id>0||q.kind?.startsWith("orc_")))heal(p,dealt*s.humanDrain/hpScale(p),"phendark");
         if(id==="advanced_soul_drain"&&q.hp<=0)heal(p,p.mhp*.03,id);
       }
-      if(q.id===0||q.hp<=0)continue;
+      if(q.id===0||q.hp<=0||q.life!==life)continue;
       if(id==="provoke")put(q,id,at,5,{marked:.2});
       if(id==="detecting")put(q,id,at,6,{marked:.2+(s.detectMark??0)});
       if(id==="demoralizing_shout")put(q,id,at,5,{weakened:.2});
@@ -450,12 +482,19 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       if(id==="divest_weapon")put(q,id,at,8+(s.divestTime??0),{weakened:.35+(s.divestWeak??0),marked:s.divestVuln??0});
       if(id==="benedictio")put(q,id,at,5,{marked:.15});
       if(id==="advanced_ganbantein")put(q,id,at,4,{marked:.12,weakened:.1});
-      const stun=["frost_diver","frost_nova","sandman","lullaby","advanced_glacier_fist","advanced_spiral","advanced_hammer_fall","advanced_meteor_assault"].includes(id)||random()<(s.stunChance??0)?1:0;
+      // Sleep and freeze keep their own siege timing, independent of VIT.
+      const otherControl=["frost_diver","frost_nova","sandman","lullaby"].includes(effect);
+      const skillStun=a.stun??(q===primary?a.primaryStun:0)??0;
+      const chance=(a.stunChance??(skillStun?1:0))+(m.stunChance??0);
+      let base=skillStun+(m.stun??0);
+      if(base&&chance<1&&random()>=chance)base=0;
+      if(s.stunChance>0&&random()<s.stunChance)base=Math.max(base,1);
+      const stun=base?stunMs(base,q.id>0?stats.get(q).vit:0):0;
+      const ms=q.guardianGuild?0:Math.max(otherControl?1000:0,stun);
       const slow=["decrease_agi","coldbolt","storm_gust","advanced_gravity","advanced_fog"].includes(effect)?1:0;
-      if(stun||slow){
-        if(q.id>0&&stun)put(q,"stun",at,stun,{silence:1});
-        else if(q.id<0&&stun)q.stunnedUntil=at+stun*1000;
-        record("control",{to:q.id,stun,slow});
+      if(ms||slow){
+        if(ms)q.stunnedUntil=Math.max(q.stunnedUntil??0,at+ms);
+        record("control",{to:q.id,stun:ms/1000,slow});
       }
     }
   }

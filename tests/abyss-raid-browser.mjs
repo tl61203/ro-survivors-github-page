@@ -124,10 +124,22 @@ try {
   assert.equal(await leader.locator("#sd-detail [data-raid-tank]").count(), 0);
   await leader.locator('#sd-detail [data-raid-raid="3"]').click();
   await leader.locator('#sd-detail [data-raid-pace="2"]').click();
+  await leader.locator('#sd-detail [data-bank="0"][aria-pressed="true"]').waitFor();
+  assert.match(await leader.locator('#sd-detail [data-out="bank"]').textContent(), /不會暫停/);
+  await leader.locator("#sd-go").click();
+  await leader.locator(".party-trip-text").filter({ hasText: "立即" }).waitFor();
+  await open(healer);
+  await healer.locator(".party-trip-text").filter({ hasText: "立即" }).waitFor();
+  await act(healer, "ready").click();
+  await act(healer, "ready").filter({ hasText: "取消準備" }).waitFor();
+  await act(leader, "trip").click();
+  await leader.locator('#sd-detail [data-bank="1"]').click();
+  assert.match(await leader.locator('#sd-detail [data-out="bank"]').textContent(), /隊長.*全隊/);
   await leader.locator("#sd-go").click();
   for (const page of pages) {
     await open(page);
-    await page.locator(".party-trip-text").filter({ hasText: "大型遠征・深淵湖地下洞穴" }).filter({ hasText: "噩夢" }).filter({ hasText: "2 倍速" }).waitFor();
+    await page.locator(".party-trip-text").filter({ hasText: "大型遠征・深淵湖地下洞穴" }).filter({ hasText: "噩夢" }).filter({ hasText: "2 倍速" }).filter({ hasText: "累積" }).waitFor();
+    assert.doesNotMatch(await act(page, "ready").textContent(), /取消準備/, "changing just the pick mode resets readiness");
     if (page === leader) await page.locator(".standalone-party [data-raid-tank]").check();
     await act(page, "ready").click();
   }
@@ -143,7 +155,6 @@ try {
   await each(() => {
     const g = window.raidTest.world();
     g.god = true;
-    g.autoPick = true;
     g.stats.lifesteal = 0;
   });
   const hosts = await each(() => window.raidTest.world().coop.isHost);
@@ -154,6 +165,42 @@ try {
       g.difficulty.pace, g.raid.loot, Math.round(g.mobDmg / .7 * 100) / 100];
   });
   assert.deepEqual(setup, pages.map(page => ["abyss_03", 26.7, 0, page === leader, 1, true, 2, 5, 4.2]));
+
+  // The leader's shared XP and chest must wait until the leader opens the bank.
+  assert.deepEqual(await each(() => window.raidTest.world().banking), pages.map(() => true));
+  await host.evaluate(() => {
+    const g = window.raidTest.world();
+    g.gainExp((g.expNext - g.exp + .1) / g.coop.expMult(g.stats.expMult));
+    g.zeny = g.chestCost();
+    g.tryOpenChest({});
+  });
+  await all(() => document.querySelector("#bank-n").textContent === "2");
+  assert.deepEqual(await each(() => document.querySelector("#bank-btn").disabled), hosts.map(isHost => !isHost));
+  const overlaps = await each(() => {
+    const button = document.querySelector("#bank-btn").getBoundingClientRect();
+    return ["#dark-lord-raid", "#run-party"].filter(id => {
+      const box = document.querySelector(id).getBoundingClientRect();
+      return button.left < box.right && button.right > box.left && button.top < box.bottom && button.bottom > box.top;
+    });
+  });
+  assert.deepEqual(overlaps, pages.map(() => []), "upgrade button clears the boss and party on desktop and both phone layouts");
+  await guest.keyboard.press("b");
+  assert.deepEqual(await each(() => window.raidTest.world().state), pages.map(() => "playing"));
+  await host.locator("#bank-btn").click();
+  await all(() => window.raidTest.world().hand?.chest && window.raidTest.world().bankOpen);
+  const choose = async () => {
+    await host.waitForTimeout(1100); // Allow all four pickers to finish their entrance animation.
+    await Promise.all(pages.map(page => page.keyboard.press("1")));
+  };
+  await choose();
+  await all(() => window.raidTest.world().hand?.level);
+  await choose();
+  await all(() => {
+    const g = window.raidTest.world();
+    return g.state === "playing" && !g.bankOpen && !g.bankCount;
+  });
+  await each(() => { window.raidTest.world().autoPick = true; });
+  console.log("Shared chest and level-up picked in order on all four screens");
 
   const positions = () => each(() => {
     const g = window.raidTest.world(), cell = g.raid.effects.cell;

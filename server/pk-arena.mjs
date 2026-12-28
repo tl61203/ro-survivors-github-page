@@ -54,7 +54,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
   }
   const alive = p => p.ready && p.hp > 0;
   const row = p => [p.id, p.name, p.shown, p.team, p.kills, p.deaths, p.streak, p.ready ? 1 : 0, p.mhp, battleArtifact(p) ?? 0];
-  const held = (p, at) => p.effects.stun?.until > at;
+  const held = (p, at) => p.stunnedUntil > at;
   const state = (p, at) => (p.ready ? PK_IN : 0) | (p.ready && p.hp <= 0 ? PK_DOWN : 0) | (p.protect > at ? PK_SAFE : 0) | (held(p, at) ? PK_HELD : 0) | (p.online ? 0 : PK_AWAY);
 
   // Same pair and kind within one tick become one row, so an area skill with many
@@ -68,7 +68,13 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     else if (kind === "miss") effect(detail.to, detail.to, 0, PK_MISS);
     // Regeneration is not reported, as in the guild war.
     else if (kind === "heal") effect(detail.from, detail.to, detail.amount, PK_HEAL);
-    else if (kind === "control") { const target = players.get(detail.to); if (target) { target.dirty = true; slowDown(target, now(), detail.slow); say(target, { t: "hold", stun: detail.stun, slow: detail.slow }); } }
+    else if (kind === "control") {
+      const target = players.get(detail.to), at = now();
+      if (!target) return;
+      target.dirty = true;
+      slowDown(target, at, detail.slow);
+      say(target, { t: "hold", stun: detail.stun, slow: detail.slow, x: target.x, y: target.y });
+    }
   }
   const targets = (p, at) => [...players.values()].filter(q => alive(q) && q.protect <= at && q.guild !== p.guild);
   // The public hit numbers are rounded and merged by victim. Keep exact, private
@@ -108,7 +114,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     target.hp -= amount; target.lastHitBy = from; target.lastHitAt = at; target.dirty = true;
     if (target.hp > 0) { if (!reflected) combat.reflect(target, from, amount, at); return amount; }
     const kaizel = target.effects.kaizel?.until > at ? target.effects.kaizel.revive : 0;
-    target.effects = {}; target.fields = {};
+    target.effects = {}; target.fields = {}; target.stunnedUntil = 0;
     if (kaizel || target.revive > 0) {
       if (!kaizel) target.revive--;
       target.hp = target.mhp * (kaizel || 1); target.protect = at + 1000; target.life++;
@@ -130,7 +136,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
   const lives = p => shout({ t: "alive", id: p.id, life: p.life }, p);
   function place(p, at, share = 1) {
     const spot = spawnPoint(p);
-    Object.assign(p, { x: spot.x, y: spot.y, hp: Math.max(1, p.mhp * share), respawn: 0, protect: at + PK_PROTECT_MS, life: p.life + 1, effects: {}, fields: {},
+    Object.assign(p, { x: spot.x, y: spot.y, hp: Math.max(1, p.mhp * share), respawn: 0, protect: at + PK_PROTECT_MS, life: p.life + 1, effects: {}, fields: {}, stunnedUntil: 0,
       regenAt: at, regen5At: at + 5000, lastMove: at, moveCredit: WALK_START, slowed: null, lastHitBy: null, lastHitAt: 0, dirty: true });
     say(p, { t: "spawn", x: p.x, y: p.y, life: p.life, hp: Math.ceil(p.hp), safe: PK_PROTECT_MS });
     lives(p);
@@ -161,6 +167,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
   function welcome(p) {
     const { kit } = p, { pool, fixed, max } = kit.select([]), at = now();
     say(p, { t: "welcome", me: p.id, room: { id, code, level }, cap, team: p.team, entered: p.ready, skills: p.skills, x: p.x, y: p.y, life: p.life, hp: Math.ceil(p.hp),
+      stun: held(p, at) ? (p.stunnedUntil - at) / 1000 : 0,
       dead: p.ready && p.hp <= 0 ? Math.max(0, p.respawn - at) : 0, cooldowns: p.ready ? waits(p, at) : {},
       kit: { power: kit.power, basic: kit.basic, mhp: p.mhp, pool, fixed, max, dropped: kit.dropped },
       damage: [...p.damage.values()],
@@ -168,7 +175,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     for (const other of players.values()) other.dirty = true;
   }
   function defeat(p, killer, at) {
-    p.hp = 0; p.deaths++; p.streak = 0; p.effects = {}; p.fields = {}; p.dirty = true;
+    p.stunnedUntil = 0; p.hp = 0; p.deaths++; p.streak = 0; p.effects = {}; p.fields = {}; p.dirty = true;
     const wait = settings.respawnMs(p.deaths), by = killer && players.get(killer.id) === killer ? killer : null;
     p.respawn = at + wait;
     if (by) { by.kills++; by.streak++; by.best = Math.max(by.best, by.streak); }
@@ -215,6 +222,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     // Sent before the browser heard about the last revival.
     if (!alive(p) || life !== p.life) return true;
     combat.sustain(p, at);
+    if (held(p, at)) return true;
     walkCredit(p, at, p.pace);
     const far = Math.hypot(x - p.x, y - p.y);
     if (far <= p.moveCredit && clear(p, x, y)) {

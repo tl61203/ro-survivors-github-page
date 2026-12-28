@@ -21,7 +21,8 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   const active=()=>started&&!finished&&client.online&&snapshot?.startAt!==null&&clock()>=snapshot.startAt;
   function mine(){return snapshot?.players.find(p=>p.mid===client.me);}
   function theirs(){return snapshot?.players.find(p=>p.mid!==client.me);}
-  function build(){return {t:"duelBuild",skills:draft.skills,chests:draft.chests,ready:draft.ready,mhp:g.stats.maxHp,stats:{def:g.stats.def??0,mdef:g.stats.mdef??0,armor:g.stats.armor??0,reduction:g.stats.damageReduction??0,...Object.fromEntries(["magicResist","magicWardChance","spellBreakChance","physicalResist","fireResist"].map(k=>[k,Math.max(0,Math.min(1,g.stats.ext?.[k]??0))]))}};}
+  const controlled=()=>mine()?.controlUntil>clock();
+  function build(){return {t:"duelBuild",skills:draft.skills,chests:draft.chests,ready:draft.ready,mhp:g.stats.maxHp,stats:{vit:g.stats.vit??0,def:g.stats.def??0,mdef:g.stats.mdef??0,armor:g.stats.armor??0,reduction:g.stats.damageReduction??0,...Object.fromEntries(["magicResist","magicWardChance","spellBreakChance","physicalResist","fireResist"].map(k=>[k,Math.max(0,Math.min(1,g.stats.ext?.[k]??0))]))}};}
   function announce(){if(loaded&&client.online)client.sendPvp(build());}
   function render(){
     const other=theirs(),own=mine(),complete=duelComplete(draft);
@@ -47,7 +48,7 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
     render();
   }
   ready.onclick=()=>{if(!duelComplete(draft)||!client.online||draft.ready||finished)return;draft.ready=true;save();announce();render();};
-  g.pvp={team:me.team,duel:true,remaining:()=>started?Math.max(0,DUEL_SECONDS-(clock()-snapshot.startAt)/1000):DUEL_SECONDS,destroy};
+  g.pvp={team:me.team,duel:true,controlled,remaining:()=>started?Math.max(0,DUEL_SECONDS-(clock()-snapshot.startAt)/1000):DUEL_SECONDS,destroy};
   // All changes are confined to this disposable battle instance.
   g.script={...g.script,bosses:[],rare:undefined,runLength:DUEL_SECONDS};g.mvpUntil=-1;g.nextBoss=0;g.nextHordeAt=1e9;
   g.spawn=()=>{};g.dropPickup=()=>{};g.gainExp=()=>{};g.revivePlayer=()=>{};g.askSkillDeity=()=>false;g.needsSkillDeity=()=>false;
@@ -56,7 +57,7 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   const startX=entrance.x+(me.team===0?-90:90),startY=entrance.y;
   [g.player.x,g.player.y]=g.walk?g.walk.nearestWalkable(startX,startY):[startX,startY];
   const raiseBastion=g.raiseBastion.bind(g);g.raiseBastion=(...args)=>{shieldId=Math.max(shieldId,mine()?.shieldId??0)+1;return raiseBastion(...args);};
-  const weapons=g.updateRunWeapons.bind(g);g.updateRunWeapons=dt=>{if(active()&&(mine()?.controlUntil??0)<=clock())weapons(dt);};
+  const weapons=g.updateRunWeapons.bind(g);g.updateRunWeapons=dt=>{if(active())weapons(dt);};
   const damage=g.damageEnemy.bind(g),kill=g.killEnemy.bind(g),numbers=g.addNumber.bind(g);let collecting=0;
   function healWith(method,args){
     const before=g.hp;g.addNumber=()=>{};
@@ -71,9 +72,10 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   function hit(raw,reactionTo,kind={}){
     if(reacting){reactionDamage+=raw;return;}
     if(!active()||!target)return;
-    const control=Math.max(0,target.stunUntil-g.time,target.freezeUntil-g.time),slow=Math.max(0,target.slowUntil-g.time);
+    const stun=Math.max(0,target.stunUntil-g.time);
+    const control=Math.max(0,target.freezeUntil-g.time),slow=Math.max(0,target.slowUntil-g.time);
     const weak=Math.max(0,target.weakUntil-g.time);
-    if(raw>0||control>0||slow>0||weak>0)client.sendPvp({t:"duelHit",seq:++seq,damage:Math.min(1e12,Math.max(0,raw)),control:Math.min(30,control),slow:Math.min(30,slow),weak:{value:Math.max(0,Math.min(1,target.weak??0)),seconds:Math.min(30,weak)},...kind,...reactionTo?{reactionTo}:{}});
+    if(raw>0||stun>0||control>0||slow>0||weak>0)client.sendPvp({t:"duelHit",seq:++seq,damage:Math.min(1e12,Math.max(0,raw)),stun:Math.min(5,stun),control:Math.min(30,control),slow:Math.min(30,slow),weak:{value:Math.max(0,Math.min(1,target.weak??0)),seconds:Math.min(30,weak)},...kind,...reactionTo?{reactionTo}:{}});
     target.stunUntil=target.freezeUntil=target.slowUntil=target.weakUntil=0;
   }
   g.damageEnemy=(enemy,amount,options)=>{
@@ -88,7 +90,7 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   g.updateEnemies=(dt,ms)=>{if(!target||!active())return;resetTarget();const before=target.hp;collecting++;g.addNumber=()=>{};try{updateEnemies(dt,ms);hit(Math.max(0,before-target.hp));}finally{collecting--;g.addNumber=numbers;resetTarget();}};
   const hurt=g.hurtPlayer.bind(g);g.hurtPlayer=()=>{};
   const nativeUpdate=coop.update.bind(coop);
-  coop.skillCast=weapon=>{if(active())client.sendPvp({t:"duelCast",cast:native.cast(weapon)});};
+  coop.skillCast=weapon=>{if(active()&&!controlled())client.sendPvp({t:"duelCast",cast:native.cast(weapon)});};
   coop.updateDown=()=>{};coop.end=(_,message)=>{if(message)abort(message);};g.events.onGameOver=()=>{};
   coop.holdStart=()=>{
     if(snapshot?.startAt!==null&&snapshot&&clock()>=snapshot.startAt&&duelComplete(draft)&&draft.ready){
@@ -100,6 +102,7 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
     if(message.t==="pvp"&&message.d.duel){
       snapshot=message.d;received=performance.now();const own=mine(),other=theirs();
       seq=Math.max(seq,own.seq);
+      if(started&&controlled())g.holdPvpPlayer(own.x,own.y);
       if(loaded&&duelComplete(own)&&!duelComplete(draft)){abort(uiText("本場配置無法還原，請返回南門重新邀請。"));return;}
       shieldId=Math.max(shieldId,own.shieldId??0);
       if(started){g.hp=own.hp;localHp=g.hp;if(g.bastion&&own.shieldHp!==undefined)g.bastion.hp=own.shieldHp;if(own.hp>0&&g.player.dead)g.player.revive();}
@@ -145,7 +148,9 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
     if(peer){peer.update(dt);if(target){target.x=peer.x;target.y=peer.y;target.view.visible=false;}}
     if(!active()){g.releaseKeys();if(g.mouse)g.mouse.path=null;}
     else{
-      const own=mine();if(own.controlUntil>clock()){g.releaseKeys();g.movePath=null;g.mouse?.release?.();}
+      const own=mine();if(controlled())g.holdPvpPlayer(own.x,own.y);
+      g.renderPvpStun(g.player,own.stunnedUntil>clock(),dt);
+      g.renderPvpStun(peer?.player,theirs()?.stunnedUntil>clock(),dt);
       if(own.slowUntil>clock())g.addBuff("slow",.5,.15);
       const healing=Math.max(0,g.hp-localHp);if(healing>.01){g.hp=localHp;client.sendPvp({t:"duelHeal",seq:++seq,amount:healing});}
       localHp=g.hp;

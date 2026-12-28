@@ -56,7 +56,9 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
   const playing = () => online && own.entered && !dead && !ended;
   // Protected players do not start a fight by themselves: skills fire on their own
   // here. Locking somebody does.
-  const fighting = () => playing() && (engaged || clock() >= safeUntil);
+  let heldX, heldY;
+  const controlled = () => clock() < heldUntil;
+  const fighting = () => playing() && !controlled() && (engaged || clock() >= safeUntil);
   const hittable = peer => !peer.mate && (peer.state & PK_IN) !== 0 && (peer.state & (PK_DOWN | PK_SAFE)) === 0;
   const actor = id => id === own.id ? g.player : people.get(id)?.avatar?.player ?? null;
 
@@ -66,7 +68,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
   // where to stand only after the skills are chosen, so wait in the middle of the hall.
   move(...PK_SPAWNS.at(-1));
   const floor = drawFloor(g.walk);
-  g.pvp = {};
+  g.pvp = { controlled };
   Object.assign(g.script, { bosses: [], rare: undefined });
   g.mvpUntil = -1; g.nextHordeAt = 1e9; g.stats.revives = 0; g.revivesUsed = Number.MAX_SAFE_INTEGER;
   // Upgrades cannot be rerolled, so the picker has no buttons for it.
@@ -105,6 +107,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
   g.updateRunWeapons = dt => { if (fighting()) updateRunWeapons(dt); };
   const onSkillCast = g.onSkillCast.bind(g);
   g.onSkillCast = weapon => {
+    if (controlled()) return;
     onSkillCast(weapon);
     if (!fighting() || !kit || actions.length >= PK_MAX_ACTIONS) return;
     const peer = byTarget.get(weapon.shot?.e) ?? locked;
@@ -229,6 +232,13 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
       g.dmgMax.set(`${id}|${part}`, max);
     }
   }
+  function hold({ stun, x, y }) {
+    if (!stun || dead) return;
+    heldUntil = Math.max(heldUntil, clock() + stun * 1000);
+    heldX = x ?? g.player.x; heldY = y ?? g.player.y;
+    actions = [];
+    g.holdPvpPlayer(heldX, heldY);
+  }
   function receive(m) {
     if (m.t === "welcome") {
       online = true; failures = 0; sentKey = ""; own.id = m.me; own.entered = m.entered; own.team = m.team; kit = m.kit; g.recomputeStats();
@@ -244,6 +254,7 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
         // Back while still down: the map is drawn from now on, not only after getting up.
         if (g.state === "partywait") g.state = "playing";
         life = m.life; hp = m.hp; move(m.x, m.y); wait(m.cooldowns); if (m.dead) { if (!dead) hud.down({ by: null }); fall(m.dead); } else if (dead) stand();
+        heldUntil = 0; hold(m);
       }
       else { hp = g.hp = kit.mhp; if (choice) say({ t: "enter", ...choice }); else if (!picking) choose(); }
       scored();
@@ -270,20 +281,20 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     else if (m.t === "leave") { const peer = people.get(m.id); if (peer && peer !== locked && peer.entered) hud.feed(uiText("{0} 離開了 PK 場", peer.name)); forget(peer); scored(); }
     else if (m.t === "alive") { const peer = people.get(m.id); if (peer) peer.life = m.life; }
     else if (m.t === "spawn") spawned(m);
-    else if (m.t === "life") { life = m.life; actions = []; }
+    else if (m.t === "life") { life = m.life; heldUntil = 0; actions = []; }
     // The choice no longer fits the character: choose again.
     else if (m.t === "again") { choice = null; last = null; if (!picking) choose(); }
     else if (m.t === "put") move(m.x, m.y);
     else if (m.t === "wait") wait(m.cooldowns);
     else if (m.t === "damage") damage(m.rows);
-    else if (m.t === "hold") { if (m.slow) g.addBuff("slow", .5, m.slow); if (m.stun) { heldUntil = clock() + m.stun * 1000; g.addBuff("silence", 1, m.stun); } }
+    else if (m.t === "hold") { if (m.slow) g.addBuff("slow", .5, m.slow); hold(m); }
     else if (m.t === "kill") defeated(m);
     else if (m.t === "f") { m.p?.forEach(rowUpdate); m.c?.forEach(castShown); m.e?.forEach(effectShown); }
   }
   function scored() { g.kills = own.kills; hud.score(standings(), own.id, locked?.id); }
   // Also after a reconnect: the revival itself may have been missed.
   function stand() {
-    dead = false; reviveAt = 0; hud.down(null);
+    dead = false; heldUntil = 0; reviveAt = 0; hud.down(null);
     if (g.player.dead) g.player.revive();
   }
   function spawned(m) {
@@ -433,12 +444,15 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
       const at = clock();
       if (!online && at - lostAt > GIVE_UP_MS) return finish(own.entered ? uiText("連線中斷太久，已離開 PK 場。") : uiText("連不上 PK 場，請稍後再試。"));
       if (own.entered && at - lastInput > IDLE_MS) return finish(uiText(FINAL.idle));
+      if (controlled()) g.holdPvpPlayer(heldX, heldY);
+      g.renderPvpStun(g.player, controlled(), dt);
       let changed = false;
       for (const peer of people.values()) {
         const { avatar, label, target } = peer;
         if ((!!avatar && hittable(peer)) !== g.enemies.includes(target)) changed = true;
         if (!avatar) continue;
         avatar.update(dt);
+        g.renderPvpStun(avatar.player, !!(peer.state & PK_HELD), dt);
         target.x = avatar.x; target.y = avatar.y; target.view.visible = false;
         if (avatar.player && avatar.player.dead !== peer.down) { if (peer.down) avatar.player.die(); else avatar.player.revive(); }
         label.classList.toggle("pka-down", peer.down); label.classList.toggle("away", (peer.state & (PK_SAFE | PK_AWAY)) !== 0); label.classList.toggle("pka-held", (peer.state & PK_HELD) !== 0);

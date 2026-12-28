@@ -285,7 +285,8 @@ export function warMaxHp(s){
 }
 export function warTotals(job,s,talents) {
   const add = values=>{for (const [key,n] of Object.entries(values)) s[key]=(s[key]??0)+n;};
-  if (s.rideword && ["acolyte","priest","monk"].includes(job)) add({int:1,armor:1});
+  // PK gear can carry multiple copies. Guild war drafts allow only one.
+  if (s.rideword && ["acolyte","priest","monk"].includes(job)) add({int:s.rideword,armor:s.rideword});
   for(const [id,rank] of Object.entries(talents)){
     const hp=WAR_TALENTS[id].hp?.[rank-1];
     if(hp)add({maxHp:hp[0],maxHpPct:hp[1]});

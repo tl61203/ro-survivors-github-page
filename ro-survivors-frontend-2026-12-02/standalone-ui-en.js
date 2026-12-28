@@ -1577,7 +1577,7 @@ export default {
   "等待重新連線…": "Waiting to reconnect…",
   "正在連線到 PK 場…": "Connecting to the PK Arena…",
   "重新連線中…": "Reconnecting…",
-  "被控制了，暫時無法使用技能": "Held! You can't use skills for now",
+  "受控制中，暫時無法移動、普攻或施放技能": "You can't move, attack or use skills while held",
   "保護中 {0} 秒 · 鎖定玩家可提前開戰": "Protected for {0} s · Lock on to a player to start fighting",
   "這個角色已在另一個視窗進入 PK 場。": "This character entered the PK Arena in another window.",
   "太久沒有操作，已離開 PK 場。": "You left the PK Arena after being idle too long.",

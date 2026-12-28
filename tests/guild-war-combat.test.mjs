@@ -6,8 +6,9 @@ import {tmpdir} from "node:os";
 import {createGuildWar} from "../server/guild-war.mjs";
 import {createWarCombat,prepareCombat,train,warSkillDamageMultiplier} from "../server/guild-war-combat.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
+import {ADVANCED_SKILL_EFFECT_EXPECTATIONS} from "./advanced-skill-effect-expectations.mjs";
 import {profiles} from "../server/guild-war-data.mjs";
-import {WAR_PROTOCOL,freshBuild,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {WAR_PROTOCOL,freshBuild,equipWeapon,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_TALENTS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {advancedDamageScale,isAdvancedSkill} from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 import {levelHand,addLevel,chestHand,addChest} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 
@@ -35,6 +36,76 @@ function journal(){
   const dir=mkdtempSync(join(tmpdir(),"siege-engine-"));
   return join(dir,"match.json");
 }
+
+function advancedAttacker(g,id,seat="a"){
+  const talent=id+".mastery",{job,branch}=WAR_TALENTS[talent];
+  return g.enter(seat,job,{...freshBuild(job),skills:[id],spec:branch,
+    advancedJob:WAR_JOBS[job].advancements.f,talents:{[talent]:1}});
+}
+for(const [id,skill] of Object.entries(ADVANCED_SKILL_EFFECT_EXPECTATIONS)){
+  const seconds=skill.stun??skill.primaryStun;
+  if(!seconds)continue;
+  test(id+" uses the native stun at 30 VIT and blocks movement and actions until expiry",t=>{
+    const g=battle(t),a=advancedAttacker(g,id),b=g.enter("b"),c=g.enter("c");
+    g.time(2500);
+    a.cast(id,b);
+    const frame=g.tick(),deadline=2500+Math.round(seconds*700);
+    const victim=frame.entities.find(row=>row[0]===b.id);
+    assert.equal(victim[11],deadline);
+    assert.equal(frame.events.find(e=>e.kind==="control"&&e.to===b.id)?.stun,(deadline-2500)/1000);
+    if(skill.primaryStun){
+      assert.ok(frame.events.some(e=>e.kind==="hurt"&&e.to===c.id));
+      assert.equal(frame.entities.find(row=>row[0]===c.id)[11],undefined);
+    }
+    const move={x:victim[1]+3,y:victim[2],actions:[{skill:"atk_sword"},{skill:"endure"}]};
+    g.time(deadline-1);
+    assert.deepEqual(b.send(move).cooldowns,{});
+    assert.equal(g.tick().entities.find(row=>row[0]===b.id)[1],victim[1]);
+    g.time(deadline);
+    const {cooldowns}=b.send(move);
+    assert.ok(cooldowns.basic>deadline&&cooldowns.endure>deadline);
+    const row=g.tick().entities.find(row=>row[0]===b.id);
+    assert.equal(row[1],move.x);
+    assert.equal(row[11],undefined);
+  });
+}
+test("VIT from a card counts once and a shorter stun or reconnect cannot erase the deadline",t=>{
+  const file=journal(),g=battle(t,{file});
+  const a=advancedAttacker(g,"advanced_glacier_fist"),c=advancedAttacker(g,"advanced_spiral","c");
+  const build={...soldier(),cards:[4212]},b=g.enter("b","swordsman",build);
+  g.time(2500);a.cast("advanced_glacier_fist",b);
+  const deadline=2500+952; // 1.4 seconds at 30 base VIT + 2 from the accessory.
+  assert.equal(g.tick().entities.find(row=>row[0]===b.id)[11],deadline);
+  g.time(2600);c.cast("advanced_spiral",b);
+  assert.equal(g.tick().entities.find(row=>row[0]===b.id)[11],deadline);
+  g.restart();
+  const back=g.enter("b","swordsman",build,"b",true);
+  assert.equal(back.spawn[11],deadline);
+  assert.deepEqual(back.cast("endure").cooldowns,{});
+  g.time(deadline);
+  assert.ok(back.cast("endure").cooldowns.endure>deadline);
+});
+test("stun duration talents apply before defender VIT and a blocked hit never stuns",t=>{
+  const g=battle(t);
+  const talents={"taekwon.1.heel_dmg":5,"taekwon.1.kihop":2,"taekwon.1.heel_cd":3,"taekwon.1.concussion":3};
+  const a=g.enter("a","taekwon",{...freshBuild("taekwon"),skills:["heel_drop"],talents}),b=g.enter("b");
+  g.time(2500);a.cast("heel_drop",b);
+  assert.equal(g.tick().entities.find(row=>row[0]===b.id)[11],2500+1435); // (1.15 + 0.9) * 70%
+  g.time(15000);g.roll(0);a.cast("heel_drop",b);
+  const frame=g.tick();
+  assert.ok(frame.events.some(e=>e.kind==="miss"&&e.to===b.id));
+  assert.equal(frame.entities.find(row=>row[0]===b.id)[11],undefined);
+});
+test("a skill-specific stun chance uses its selected talent rank, not the defender's VIT",t=>{
+  const talents={"swordsman.0.bash_dmg":5,"swordsman.0.shout_weaken":5,"swordsman.0.fatal_blow":3};
+  for(const [roll,ms] of [[.14,700],[.16,0]]){
+    const g=battle(t),a=g.enter("a","swordsman",{...soldier(),talents}),b=g.enter("b");
+    g.time(2500);g.roll(roll);a.cast("bash",b);
+    const frame=g.tick();
+    assert.ok(frame.events.some(e=>e.kind==="hurt"&&e.to===b.id));
+    assert.equal(frame.entities.find(row=>row[0]===b.id)[11],ms?2500+ms:undefined);
+  }
+});
 
 test("all siege actions and issued basics have a finite combat profile and deterministic upgrade path",()=>{
   for(const id of [...Object.keys(WAR_ACTIONS),...Object.values(WAR_WEAPONS).map(w=>w.attack)]){
@@ -154,7 +225,8 @@ test("a cooldown card boosts only its own siege attack, without changing PK dama
   const pk=run(undefined),war=run(true);
   const melee=(1+.045*((134+90)/15.46)**2)*1.25;
   const hybrid=(1+.045*((134+120+190)/15.46)**2)*1.25;
-  const raw=[46.8*melee*1.03,52*hybrid*1.03*1.08];
+  // Isolated Acid Terror has the shared adjustment in both modes.
+  const raw=[46.8*melee*1.03*1.8844,52*hybrid*1.03*1.08];
   assert.deepEqual(pk.hits,raw.map(Math.round));
   assert.deepEqual(war.hits,[Math.round(raw[0]*1.07),Math.round(raw[1]*1.2*1.10)]);
   assert.deepEqual(war.cooldowns,pk.cooldowns);
@@ -172,6 +244,61 @@ test("Spiral Pierce still respects the PvP burst cap after its siege bonuses",t=
   assert.equal(target.spawn[3]-target.hp(),Math.round((200-6)*.94*80/93));
 });
 
+// Record raw strikes before the target's defence and the per-player burst cap.
+// The server aggregates the six segments of a combo into one such strike.
+function castHits(siege,job,skill,positions){
+  const build=freshBuild(job),stats=warStats(job,build);
+  // Even when the strike recorder skips defence, on-hit stuns need the target's VIT.
+  function player(id,x,y){
+    const attacker=id===1,hp=attacker?stats.mhp:99999;
+    const seat={id,guild:attacker?1:2,look:{job},build,skills:attacker?[skill]:[],stats,mhp:hp,hp,
+      picks:[],ready:true,x,y,fields:{}};
+    prepareCombat(seat,0,true);
+    return seat;
+  }
+  const p=player(1,0,0),enemies=positions.map(([x,y],i)=>player(i+2,x,y));
+  const players=new Map([p,...enemies].map(q=>[q.id,q])),hits=[];
+  const combat=createWarCombat({siege,players,targets:()=>enemies,level:()=>1,
+    random:()=>.5,record(){},strike:(_,id,amount)=>{hits.push([id,amount]);return amount;}});
+  combat.cast(p,skill,2,1000);
+  return hits;
+}
+
+for(const siege of [false,true]){
+  const mode=siege?"Guild war":"PK arena";
+  const expected=(job,skill,damage)=>{
+    const s=warStats(job,freshBuild(job));
+    const power=s.attack+(profiles[skill].school==="melee"?90:120);
+    const scale=siege?warSkillDamageMultiplier(skill):1;
+    return Math.round(damage*(1+.045*(power/15.46)**2)*1.25*(1+(s.damageMult??0))*scale);
+  };
+  test(mode+" applies isolated, crowded and poison damage once per victim",()=>{
+    const spiral=damage=>expected("knight","advanced_spiral",18*5*damage);
+    assert.deepEqual(castHits(siege,"knight","advanced_spiral",[[80,0],[261,0]]),[[2,spiral(2.14511)]]);
+    // Outside the caster's reach but within 180 of the primary target.
+    assert.deepEqual(castHits(siege,"knight","advanced_spiral",[[80,0],[260,0]]),[[2,spiral(1.9501)]]);
+    assert.deepEqual(castHits(siege,"knight","brandish_spear",[[80,0]]),
+      [[2,expected("knight","brandish_spear",59.8*3.6456)]]);
+    assert.deepEqual(castHits(siege,"assassin","venom_dust",[[80,0]]),
+      [[2,expected("assassin","venom_dust",15.6*6*1.6695)]]);
+  });
+  test(mode+" keeps Bowling Bash collisions behind the main target and inside the lane",()=>{
+    const hit=d=>expected("knight","bowling_bash",119.6*d);
+    assert.deepEqual(castHits(siege,"knight","bowling_bash",[[80,0]]),[[2,hit(2.4967)]]);
+    // One at the lane's far corner, then one in front and two outside the lane.
+    const hits=castHits(siege,"knight","bowling_bash",[[0,80],[40,300],[0,50],[41,300],[0,301]]);
+    assert.deepEqual(hits,[[2,hit(2.4967+(2.036-2.4967)/4)],
+      [3,hit((2.4967+2.036)/2*.6*1.75)]]);
+  });
+  test(mode+" distinguishes piercing hits and scales only the Chain Crush finisher",()=>{
+    const shot=scale=>expected("hunter","advanced_sharpshot",74*scale);
+    assert.deepEqual(castHits(siege,"hunter","advanced_sharpshot",[[90,0],[50,0]]),
+      [[2,shot(1.505)],[3,shot(5.6474)]]);
+    assert.deepEqual(castHits(siege,"monk","advanced_chain_crush",[[70,0]]),
+      [[2,expected("monk","advanced_chain_crush",17*(5+1.8*5.9208))]]);
+  });
+}
+
 test("Martyr pays 5% HP once, keeps the original base and gets the advanced rank bonus",t=>{
   const g=battle(t,{initial:{...defaults,pvp:10}});
   const paladin=g.enter("a","crusader",{...freshBuild("crusader"),advancedJob:"paladin",spec:0,
@@ -186,6 +313,23 @@ test("Martyr pays 5% HP once, keeps the original base and gets the advanced rank
   const raw=Math.round((78+spent*2)*melee*1.08*1.10);
   assert.equal(target.spawn[3]-target.hp(),Math.round((raw*.1-6)*.94*80/93));
   assert.ok(nearby.hp()<nearby.spawn[3]);
+});
+test("assassin siege crit doubles the base, LUK and accessory only while a katar is equipped",t=>{
+  function damage(attack,roll){
+    // Use full damage so armor doesn't round both dagger hits down to 1 HP.
+    const g=battle(t,{initial:{...defaults,pvp:100}}),kit=freshBuild("assassin");
+    equipWeapon(kit,Object.values(WAR_WEAPONS).findIndex(w=>w.attack===attack));
+    const a=g.enter("a","assassin",kit),b=g.enter("b");
+    g.time(2500);
+    g.roll(roll);
+    a.cast(attack,b);
+    return b.spawn[3]-b.hp();
+  }
+  // 3% + 30 LUK * 0.3% + 8% from the badge. Rolls straddle each threshold.
+  for(const [attack,chance] of [["atk_dagger",.2],["atk_katar",.4]]){
+    const regular=damage(attack,chance+.0001);
+    assert.ok(regular>0 && damage(attack,chance-.0001)>regular*1.5,attack);
+  }
 });
 test("same-guild healing, regeneration and cooldown use server time and never heal an enemy",t=>{
   const g=battle(t),a=g.enter("a"),b=g.enter("b");
@@ -304,8 +448,8 @@ test("the dragon cards ward and resist magic from players, and raise the two wiz
   const caster=(job,skill,cards=[])=>({...freshBuild(job),...job==="wizard"?wizard:{},skills:[skill],cards});
   // One hit on a target wearing `cards`. Only draw number `lucky` comes out as `low`.
   // The low PvP rate keeps the target alive, so its HP never caps the hit.
-  function duel(cards,{job="mage",skill="firebolt",own,lucky=-1,low=.5}={}){
-    const g=battle(t,{initial:{...defaults,pvp:10}});
+  function duel(cards,{job="mage",skill="firebolt",own,lucky=-1,low=.5,pvpBurst=defaults.pvpBurst}={}){
+    const g=battle(t,{initial:{...defaults,pvp:10,pvpBurst}});
     const a=g.enter("a",job,caster(job,skill,own)),c=g.enter("c",job,caster(job,skill,own));
     const b=g.enter("b","swordsman",{...soldier(),cards});
     const hit=(from,at)=>{
@@ -335,9 +479,9 @@ test("the dragon cards ward and resist magic from players, and raise the two wiz
   assert.equal(duel([4386],{lucky:ward,low:.049}).later(4400).miss,true);
   assert.equal(duel([4386],{lucky:ward,low:.049}).later(4600).miss,false);
   assert.equal(duel([4384],{lucky:spell,low:.079}).later(4400).miss,false);
-  // An untrained Meteor Storm stays below the arena's burst limit, which would hide the bonus.
+  // Meteor Storm now hits the default cap. Give the card comparison room to measure its 8% bonus.
   for(const [skill,factor] of [["meteor_storm",1.08],["firebolt",1]]){
-    const fire=own=>duel([],{job:"wizard",skill,own}).first.hurt;
+    const fire=own=>duel([],{job:"wizard",skill,own,pvpBurst:1000}).first.hurt;
     assert.ok(Math.abs(fire([4380])/fire([])-factor)<.01,skill);
   }
 });

@@ -181,7 +181,7 @@ export function gameData({ looks, squares }) {
 
   // Both squares, from where the game puts everyone.
   const people = [{ id: "captain", name: d("Capitán de expediciones") }, ...southGateServices(null, () => {}, [], { id: "postman", name: d("Cartero") }, extensions.townNpcs), { id: "tower", name: d("Guardián de la Torre") }, { id: "skilltest", name: uiText("技能測試場") }];
-  const uses = { vendor: "賣掉裝備與卡片換卡普拉點數、購買精煉礦石", armory: "買武器、逛收藏商店", smith: "精煉裝備", jeweler: "粉碎、製作與鑲嵌寶石", chronicle: "看成就、用事蹟點數解鎖能力", petkeeper: "買寵物配件、進化寵物", presets: "儲存與切換整套素質、天賦、裝備、卡片與外觀",
+  const uses = { vendor: "賣掉裝備與卡片換卡普拉點數、購買精煉礦石", armory: "買武器、逛收藏商店", smith: "精煉裝備", jeweler: "粉碎、製作與鑲嵌寶石", chronicle: "看成就、解鎖技能封印與抽卡特權", petkeeper: "買寵物配件、進化寵物", presets: "儲存與切換整套素質、天賦、裝備、卡片與外觀",
     stylist: "免費換髮型、髮色與染色", librarian: "看 Wiki、問 AI 圖書館員", postman: "收信、看公告、領附件、寫信給管理員", festival: "參加燈籠節、轉扭蛋", xmas: "開聖誕禮物、做許願襪、前往薑餅城", event: "特殊副本、世界王與螞蟻地獄、哥布靈營地防衛戰",
     captain: "單人選關、續玩、組隊與快速組隊", "pk-arena": "報名 PK 場", tower: "挑戰無盡之塔", skilltest: "測試技能傷害" };
   const side = (n, more, less) => Math.abs(n) < 1 ? "" : `${n > 0 ? more : less} ${Math.round(Math.abs(n))} 格`, spot = (x, y, up, down) => [side(x, "右", "左"), side(y, down, up)].filter(Boolean).join("、") || "旁邊";
@@ -309,7 +309,7 @@ export function gameData({ looks, squares }) {
   } finally { ki = tab; }
 
   const tanks = Map.groupBy(["swordsman", "knight", "crusader", "merchant", "blacksmith", "alchemist", "acolyte", "priest", "monk", "mage", "wizard", "sage", "archer", "hunter", "thief", "assassin"], id => raidJobHint({ job: id }));
-  docs.push({ section: "special", entry: "螞蟻地獄｜世界王與副本王", path: ["特殊副本", "團隊職責"], id: "special:raid-roles", words: ["坦克:"], title: "團隊副本的坦克姿態與職業提示", text: ["坦克姿態：傷害 -20%、承受傷害 -15%、仇恨 ×5。王會追擊仇恨最高的人。",
+  docs.push({ section: "special", key: "abyss-raid", entry: "大型遠征・深淵湖地下洞穴", path: ["特殊副本", "團隊職責"], id: "special:raid-roles", words: ["坦克:"], title: "團隊副本的坦克姿態與職業提示", text: ["坦克姿態：傷害 -20%、承受傷害 -15%、仇恨 ×5。王會追擊仇恨最高的人。",
     ...[...tanks].map(([hint, ids]) => `${ids.map(jobName).join("、")}：${hint}`)].join("\n") });
 
   // The game's own quality rolls, run over the whole range of the random number.
@@ -358,13 +358,13 @@ async function modes({ monsters, jobs }) {
   const { ABYSS_LEVELS } = await import(new URL("standalone-abyss-lake.js", game));
   const war = await import(new URL("standalone-guild-war-rules.js", game)), defense = await import(new URL("standalone-tower-defense-rules.js", game));
   const roles = { vanguard: "先鋒", guard: "近衛", defender: "重裝", specialist: "特種", sniper: "狙擊", caster: "術師", medic: "醫療" }, time = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-  const arena = { section: "pvp", entry: "快速對戰與指定邀戰", path: ["PvP", "PK 場"] }, siege = { section: "war", entry: "天賦與制式裝備", path: ["公會戰", "制式裝備"] };
-  const camp = { section: "special", entry: "螞蟻地獄｜世界王與副本王", path: ["特殊副本", "哥布靈營地防衛戰"] };
+  const arena = { section: "pvp", key: "pk", entry: "PK 場", path: ["PvP", "PK 場"] }, siege = { section: "war", entry: "天賦與制式裝備", path: ["公會戰", "制式裝備"] };
+  const camp = { section: "special", key: "goblin-camp", entry: "哥布靈營地防衛戰", path: ["特殊副本", "哥布靈營地防衛戰"] };
   // Three kinds share the name of one goblin.
   const called = enemy => `${monsters[enemy.monster]}（HP ${enemy.hp.toLocaleString("en-US")}）`;
   const kinds = Object.entries(defense.ENEMIES), paths = { north: "北路", south: "南路", northAir: "北側空中", southAir: "南側空中" };
   return [
-    { section: "online", entry: "掉落與選卡", path: ["組隊", "大型遠征"], id: "online:raid-levels", words: ["組隊:", "掉寶:"], title: "大型遠征各難度的強度與掉寶倍率", text: ["深淵湖地下洞穴大型遠征，與單人相比：",
+    { section: "special", key: "abyss-raid", entry: "大型遠征・深淵湖地下洞穴", path: ["特殊副本", "大型遠征"], id: "online:raid-levels", words: ["組隊:", "掉寶:"], title: "大型遠征各難度的強度與掉寶倍率", text: ["深淵湖地下洞穴大型遠征，與單人相比：",
       ...ABYSS_LEVELS.map(({ name, note, count, hp, boss, damage, loot, rolls }) => `${name}（${note}）：掉落機率 ×${loot}${rolls ? `，頭目裝備多判定 ${rolls} 次` : ""}；怪物數量 ×${count}、普怪 HP ×${hp}、頭目 HP ×${boss}、傷害 ×${damage}。`),
       `普怪掉卡率再除以怪物數量 ${ABYSS_LEVELS[0].count}。裝備與卡片每人各得一份。`].join("\n") },
     { ...arena, id: "pvp:pk-arena", title: "PK 場", alias: "PK場", text: [
@@ -421,7 +421,7 @@ async function messages() {
     ["guild", "加入或建立公會", "公會", ["standalone-guilds.js", "standalone-guild-emblem-editor.js"]], ["war", "戰前準備", "公會戰", ["standalone-guild-war.js", "standalone-guild-war-loadout.js"]],
     ["friends", "建立好友名單", "好友與聊天", ["standalone-friends.js", "standalone-town-friends.js", "standalone-town-chat.js", "standalone-town-rooms.js", "standalone-whisper-panel.js", "standalone-party-chat.js"]],
     ["pvp", "快速對戰與指定邀戰", "對戰", ["standalone-town-pvp.js", "standalone-pvp.js", "standalone-duel.js", "standalone-pvp-builds.js", "extensions/pk-arena/arena.js", "extensions/pk-arena/panel.js"]],
-    ["saves", "換機與同步", "登入與存檔", ["cloud-save.js", "save-transfer.js", "save-storage.js", "save-code-ui.js", "official-auth.js"]], ["special", "螞蟻地獄｜世界王與副本王", "世界王與特殊副本", ["standalone-world-boss.js", "standalone-tower-defense.js"]]];
+    ["saves", "換機與同步", "登入與存檔", ["cloud-save.js", "save-transfer.js", "save-storage.js", "save-code-ui.js", "official-auth.js"]], ["special", "世界王與副本王", "世界王與特殊副本", ["standalone-world-boss.js", "standalone-tower-defense.js"]]];
   return Promise.all(places.map(async ([section, entry, name, files]) => {
     const found = new Set();
     for (const file of files) for (const [, text] of (await readFile(new URL(file, game), "utf8")).matchAll(/"([^"\\\n]*\p{Script=Han}[^"\\\n]*。)"/gu))

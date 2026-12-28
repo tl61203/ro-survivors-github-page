@@ -4,21 +4,25 @@ import { ALICE_PET, KNIGHTS_ID, KNIGHTS_STAGE, PRISON_ID } from "./standalone-gl
 import { SPHINX_ID } from "./standalone-sphinx.js";
 import { TURTLE_ID } from "./standalone-turtle-island.js";
 import { ICE_ID } from "./standalone-ice-dungeon.js";
-import { ABYSS_ID } from "./standalone-abyss-lake.js";
+import { ABYSS_ID, ABYSS_LEVELS, ABYSS_BOSS_HIT } from "./standalone-abyss-lake.js";
 import { glastAdvancement } from "./standalone-glast-heim-story.js";
 import { AWAKENING, AWAKENING_JOBS } from "./standalone-awakening.js";
 import { isRaidStage, PARTY_LIMIT, RAID_LIMIT, PARTY_STAGES } from "./standalone-party-protocol.js";
 import { QUICK_PARTY_STAGES, QUICK_PARTY_PACE, QUICK_PARTY_WAIT } from "./standalone-town-quick-party.js";
 import { TIME_STOP } from "./standalone-time-stop.js";
-import { BOSSES, bossOf, WORLD_BOSS_PHASES, WORLD_BOSS_RANK_LIMIT, WORLD_BOSS_BURROW_BONUS,
+import { BOSS_MODES, BOSSES, bossOf, WORLD_BOSS_PHASES, WORLD_BOSS_RANK_LIMIT, WORLD_BOSS_BURROW_BONUS,
   WORLD_BOSS_POINTS_PER_BAR, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE } from "./standalone-world-boss-protocol.js";
 import { FURY_SECONDS, BOSS_FURY_MULTIPLIER } from "./standalone-boss-fury.js";
 import { ARENA_CAP } from "./standalone-world-boss-arena-protocol.js";
 import { ANT_NEST_WORLD_WAVES, MAYA_EGGS, MAYA_PHASES, WORLD_BOSS_BURROW_LOOT_CHANCE } from "./standalone-ant-hell.js";
 import { PHREEONI, SOGRAT_WAVES } from "./standalone-phreeoni.js";
+import { uiText } from "./standalone-ui-text.js";
+import { MOVEMENT_SKILLS } from "./standalone-skill-toggle.js";
+import { PK_CAP, PK_TEAM_CAP, PK_LEVELS, PK_PICKS } from "./extensions/pk-arena/protocol.js";
+import { SQUAD_LIMIT, DEPLOY_LIMIT, LIVES } from "./standalone-tower-defense-rules.js";
 import { PVP_SECONDS, PVP_DELAY_MS, PVP_FORWARD_HP, PVP_FORWARD_DAMAGE, PVP_CHEST_SECONDS, PVP_TRIP } from "./standalone-pvp-protocol.js";
 import { STANDALONE_TOWER_RESUME_WINDOW } from "./standalone-tower.js";
-import { ADVANCED_DAMAGE_NEWS } from "./standalone-wiki-news.js";
+import { ADVANCED_DAMAGE_NEWS, KICK_DAMAGE_NEWS, SKILL_DAMAGE_NEWS } from "./standalone-wiki-news.js";
 
 const percent = value => Math.round(value * 100) + "%";
 const clock = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -60,6 +64,7 @@ export function createWikiLibrary(data) {
   }
   const npc = (id,title,body,to) => `<div class="wk-npc"><span class="wk-npc-face">${face(id)}</span><div>
     <b>${title}</b><small>${body}</small>${to ? links(to) : ""}</div></div>`;
+  const latest = `${SKILL_DAMAGE_NEWS.date}｜${t("二轉與進階二轉技能傷害、拳刃與暈眩","Second-job and advanced damage, katars and stun","Dano de segunda classe e avançada, katares e atordoamento","Daño de segunda clase y avanzada, katares y aturdimiento","二次職・上位二次職のダメージ、カタールとスタン")}`;
   const advancedNews = {...ADVANCED_DAMAGE_NEWS, title:t("進階二轉技能傷害提高","Advanced skills hit harder","Habilidades avançadas mais fortes","Las habilidades avanzadas pegan más fuerte","上位二次職スキルのダメージ上昇")};
   const home = t("冒險百科","Adventurer’s guide", "Guia do aventureiro","Guía del aventurero","冒険者ガイド");
   pages.set("home", {id:"home",name:()=>home,sub:()=>t("圖書館總覽","Library index", "Índice da biblioteca","Índice de la biblioteca","図書館の目次"),face:()=>face("npc_librarian"),
@@ -74,11 +79,13 @@ export function createWikiLibrary(data) {
         `<div class="wk-featured">${featured.map(([id,map,portrait,count,unit])=>`
           <button type="button" data-wk-go="${id}" style="--art:url('${art(map)}')">${image(sprite(portrait,1.5))}
           <span><b>${pages.get(id).name()}</b><small>${count} ${unit} ›</small></span></button>`).join("")}</div>
-        ${box(t("最新調整","Latest changes","Ajustes recentes","Últimos cambios","最新の調整"),p(`${advancedNews.date}｜${advancedNews.title}`) + links("news"))}
+        ${box(t("最新調整","Latest changes","Ajustes recentes","Últimos cambios","最新の調整"),p(latest) + links("news"))}
         <div class="wk-directory">${groups.slice(1).map(([title,ids])=>`<section><h3>${title}</h3>
         ${ids.map(id=>`<button type="button" data-wk-go="${id}"><span>${pages.get(id).face()}</span>${pages.get(id).name()}<i>›</i></button>`).join("")}</section>`).join("")}</div>`;
     }});
 
+  const sealTitle = t("技能封印","Skill seals","Selos","Sellos","スキル封印");
+  const pickTitle = t("升級選卡與累積升級","Immediate and banked upgrades","Melhorias imediatas e acumuladas","Mejoras inmediatas y acumuladas","即時強化とまとめて強化");
   add("plaza",t("廣場與南門","Plaza & South Gate", "Praça e Portão Sul","Plaza y Puerta Sur","広場と南門"),t("NPC 位置與服務","NPCs and services", "NPCs e serviços","NPC y servicios","NPCとサービス"),"npc_knight","prontera",()=>
     p(t("噴泉廣場可單人整備。南門能看到其他玩家，從出生點往上走，沿城門兩側就能找到同一批服務。靠近後按交談鍵，或直接點選 NPC。",
       "Prepare in the fountain plaza or meet other players at the South Gate. Walk toward the gate and interact with the NPCs on either side.",
@@ -95,11 +102,17 @@ export function createWikiLibrary(data) {
       npc("npc_lantern_girl",t("節慶主持人","Festival Host", "Anfitriã do Festival","Anfitriona del Festival","灯籠祭りの案内人"),t("燈籠節與扭蛋。後方城牆旁是「特殊副本」。","Lantern Festival and capsules. Special Dungeons is by the wall behind her.", "Festival das Lanternas e cápsulas. A Masmorra especial fica junto ao muro atrás dela.","Festival de los Faroles y cápsulas. Las Mazmorras especiales están junto al muro, detrás de ella.","ランタン祭りとカプセル。特殊ダンジョンは後ろの壁際にあります。"),"special") +
       npc(data.santa,t("聖誕老人","Santa Claus", "Papai Noel","Papá Noel","サンタクロース"),t("在節慶主持人右側。開禮物、製作許願襪或前往薑餅城。","To the right of the host. Open gifts, craft stockings or visit Lutie.", "À direita da anfitriã. Abra presentes, crie meias ou visite Lutie.","A la derecha de la anfitriona. Abre regalos, fabrica calcetines o visita Lutie.","案内人の右側です。プレゼントを開けたり、靴下を作ったり、ルティエに行ったりできます。"),"festival") + "</div>") +
     box(t("南門左側｜角色服務","West side · Character services", "Oeste · Serviços para personagens","Lado oeste · Servicios de personaje","西側 · キャラクターのサービス"),'<div class="wk-npcs">' +
-      npc("npc_minister",t("事蹟記錄者","Chronicler", "Cronista de Feitos","Cronista","年代記作家"),t("查成就，花事蹟點數解鎖重抽、放逐、專注與復活。","View achievements and spend points on rerolls, banish, focus and revival.", "Veja as conquistas e use os pontos para sortear de novo, banir, focar ou reviver.","Consulta los logros y gasta puntos en repetir, descartar, enfocar y revivir.","実績を確認し、ポイントを引き直し、除外、集中、復活に使えます。"),"more") +
+      npc("npc_minister",t("事蹟記錄者","Chronicler", "Cronista de Feitos","Cronista","年代記作家"),t("查成就，花事蹟點數解鎖技能封印、重抽、放逐、專注與復活。","View achievements and spend points on skill seals, rerolls, banish, focus and revival.", "Veja as conquistas e use os pontos para selar habilidades, sortear de novo, banir, focar ou reviver.","Consulta los logros y gasta puntos en sellar habilidades, repetir, descartar, enfocar y revivir.","実績を確認し、ポイントをスキル封印、引き直し、除外、集中、復活に使えます。"),"more") +
       npc("npc_petkeeper",t("寵物管理員","Pet Keeper", "Cuidadora de Mascotes","Cuidadora de pets","ペット飼育係"),t("購買寵物配件、進化忠誠的寵物。","Buy accessories or evolve loyal pets.", "Compre acessórios ou evolua mascotes leais.","Compra accesorios o evoluciona mascotas leales.","アクセサリーを買ったり、親密なペットを進化させたりできます。"),"pets") +
       npc("npc_stylist",t("造型師","Stylist", "Estilista","Estilista","スタイリスト"),t("免費更換髮型、髮色與服裝染色。","Change hairstyle, hair color and dye for free.", "Mude o penteado, a cor do cabelo e a tintura de graça.","Cambia gratis de peinado, color de pelo y tinte.","髪型、髪色、服の色を無料で変えられます。")) +
       npc("npc_kafra",t("預設組合卡普拉","Preset Kafra", "Kafra de Presets","Kafra de configuraciones","プリセットカプラ"),data.presetHelp()) +
       npc("npc_librarian",t("圖書館員","Librarian", "Bibliotecário","Bibliotecario","司書"),t("首頁的 Wiki 按鈕也能開啟這本百科。","You can also open this guide from the title screen.", "Este guia também fica disponível na tela inicial.","También puedes abrir esta guía desde la pantalla de título.","このガイドはタイトル画面からも開けます。"),"home") + "</div>") +
+    article(t("南門設定與特效","South Gate settings and effects","Configurações e efeitos no Portão Sul","Ajustes y efectos en la Puerta Sur","南門の設定とエフェクト"),
+      t("點齒輪或按 Esc 開啟設定。把「特效品質」設為「關」可隱藏技能特效、打擊特效和傷害數字，仍看得到地面警示、敵方飛箭與掉寶。",
+        "Use the gear button or Esc. Set Effect quality to Off to hide skill and hit effects and damage numbers. Ground warnings, enemy projectiles and drops remain visible.",
+        "Use a engrenagem ou Esc. Desative a qualidade dos efeitos para ocultar efeitos de habilidades, impactos e números de dano. Alertas no chão, projéteis inimigos e saques continuam visíveis.",
+        "Usa el engranaje o Esc. Desactiva la calidad de efectos para ocultar habilidades, impactos y cifras de daño. Los avisos en el suelo, proyectiles enemigos y objetos siguen visibles.",
+        "歯車かEscで設定を開きます。エフェクト品質をオフにするとスキル・打撃の演出とダメージ数値が消えます。地面の予告、敵の飛び道具、ドロップは表示されます。")) +
     article(t("技能測試場","Skill testing ground", "Teste de habilidades","Zona de prueba de habilidades","スキル試験場"),
       t("在噴泉廣場找遠征隊長右側的圖書館員。選一招技能、單隻或一群波利及寶箱道具，再選 15 張普通升級卡。測試沿用角色的裝備和天賦。",
         "Visit the librarian to the right of the Expedition Captain in the fountain plaza. Choose one skill, a single Poring or a group, chest items and 15 common upgrades. Your gear and talents carry over.",
@@ -107,7 +120,7 @@ export function createWikiLibrary(data) {
       t("測試持續 5 分鐘。可複製總傷害、每秒傷害與每 30 秒的統計。測試沒有經驗或掉寶，也不會覆蓋未完成的遠征。",
         "After five minutes, copy your total damage, DPS and 30-second breakdown. Practice gives no EXP or loot and keeps your saved expedition intact.",
           "Após 5 minutos, copie o dano total, o DPS e o dano a cada 30 segundos. O teste não dá EXP nem saque e preserva a expedição salva.","Tras cinco minutos, copia tu daño total, DPS y desglose cada 30 segundos. La práctica no da EXP ni botín y conserva tu expedición guardada.","5分後に総ダメージ、DPS、30秒ごとの内訳をコピーできます。練習では経験値もドロップもなく、保存中の遠征は残ります。")) +
-    article(t("噴泉廣場限定","Fountain plaza", "Praça da Fonte","Plaza de la Fuente","噴水広場"),t("找塔之守護者挑戰無盡之塔。","Talk to the Tower Keeper to enter the Endless Tower.", "Fale com o guardião para entrar na Torre sem Fim.","Habla con el Guardián de la Torre para entrar en la Torre Sin Fin.","塔の番人に話しかけるとエンドレスタワーに入れます。")) + links("skills","tower","online","friends"));
+    article(t("噴泉廣場限定","Fountain plaza", "Praça da Fonte","Plaza de la Fuente","噴水広場"),t("找塔之守護者挑戰無盡之塔。","Talk to the Tower Keeper to enter the Endless Tower.", "Fale com o guardião para entrar na Torre sem Fim.","Habla con el Guardián de la Torre para entrar en la Torre Sin Fin.","塔の番人に話しかけるとエンドレスタワーに入れます。")) + links("skills","tower","online","friends","pvp","special"));
 
   add("saves",t("帳號與存檔","Accounts & saves", "Contas e progresso","Cuentas y partidas","アカウントとセーブ"),t("訪客、雲端、備份與轉移","Guest, cloud, backup and transfer", "Visitante, nuvem, cópia e transferência","Invitado, nube, copia y traspaso","ゲスト、クラウド、バックアップ、引き継ぎ"),"npc_kafra","byalan",()=>
     article(t("訪客與登入","Guest or sign in", "Jogar como visitante ou entrar","Invitado o con cuenta","ゲストかログイン"),
@@ -165,6 +178,17 @@ export function createWikiLibrary(data) {
       t("同一存檔的角色共用成就。首次達成取得事蹟點數，用來強化抽卡特權。點開分類可查每項條件與點數。",
         "Achievements are shared across characters in the same save. Spend the points from each first completion on run perks. Expand a category for its objectives.",
           "Os personagens do mesmo arquivo compartilham conquistas. Use os pontos da primeira conclusão em melhorias para as partidas. Abra uma categoria para ver os objetivos.","Los logros se comparten entre los personajes de la misma partida. Gasta los puntos de cada primera vez en ventajas para tus expediciones. Abre una categoría para ver sus objetivos.","実績は同じセーブのキャラクターで共有します。初達成のポイントは遠征の特典に使えます。分類を開くと目標を確認できます。")) +
+    `<div data-wk-key="skill-seals">` + article(sealTitle,
+      t("在噴泉廣場或南門找「事蹟記錄者」，選「技能封印」。三格依序花費 10、20、30 點事蹟點數，共 60 點。解鎖後全帳號永久共用，各角色可免費更換，最多封印三招。",
+        "Visit the Chronicler in the fountain plaza or South Gate and choose Skill seals. Slots cost 10, 20 and 30 deed points in order, 60 total. Unlocks are permanent and account-wide. Each character can freely change up to three seals.",
+        "Fale com o Cronista de Feitos na Praça da Fonte ou no Portão Sul e escolha Selos. Os espaços custam 10, 20 e 30 pontos de feitos, 60 no total. São permanentes para a conta. Cada personagem pode trocar até três selos grátis.",
+        "Visita al Cronista en la Plaza de la Fuente o la Puerta Sur y elige Sellos. Las casillas cuestan 10, 20 y 30 puntos de hazaña, 60 en total. Son permanentes para toda la cuenta. Cada personaje puede cambiar hasta tres sellos gratis.",
+        "噴水広場か南門の年代記作家で「スキル封印」を選びます。枠は順に実績ポイント10、20、30、合計60で永久解放され、アカウント共通です。各キャラで最大3つまで無料で変更できます。"),
+      t("新遠征不會抽到封印的技能，重抽和放逐後的補牌也一樣。封印天賦自帶的技能，開場就能空出該技能欄。被動效果與前置點數保留，觸發條件不變。續玩沿用開局封印，已學技能仍能強化。",
+        "Sealed skills stay out of new runs, rerolls and banish replacements. Sealing a talent’s starting skill frees its slot. Passive effects, prerequisites and trigger conditions stay intact. A resumed run keeps its original seals and learned skills can still be upgraded.",
+        "Os selos excluem habilidades da partida nova, dos novos sorteios e das reposições. Selar uma habilidade inicial libera o espaço sem mudar passivas, requisitos ou condições. Ao continuar, valem os selos iniciais e as habilidades aprendidas ainda podem ser melhoradas.",
+        "Los sellos excluyen habilidades de la partida nueva, las repeticiones y las cartas de reemplazo. Sellar una habilidad inicial libera su espacio sin alterar pasivas, requisitos ni condiciones. Al continuar se mantienen los sellos iniciales y se pueden mejorar las habilidades aprendidas.",
+        "新しい遠征の候補、引き直し、除外後の補充には出ません。天賦の初期スキルを封印すると枠が空きます。パッシブ、前提ポイント、発動条件は変わりません。再開時は開始時の封印を使い、習得済みのスキルは強化できます。")) + "</div>" +
     data.achievements.map(({name,entries})=>`<details class="wk-fold"><summary>${name} · ${entries.length} <span>+${entries.reduce((n,a)=>n+a.points,0)}</span></summary>
       ${entries.map(entry=>`<div class="wk-ach" data-wk-entry><b>${entry.name}</b><small>${entry.desc}</small><strong>+${entry.points}</strong></div>`).join("")}</details>`).join("") + links("run"));
 
@@ -228,6 +252,7 @@ export function createWikiLibrary(data) {
       <strong>${label} · ${requirements.join(" + ") || t("無門檻","Open", "Aberto","Abierto","開放中")}</strong>
       ${s.challengeGS.length ? p(wikiLink("run", t("挑戰","Challenges", "Desafios","Desafíos","挑戦"),"difficulty") + " · GS " + s.challengeGS.join(" / ")) : ""}
       ${notes[s.id]?p(notes[s.id]):""}
+      ${raid?wikiLink("run",pickTitle,"banked-upgrades"):""}
       ${bossList(s).map((b,i)=>`<div class="wk-spawn"><time>${raid ? t(`${i+1} 樓`,`${i+1}F`,`Andar ${i+1}`,`Piso ${i+1}`,`${i+1}階`) : b.t == null ? rare : clock(b.t)}</time>${wikiLink("monsters",mob(b.id).name,b.id)}<small>${mob(b.id).boss === "mvp" ? "MVP" : t("小頭目","Mini", "Mini","Mini","中ボス")}</small></div>`).join("")}
       <div class="wk-links">${s.monsters.map(id=>wikiLink("monsters",mob(id).name,id)).join("")}</div>
       </div></article>`;
@@ -268,6 +293,16 @@ export function createWikiLibrary(data) {
         `At half HP, minis and MVPs interrupt attacks and ignore damage for ${FURY_SECONDS}s. Damage, movement and attack rate become ${BOSS_FURY_MULTIPLIER}×. Move away during the burst.`,
           `Ao chegar à metade do HP, minichefes e MVPs interrompem os ataques e ficam imunes por ${FURY_SECONDS} s. Dano, movimento e frequência de ataque sobem para ${BOSS_FURY_MULTIPLIER}×. Afaste-se durante a explosão.`,`Con la mitad del HP, los minis y MVP interrumpen su ataque e ignoran el daño durante ${FURY_SECONDS} s. Daño, movimiento y ritmo de ataque pasan a ${BOSS_FURY_MULTIPLIER}×. Aléjate durante la explosión.`,`HPが半分になると中ボスとMVPは攻撃を中断し、${FURY_SECONDS}秒間ダメージを受けません。その後ダメージ、移動、攻撃速度が${BOSS_FURY_MULTIPLIER}倍になります。爆発中は離れてください。`)) +
     "</div>" +
+    `<div data-wk-key="banked-upgrades">` + article(pickTitle,
+      t("一般遠征和深淵湖大型遠征共用上次設定。選「立即」會在升級或開箱時選卡。選「累積」可按「升級」或 B 鍵，先開寶箱再選升級卡。組隊由隊長設定並開啟選卡，隊員各自挑選，戰鬥持續進行。",
+        "Normal expeditions and the Abyss Lake raid remember the same setting. Immediate opens cards on level-up or chest pickup. With banked upgrades, press Upgrade or B to choose chests first, then levels. In a party the leader sets the mode and opens banked picks. Everyone chooses separately while combat continues.",
+        "Expedições normais e o Lago do Abismo lembram a mesma opção. No modo imediato, escolha ao subir de nível ou abrir baús. No acumulado, use Melhorar ou B para escolher baús antes dos níveis. Em grupo, o líder define o modo e abre as escolhas acumuladas. Cada um escolhe sem pausar a luta.",
+        "Las expediciones normales y el Lago del Abismo comparten la opción. En inmediato se elige al subir de nivel o abrir cofres. En acumulado, pulsa Mejorar o B para elegir primero cofres y luego niveles. En grupo, el líder configura el modo y abre las elecciones acumuladas. Cada uno elige sin pausar la lucha.",
+        "通常遠征とアビスレイクの大型遠征は設定を共有します。即時ならレベルアップや宝箱のたびに選びます。まとめて選ぶ場合は強化ボタンかBキーで宝箱、レベルの順に選びます。パーティではリーダーが設定と開始を行い、戦闘中に各自で選びます。")) + "</div>" +
+    box(t("位移技能的自動施放","Movement skill auto-cast","Uso automático de habilidades de movimento","Lanzamiento automático de desplazamientos","移動スキルの自動発動"),
+      p(t("電腦點技能圖示可切換單招，按 F 一次切換所有已學的位移技能。手機長按圖示。","Click a skill icon to toggle one skill, or press F to toggle all equipped movement skills. On mobile, hold the icon.",
+        "Clique no ícone para alternar uma habilidade ou pressione F para todas as de movimento equipadas. No celular, segure o ícone.","Pulsa un icono para cambiar una habilidad o F para todas las de movimiento equipadas. En móvil mantén pulsado el icono.","アイコンをクリックして個別に切り替え、Fキーで装備中の移動スキルをまとめて切り替えます。スマホはアイコンを長押しします。")) +
+      `<div class="wk-links">${[...MOVEMENT_SKILLS].map(id=>skillRef(id).link).join("")}</div>`) +
     article(t("戰鬥工具列","Battle toolbar", "Barra de batalha","Barra de combate","戦闘ツールバー"),
       t("單人遠征可隨時切換速度。組隊、世界王、副本王和公會戰的速度已固定。開啟「略過掉落展示」會以短提示取代掉落展示，獎勵照常入袋。",
         "Change speed during solo expeditions. Parties, world hunts and sieges use fixed speeds. Skip drop display replaces the presentation with a short notice and keeps your rewards.",
@@ -359,6 +394,11 @@ export function createWikiLibrary(data) {
     }).join(""));
 
   add("special",t("特殊副本、世界王與副本王","Dungeons & event bosses", "Masmorras e chefes de eventos","Mazmorras y jefes de evento","ダンジョンとイベントボス"),t("蟻后、皮里恩與 Ms008","Maya, Phreeoni & Ms008", "Maya, Phreeoni e Ms008","Maya, Phreeoni y Ms008","マヤー、フリオニ、Ms008"),"maya","ant_hell",()=>
+    (BOSS_MODES.world.boss==="maya" ? p(t("世界王蟻后即將關閉。副本王皮里恩有獨立場次，請在「特殊副本」確認開放時間。",
+      "World boss Maya is closing soon. Check Special Dungeons for Phreeoni’s separate dungeon boss schedule.",
+      "O evento da chefe mundial Maya termina em breve. Confira os horários separados de Phreeoni nas Masmorras especiais.",
+      "El evento de la jefa mundial Maya termina pronto. Consulta el horario independiente de Phreeoni en Mazmorras especiales.",
+      "ワールドボスのマヤーはまもなく終了します。フリオニの開催時間は特殊ダンジョンで別途確認できます。")) : "") +
     article(t("世界王與副本王","World boss & dungeon boss", "Chefes mundial e de masmorra","Jefe mundial y jefe de mazmorra","ワールドボスとダンジョンボス"),
       t(`到南門城牆旁的「特殊副本」查場次。世界王是蟻后，在螞蟻地獄，大家進入同一張地圖打同一隻，每張最多 ${ARENA_CAP} 人，可單人或整隊進場，隊友一定在同一張地圖，補血與增益會互相生效，也能用隊伍聊天，討伐點各自計算；先倒下的人可從組隊視窗回到隊友身邊。選卡片時戰鬥不會暫停。副本王是皮里恩，在蘇克拉特沙漠，單人或組隊，在自己的地圖各打各的。兩者的時段、全服血量、排名和獎勵各自獨立。進場就會遇到頭目，固定標準難度、${WORLD_BOSS_PACE} 倍速，個人倒數 ${WORLD_BOSS_RUN_SECS/60} 分鐘（遊戲時間）。全服活動另有倒數。`,
       `Check both events at Special Dungeons by the South Gate wall. The world boss is Maya in Ant Hell. Everyone is on one map against the same queen, up to ${ARENA_CAP} players each. Join alone or as a party, which always lands on the same map with separate points. The fight goes on while you pick cards. The dungeon boss is Phreeoni in Sograt Desert, and each player or party fights on a map of their own. The two have separate schedules, shared HP, rankings and rewards. The boss is there from the start. Normal difficulty, ${WORLD_BOSS_PACE}× speed, ${WORLD_BOSS_RUN_SECS/60} in-game minutes. The shared event has a separate timer.`,
@@ -375,6 +415,29 @@ export function createWikiLibrary(data) {
           `A partir de ${percent(WORLD_BOSS_PHASES.eggs)} do HP compartilhado, Phreeoni usa Grande Bocada: suga os jogadores por ${PHREEONI.swallow.secs} s e morde a área vermelha com ${PHREEONI.swallow.damage}× de dano. Acertar a boca de frente causa +${percent(PHREEONI.swallow.mouth-1)} de dano, e esvaziar a barra dele o interrompe e o faz se enterrar na areia. Saia do círculo de Petrificar antes dos ${PHREEONI.stone.warning} s. Com ${percent(WORLD_BOSS_PHASES.enraged)} ele fica voraz: afaste-se da língua giratória, que o deixa tonto por ${PHREEONI.whirl.dizzy} s.`,`Desde el ${percent(WORLD_BOSS_PHASES.eggs)} del HP compartido, Phreeoni usa Gran bocado: absorbe a los jugadores durante ${PHREEONI.swallow.secs} s y muerde la zona roja con ${PHREEONI.swallow.damage} veces su daño. Golpear su boca de frente da +${percent(PHREEONI.swallow.mouth-1)} de daño, y vaciar su barra lo interrumpe y lo hace enterrarse en la arena. El círculo de petrificación se activa a los ${PHREEONI.stone.warning} s: sal de él y no pasa nada. Al ${percent(WORLD_BOSS_PHASES.enraged)} entra en Gula: aléjate cuando persiga girando la lengua. Al terminar queda mareado ${PHREEONI.whirl.dizzy} s.`,`全体HPが残り${percent(WORLD_BOSS_PHASES.eggs)}になると、フリオニは「大飲み込み」を使います。${PHREEONI.swallow.secs}秒間口を開けて人を吸い寄せ、赤い範囲に噛みついて${PHREEONI.swallow.damage}倍のダメージを与えます。正面から口を攻撃するとダメージが+${percent(PHREEONI.swallow.mouth-1)}になります。HPゲージを空にすると中断して砂に潜ります。石化の円は${PHREEONI.stone.warning}秒後に発動するので、外に出れば安全です。残り${percent(WORLD_BOSS_PHASES.enraged)}で暴食状態になります。舌を振り回して追ってくるときは離れましょう。終わると${PHREEONI.whirl.dizzy}秒間目を回します。`)) +
       ["world","dungeon"].map(mode => p(data.lastHit(mode)) + '<div class="wk-links">' + wikiLink("cards",card(bossOf(mode).card),String(bossOf(mode).card)) +
       bossOf(mode).gear.map(({id})=>wikiLink("equip",item(id),String(id))).join("") + "</div>").join("")) +
+    `<div data-wk-key="abyss-raid">` + box(t("大型遠征・深淵湖地下洞穴","Abyss Lake raid","Grande expedição ao Lago do Abismo","Gran expedición al Lago del Abismo","大型遠征・アビスレイク地下洞窟"),
+      p(t("從「特殊副本」出發，1～5 人，免 GS。組隊由隊長選難度與選卡方式。難度不隨人數調整。中途陣亡仍保留已取得的獎勵，直接關閉網頁則會失去本次收穫。",
+        "Enter via Special Dungeons with 1–5 players and no GS requirement. The leader sets difficulty and upgrades. Difficulty stays fixed regardless of party size. Defeat keeps earned loot, but closing the tab loses this run’s rewards.",
+        "Entre por Masmorras especiais com 1 a 5 jogadores, sem GS mínimo. O líder escolhe dificuldade e melhorias. A dificuldade não varia com o grupo. A derrota preserva o saque, mas fechar a aba perde as recompensas.",
+        "Entra desde Mazmorras especiales con 1 a 5 jugadores, sin GS mínimo. El líder elige dificultad y mejoras. La dificultad no varía con el grupo. Conservas el botín al caer, pero lo pierdes si cierras la pestaña.",
+        "特殊ダンジョンから1～5人で参加。GS制限はありません。リーダーが難易度と強化方法を選びます。人数で難易度は変わりません。倒れても獲得品は残りますが、タブを閉じると今回の報酬は失われます。")) +
+      p(t("坦克姿態使仇恨值 ×5、受到傷害 −15%、造成傷害 −20%。紅框代表頭目正在追你，黃框代表仇恨已達當前目標的 80%。噩夢難度的頭目會瞬移到目標身旁，看到紅圈就往外跑。",
+        "Tank stance gives ×5 threat, −15% damage taken and −20% damage dealt. Red marks the boss target and yellow means at least 80% of that threat. Nightmare bosses teleport to their target. Leave the red circle.",
+        "Postura de tanque dá ameaça ×5, dano recebido −15% e causado −20%. Vermelho marca o alvo e amarelo indica 80% da ameaça dele. No Pesadelo, o chefe se teletransporta até o alvo. Saia do círculo vermelho.",
+        "La postura de tanque da amenaza ×5, daño recibido −15% e infligido −20%. El rojo marca al objetivo y el amarillo indica el 80% de su amenaza. En Pesadilla el jefe se teletransporta junto a su objetivo. Sal del círculo rojo.",
+        "タンク姿勢でヘイト5倍、被ダメージ−15%、与ダメージ−20%。赤枠はボスの標的、黄枠はその80%以上のヘイトです。ナイトメアではボスが標的のそばに瞬間移動するので赤い円から離れましょう。")) +
+      newsTable([t("難度","Difficulty","Dificuldade","Dificultad","難易度"),t("頭目 HP","Boss HP","HP do chefe","HP del jefe","ボスHP"),
+        t("頭目傷害","Boss damage","Dano do chefe","Daño del jefe","ボス攻撃力"),t("戰利品","Loot","Saque","Botín","ドロップ")],
+        ABYSS_LEVELS.map(({boss,damage,loot},i)=>[
+          [t("簡單","Easy","Fácil","Fácil","イージー"),t("標準","Standard","Padrão","Estándar","標準"),t("困難","Hard","Difícil","Difícil","ハード"),t("噩夢","Nightmare","Pesadelo","Pesadilla","ナイトメア")][i],
+          ...[boss,damage*ABYSS_BOSS_HIT,loot].map(n=>figure("×"+n))])) +
+      `<div class="wk-links">${wikiLink("stages",stage(ABYSS_ID).name,ABYSS_ID)}${wikiLink("run",pickTitle,"banked-upgrades")}</div>`) + "</div>" +
+    `<div data-wk-key="goblin-camp">` + article(t("哥布靈營地防衛戰","Goblin Camp Defense","Defesa do Acampamento Goblin","Defensa del campamento goblin","ゴブリンキャンプ防衛戦"),
+      t(`在噴泉廣場或南門的「特殊副本」單人出發。編入最多 ${SQUAD_LIMIT} 人，同時部署 ${DEPLOY_LIMIT} 人。近戰守道路，遠程上高台。守住兩路且營地耐久維持 ${LIVES} 可得三星。沒有經驗與掉寶，最佳紀錄和編隊只存於本機。`,
+        `Play solo via Special Dungeons at the plaza or South Gate. Bring up to ${SQUAD_LIMIT}, deploy ${DEPLOY_LIMIT}. Place melee on roads and ranged units on high ground. Defend both paths with all ${LIVES} lives for three stars. No EXP or loot. Best score and squad stay on this device.`,
+        `Jogue solo nas Masmorras especiais da praça ou do Portão Sul. Leve até ${SQUAD_LIMIT} e posicione ${DEPLOY_LIMIT}. Use corpo a corpo nas estradas e atiradores no alto. Defenda as duas rotas com ${LIVES} vidas para três estrelas. Sem EXP nem saque. Recorde e equipe ficam neste dispositivo.`,
+        `Juega en solitario en Mazmorras especiales en la plaza o la Puerta Sur. Lleva hasta ${SQUAD_LIMIT} y despliega ${DEPLOY_LIMIT}. Usa cuerpo a cuerpo en caminos y tiradores en alto. Defiende ambas rutas con ${LIVES} vidas para tres estrellas. Sin EXP ni botín. Récord y equipo se guardan en este dispositivo.`,
+        `広場か南門の特殊ダンジョンからソロで挑戦。最大${SQUAD_LIMIT}人を編成し${DEPLOY_LIMIT}人まで配置します。近接は道、遠距離は高台に置き、2つの道を守って耐久${LIVES}を保つと星3つ。経験値とドロップはなく、記録と編成は端末に残ります。`)) + "</div>" +
     article(data.arena.name,t(`到「特殊副本」選 Ms008。前 45 秒先打波利，菁英怪掉落的寶箱只要 ${data.arena.cost} Zeny。第 1 分鐘同時出現 ${data.arena.count} 位頭目。沒有時間限制、一般掉落或角色經驗。全部擊敗可領巴風特卡片［獎品］，每份存檔限一次。`,
       `Choose Ms008 at Special Dungeons. Fight Porings for 45 seconds and open elite chests for ${data.arena.cost} Zeny. All ${data.arena.count} bosses arrive at 1:00. No timer, regular loot or character EXP. Win a Baphomet Card [Prize] once per save.`,
         `Escolha Ms008 em Masmorra especial. Enfrente Porings por 45 segundos e abra baús de elite por ${data.arena.cost} Zeny. Os ${data.arena.count} chefes chegam juntos em 1:00. Sem limite de tempo, saque normal ou EXP de personagem. Ganhe uma Carta Bafomé [Prêmio] por arquivo de progresso.`,`Elige Ms008 en Mazmorras especiales. Lucha contra Porings 45 segundos y abre cofres de élite por ${data.arena.cost} Zeny. Los ${data.arena.count} jefes llegan en 1:00. Sin límite de tiempo, botín normal ni EXP. Gana la Carta Baphomet [Premio] una vez por partida.`,`特殊ダンジョンでMs008を選んでください。最初の45秒はポリンと戦い、エリート宝箱を${data.arena.cost} Zenyで開けられます。1:00にボス${data.arena.count}体が一斉に現れます。制限時間、通常ドロップ、キャラクター経験値はありません。バフォメットカード［賞品］はセーブごとに1回だけ獲得できます。`)) +
@@ -455,40 +518,163 @@ export function createWikiLibrary(data) {
       `<div class="wk-links">${skills.map(id=>wikiLink("skills",data.skill(id).name,(job.inherited.includes(id)?job.baseId:job.key)+"-"+id)).join("")}</div>`, "wk-job-box") + "</div>";
   });
   // Shared performer skills belong to both routes, but link to the first one.
-  function advancedSkillLink(id) {
-    const owners = routes.filter(route=>route.advanced.some(skill=>skill.id===id));
-    return {job:owners.map(route=>route.next).join("／"),
-      link:wikiLink("skills",data.skill(id,owners[0].id).name,owners[0].key+"-"+id)};
+  function skillRef(id) {
+    const advanced = id.startsWith("advanced_");
+    const owners = routes.filter(route=>advanced ? route.advanced.some(skill=>skill.id===id) : route.skills.includes(id));
+    const name = data.skill(id).name;
+    return {name, job:owners.map(route=>advanced ? route.next : route.name).join("／"),
+      link:wikiLink("skills",name,owners[0].key+"-"+id)};
   }
-  const newsTable = (heads,rows) => `<div class="wk-table-wrap"><table class="wk-table"><thead><tr>${heads.map(head=>`<th>${head}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map(cells=>`<tr>${cells.map(cell=>`<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  const figure = value => `<span class="wk-figure">${String(value).replace(".",t(".",".",","))}</span>`;
+  const newsTable = (heads,rows,attributes = () => "") => `<div class="wk-table-wrap"><table class="wk-table"><thead><tr>${heads.map(head=>`<th>${head}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((cells,i)=>`<tr${attributes(i)}>${cells.map(cell=>`<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const decimal = value => String(value).replace(".",t(".",".",",",",","."));
+  const figure = value => `<span class="wk-figure">${decimal(value)}</span>`;
   const change = (before,after) => before == null ? "—" : before === after ? figure(before.toFixed(1)) : `${figure(before.toFixed(1))} → <b>${figure(after.toFixed(1))}</b>`;
+  const factorTitle = t("技能傷害倍率","Skill damage multipliers","Multiplicadores de dano","Multiplicadores de daño","スキルダメージ倍率");
+  const isolated = t("單體","Isolated","Isolado","Aislado","単独");
+  const crowded = t("群體","Crowd","Grupo","Grupo","密集");
+  const hitNotes = new Map([
+    ["advanced_spiral", t("每一刺分開判定。只要附近有 1 名其他敵人，就改用群體倍率。單體比群體多 10%。",
+      "Each thrust checks again. One neighbor triggers the crowd value. An isolated target takes 10% more.",
+      "Cada golpe verifica de novo. Basta um vizinho para usar o valor de grupo. O alvo isolado sofre 10% a mais.",
+      "Se comprueba en cada golpe. Basta un vecino para usar el valor de grupo. Un objetivo aislado recibe un 10% más.",
+      "一撃ごとに判定し、周囲にほかの敵が1体でもいれば密集時の倍率になります。単独ならさらに10%増加します。")],
+    ["bowling_bash", t("前兩擊使用表中倍率。後方碰撞在原本 60% 的傷害上再乘 1.75，依被撞目標周圍的敵人數計算。",
+      "The first two hits use the listed factor. The rear collision uses the struck enemy’s own surroundings and multiplies its original 60% damage by 1.75.",
+      "Os dois golpes usam o valor da tabela. A colisão atrás considera os vizinhos do alvo atingido e multiplica os 60% originais por 1,75.",
+      "Los dos golpes usan el valor de la tabla. La colisión trasera cuenta los vecinos de la víctima y multiplica el 60% original por 1,75.",
+      "最初の2撃は表の倍率です。後方の衝突は巻き込まれた敵の周囲で判定し、元の60%のダメージにさらに1.75倍を掛けます。")],
+    ["advanced_sharpshot", t("瞄準的目標用主目標倍率，箭穿過的其他敵人用貫穿倍率，與周圍敵人數無關。",
+      "The aimed target and other enemies pierced by the arrow use different factors regardless of crowd size.",
+      "O alvo da mira e os demais atravessados pela flecha usam valores diferentes, independentemente do grupo.",
+      "El objetivo y los demás enemigos atravesados usan valores distintos sin importar el tamaño del grupo.",
+      "周囲の敵の数に関係なく、狙った敵と矢が貫通したほかの敵で倍率が異なります。")],
+    ["advanced_chain_crush", t("前五擊維持原傷害。只有第六擊在原本 1.8 倍的基礎上再乘表中倍率。",
+      "The first five hits are unchanged. Only the sixth hit multiplies its original ×1.8 by the listed factor.",
+      "Os cinco primeiros golpes não mudam. Só o sexto multiplica seu ×1,8 original pelo valor da tabela.",
+      "Los cinco primeros golpes no cambian. Solo el sexto multiplica su ×1,8 original por el valor de la tabla.",
+      "最初の5撃は変わりません。6撃目の元の1.8倍にだけ表の倍率を掛けます。")],
+    ["venom_dust", t("施毒時套用一次。後續毒傷與擴散不會重複乘算。",
+      "Applies once when poison is inflicted. Ticks and spread do not multiply it again.",
+      "Aplica-se uma vez ao envenenar. O dano periódico e a propagação não repetem o multiplicador.",
+      "Se aplica al envenenar. El daño periódico y la propagación no vuelven a multiplicarlo.",
+      "毒を付与した時に一度だけ適用します。継続ダメージや伝染時には重ねて掛けません。")],
+  ]);
+  const factors = new Map(SKILL_DAMAGE_NEWS.factors.map(([id,a,b])=>{
+    const [first,other] = id==="advanced_sharpshot"
+      ? [t("主目標","Primary","Principal","Principal","主対象"),t("貫穿","Pierced","Perfuração","Perforación","貫通")]
+      : [isolated,crowded];
+    const text = b == null ? `×${decimal(a)}` : `${first} ×${decimal(a)} · ${other} ×${decimal(b)}`;
+    return [id,text];
+  }));
+  const jobHead = t("職業","Job","Classe","Clase","職業");
+  const skillHead = t("技能","Skill","Habilidade","Habilidad","スキル");
+  const damageGroups = [
+    [t("二轉技能","Second-job skills","Habilidades de segunda classe","Habilidades de segunda clase","二次職スキル"),false],
+    [t("進階二轉技能","Advanced skills","Habilidades avançadas","Habilidades avanzadas","上位二次職スキル"),true],
+  ].map(([title,advanced])=>({title,ids:[...factors.keys()].filter(id=>id.startsWith("advanced_")===advanced)}));
+  function damageTable({title,ids}) {
+    const skills = ids.map(skillRef);
+    return `<details class="wk-fold wk-damage"><summary>${title} · ${ids.length}</summary>` +
+      newsTable([skillHead,jobHead,factorTitle],ids.map((id,i)=>[
+        skills[i].link,skills[i].job,
+        `<b>${factors.get(id)}</b>${hitNotes.has(id)?` <small>${hitNotes.get(id)}</small>`:""}`,
+      ]), i=>` data-wk-entry="${factorTitle} · ${skills[i].name}" data-wk-key="factor-${ids[i]}"`) + "</details>";
+  }
+  const critTitle = t("拳刃與爆擊率","Katars and critical chance","Katares e chance de crítico","Katares y probabilidad de crítico","カタールとクリティカル率");
+  const stunTitle = t("公會戰與 PK 場的暈眩","Stun in sieges and the PK arena","Atordoamento no cerco e na arena PK","Aturdimiento en asedios y en la arena PK","攻城戦とPKアリーナのスタン");
+  function currentBalance() {
+    const [second,advanced] = damageGroups.map(group=>group.ids.length);
+    const poison = skillRef("advanced_deadly_poison").link, overthrust = skillRef("advanced_overthrust_max").link;
+    return `<div data-wk-key="skill-damage">` + box(latest,
+      p(t(`${second} 招二轉、${advanced} 招進階二轉技能的傷害提高了。以調整前的同一擊為基準，原有技能和升級卡加成照算，再乘上表中的倍率。遠征、PvP、決鬥、PK 場與公會戰共用這組倍率，各模式的減傷與傷害上限仍有效。一轉和治療量不變。`,
+        `${second} second-job and ${advanced} advanced skills deal more damage. Each factor multiplies the same hit before this change, including prior skill and upgrade bonuses. Expeditions, PvP, duels, PK and sieges share these factors. Mode reductions and caps still apply. First-job skills and healing are unchanged.`,
+        `${second} habilidades de segunda classe e ${advanced} avançadas causam mais dano. Os fatores multiplicam o golpe anterior com seus bônus. Valem em expedições, PvP, duelos, arena PK e cercos, respeitando reduções e limites de cada modo. Primeira classe e cura não mudam.`,
+        `${second} habilidades de segunda clase y ${advanced} avanzadas infligen más daño. Los valores multiplican el golpe anterior con sus bonificaciones. Se aplican en expediciones, PvP, duelos, arena PK y asedios, con los límites y reducciones de cada modo. La primera clase y la curación no cambian.`,
+        `二次職${second}種と上位二次職${advanced}種を強化。表の倍率は従来のスキル・強化カード補正を含む同じ一撃に掛かります。遠征、PvP、決闘、PKアリーナ、攻城戦で共通です。各モードの軽減と上限は有効です。一次職と回復量は変わりません。`)) +
+      p(t("標有「單體／群體」的技能會在命中時，計算目標半徑 180 內的其他存活敵人。沒有其他敵人時用單體倍率，4 名以上用群體倍率。每多 1 名就往群體倍率移動 1/4，2 名時取兩者平均。螺旋擊刺只要有 1 名就用群體倍率。",
+        "Count other living enemies within 180 units of the victim on each hit. Use Isolated at zero and Crowd at four or more. Each neighbor moves the factor a quarter of the way, so two give the average. Spiral Pierce switches to Crowd with just one neighbor.",
+        "A cada golpe, conte os outros inimigos vivos até 180 unidades da vítima. Com zero, use Isolado. Com quatro ou mais, Grupo. Cada vizinho percorre 1/4 da diferença, com dois vale a média. Perfurar em Espiral usa Grupo já com um vizinho.",
+        "En cada golpe cuenta los demás enemigos vivos a 180 unidades de la víctima. Con cero usa Aislado y con cuatro o más, Grupo. Cada vecino recorre 1/4 de la diferencia, con dos se usa la media. Perforación en Espiral usa Grupo desde el primer vecino.",
+        "命中ごとに対象の半径180以内で生きているほかの敵を数えます。0体なら単独、4体以上なら密集です。1体ごとに差の1/4ずつ変化し、2体なら平均です。スパイラルピアースは1体でも密集扱いです。")) +
+      `<div class="wk-links">${wikiLink("damage",upgradeTitle,"skill-upgrades")}${wikiLink("news",critTitle,"katar")}${wikiLink("news",stunTitle,"stun")}</div>`) + "</div>" +
+      damageGroups.map(damageTable).join("") +
+      article(t("增傷技能","Damage buffs","Bônus de dano","Bonificaciones de daño","ダメージ強化"),
+        t(`${poison}（6 秒）與 ${overthrust}（7 秒）的傷害加成從 +30% 提高至 +40%。`,
+          `${poison} (6 s) and ${overthrust} (7 s) now grant +40% damage, up from +30%.`,
+          `${poison} (6 s) e ${overthrust} (7 s) passam de +30% para +40% de dano.`,
+          `${poison} (6 s) y ${overthrust} (7 s) pasan de +30% a +40% de daño.`,
+          `${poison}（6秒）と${overthrust}（7秒）のダメージ増加が+30%から+40%になりました。`)) +
+      `<div data-wk-key="katar">` + article(critTitle,
+        t("刺客和十字刺客裝備拳刃時，總爆擊率翻倍，上限 100%。角色面板已計入翻倍。戰鬥中的臨時加成也會翻倍，例如 +8 個百分點變成 +16 個百分點。爆擊傷害倍率不變。",
+          "Assassins and Assassin Crosses wielding a katar double their total critical chance, capped at 100%. The stat panel already includes it. Temporary bonuses double too, so +8 points becomes +16. Critical damage is unchanged.",
+          "Mercenários e Algozes com katar dobram a chance total de crítico até 100%. O painel já mostra o dobro. Bônus temporários também dobram, de +8 para +16 pontos, por exemplo. O dano crítico não muda.",
+          "Los Asesinos y Assassin Cross con katar duplican la probabilidad total de crítico hasta el 100%. El panel ya lo incluye. Los bonos temporales también se duplican, por ejemplo de +8 a +16 puntos. El daño crítico no cambia.",
+          "アサシンとアサシンクロスがカタールを装備すると合計クリティカル率が2倍になり、上限は100%です。ステータス画面は適用済みです。一時効果も+8ポイントなら+16になります。クリティカルダメージは変わりません。")) + "</div>" +
+      `<div data-wk-key="stun">` + article(stunTitle,
+        t("每 1 點總 VIT 縮短 1% 暈眩時間，100 點免疫，觸發機率不變。公會戰基礎 VIT 為 30，伏虎拳的 1.4 秒會縮短至 0.98 秒。暈眩時不能移動、普攻或施放技能。再次暈眩取較晚的結束時間。",
+          "Each point of total VIT shortens stun by 1% without changing its chance. At 100 VIT you are immune. With the base 30 VIT in sieges, Tiger Fist lasts 0.98 s instead of 1.4 s. Stun stops movement, attacks and skills. Overlapping stuns keep the later end time.",
+          "Cada ponto de VIT total reduz a duração em 1% sem mudar a chance. Com 100 há imunidade. Com os 30 de VIT do cerco, um atordoamento de 1,4 s dura 0,98 s. Não é possível andar, atacar ou usar habilidades. Prevalece o término mais tardio.",
+          "Cada punto de VIT total acorta el aturdimiento un 1% sin cambiar su probabilidad. Con 100 hay inmunidad. Con la VIT base de 30 del asedio, 1,4 s pasan a 0,98 s. Impide moverse, atacar y usar habilidades. Si se solapan, rige el final más tardío.",
+          "合計VITが1増すごとにスタン時間が1%短縮され、100で無効になります。発動率は変わりません。攻城戦の基本VIT30なら1.4秒が0.98秒になります。スタン中は移動・通常攻撃・スキル使用ができず、重複時は遅い方の終了時刻を使います。")) + "</div>";
+  }
+  function earlierBalance() {
+    const phreeoni = wikiLink("pets",mob("phreeoni").name,"phreeoni");
+    const acid = skillRef("advanced_acid_bomb").link;
+    const spears = ["spear_boomerang","pierce"].map(id=>skillRef(id).link).join(" · ");
+    return box("2026-12-27｜"+t("敵人數量與公會戰","Enemy count and sieges","Número de inimigos e cercos","Cantidad de enemigos y asedios","敵の数と攻城戦"),
+      p(t("一般遠征的敵人數量上限，單人由 350% 提高至 500%，組隊由 300% 提高至 350%。只調這一項時，350% 的戰利品倍率為 ×1.30，之後每增加 50 個百分點加 0.05，500% 時為 ×1.45。",
+        "Normal expedition enemy limits rose from 350% to 500% solo and from 300% to 350% in parties. With only this slider raised, loot is ×1.30 at 350%, then gains 0.05 per 50 points to ×1.45 at 500%.",
+        "Em expedições normais, o limite de inimigos subiu de 350% para 500% solo e de 300% para 350% em grupo. Ajustando só essa opção, o saque é ×1,30 a 350% e ganha 0,05 a cada 50 pontos até ×1,45 a 500%.",
+        "En expediciones normales, el máximo de enemigos subió del 350% al 500% en solitario y del 300% al 350% en grupo. Solo con este ajuste, el botín es ×1,30 al 350% y sube 0,05 por cada 50 puntos hasta ×1,45 al 500%.",
+        "通常遠征の敵数上限がソロで350%から500%、パーティで300%から350%に上昇。この項目だけなら350%でドロップ倍率は1.30倍、以降50ポイントごとに0.05増え、500%で1.45倍です。")) +
+      p(t("公會戰加入二轉與進階二轉的升級卡加成和進階技能個別增傷。華麗金屬被擊破時，全員復活等待次數與倒數歸零。",
+        "Sieges gained upgrade bonuses for second and advanced jobs and individual advanced skill boosts. Breaking the Emperium resets everyone’s respawn count and timer.",
+        "O cerco recebeu bônus de melhorias de segunda classe e avançada e aumentos por habilidade avançada. Destruir o Emperium zera a contagem e a espera de renascimento de todos.",
+        "Los asedios incorporaron mejoras de segunda clase y avanzada y aumentos por habilidad avanzada. Romper el Emperium reinicia el contador y la espera de reaparición de todos.",
+        "攻城戦に二次職・上位二次職のカード強化と上位スキルごとの威力補正を適用。エンペリウム破壊時に全員の復活回数と待ち時間がリセットされます。")) + links("run","war")) +
+      article("2026-12-26｜"+t("皮里恩寵物","Phreeoni pet","Mascote Phreeoni","Mascota Phreeoni","フリオニのペット"),
+        t(`${phreeoni} 中立時爆擊率 +2%、LUK +2。忠誠時爆擊率由 +2% 提高至 +4%，並新增 LUK +4。已孵化的寵物也適用。`,
+          `${phreeoni} grants +2% critical chance and +2 LUK at Neutral. At Loyal, critical chance rose from +2% to +4% and it gained +4 LUK. Existing pets benefit too.`,
+          `${phreeoni} dá +2% de crítico e +2 LUK em Neutro. Em Leal, o crítico passou de +2% para +4% e ganhou +4 LUK. Vale também para mascotes existentes.`,
+          `${phreeoni} otorga +2% de crítico y +2 LUK en Neutral. En Leal, el crítico pasó de +2% a +4% y se añadió +4 LUK. También se aplica a las mascotas existentes.`,
+          `${phreeoni}は普通でクリティカル率+2%とLUK+2。忠誠ではクリティカル率が+2%から+4%になり、LUK+4も追加されました。育成中でも適用されます。`)) +
+      article("2026-12-25｜"+t("強酸火煙瓶投擲與長矛","Acid Demonstration and spears","Demonstração Ácida e lanças","Demostración Ácida y lanzas","アシッドデモンストレーションと槍"),
+        t(`${acid} 優先瞄準射程內的頭目，其次是菁英怪。爆炸與三次酸池全中時，對頭目傷害約提高 68%，對其他敵人提高 20%。`,
+          `${acid} prioritizes bosses in range, then elites. With the blast and all three pool hits, damage rose by about 68% against bosses and 20% against others.`,
+          `${acid} prioriza chefes ao alcance e depois elites. Acertando a explosão e os três golpes da poça, o dano subiu cerca de 68% contra chefes e 20% contra os demais.`,
+          `${acid} prioriza jefes al alcance y luego élites. Si aciertan la explosión y los tres golpes del charco, el daño subió un 68% contra jefes y un 20% contra los demás.`,
+          `${acid}は射程内のボス、次にエリートを優先。爆発と酸の3回がすべて命中した場合、ボスへのダメージは約68%、ほかの敵には20%増加しました。`),
+        spears+" · "+t("須裝備單手矛或雙手矛。","Requires a one- or two-handed spear.","Exige lança de uma ou duas mãos.","Requiere lanza de una o dos manos.","片手槍か両手槍が必要です。")) +
+      box("2026-12-24｜"+t("跆拳少年、拳聖與悟靈士","Taekwon, Star Gladiator and Soul Linker","Taekwon, Mestre Taekwon e Espiritualista","Taekwon, Star Gladiator y Soul Linker","テコンキッド・拳聖・ソウルリンカー"),
+        newsTable([skillHead,t("原倍率","Before","Antes","Antes","変更前"),t("新倍率","After","Depois","Después","変更後")],
+          KICK_DAMAGE_NEWS.map(([ids,before,after])=>[`<div class="wk-links">${ids.map(id=>skillRef(id).link).join("")}</div>`,figure("×"+before),figure("×"+after)])));
+  }
   add("news",t("平衡調整","Balance changes","Ajustes de equilíbrio","Cambios de equilibrio","バランス調整"),t("最新改動與詳細數據","Latest changes in detail","Mudanças recentes em detalhes","Últimos cambios en detalle","最新の変更と詳しい数値"),"npc_postman","glast_heim",()=>{
     const {date,title,raised,unchanged,strength} = advancedNews;
-    return `<div data-wk-key="advanced-damage">` + box(`${date}｜${title}`,
-      p(t(`${raised.length} 招進階二轉攻擊技能的基礎傷害提高為原本的 1.5 倍以上，偏弱的技能提高更多，最高 3 倍。目前適用於遠征、組隊、決鬥、世界王與公會戰等模式。`,
-        `${raised.length} advanced attack skills now have at least 1.5 times their base damage. Weaker skills gained more, up to 3 times. This now applies to expeditions, parties, duels, world bosses and guild sieges.`,
-          `${raised.length} habilidades de ataque avançadas agora têm pelo menos 1,5 vez o dano base. As mais fracas ganharam mais, até 3 vezes. Agora vale para expedições, grupos, duelos, chefes mundiais e guerras de clãs.`,`${raised.length} habilidades de ataque avanzadas tienen ahora al menos 1,5 veces su daño base. Las más débiles suben más, hasta 3 veces. Ahora se aplica a expediciones, grupos, duelos, jefes mundiales y guerras de gremios.`,`上位二次職の攻撃スキル${raised.length}種の基本ダメージが1.5倍以上になりました。弱めのスキルほど大きく上がり、最大3倍です。現在は遠征・パーティ・決闘・ワールドボス・ギルド戦などに適用されます。`)) +
-      p(t("一轉與二轉技能的傷害都沒有調整。升級卡的張數加成維持不變，二轉最高 +25%，進階最高 +50%。進階天賦也不變。",
-        "First- and second-job skills keep their damage. Bonuses from upgrade cards are unchanged, up to +25% for second-job skills and +50% for advanced skills. Advanced talents are also unchanged.",
-          "O dano das habilidades da primeira e da segunda classe não mudou. Os bônus das cartas de melhoria também não: até +25% para a segunda classe e +50% para habilidades avançadas. Os talentos avançados continuam iguais.","El daño de las habilidades de primera y segunda clase no cambia. Las bonificaciones de las cartas de mejora tampoco: hasta +25% en segunda clase y +50% en habilidades avanzadas. Los talentos avanzados siguen igual.","一次職と二次職のスキルのダメージは変わりません。強化カードの枚数ボーナスもそのままで、二次職は最大+25%、上位は最大+50%です。上位の天賦も変わりません。")) +
+    return currentBalance() + earlierBalance() +
+      `<details class="wk-fold wk-archive"><summary>${date}｜${title}</summary><div data-wk-key="advanced-damage">` + box(date+"｜"+t("歷史數據","Historical figures","Dados históricos","Datos históricos","当時の数値"),
+      p(t(`當時提高了 ${raised.length} 招進階二轉攻擊技能的基礎傷害，調整為原本的 1.5～3 倍。下表保留當天的數據，未計入後續調整。`,
+        `This update raised base damage for ${raised.length} advanced attacks to 1.5–3 times the original. These tables show that day’s values before later adjustments.`,
+        `O dano base de ${raised.length} ataques avançados subiu para 1,5 a 3 vezes o original. As tabelas mostram os valores daquela data, antes dos ajustes posteriores.`,
+        `El daño base de ${raised.length} ataques avanzados subió a entre 1,5 y 3 veces el original. Las tablas muestran los valores de esa fecha, antes de ajustes posteriores.`,
+        `上位二次職の攻撃スキル${raised.length}種の基本ダメージが従来の1.5～3倍になりました。表は当時の値で、その後の調整は含みません。`)) +
       `<div class="wk-links">${wikiLink("damage",upgradeTitle,"skill-upgrades")}${wikiLink("skills",pages.get("skills").name())}</div>`) + "</div>" +
-      box(t("提高傷害的技能","Raised skills","Habilidades fortalecidas","Habilidades mejoradas","ダメージが上がったスキル"),
+      box(date+"｜"+t("提高傷害的技能","Raised skills","Habilidades fortalecidas","Habilidades mejoradas","ダメージが上がったスキル"),
         p(t("數字是每一擊的基礎傷害，還沒計入技能等級、角色攻擊力與各種加成。",
           "Figures are base damage per hit, before skill level, attack power and other bonuses.",
             "Os valores são o dano base por golpe, antes do nível da habilidade, do poder de ataque e de outros bônus.","Las cifras son el daño base por golpe, antes del nivel de la habilidad, el ataque y otras bonificaciones.","数値は1ヒットの基本ダメージです。スキルレベル・攻撃力・各種ボーナスは含みません。")) +
-        newsTable([t("職業","Job","Classe","Clase","職業"),t("技能","Skill","Habilidade","Habilidad","スキル"),t("調整前","Before","Antes","Antes","調整前"),t("調整後","After","Depois","Después","調整後"),t("倍率","Change","Aumento","Aumento","倍率")],
+        newsTable([jobHead,skillHead,t("調整前","Before","Antes","Antes","調整前"),t("調整後","After","Depois","Después","調整後"),t("倍率","Change","Aumento","Aumento","倍率")],
           raised.map(([id,before,after])=>{
-            const {job,link} = advancedSkillLink(id);
+            const {job,link} = skillRef(id);
             return [job,link,figure(before),`<b>${figure(after)}</b>`,figure("×"+(after/before).toFixed(2))];
           }))) +
-      box(t("維持不變的技能","Unchanged skills","Habilidades sem alteração","Habilidades sin cambios","変更のないスキル"),
+      box(date+"｜"+t("維持不變的技能","Unchanged skills","Habilidades sem alteração","Habilidades sin cambios","変更のないスキル"),
         p(t("超魔導師的群體傷害原本就很高。其他幾招會隨混合攻擊力、最大 HP 或被複製的技能變強，因此這次不調整。",
           "High Wizards already deal high area damage. The others grow with hybrid attack power, max HP or the skill they copy, so they stay the same.",
             "Os Arquimagos já causam muito dano em área. As demais crescem com o poder de ataque híbrido, o HP máximo ou a habilidade copiada, por isso continuam iguais.","Los High Wizard ya hacen mucho daño en área. Las demás crecen con el ataque híbrido, el HP máximo o la habilidad copiada, así que siguen igual.","ハイウィザードの範囲ダメージはもともと高めです。ほかのスキルは複合攻撃力・最大HP・コピーしたスキルに応じて強くなるため、今回は調整しません。")) +
-        `<div class="wk-links">${unchanged.map(id=>advancedSkillLink(id).link).join("")}</div>`) +
-      box(t("進階與二轉的強度比較","Advanced vs. second-job strength","Comparação entre avançadas e segunda classe","Avanzadas frente a segunda clase","上位と二次職の強さ比較"),
+        `<div class="wk-links">${unchanged.map(id=>skillRef(id).link).join("")}</div>`) +
+      box(date+"｜"+t("進階與二轉的強度比較","Advanced vs. second-job strength","Comparação entre avançadas e segunda classe","Avanzadas frente a segunda clase","上位と二次職の強さ比較"),
         p(t("同職業「最強的進階技能 ÷ 最強的二轉技能」，大於 1 表示進階較強。測試條件為技能滿級、各選 10 張升級卡，不計裝備、天賦與其他升級效果。",
           "Each job’s best advanced skill divided by its best second-job skill. Above 1 means the advanced skill is stronger. Tested at max level with 10 upgrades each, without gear, talents or other upgrade effects.",
             "A melhor habilidade avançada de cada classe dividida pela melhor da segunda classe. Acima de 1, a avançada é mais forte. Teste no nível máximo com 10 melhorias cada, sem equipamentos, talentos ou outros efeitos.","La mejor habilidad avanzada de cada clase dividida entre la mejor de segunda clase. Por encima de 1, la avanzada es más fuerte. Prueba a nivel máximo con 10 mejoras cada una, sin equipo, talentos ni otros efectos.","職業ごとに「最強の上位スキル ÷ 最強の二次職スキル」を示します。1より大きければ上位の方が強力です。スキル最大レベル、強化カード各10枚で測定し、装備・天賦・ほかの強化効果は含みません。")) +
@@ -496,10 +682,11 @@ export function createWikiLibrary(data) {
           strength.map(([job,...n])=>[jobs.find(row=>row.id===job).name,change(n[0],n[1]),change(n[2],n[3])])) +
         p(t("群體數值會因站位有一到兩成誤差。流氓的單體數值是「自由保護」複製施毒的結果。",
           "Area results vary by 10–20% with positioning. The Rogue single-target result has Preserve copying Envenom.",
-            "Os resultados em área variam de 10% a 20% conforme a posição. No Arruaceiro, o resultado de alvo único usa Preservar copiando Envenenar.","Los resultados en área varían un 10–20% según la posición. El del Rogue con un objetivo usa Preserve copiando Envenom.","範囲の数値は位置取りにより10～20%ほど変わります。ローグの単体の数値は、プリザーブでインベナムをコピーした結果です。")));
+            "Os resultados em área variam de 10% a 20% conforme a posição. No Arruaceiro, o resultado de alvo único usa Preservar copiando Envenenar.","Los resultados en área varían un 10–20% según la posición. El del Rogue con un objetivo usa Preserve copiando Envenom.","範囲の数値は位置取りにより10～20%ほど変わります。ローグの単体の数値は、プリザーブでインベナムをコピーした結果です。"))) + "</details>";
   });
   const upgradeTitle = t("升級卡與技能傷害","Skill upgrades and damage", "Melhorias de habilidades e dano","Mejoras de habilidad y daño","スキル強化とダメージ");
-  appendGuide("damage",()=>`<div data-wk-key="skill-upgrades">` + box(upgradeTitle,
+  appendGuide("damage",()=>`<div class="wk-links">${wikiLink("news",factorTitle,"skill-damage")}${wikiLink("news",critTitle,"katar")}${wikiLink("news",stunTitle,"stun")}</div>` +
+    `<div data-wk-key="skill-upgrades">` + box(upgradeTitle,
     p(t("每招分開計算，只算取得技能後為該招選的升級卡，最多計入 10 張。二轉技能每張增加 2 個百分點，進階技能每張增加 4 個百分點。一轉技能與治療量不受影響。",
       "Count only upgrades picked for that skill after learning it, up to 10. Each adds 2 percentage points for second-job skills or 4 for advanced skills. First-job skills and healing are unaffected.",
         "Conte só as melhorias escolhidas após aprender a habilidade, até 10. Cada uma soma 2 pontos percentuais para a segunda classe ou 4 para habilidades avançadas. Habilidades da primeira classe e curas não mudam.","Cuentan solo las mejoras elegidas para esa habilidad después de aprenderla, hasta 10. Cada una suma 2 puntos porcentuales en segundas clases o 4 en avanzadas. No afecta a habilidades de primera clase ni a curaciones.","習得後にそのスキルで選んだ強化だけを数え、最大10回です。1回ごとに二次職は2ポイント、上位職は4ポイント増えます。一次職のスキルと回復には影響しません。")) +
@@ -517,6 +704,7 @@ export function createWikiLibrary(data) {
       description += " " + t("遠征中每一擊都會命中當下在施放範圍內的所有敵人。","In expeditions, each hit strikes all enemies currently inside the cast area.",
         "Nas expedições, cada golpe acerta todos os inimigos que estiverem na área naquele momento.","En las expediciones, cada impacto golpea a todos los enemigos que estén dentro del área.","遠征では、1発ごとに範囲内のすべての敵に当たります。");
     }
+    if (hitNotes.has(id)) description += " " + hitNotes.get(id);
     const talent = mastery ?? skill.talent;
     const source = mastery ? job.next : job.name;
     const info = [source,skill.type,skill.scaling].filter(Boolean);
@@ -526,6 +714,7 @@ export function createWikiLibrary(data) {
       <div class="wk-skill-head">${image(icon(skill.icon))}<div><b>${skill.name}</b><small>${info.join(" · ")}</small></div></div>
       <div class="wk-tags">${skill.tags.map(tag=>`<span class="wk-tag">${tag}</span>`).join("")}</div>
       <div class="wk-skill-desc">${description}</div>${skill.targets}
+      ${factors.has(id)?`<div class="wk-skill-tgt">${wikiLink("news",factorTitle+" · "+factors.get(id),"factor-"+id)}</div>`:""}
       ${talent ? `<div class="wk-skill-tgt">${wikiLink("talents",data.branch(job.id,talent.branch) + " · " +
         t(`第 ${talent.row+1} 層天賦`,`Talent row ${talent.row+1}`, `Linha de talento ${talent.row+1}`,`Fila de talentos ${talent.row+1}`,`天賦 ${talent.row+1}段目`),job.key+":"+(mastery?id+".mastery":talent.id))}${mastery ? " · "+data.mastery(id) : ""}</div>` : ""}
       ${gems.length ? `<small>${t("技能寶石","Jewels", "Gemas","Gemas","宝石")} · ${gems.join(" / ")}</small>`:""}</div>`;
@@ -534,7 +723,7 @@ export function createWikiLibrary(data) {
     p(t("點選職業查看技能。二轉後仍能使用一轉技能。進階技能需先選專精，在紫色節點投入至少 1 點才會進入遠征升級卡池。退回最後 1 點後，新遠征不再抽到該招，續玩仍保留當局已取得的技能與強化。",
       "Select a job to browse its skills. Second jobs keep first-job skills. Invest at least one point in a purple specialization node to add its advanced skill to the expedition pool. Refunding the last point removes it from new runs. Resuming preserves acquired skills and upgrades.",
         "Selecione uma classe para ver as habilidades. A segunda classe mantém as da primeira. Invista pelo menos 1 ponto em um talento roxo de especialização para liberar a habilidade avançada nas expedições. Retirar o último ponto remove a habilidade das novas partidas. Ao continuar uma partida, você mantém as habilidades e melhorias já obtidas.","Elige una clase para ver sus habilidades. Las segundas clases conservan las de la primera. Invierte al menos un punto en un nodo morado para añadir su habilidad avanzada a la expedición. Si recuperas el último punto, deja de salir en partidas nuevas. Al continuar una partida se conservan habilidades y mejoras.","職業を選ぶとスキルを確認できます。二次職は一次職のスキルを引き継ぎます。紫の専門ノードに1ポイント以上振ると、その上位スキルが遠征の候補に入ります。最後のポイントを戻すと新しい遠征から外れます。再開時は習得済みのスキルと強化が残ります。")) +
-    `<div class="wk-links">${wikiLink("damage",upgradeTitle,"skill-upgrades")}${links("jobs","talents","jewels","deity")}</div>`);
+    `<div class="wk-links">${wikiLink("more",sealTitle,"skill-seals")}${wikiLink("news",factorTitle,"skill-damage")}${wikiLink("damage",upgradeTitle,"skill-upgrades")}${links("jobs","talents","jewels","deity")}</div>`);
   jobPanes("skills",job=>{
     const list = cards=>`<div class="wk-skill-list">${cards.join("")}</div>`;
     const advanced = job.advanced.length ? box(job.next,list(job.advanced.map(s=>skillCard(s.id,job,s)))) : "";
@@ -665,7 +854,21 @@ export function createWikiLibrary(data) {
       t("從首頁開啟私人廣場，房主與每位朋友私下交換邀請碼和回應碼，兩分鐘內完成連線。最多八人含房主，房主要保持分頁開啟。","From the title screen, privately exchange invite and response codes with each guest within two minutes. The host must keep the tab open. Up to eight players including the host.",
         "Na tela inicial, troque os códigos de convite e resposta em particular com cada visitante em até 2 minutos. O anfitrião precisa manter a aba aberta. Até 8 jogadores, incluindo o anfitrião.","Desde la pantalla de título, intercambia en privado los códigos de invitación y respuesta con cada invitado en dos minutos. El anfitrión debe mantener la pestaña abierta. Hasta ocho jugadores, contando al anfitrión.","タイトル画面から、参加者ごとに招待コードと返信コードを2分以内に非公開で交換します。ホストはタブを開いたままにしてください。ホストを含めて最大8人です。")) + links("guild","online","saves"));
 
-  add("pvp",t("PvP 送怪戰","PvP survival", "Sobrevivência PvP","PvP de supervivencia","PvPサバイバル"),t("1v1、2v2 角色裝備戰","1v1 & 2v2 with character gear", "1×1 e 2×2 com equipamento próprio","1v1 y 2v2 con tu personaje y equipo","自分の装備で1v1と2v2"),"orc_hero","orc_village",()=>
+  const artifactTitle = t("公會神器與材料寶箱","Guild artifacts and material chests","Artefatos e baús de materiais","Artefactos y cofres de materiales","ギルド神器と素材の宝箱");
+  const combatLinks = () => `<div class="wk-links">${wikiLink("news",factorTitle,"skill-damage")}${wikiLink("news",stunTitle,"stun")}${wikiLink("guild",artifactTitle,"artifacts")}</div>`;
+  add("pvp",t("PvP 送怪戰與 PK 場","PvP survival & PK arena","Sobrevivência PvP e arena PK","Supervivencia PvP y arena PK","PvPサバイバルとPKアリーナ"),t("1v1、2v2 角色裝備戰","1v1 & 2v2 with character gear", "1×1 e 2×2 com equipamento próprio","1v1 y 2v2 con tu personaje y equipo","自分の装備で1v1と2v2"),"orc_hero","orc_village",()=>
+    `<div data-wk-key="pk">` + box(t("PK 場","PK Arena","Arena PK","Arena PK","PKアリーナ"),
+      p(t(`在南門找「PK 場管理員」。可單人或組成 2～${PK_TEAM_CAP} 人小隊，隊長設為隊伍目標後全員按準備。每場最多 ${PK_CAP} 人。帶自己的裝備、卡片、寶石、天賦與寵物，選滿技能並完成 ${PK_PICKS} 次強化後進場。點玩家鎖定，按 Tab 切換目標。`,
+        `Talk to the PK Arena Manager at the South Gate. Enter solo or in a team of 2–${PK_TEAM_CAP}. The leader sets the destination and everyone readies up. Rooms hold ${PK_CAP}. Bring your gear, cards, jewels, talents and pet. Fill your skills and choose ${PK_PICKS} upgrades. Click to lock on and use Tab to switch targets.`,
+        `Fale com o gerente da Arena PK no Portão Sul. Entre só ou em equipe de 2 a ${PK_TEAM_CAP}. O líder define o destino e todos confirmam. Até ${PK_CAP} por sala. Leve equipamentos, cartas, gemas, talentos e mascote. Escolha as habilidades e ${PK_PICKS} melhorias. Clique para mirar e use Tab para trocar de alvo.`,
+        `Habla con el encargado de la Arena PK en la Puerta Sur. Entra solo o en un equipo de 2 a ${PK_TEAM_CAP}. El líder fija el destino y todos confirman. Máximo ${PK_CAP} por sala. Lleva tu equipo, cartas, gemas, talentos y mascota. Elige las habilidades y ${PK_PICKS} mejoras. Haz clic para fijar el objetivo y usa Tab para cambiarlo.`,
+        `南門のPKアリーナ管理人からソロか2～${PK_TEAM_CAP}人で参加。リーダーが行き先を決め全員が準備します。1室${PK_CAP}人まで。自分の装備・カード・宝石・天賦・ペットが有効です。スキルを選び${PK_PICKS}回強化して入場。クリックでロックしTabで対象を切り替えます。`)) +
+      p(t("公開場預設每天 20:30–23:00（台灣時間）開放，依隊內最高 GS 分級。填相同房號可全天約戰，不限 GS。",
+        "Public rooms default to 20:30–23:00 daily in Taiwan, grouped by the highest GS on the team. Use the same room code at any hour to play without GS limits.",
+        "Salas públicas abrem por padrão das 20:30 às 23:00 em Taiwan, pela maior GS da equipe. Use o mesmo código a qualquer hora sem limite de GS.",
+        "Las salas públicas abren por defecto de 20:30 a 23:00 en Taiwán, según el mayor GS del equipo. Usen el mismo código a cualquier hora sin límite de GS.",
+        "公開戦は通常毎日20:30～23:00（台湾時間）。チーム最高GSで振り分けます。同じ部屋番号なら終日GS制限なしで対戦できます。")) +
+      p(`GS &lt; ${PK_LEVELS[0]} · GS ${PK_LEVELS[0]}–${PK_LEVELS[1]-1} · GS ≥ ${PK_LEVELS[1]}`) + combatLinks()) + "</div>" +
     article(t("快速對戰與指定邀戰","Quick match and challenges", "Partidas rápidas e desafios","Partida rápida y retos","クイックマッチと指名対戦"),
       t("南門按「快速對戰」。1v1 單人排隊，2v2 可單排或由隊長帶雙人隊排隊。也可開私人對戰房，或點南門玩家「邀請對戰」。指定 2v2 需要雙方各有兩人，由隊長發起。",
         "Use Quick Match at the gate. Queue alone for 1v1, alone or as a pair for 2v2. Create a private room or challenge a player directly. For a direct 2v2 challenge both sides need a two-player party and a leader invites.",
@@ -706,6 +909,29 @@ export function createWikiLibrary(data) {
       t("升到 Lv.2 至 Lv.6 依序需要 50、100、200、400、800 EXP。Lv.2 起會長能上傳 5 MB 以內的 PNG、JPG、WebP 或 BMP，裁切為 64 × 64 後送審，通過前保留原圖。",
         "Levels 2–6 cost 50, 100, 200, 400 and 800 EXP. From level 2 the leader can crop a PNG, JPG, WebP or BMP of up to 5 MB to 64 × 64 for review. The old emblem remains until approval.",
           "Os níveis 2 a 6 custam 50, 100, 200, 400 e 800 de EXP. A partir do nível 2, o líder pode recortar um PNG, JPG, WebP ou BMP de até 5 MB para 64 × 64 e enviar para análise. O emblema antigo fica até a aprovação.","Los niveles 2 a 6 cuestan 50, 100, 200, 400 y 800 EXP. Desde el nivel 2, el líder puede recortar un PNG, JPG, WebP o BMP de hasta 5 MB a 64 × 64 y enviarlo a revisión. El emblema anterior se mantiene hasta la aprobación.","レベル2～6には50、100、200、400、800の経験値が必要です。レベル2からマスターは5 MBまでのPNG、JPG、WebP、BMPを64 × 64に切り抜いて審査に出せます。承認されるまで前のエンブレムが残ります。")) +
+    `<div data-wk-key="artifacts">` + box(artifactTitle,
+      p(t("會長在「公會 → 寶箱」用 25 戰功開 1 箱，250 戰功開 10 箱。每箱一件材料，全會共用。連續 9 箱沒抽中魔法鐵鏈，第 10 箱必得。抽中就重新計算，十連也逐箱計算。",
+        "In Guild → Chests, the leader spends 25 merit for one chest or 250 for ten. Each gives one shared material. After nine misses, the tenth guarantees a Magic Chain. Finding one resets the guild’s count, even within a ten-pack.",
+        "Em Clã → Baús, o líder gasta 25 de mérito por baú ou 250 por dez. Cada um dá um material compartilhado. Após nove sem Corrente Mágica, o décimo garante uma. Cada corrente zera a contagem do clã, mesmo em pacotes de dez.",
+        "En Gremio → Cofres, el líder gasta 25 de mérito por cofre o 250 por diez. Cada uno da un material compartido. Tras nueve sin Cadena mágica, el décimo garantiza una. Cada cadena reinicia la cuenta del gremio, incluso en lotes de diez.",
+        "会長はギルドの宝箱で戦功25で1箱、250で10箱を開けます。1箱に共有素材1つ。魔法の鎖が9回連続で出ないと10箱目に確定。10連でも1箱ずつ数え、出るとギルドのカウントがリセットされます。")) +
+      p(t("每件需要神聖岩石碎片 20、福金之魂 7、霧尼之魂 7、魔法鐵鏈 5。太陽神頭盔另需太陽神的象徵 1。會長可重複鍛造。",
+        "Each copy costs 20 Sacred Rock Fragments, 7 Huginn Souls, 7 Muninn Souls and 5 Magic Chains. The helm also needs a Symbol of the Sun God. The leader can forge multiple copies.",
+        "Cada peça custa 20 Fragmentos de Rocha Sagrada, 7 Almas de Huginn, 7 de Muninn e 5 Correntes Mágicas. O elmo também exige um Símbolo do Deus Sol. O líder pode forjar várias cópias.",
+        "Cada pieza cuesta 20 fragmentos de roca sagrada, 7 almas de Huginn, 7 de Muninn y 5 cadenas mágicas. El casco requiere además un símbolo del dios del sol. El líder puede forjar varias copias.",
+        "1個につき神聖な岩の欠片20、フギンの魂7、ムニンの魂7、魔法の鎖5が必要です。兜には太陽神の象徴も1つ必要です。会長は複数個作れます。")) +
+      newsTable([uiText("神器"),t("租用效果","Rental bonus","Bônus do aluguel","Efecto del alquiler","レンタル効果")],[
+        [uiText("雷神之錘"),uiText("傷害")+" +10%"],
+        [uiText("雷神腰帶"),"STR / INT / DEX +15"],
+        [uiText("史雷普尼爾之靴"),t("移動速度與最大 HP","Speed and max HP","Velocidade e HP máximo","Velocidad y HP máx.","移動速度と最大HP")+" +12%"],
+        [uiText("女神頸鍊"),"STR / AGI / VIT / INT / DEX / LUK +8"],
+        [uiText("太陽神頭盔"),t("減傷 10%。取代頭上與頭中外觀，保留原裝備能力。","10% damage reduction. Replaces upper and middle headgear looks, keeping their stats.","Redução de dano de 10%. Substitui a aparência superior e central sem alterar atributos.","Reducción de daño del 10%. Sustituye la apariencia superior y media y mantiene los atributos.","被ダメージ10%減。上段・中段は外見のみ変わり、能力は維持します。")],
+      ]) +
+      p(t("從「神器租借」免費借用，每位會員同時限一件，借期 2 小時，離線照常計時。一般單人與組隊遠征、公會戰、PK 場有加成，公平 PvP 只顯示外觀。到期、歸還或會長收回時，加成立即結束。",
+        "Borrow one artifact per member for free for two hours, including offline time. Bonuses apply in regular solo and party expeditions, sieges and PK. Fair PvP shows the appearance only. Bonuses end on expiry, return or recall.",
+        "Cada membro pode alugar uma peça grátis por duas horas, mesmo offline. Bônus valem nas expedições normais solo ou em grupo, cercos e arena PK. No PvP justo só aparece o visual. O bônus acaba ao expirar, devolver ou recolher.",
+        "Cada miembro puede tomar una pieza gratis durante dos horas, incluso sin conexión. Hay bonos en expediciones normales individuales y de grupo, asedios y arena PK. En PvP equitativo solo se ve el aspecto. Terminan al vencer, devolver o recuperar la pieza.",
+        "会員1人につき同時に1個を無料で2時間借りられ、オフラインでも時間が進みます。通常のソロ・パーティ遠征、攻城戦、PKアリーナで有効。公平PvPは外見のみです。期限切れ・返却・回収で効果が終了します。"))) + "</div>" +
     article(t("研發與權限","Research and permissions", "Pesquisa e permissões","Investigación y permisos","研究と権限"),
       t("Lv.3 起每級 1 點，滿級共 4 點。只限會長研發，每次用 1 點且無法退點。擴編每級加一席，從 12 人增至最多 16 人。水晶生命讓華麗金屬 HP +10%，水晶回復將預設每次回血由 1% 提到 2%。",
         "One point per level from Lv.3, four in total. Only the leader can spend points. Research costs one point per rank and is permanent. Expansion adds one seat from 12 to 16. Crystal HP adds 10% and Recovery raises default healing from 1% to 2%.",
@@ -731,6 +957,7 @@ export function createWikiLibrary(data) {
       t("公會戰由伺服器判定傷害和冷卻。多段攻擊與持續傷害會在施放時合併結算。斷線、離場換裝或復活後，仍要等剩餘冷卻時間結束才能再次施放。",
         "The server resolves siege damage and cooldowns. Multi-hit attacks and damage over time resolve together on cast. Disconnecting, leaving to change equipment or reviving keeps the remaining cooldown.",
           "O servidor calcula o dano e a recarga do cerco. Ataques múltiplos e dano contínuo são calculados de uma vez ao lançar a habilidade. Desconectar, sair para trocar de equipamento ou reviver preserva a recarga restante.","El servidor calcula el daño y los enfriamientos. Los golpes múltiples y el daño continuo se resuelven juntos al lanzar. Desconectarte, salir a cambiar equipo o revivir conserva el enfriamiento restante.","攻城戦のダメージとクールタイムはサーバーが計算します。多段攻撃と継続ダメージは発動時にまとめて処理します。切断、装備変更の退場、復活をしても残りクールタイムは変わりません。")) +
+    combatLinks() +
     article(t("戰場等級與補箱","Battle level and catch-up chests", "Nível de batalha e baús de recuperação","Nivel de batalla y cofres de recuperación","戦場レベルと追いつき宝箱"),
       t("撿取經驗寶石會提高戰場共用等級。中途進場可補選，個人額外經驗最多再升 5 級。選卡、開箱和選神祇時戰鬥會繼續。",
         "Gather EXP gems to raise the shared battle level. Late arrivals catch up. Personal bonuses grant up to five more levels. Battle continues during card, chest and deity choices.",

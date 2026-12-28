@@ -11,7 +11,7 @@ export const guildArtifacts = [
   [2629, "雷神腰帶", `STR、INT、DEX 各 +${beltPoints} · 金色腰扣與暖光`],
   [2410, "史雷普尼爾之靴", `移動速度 +${bootsSpeedPct}%、最大生命 +${bootsHpPct}% · 銀白羽翼靴`],
   [2630, "女神頸鍊", `六圍各 +${necklacePoints}（STR、AGI、VIT、INT、DEX、LUK）· 六角紅寶石與玫瑰光暈`],
-  [5022, "太陽神頭盔", `減傷 ${helmReductionPct}% · 城鎮外觀遮蓋頭上、頭中`],
+  [5022, "太陽神頭盔", `減傷 ${helmReductionPct}% · 取代頭上及頭中外觀，保留原裝備能力`],
 ];
 
 const artifactIds = new Set(guildArtifacts.map(([item]) => item));

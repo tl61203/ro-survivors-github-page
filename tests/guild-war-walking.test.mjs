@@ -69,11 +69,11 @@ test("a skill that speeds its owner up leaves room for it, and nobody saves up a
   assert.equal(walkRate(500,["sprint"]),.625,"someone really that fast is not held back");
   assert.equal(WALK_MAX,220);
 });
-test("a slow halves the allowance shortly after the browser hears of it; a stun only stops skills",t=>{
+test("a slow halves the allowance shortly after the browser hears of it; a stun also stops movement",t=>{
   const game=field(t),{p}=game,free=game.walk(400,4000).speed;
-  p.effects.stun={silence:1,from:game.at,until:game.at+1e6};
-  assert.equal(game.walk(walkPace(p),4000).refused,0);
-  p.effects={};
+  p.stunnedUntil=game.at+50*STEP+1;
+  assert.equal(game.walk(walkPace(p),50*STEP).speed,0);
+  game.pass(1);
   p.slowed={from:game.at,until:game.at+1e6};
   assert.ok(game.walk(400,4000).speed<free*.6);
   p.slowed=null;

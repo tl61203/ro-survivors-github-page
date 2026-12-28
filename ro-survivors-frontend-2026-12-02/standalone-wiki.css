@@ -51,6 +51,16 @@
 .wk-directory img { max-width:26px; max-height:26px; image-rendering:pixelated }
 .wk-directory .wk-emoji { font-size:18px }
 .wk-figure { white-space:nowrap }
+.wk-damage .wk-table { font-variant-numeric:tabular-nums }
+.wk-damage .wk-table td:first-child { width:28% }
+.wk-damage .wk-table td:nth-child(2) { width:23% }
+.wk-damage small { display:block; margin-top:4px; line-height:1.5; color:#51658a }
+.wk-archive[open] { display:grid; gap:8px; padding:0 8px 8px }
+@container (max-width:500px) {
+  .wk-damage .wk-table td { padding:6px 4px }
+  .wk-damage .wk-table th { padding:6px 4px; white-space:normal }
+  #wk-detail .wk-damage .wk-jump { padding:4px; overflow-wrap:anywhere }
+}
 .wk-links,.wk-filters { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
 #wk-detail .wk-jump,.wk-filters button { background:#f0f5ff; padding:5px 9px; border:1px solid #c5d4f6; font-size:var(--fs-sm); border-radius:8px; line-height:1.4 }
 #wk-detail .wk-jump:hover,.wk-filters button:hover { background:#dceaff; border-color:var(--ro-blue-1) }
