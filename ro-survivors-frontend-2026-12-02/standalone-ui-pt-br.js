@@ -1,6 +1,10 @@
 // Brazilian Portuguese interface text, keyed by the source string passed to uiText().
 // Loaded by standalone-ui-text.js when this language is selected.
 export default {
+  "略過動畫": "Pular animação",
+  "神器材料寶箱": "Baú de materiais de artefatos",
+  "已開啟 {0} 箱，材料已存入公會。": "Baús abertos ×{0}. Os materiais foram guardados na guilda.",
+  "本次獲得 {0}。": "Você recebeu {0}.",
   "反射傷害": "Dano refletido",
   // Guilds
   "」？": "”?",
@@ -685,6 +689,12 @@ export default {
   "萬能藥": "Panaceia",
   "祝福": "Bênção",
   "料理": "Comida",
+  "雷神之錘": "Mjolnir",
+  "雷神腰帶": "Megingjard",
+  "史雷普尼爾之靴": "Sleipnir",
+  "女神頸鍊": "Brisingamen",
+  "太陽神頭盔": "Elmo do Deus Sol",
+  "五種裝備都可重複鍛造、多人同時租用。南門所有玩家都看得到外觀，租用者在一般單人、組隊遠征、公會戰和 PK 場享有加成，公平 PvP 只顯示外觀。": "A guilda pode forjar várias cópias de cada artefato e emprestá-las ao mesmo tempo. Todos no Portão Sul podem ver os artefatos. Quem os usa recebe bônus em expedições normais solo e em grupo, guerras de guildas e na arena PK. No PvP equilibrado, só a aparência muda.",
   "神器": "Artefato",
   "傷害": "Dano",
   "冷卻縮減": "Redução de recarga",
@@ -1030,7 +1040,7 @@ export default {
   "👑 原城主開場已有 {0} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。": "👑 O dono anterior começa com {0} captura(s). Vence quem capturar mais. No empate: dono anterior, abates e quem chegou primeiro.",
   "開戰或戰場重開時，守方公會可先進場，其他公會等 {0} 秒。無城主時全員可立即進場。進場與復活同時倒數，兩者都結束就能進場。": "Ao começar ou reiniciar, o clã defensor entra primeiro e os outros esperam {0} s. Sem dono, todos entram na hora. As contagens de entrada e de reviver correm juntas, e você entra quando as duas acabam.",
   "傷害、減傷、閃避、回血和技能冷卻由伺服器判定。多段攻擊與持續傷害會在施放時合併結算。換裝、復活或重連都會保留剩餘冷卻時間。": "O servidor decide dano, redução, esquiva, cura e recargas. Golpes múltiplos e dano contínuo são calculados juntos ao usar. Trocar equipamento, reviver ou reconectar mantém as recargas restantes.",
-  "復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。": "Reviver leva {0} s, mais {1} s a cada nova morte, até {2} s.",
+  "復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。": "Reviver leva {0} s, mais {1} s a cada nova morte, até {2} s. Quando o Emperium é destruído, a contagem de mortes de todos volta a zero e a espera para reviver é cancelada.",
   "現行時段與城主": "Horário atual e donos",
   "{0}城主　{1}": "{0} · Dono: {1}",
   "城主　{0}": "Dono: {0}",

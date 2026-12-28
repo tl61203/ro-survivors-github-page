@@ -237,6 +237,21 @@ try {
           if(!kill("garm").some(p=>p.kind==="egg"&&p.ref===XMAS_GARM_EGG))throw Error("Eligible egg missing");
           if(kill("garm").some(p=>p.kind==="egg"))throw Error("Duplicate egg");
           cl();
+          await Zi(st("gm"),undefined,{...An,count:5},ICE_ID);
+          await W.world3d.whenReady();
+          Es.ticker.stop();
+          if(W.stageId!==ICE_ID || W.difficulty.count!==5 || !trainerAbsoluteEvade(W) || !trainerBonusLoot(W)) throw Error("Ice Dungeon solo GM");
+          W.pickShieldUntil=0;
+          W.clearBuff("immune");
+          W.addBuff("slow",.85,3);
+          if(iceBlock(W,3)||W.timeStopUntil>W.time||W.buffValue("slow"))throw Error("GM ice immunity");
+          const beforeIce=W.pickups.length;
+          W.forceKill(W.spawnEnemy("ktullanux",1,false,{x:W.player.x+80,y:W.player.y}));
+          const iceCard=W.pickups.slice(beforeIce).find(p=>p.kind==="card");
+          if(iceCard?.ref!==4419 || iceCard.value!==20)throw Error("Ktullanux card drop");
+          W.collect(iceCard);
+          if(W.runCards.filter(id=>id===4419).length!==20)throw Error("Ktullanux card pickup");
+          cl();
           await Zi(st("gm"),undefined,{...An},"prontera");
           await W.world3d.whenReady();
           Es.ticker.stop();
@@ -290,6 +305,15 @@ try {
             }
           }
           if(new Set(camera).size!==4||run.ticks!==start+2) throw Error("Camera did not interpolate");
+          const quality=Be.fxQuality;
+          for(const level of ["off","high"]){
+            Be.fxQuality=level;
+            run.renderScene();
+            if(!run.gmMotion || run.fxLayer.visible!==(level!=="off") ||
+                (level==="off"&&run.numbers.some(n=>n.view.visible)))throw Error("High refresh FX switch "+level);
+          }
+          Be.fxQuality=quality;
+          run.renderScene();
           const sample=run.gmMotion.point(enemy.view);
           if(!sample.pose?.count) throw Error("Missing enemy draw list");
           const batchData=()=>JSON.stringify(world.allBatches.flatMap(group=>[...group.values()].map(batch=>
@@ -378,6 +402,10 @@ try {
   assert.ok(prison.gear>=22 && prison.slots.every(n=>n===6), JSON.stringify(prison));
   assert.ok(prison.cards.length>=3 && prison.cards.every(c=>c.card && c.onSale), JSON.stringify(prison.cards));
   console.log("GM prison Relics with six slots:",prison.gear,"shop cards:",prison.cards.map(c=>c.card));
+  const ice=await page.evaluate(()=>gmTest.stageLoot("ice_dun03"));
+  assert.ok(ice.gear>0 && ice.slots.every(n=>n===6));
+  assert.deepEqual(ice.cards.filter(c=>c.onSale).map(c=>c.card).sort(),[4417,4418,4419]);
+  console.log("GM Ice Dungeon relics",ice.gear,"shop cards",ice.cards.map(c=>c.card));
   const {counts,catalog}=await page.evaluate(()=>gmTest.storage());
   await page.evaluate(()=>gmTest.openPets());
   await page.locator('#charpanel [data-tab="pets"]').click();

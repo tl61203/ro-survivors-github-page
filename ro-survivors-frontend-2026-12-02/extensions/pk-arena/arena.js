@@ -42,6 +42,7 @@ function drawFloor({ w, mask }) {
 // last: the choice to use again, or null to choose anew.
 export function mountArena({ game: g, native, server, code = null, ticket = null, heroId, last = null, WebSocketImpl = globalThis.WebSocket, clock = () => performance.now() }) {
   const people = new Map(), byTarget = new Map(), mates = new Map(), stands = new Map();
+  g.guildPeers=people;
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => (n % 36).toString(36)).join("");
   const own = { id: null, name: native.name, team: null, kills: 0, deaths: 0, streak: 0, best: 0, entered: false };
   let ws = null, online = false, ended = false, failures = 0, retry = 0, lostAt = clock(), picking = false, picker = null;
@@ -151,11 +152,16 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
 
   // --- Other players
   const standings = () => [own, ...people.values()].filter(p => p.entered).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
-  function meet([id, name, look, side, kills, deaths, streak, entered, mhp]) {
-    if (id === own.id) { Object.assign(own, { kills, deaths, streak }); return; }
+  function meet([id, name, look, side, kills, deaths, streak, entered, mhp, artifact]) {
+    if (id === own.id) {
+      Object.assign(own, { kills, deaths, streak });
+      g.guildArtifact=artifact||undefined;
+      g.recomputeStats();
+      return;
+    }
     forget(people.get(id));
     const mate = own.team !== null && side === own.team;
-    const peer = { id, name, look, team: side, mate, kills, deaths, streak, entered: !!entered, job: native.jobName(look), life: 0,
+    const peer = { id, name, look, artifact, team: side, mate, kills, deaths, streak, entered: !!entered, job: native.jobName(look), life: 0,
       x: 0, y: 0, hp: mhp, mhp, state: 0, avatar: null, label: null, target: null, get down() { return (this.state & PK_DOWN) !== 0; } };
     peer.target = standIn(peer); byTarget.set(peer.target, peer); stands.set(peer.target.nid, peer.target);
     people.set(id, peer); refresh(peer);
@@ -242,6 +248,23 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
       else { hp = g.hp = kit.mhp; if (choice) say({ t: "enter", ...choice }); else if (!picking) choose(); }
       scored();
     } else if (own.id === null) return;
+    else if (m.t === "battlePass") {
+      const current=ws;
+      void Promise.resolve(native.battlePass?.()).then(token=>{
+        if (token && online && ws===current && !ended) say({t:"battlePass",token});
+      }).catch(()=>{});
+    }
+    else if (m.t === "artifact") {
+      if(m.id===own.id){
+        kit.mhp=m.mhp;
+        hp=m.hp;
+        g.guildArtifact=m.item||undefined;
+        g.recomputeStats();
+      } else {
+        const peer=people.get(m.id);
+        if(peer){peer.artifact=m.item;peer.mhp=m.mhp;peer.hp=m.hp;peer.target.maxHp=m.mhp;}
+      }
+    }
     else if (m.t === "join") { meet(m.p); hud.feed(uiText("{0} 進場準備中", m.p[1])); }
     else if (m.t === "enter") { const peer = people.get(m.id); if (peer) { peer.entered = true; scored(); } }
     else if (m.t === "leave") { const peer = people.get(m.id); if (peer && peer !== locked && peer.entered) hud.feed(uiText("{0} 離開了 PK 場", peer.name)); forget(peer); scored(); }

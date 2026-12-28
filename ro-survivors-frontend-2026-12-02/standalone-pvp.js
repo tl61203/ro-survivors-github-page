@@ -19,8 +19,35 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   const rows=roster.filter(m=>m.team!==team).map(m=>{
     const row=document.createElement("div"),name=document.createElement("span"),health=document.createElement("meter"),value=document.createElement("small");
     row.className="pvp-opponent";name.textContent=`${m.name} · ${jobName(m.look)}`;health.min=0;health.max=1;health.value=1;health.setAttribute("aria-label",uiText("{0} 血量",m.name));
-    row.append(name,health,value);enemies.append(row);return {mid:m.mid,health,value};
+    row.append(name,health,value);enemies.append(row);return {mid:m.mid,name,health,value};
   });
+  // Fair opponents fight on separate maps. Show the verified rental beside
+  // their name, and paint our team in the world. Never set game.guildArtifact.
+  const fair=room.pvpRules==="fair";
+  const artifactNames={1530:uiText("雷神之錘"),2629:uiText("雷神腰帶"),2410:uiText("史雷普尼爾之靴"),
+    2630:uiText("女神頸鍊"),5022:uiText("太陽神頭盔")};
+  let lastRoster;
+  function costumes(){
+    if(!fair)return;
+    const members=client.room?.members??roster;
+    game.guildPeers=coop.mates;
+    for(const member of members){
+      if(member.mid===client.me)game.guildCostume=member.artifact;
+      const mate=coop.mates.get(member.mid);
+      if(mate)mate.artifact=member.artifact;
+    }
+    if(members===lastRoster)return;
+    lastRoster=members;
+    for(const row of rows){
+      const id=members.find(m=>m.mid===row.mid)?.artifact;
+      row.name.querySelector("img")?.remove();
+      if(!Object.hasOwn(artifactNames,id))continue;
+      const icon=document.createElement("img");
+      icon.width=icon.height=17;icon.title=icon.alt=artifactNames[id];icon.style.verticalAlign="middle";
+      icon.src=new URL("./assets/items/"+id+".png",import.meta.url).href;
+      row.name.prepend(icon);
+    }
+  }
   game.pvp={team,remaining:()=>PVP_SECONDS-elapsed(),destroy};
   // Remove expedition endings and bosses; the match clock is the only ending.
   game.script=pvpBattleScript(game.script,openingCurve);game.mvpUntil=-1;
@@ -146,6 +173,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   const update=coop.update.bind(coop);
   coop.update=dt=>{
     if(finished||destroyed)return;
+    costumes();
     game.difficulty.speed=originalDifficulty.speed*pvpSpeedGrowth(elapsed());
     update(dt);
     if(finished||destroyed)return;

@@ -66,7 +66,7 @@ window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  extended:()=>Wt.filter(j=>j.tier==='extended').map(j=>({id:j.id,skills:Object.values(we).filter(s=>s.job===j.id&&s.create).map(s=>s.id)})),
  stage:id=>pt[id],classDef:_e,We,Ym,Xe,eb,gearDrops:qi,gearRate:ry,dropEnemyGear:Is.prototype.dropEnemyGear,translate:d,getSpecialHitUntil:enemy=>B2.get(enemy)??0,
  cardName:jt,cardImage:Ca,socketCard:vb,settings:Be,
- cardScore:Wl,gearScore:hl,jewelScore:nI,equippedStats:K5,
+ cardScore:Wl,gearScore:hl,jewelScore:nI,petScore:U5,equippedStats:K5,
  bonusScore:gg,affixBonuses:Vv,removeCard:Xu,rollAffixes:Sh,damagingSkills:EL,
  setMode(fn){const previous=isStandaloneGame;isStandaloneGame=fn;return previous;}
 };`;
@@ -167,6 +167,30 @@ try {
   assert.deepEqual(report.attackSpeedGS, {
     jobs:[[2.1,20,10],[2.1,20,10],[2.1,20,10]],oneHand:[20,20],twoHand:[32,32],
     dual:[[0,0],[.2,20],[.2,20],[.2,20],[.2,20],[.2,20],[0,0]],returned:3,ordinary:[0,16],
+  });
+  report.petScores = await page.evaluate(() => {
+    const t = window.__roTest, original = t.Bc();
+    const c = { ...t.OI("knight"), job: "knight", inventory: [], equipped: {}, pet: null };
+    const base = t.gearScore(c), regen = t.equippedStats(c).regen;
+    function measure(id, intimacy, acc = false) {
+      t.ww({ pets: { [id]: { intimacy, acc } } });
+      c.pet = id;
+      const hpPerSecond = t.equippedStats(c).regen - regen;
+      return [t.petScore(id, c.job), t.gearScore(c) - base, +hpPerSecond.toFixed(6)];
+    }
+    try {
+      return {
+        maya: [250, 750, 910].map(n => measure("maya", n)),
+        rocker: [measure("rocker", 910), measure("rocker", 910, true)],
+        poring: [250, 750].map(n => measure("poring", n)),
+      };
+    } finally { t.ww(original); }
+  });
+  // The displayed and equipped scores use the same curve. Combat keeps the full HP/s.
+  assert.deepEqual(report.petScores, {
+    maya: [[26, 26, 4], [33, 33, 6], [40, 40, 8]],
+    rocker: [[11, 11, .5], [15, 15, .75]],
+    poring: [[3, 3, 0], [5, 5, 0]],
   });
   report.migration = await page.evaluate(() => {
     const t = window.__roTest, outcomes = [];

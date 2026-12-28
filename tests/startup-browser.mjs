@@ -85,7 +85,8 @@ try {
     // 139: the search which leads monsters to the player (standalone-flow-field.js) is part of the engine.
     // 140: the sprite batches' GPU buffer (standalone-instance-buffer.js) is part of the renderer.
     // 141: the Sograt Desert stage and Phreeoni (standalone-phreeoni.js).
-    assert.ok(metrics.requests <= 141, "title request budget exceeded");
+    // 142: the Ice Dungeon stage and its cards (standalone-ice-dungeon.js).
+    assert.ok(metrics.requests <= 142, "title request budget exceeded");
     // Worker responses can appear as already decompressed in Resource Timing.
     if (serviceWorkers === "block") assert.ok(metrics.bytes <= 4_000_000, "compressed title byte budget exceeded");
     console.log(metrics);

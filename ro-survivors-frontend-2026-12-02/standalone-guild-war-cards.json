@@ -796,6 +796,13 @@
         "vit": 2
       }
     },
+    "4216": {
+      "slot": "armor",
+      "stats": {
+        "vit": 2,
+        "maxHp": 60
+      }
+    },
     "4217": {
       "slot": "headgear",
       "stats": {
@@ -1194,11 +1201,32 @@
         "maxHpPct": 0.08
       }
     },
+    "4416": {
+      "slot": "accessory",
+      "stats": {
+        "int": 3
+      }
+    },
     "4417": {
       "slot": "armor",
       "stats": {
         "vit": 2,
         "xmasIceGuard": 0.1
+      }
+    },
+    "4418": {
+      "slot": "accessory",
+      "stats": {
+        "dex": 2,
+        "haste": 0.03
+      }
+    },
+    "4419": {
+      "slot": "armor",
+      "mvp": true,
+      "stats": {
+        "int": 4,
+        "haste": 0.06
       }
     },
     "4524": {

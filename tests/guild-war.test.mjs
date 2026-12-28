@@ -238,9 +238,12 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
   assert.deepEqual([4220,4246,4305,4311,4315,4319,4331].map(id=>WAR_CARDS[id].slot),
     ["armor","weapon","weapon","headgear","armor","shoes","accessory"]);
   assert.deepEqual(WAR_CARDS[4305], {slot:"weapon",mvp:true,stats:{physicalDamage:.12}});
+  // Four Ice Dungeon cards.
+  assert.deepEqual([4216,4416,4418,4419].map(id=>WAR_CARDS[id].slot),["armor","accessory","accessory","armor"]);
+  assert.deepEqual(WAR_CARDS[4419], {slot:"armor",mvp:true,stats:{int:4,haste:.06}});
   // Phreeoni, the dungeon boss.
   assert.deepEqual(WAR_CARDS[4121], {slot:"weapon",mvp:true,stats:{damageMult:.1,dex:5}});
-  assert.equal(Object.keys(WAR_CARDS).length,196);
+  assert.equal(Object.keys(WAR_CARDS).length,200);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{
@@ -1516,7 +1519,7 @@ test("the sender reports actual captures for live XP and final merit via separat
     url:"https://accounts.example/rest/v1/rpc/ro_guild_war_settle"});
 });
 
-test("hourly deaths increase the wait up to 30s and do not reset on exit or server restart",t=>{
+test("deaths in the same defense increase the wait up to 30s and do not reset on exit or server restart",t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-deaths-"));
   let at=0;
   const options={now:()=>at,random:()=>0,file:join(dir,"war.json")};
@@ -1563,7 +1566,7 @@ test("hourly deaths increase the wait up to 30s and do not reset on exit or serv
   assert.equal(first[5],at+7000);
 });
 
-test("a capture releases downed accounts immediately but keeps their hourly death count",()=>{
+test("a capture immediately releases downed accounts and resets their next respawn even after leaving",()=>{
   let at=0;
   const arena=createLedger({now:()=>at,random:()=>0});
   const enter=id=>arena.join(user(id),hero,build(),0);
@@ -1593,7 +1596,36 @@ test("a capture releases downed accounts immediately but keeps their hourly deat
   assert.equal(returned.spawn[5],0);
   assert.equal(returned.spawn[3],b.spawn[3]);
   defeat(enter("a"),returned);
+  assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:7000});
+  at+=7000;
+  defeat(enter("a"),enter("b"));
   assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:10000});
+});
+
+test("capture clears prior deaths for living and departed players in the saved battle without touching kills",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-capture-")),file=join(dir,"war.json");
+  let at=0,seq=0;
+  const arena=createLedger({now:()=>at,random:()=>0,file});
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const enter=id=>arena.join(user(id),hero,build(),0);
+  const a=enter("a"),b=enter("b"),c=enter("c");
+  for(const victim of [b,c]){
+    seq=lethalHits(arena,a,victim,ms=>at+=ms,seq);
+    at+=7000;
+    arena.tick();
+  }
+  arena.leave(c.id);
+  const saved=()=>new Map(JSON.parse(readFileSync(file,"utf8")).seats);
+  const hit=()=>arena.resolve(a.id,{t:"native",life:a.spawn[6],seq:++seq,hits:[[0,3000,0]]});
+  for(let i=1;i<hitsToBreak;i++){at+=2000;hit();}
+  arena.save();
+  const before=saved();
+  for(const id of ["b","c"])assert.equal(before.get(id).deaths,1);
+  at+=2000;hit();
+  assert.equal(arena.epoch,1);
+  const after=saved();
+  for(const id of ["b","c"])assert.equal(after.get(id).deaths,0);
+  assert.equal(arena.rank().find(row=>row.id==="a").kills,2);
 });
 
 for(const deathDelay of [1000,4000])test(`combat after a capture preserves kills and overlaps a death at +${deathDelay}ms with defender priority`,()=>{

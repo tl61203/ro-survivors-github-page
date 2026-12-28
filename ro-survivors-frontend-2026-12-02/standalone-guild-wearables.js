@@ -88,9 +88,9 @@ function bodyPose(sprite,index,compose) {
 
 // Called for both the local actor and South Gate peers. A late weapon fetch
 // may finish after a recall, a job change, or a different rental.
-export function syncGuildOutfit(sprite, item, loadHammer) {
+export function syncGuildOutfit(sprite, item, loadHammer, loadHelmet) {
   const base = sprite.sheets;
-  const next = item === 2410 || item === 2629 ||
+  const next = item === 2410 || item === 2629 || (item === 5022 && base.headTopId !== 5022 && loadHelmet) ||
     (item === 1530 && canHoldGuildHammer(base.bodyJob)) ? item : undefined;
   const previous = sprite.guildOutfit;
   if (previous?.item === next && (!previous || previous.base === base)) return;
@@ -101,12 +101,25 @@ export function syncGuildOutfit(sprite, item, loadHammer) {
   sprite.guildOutfit = outfit;
   if (next === 1530) {
     outfit.loading = loadGuildHammer(sprite,outfit,loadHammer);
+  } else if (next === 5022) {
+    outfit.loading = loadGuildHelmet(sprite,outfit,loadHelmet);
   } else {
     const body = cached(next === 2410 ? boots : belts, base.body,
       () => dressBody(base,next));
     outfit.parts = {...base,body};
     sprite.refresh();
   }
+}
+
+// Battle overlays leave the ordinary equipment and the combat kit intact.
+// Town sheets can already contain the helm, and must not draw a second one.
+async function loadGuildHelmet(sprite,outfit,loadHelmet) {
+  const {base}=outfit;
+  let helmet;
+  try { helmet=await loadHelmet(base.gender); } catch { return; }
+  if (!helmet || sprite.destroyed || sprite.guildOutfit!==outfit || sprite.sheets!==base) return;
+  outfit.parts={...base,headgear:[base.headLow,helmet].filter(Boolean)};
+  sprite.refresh();
 }
 
 async function loadGuildHammer(sprite,outfit,loadHammer) {

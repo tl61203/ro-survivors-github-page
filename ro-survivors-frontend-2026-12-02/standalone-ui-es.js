@@ -1,6 +1,10 @@
 // Spanish interface text, keyed by the source string passed to uiText().
 // Loaded by standalone-ui-text.js when this language is selected.
 export default {
+  "略過動畫": "Omitir animación",
+  "神器材料寶箱": "Cofre de materiales de artefactos",
+  "已開啟 {0} 箱，材料已存入公會。": "Cofres abiertos ×{0}. Los materiales se guardaron en el gremio.",
+  "本次獲得 {0}。": "Has obtenido {0}.",
   "反射傷害": "Daño reflejado",
   "」？": "”?",
   "」。": "”.",
@@ -683,6 +687,12 @@ export default {
   "萬能藥": "Panacea",
   "祝福": "Bendición",
   "料理": "Comida",
+  "雷神之錘": "Mjolnir",
+  "雷神腰帶": "Megingjard",
+  "史雷普尼爾之靴": "Sleipnir",
+  "女神頸鍊": "Brisingamen",
+  "太陽神頭盔": "Casco del dios del sol",
+  "五種裝備都可重複鍛造、多人同時租用。南門所有玩家都看得到外觀，租用者在一般單人、組隊遠征、公會戰和 PK 場享有加成，公平 PvP 只顯示外觀。": "El gremio puede forjar varias copias de cada artefacto y prestarlas a la vez. Todos los ven en la Puerta Sur. Otorgan bonificaciones a quien los lleva en expediciones normales en solitario o en grupo, guerras de gremios y la arena PK. En el PvP equilibrado solo cambian la apariencia.",
   "神器": "Artefacto",
   "傷害": "Daño",
   "冷卻縮減": "Reducción de enfriamiento",
@@ -1027,7 +1037,7 @@ export default {
   "👑 原城主開場已有 {0} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。": "👑 El dueño anterior empieza con {0} captura(s). Gana quien más capture. En empate: dueño anterior, bajas y quien llegó primero.",
   "開戰或戰場重開時，守方公會可先進場，其他公會等 {0} 秒。無城主時全員可立即進場。進場與復活同時倒數，兩者都結束就能進場。": "Al empezar o reiniciarse, el gremio defensor entra primero y los demás esperan {0} s. Sin dueño, todos entran al momento. Las cuentas de entrada y resurrección corren a la vez y podrás entrar cuando ambas terminen.",
   "傷害、減傷、閃避、回血和技能冷卻由伺服器判定。多段攻擊與持續傷害會在施放時合併結算。換裝、復活或重連都會保留剩餘冷卻時間。": "El servidor decide daño, reducción, evasión, curación y enfriamientos. Los golpes múltiples y el daño continuo se calculan juntos al lanzar. Cambiar de equipo, revivir o reconectar conserva los enfriamientos.",
-  "復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。": "Revivir tarda {0} s, más {1} s por cada muerte posterior, hasta {2} s.",
+  "復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。": "Revivir tarda {0} s, más {1} s por cada muerte posterior, hasta {2} s. Al romperse el Emperium, se reinicia el contador de muertes de todos y se cancela cualquier espera para revivir.",
   "現行時段與城主": "Horario actual y dueños",
   "{0}城主　{1}": "{0} · Dueño: {1}",
   "城主　{0}": "Dueño: {0}",

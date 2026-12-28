@@ -1,7 +1,8 @@
 // Combat is driven by the arena clock. Only an equipped action ID and an
 // optional target are inputs. Positions, ranks, stats, procs and HP live here.
-import {profiles,modifiers,classes} from "./guild-war-data.mjs";
-import {WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {profiles,modifiers,classes,siegeRankScale,siegeAdvancedScale} from "./guild-war-data.mjs";
+import {isGuildArtifact,applyGuildAttributes,applyGuildBoots} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
+import {warMaxHp,WAR_ACTIONS,WAR_TALENTS,WAR_JOBS,WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 import {battleSpeed} from "./walking.mjs";
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
@@ -32,6 +33,40 @@ function spend(p,id,key,at){
 // Rebuild derived state from the validated loadout and the server's pick log.
 // Do not serialize derived tables or send private builds to other seats.
 const stats=new WeakMap();
+// Never journal a loan. The issued kit stays immutable, including when a
+// chest or a level-up rebuilds combat during an active rental.
+const artifacts=new WeakMap();
+export const battleArtifact=p=>artifacts.get(p);
+function equipment(p,s={...p.stats}){
+  const item=artifacts.get(p);
+  if(!item)return s;
+  for(const k of ["str","agi","vit","int","dex","luk","damageReduction"])s[k]??=0;
+  const before=s.str+s.dex;
+  // The game stores a multiplier, warTotals stores the bonus over one.
+  s.damageMult=1+(s.damageMult??0);
+  applyGuildAttributes(s,item);
+  s.damageMult-=1;
+  s.attack+=2*(s.str+s.dex-before);
+  return s;
+}
+export function artifactPace(p,pace){
+  const values={speedMult:pace,maxHp:1};
+  applyGuildBoots(values,artifacts.get(p));
+  return values.speedMult;
+}
+export function setBattleArtifact(p,item){
+  if(!isGuildArtifact(item))item=undefined;
+  if(artifacts.get(p)===item)return false;
+  if(item)artifacts.set(p,item);else artifacts.delete(p);
+  const before=p.mhp;
+  const values={maxHp:item===2630?warMaxHp(equipment(p)):p.stats.mhp,speedMult:1};
+  applyGuildBoots(values,item);
+  p.mhp=Math.max(1,Math.round(values.maxHp));
+  // Preserve fractional health even across repeated switching. Zero stays zero.
+  if(p.mhp!==before)p.hp=Math.min(p.mhp,p.hp/before*p.mhp);
+  if(stats.has(p))rebuild(p);
+  return true;
+}
 function rebuild(p){
   const s={...p.stats},mods={};
   const weapon=WAR_WEAPONS[p.build.gear.weapon].id;
@@ -45,11 +80,12 @@ function rebuild(p){
   for(const [id,values] of Object.entries(p.skillMods??{}))sum(mods[id]??={},values);
   const items=lootStats(p.loot);
   const job={...classes[p.look.job],...p.body};
-  const pace=job.pace*(1+(s.speedMult??0)+battleSpeed(items.speedMult??0));
+  const pace=artifactPace(p,job.pace*(1+(s.speedMult??0)+battleSpeed(items.speedMult??0)));
   sum(s,items);
+  equipment(p,s);
   const str=attr(30+(s.str??0)),dex=attr(30+(s.dex??0)),int=attr(30+(s.int??0));
   const agi=30+(s.agi??0),luk=30+(s.luk??0),vit=30+(s.vit??0);
-  const atk=p.stats.attack,matk=(100+(s.matk??0)+3*int)*(1+(s.timeholderMatk??0));
+  const atk=s.attack,matk=(100+(s.matk??0)+3*int)*(1+(s.timeholderMatk??0));
   const ranged=atk+str+3*dex;
   const powers={melee:power(atk+3*str,job.rank)*(1+(s.powerMelee??0)),
     ranged:power(ranged,job.rank)*(1+(s.powerRanged??0)),
@@ -134,7 +170,17 @@ function cooldown(p,a,m,at){
   const cast=(a.cast??0)*Math.max(0,1-dex/(a.radius?150:100))/(1+(s.castHaste??0)+(m.cast??0)+buff(p,"castHaste",at));
   return Math.ceil(1000*Math.max(.12,cd+cast));
 }
-function outgoing(p,id,a,m,target,level,at,random){
+// Classify by the skill's own learn node. A promoted character can still
+// cast first-job attacks, which get neither bonus.
+export function warSkillDamageMultiplier(id,rank=1){
+  if(!profiles[id]?.damage)return 1;
+  const node=WAR_TALENTS[WAR_ACTIONS[id]?.talent];
+  if(!node||!WAR_JOBS[node.job].base)return 1;
+  const base=node.advanced?siegeAdvancedScale[id]:1;
+  const ranks=node.advanced?siegeRankScale.advanced:siegeRankScale.second;
+  return base*ranks[Math.min(Math.max(1,rank),ranks.length)-1];
+}
+function outgoing(p,id,a,m,target,level,at,random,skillScale){
   const {s,powers}=stats.get(p);
   const strength=a.basic?Math.sqrt(powers[a.school]):powers[a.school];
   let scale=(1+(s.damageMult??0))*(1+.03*(level+p.bonus-1))*(1+(m.dmg??0));
@@ -156,7 +202,7 @@ function outgoing(p,id,a,m,target,level,at,random){
   const repeats=a.count+(a.type==="single"?0:(m.count??0))+(m.bolts??0);
   if(m.repeat)scale*=2;
   const damage=a.damage+(m.bonusDamage??0)+(id==="lokis_veil"?(s.veilDmg??0)*8:0);
-  const base=damage*repeats*strength;
+  const base=damage*repeats*strength*skillScale;
   let total=base;
   if(a.basic&&(s.hindAlways||buff(p,"hindsight",at))&&random()<.3+(s.hindChance??0)){
     total+=24*powers.magic*(1+(s.hindDmg??0))*(s.hindTwice?2:1);
@@ -164,7 +210,7 @@ function outgoing(p,id,a,m,target,level,at,random){
   return {amount:Math.round(total*scale*(.9+random()*.2)),basicShare:total>base?base/total:1};
 }
 
-export function createWarCombat({players,targets,level,random,record,strike,onDamage}){
+export function createWarCombat({players,targets,level,random,record,strike,onDamage,siege=false}){
   const hpScale=p=>stats.get(p).s.hpScale*(1+.005*(level()+p.bonus-1));
   function heal(p,value,src,from=p){
     if(!alive(p)||!Number.isFinite(value)||value<=0)return;
@@ -369,6 +415,8 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
     if(id==="divest_weapon")victims.splice(2+(m.count??0));
     const shot=a.self?{r:radius}:primary?{e:victims.slice(0,12).map(q=>targetNid(q.id))}:null;
     record("cast",{from:p.id,cast:[effect,1,shot],delay});
+    // Keep healing and HP costs independent of damage. PK shares this engine.
+    const skillScale=siege?warSkillDamageMultiplier(id,p.levels[id]?.rank):1;
     if(a.hpCostRatio){
       const spentHp=p.mhp*a.hpCostRatio;
       p.hp-=spentHp;
@@ -376,7 +424,7 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
     }
     for(const q of victims){
       if(!alive(p))break;
-      const {amount,basicShare}=outgoing(p,id,a,m,q,level(),at,random);
+      const {amount,basicShare}=outgoing(p,id,a,m,q,level(),at,random,skillScale);
       if(amount>0){
         const dealt=strike(p,q.id,amount,at,false,a.school==="magic",a.element==="fire");
         // An evaded or blocked hit cannot also deliver an on-hit status.

@@ -1,4 +1,5 @@
 import {serveGuildWarRecords} from "./guild-war-records.mjs";
+import {battleArtifacts} from "./battle-artifacts.mjs";
 import {guildWarFromEnv,mountGuildWar} from "./guild-war-socket.mjs";
 import {createDuelMatch} from "./duel-match.mjs";
 import {DUEL_CAPABILITY,isDuel} from "../ro-survivors-frontend-2026-12-02/standalone-duel-protocol.js";
@@ -57,7 +58,7 @@ const streamState = view => view && JSON.stringify({now:view.now,active:view.act
   disabled:view.disabled,change:view.scheduleChanges?.[0],
   event:view.event&&(({top,feed,...event})=>event)(view.event)});
 
-export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,sharedBossArena=null,pkArena=null,worldBossIdentity=anonymousWorldBossIdentity,trustedProxies=[],origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,closeGraceMs=3000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
+export function createPartyServer({guildWar=null,artifactService=guildWar,worldBoss=null,sharedBoss=null,sharedBossArena=null,pkArena=null,worldBossIdentity=anonymousWorldBossIdentity,trustedProxies=[],origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,closeGraceMs=3000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
   const rooms = new Map(), limits = new Map(), redirects = new Map(), cancelledQuick = new Map(), listed = partyOriginMatcher(origins);
@@ -77,7 +78,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
     if (member.ws.bufferedAmount > PARTY_MAX_PACKET * 2) { member.ws.close(PARTY_CLOSE.slow,"slow connection"); return false; }
     member.ws.send(JSON.stringify(message));return true;
   }
-  const memberView = member => ({mid:member.mid,name:member.profile.name,look:member.profile.look,...member.team!==undefined?{team:member.team}:{}});
+  const memberView = member => ({mid:member.mid,name:member.profile.name,look:member.profile.look,...member.costume?{artifact:member.costume}:{},...member.team!==undefined?{team:member.team}:{}});
   const hostFor = (room,member) => room.mode==="pvp" ? room.hosts[member.team] : room.host;
   const teammates = (room,member) => [...room.members.values()].filter(other=>room.mode!=="pvp"||other.team===member.team);
   const teamBroadcast = (room,member,message,except=0) => {for(const other of teammates(room,member))if(other.mid!==except)send(other,message);};
@@ -286,11 +287,13 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
     if(waiting)for(const m of room.members.values())m.ready=false;
     announce(room);
   }
-  const war=guildWar && mountGuildWar(guildWar,{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting});
+  const artifacts=artifactService&&battleArtifacts(artifactService);
+  const fair=room=>room.mode==="pvp"&&pvpRules(room)==="fair";
+  const war=guildWar && mountGuildWar(guildWar,{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting,artifacts});
   // The world boss is fought on shared maps (server/world-boss-arena.mjs).
   const arena=sharedBoss && sharedBossArena && mountWorldBossArena(sharedBossArena,{identity:worldBossIdentity,allowedOrigin,limited,clientAddress});
   // Player against player, with everyone's own character (server/pk-arena.mjs).
-  const pk=pkArena && mountPkArena(pkArena,{allowedOrigin,limited,clientAddress});
+  const pk=pkArena && mountPkArena(pkArena,{allowedOrigin,limited,clientAddress,artifacts});
   // Two separate events with the same routes: the dungeon boss under the original
   // address and the world boss (BOSS_MODES in standalone-world-boss-protocol.js).
   const bossEvents=[
@@ -510,6 +513,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
     ws.on("close",(code,reason)=>{
       clearTimeout(helloTimer);
       if(room&&member){
+        if(member.ws===ws)delete member.costume;
         if(member.ws===ws)log(`party disconnect room=${room.code} mid=${member.mid} code=${code} reason=${String(reason).replace(/[^\x20-\x7e]/g,"?").slice(0,64)||"-"} phase=${room.phase}${room.leader===member.mid?" leader":""}${room.host===member.mid?" host":""}`);
         disconnected(room,member,ws);
       }
@@ -546,6 +550,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         }
         // A valid reconnect fences a half-open transport without allocating a new slot.
         const previous=candidate.ws;
+        delete candidate.costume;
         member=candidate;member.everConnected=true;member.capabilities=Array.isArray(packet.capabilities)?packet.capabilities.filter(c=>typeof c==="string").slice(0,16):[];member.ws=ws;member.disconnectedAt=0;member.lastSeenAt=now();member.away=false;
         if(previous&&previous!==ws)previous.close(PARTY_CLOSE.replaced,"replaced");
         // again:true: a finished room can return to the lobby. away:true: this
@@ -553,7 +558,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         if(war&&room.mode==="coop")ws.warKey=opaque();
         // A member whose connection was down at the start still has a ticket to use.
         const hunt=member.hunting&&groundOf(member)?.unused(member.hunting.ticket)?{hunt:member.hunting}:{};
-        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),...hunt,warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),...artifacts&&fair(room)?{battlePass:true}:{},...hunt,warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
       }
       if(member.ws!==ws){
         if(packet.t==="leave"&&member.movedTo){const next=member.movedTo;if(!next.member.ws&&rooms.get(next.room.code)===next.room)remove(next.room,next.member);}
@@ -562,6 +567,14 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
       if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(PARTY_CLOSE.rate,"rate limit");return;}
       member.lastSeenAt=now();
       const reject=reason=>send(member,{t:"error",error:reason});
+      if(packet.t==="battlePass"){
+        // Fair PvP only receives a verified costume. No bonus in the build,
+        // monster stream, team reports, or scoring service.
+        if(artifacts&&fair(room))void artifacts.claim(ws,packet.token,
+          ()=>member.ws===ws&&live(member)&&room.members.get(member.mid)===member,
+          item=>{if(member.ws===ws){member.costume=item;announce(room);}});
+        return;
+      }
       if(packet.t==="ping"){send(member,{t:"pong",at:packet.at});return;}
       if(packet.t==="leave"){remove(room,member);queue.match();ws.close(1000,"left");return;}
       if(room.warWaiting&&["ready","start","trip","pvpQueue","rejoin","kick"].includes(packet.t))return reject("war_wait");
@@ -735,6 +748,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
       clearInterval(sweep);
       clearInterval(pvpTick);
       unsubscribeWar?.();
+      artifacts?.close();
       war?.close();
       arena?.close();
       pk?.close();

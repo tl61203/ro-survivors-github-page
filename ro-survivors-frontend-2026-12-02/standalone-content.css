@@ -427,6 +427,11 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
   display: none;
 }
 
+/* Keep the ice arch and the bend in the path visible in the wide banner. */
+#stg-detail .stg-banner:has([data-mvp="ktullanux"]) {
+  background-position: center, center 35%, center;
+}
+
 @media (max-width: 720px), (max-height: 500px) {
   #minimap[data-map="gef_dun01"] .ro-title {
     padding-inline: 3px;
@@ -523,6 +528,11 @@ html:not(.phone-ui) #minimap .ro-title {
   html.touch:not(.phone-ui) #hud { --mm-height: calc(var(--col-w) + 42px); }
   html:not(.phone-ui) #hud:has(#minimap-body[hidden]) { --mm-height: 44px; }
   html:not(.phone-ui) #hud #timer-box { top: calc(var(--col-t) + var(--mm-height) + 5px); }
+}
+
+/* Wrap the four quality buttons together below the hint on narrow screens. */
+@media (max-width: 480px) {
+  #opt-body .opt-row:has([data-level="fxQuality"]) > span:first-child { flex-basis: 100%; }
 }
 
 /* A narrow tool strip beside the minimap, using the native HUD chrome. */

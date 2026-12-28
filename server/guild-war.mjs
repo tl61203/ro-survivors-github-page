@@ -1,6 +1,6 @@
 // The browser supplies movement and cast intentions. Only the server computes
 // combat results, spends cooldowns, updates HP and settles the standings.
-import {createWarCombat,prepareCombat,combatProgress,gainPersonal,pickLoot,train,walkPace} from "./guild-war-combat.mjs";
+import {setBattleArtifact,battleArtifact,createWarCombat,prepareCombat,combatProgress,gainPersonal,pickLoot,train,walkPace} from "./guild-war-combat.mjs";
 import {WALK_START,slowDown,walkCredit,walkRate} from "./walking.mjs";
 import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {validGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-emblem.js";
@@ -212,7 +212,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     return list;
   }
-  const combat=combatFactory({players,targets,level:()=>round.level,random,record,strike});
+  const combat=combatFactory({players,targets,level:()=>round.level,random,record,strike,siege:true});
   const eligible=p=>p?.ready&&!p.offline&&living(p)&&now()-p.lastPacket<=2200;
   const resuming=file&&existsSync(file);
   // Schedule edits save a full copy of the rules, including the default HP.
@@ -774,6 +774,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(p.respawn && at>=p.respawn)beginLife(p,at);
     p.fields??={};p.food??={};p.extraGems??={};
     if(changed)p.fields={};
+    setBattleArtifact(p,undefined);
     prepareCombat(p,at,changed);
     players.set(p.id,p);revision++;
     dirty=true;
@@ -880,9 +881,14 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const result=joinParty([{user,profile,build}],start,reconnect);
     return result.joined?.[0]??result;
   }
+  function setArtifact(id,item){
+    const p=players.get(id);
+    if(p&&setBattleArtifact(p,item)){revision++;dirty=true;}
+  }
   function leave(id){
     const p=players.get(id);
     if(!p)return;
+    setArtifact(id,undefined);
     p.offline=now()+5000;
   }
   // Only the socket service supplies user, from a freshly redeemed pass.
@@ -1040,7 +1046,13 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
         if(round.guardian)revision++;
         creditCapture(round,row,at,rules);
         queueProgress(row);
-        for(const seat of seats.values())if(seat.respawn)beginLife(seat,at);
+        // A death during the five-second transition belongs to the new defense.
+        // Reset all accounts here, including players who left before the capture.
+        for(const seat of seats.values()){
+          if(seat.respawn)beginLife(seat,at);
+          seat.deaths=0;
+          seat.respawnMs=0;
+        }
         record("capture",{guild:row.name,by:p.name,captures:row.captures});
         persist();
         announce("capture",round,row);
@@ -1176,9 +1188,9 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   }
   function roster(){
     return entities().map(p=>p.id>0?
-      {id:p.id,name:p.name,guild:p.guild,look:p.look,mhp:p.mhp}:{id:p.id,kind:p.kind,mhp:p.mhp,elite:p.elite,...(p.guardianGuild?{guardianGuild:p.guardianGuild}:{})});
+      {id:p.id,name:p.name,guild:p.guild,look:p.look,mhp:p.mhp,...battleArtifact(p)?{artifact:battleArtifact(p)}:{}}:{id:p.id,kind:p.kind,mhp:p.mhp,elite:p.elite,...(p.guardianGuild?{guardianGuild:p.guardianGuild}:{})});
   }
-  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,castleOwners,setEmblems,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
+  return {join,joinParty,setArtifact,castSkill,skillInfo,reinforce,refreshEmblem,manage,castleOwners,setEmblems,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
     updateCards(data){
       if(cards.update(data,seats.size>0))dirty=true;
     },

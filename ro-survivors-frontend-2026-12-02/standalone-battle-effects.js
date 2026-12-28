@@ -1,3 +1,4 @@
+// "off" is a manual choice, never an automatic performance downgrade.
 const LEVELS = ["low", "mid", "high"];
 const DROP_SECONDS = 3;
 const RECOVER_SECONDS = 6;
@@ -23,6 +24,7 @@ export function createBattleEffects(settings, notify, frameCap = () => 0) {
   // Count real frames in consecutive one-second windows. The simulation clock
   // is scaled by battle speed and clips long frames, so never use it here.
   function frame(ms) {
+    if (preferred === "off") return;
     if (!(ms > 0 && ms < 1000)) return suspend();
     elapsed += ms;
     frames++;
@@ -88,4 +90,20 @@ export function createMvpBadge(game, effects) {
       return false;
     },
   };
+}
+
+// The world already exempts terrain, actors, warnings and loot from FX opacity
+// via keep. Skip drawing the other meshes, but let their game timers run.
+export function renderWithoutEffects(world) {
+  const hidden = [];
+  for (const node of world.scene.children) {
+    if (!node.visible || world.keep.has(node)) continue;
+    node.visible = false;
+    hidden.push(node);
+  }
+  try {
+    world.renderer.render(world.scene, world.activeCamera);
+  } finally {
+    for (const node of hidden) node.visible = true;
+  }
 }

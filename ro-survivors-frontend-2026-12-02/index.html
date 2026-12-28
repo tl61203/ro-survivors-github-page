@@ -217,6 +217,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-guild-war-emblem.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-guilds.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-ice-dungeon.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-idle-ticker.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-instance-buffer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-inventory-skills.js" />
@@ -272,8 +273,8 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-af0de1b5169b8314.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-1c45878e716d8a53.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-bc5248eff0c9bf9d.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-0beacca225b66292.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-770663f267308571.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -414,7 +415,13 @@
         <button class="ro-btn" id="lobby-guild" type="button" data-open-guild hidden>公會</button>
         <button class="ro-btn" id="lobby-char">Personaje <kbd class="desktop-only">C</kbd></button>
         <button class="ro-btn" id="lobby-switch">Cambiar personaje <kbd class="desktop-only">X</kbd></button>
-        <button class="ro-btn" id="lobby-options" aria-label="Opciones">⚙ <kbd class="desktop-only">Esc</kbd></button>
+        <button class="ro-btn" id="lobby-options" aria-label="Opciones">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.7 2.6 2.4 1.3 2.5-.6 2 3.5-2 2v2.5l2 2-2 3.5-2.5-.7-2.4 1.3L14 22h-4l-.7-2.6-2.4-1.3-2.5.7-2-3.5 2-2v-2.5l-2-2 2-3.5 2.5.6 2.4-1.3z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+          <kbd class="desktop-only">Esc</kbd>
+        </button>
       </div>
       <button id="chat-toggle" class="touch-only hidden" aria-label="Chat">💬<span id="chat-unread" class="hidden"></span></button>
       <div id="party-frame" class="hidden"></div>

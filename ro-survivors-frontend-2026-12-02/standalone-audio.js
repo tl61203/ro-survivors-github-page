@@ -283,7 +283,9 @@ export class GameAudio {
     // long after the tap that started the expedition, so keep that same player.
     const audio = this.bgmEl ??= new Audio();
     audio.preload = "none";
-    audio.src = url;
+    // Use the original Opus recording when supported, otherwise keep the MP3.
+    const opus = this.assets.bgm.get(id + "_opus");
+    audio.src = opus && audio.canPlayType('audio/webm; codecs="opus"') ? opus : url;
     audio.dataset.id = id;
     audio.loop = true;
     this.applyVolumes();

@@ -7,7 +7,7 @@ import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBL
 // Score stat changes, never card IDs. Conditional effects use an estimated
 // coverage, not the particular enemies in the currently selected stage.
 const LIMITED_TARGET_SHARE = 0.25;
-const REGEN_KNEE = 3; // HP/s per card
+const REGEN_KNEE = 3; // HP/s per card or pet
 const DAMAGE_UNIT = 500; // total base damage per cast at neutral power
 const PHYSICAL_SHARE = 0.5; // share of the damage taken that is physical
 const RANGE_UNIT = 100; // world units
@@ -121,11 +121,12 @@ function xmasScore({ xmasCookieHeal = 0, xmasGiftHeal = 0, xmasChillChance = 0, 
       + (weights.damageReduction ?? 0) * GARM_HOWL.immune / GARM_HOWL.cooldown : 0);
 }
 
-export function scoreStatChanges(before, after, weights, relativeWeights, isCard = false, skills) {
+export function scoreStatChanges(before, after, weights, relativeWeights, diminishRegen = false, skills, scale = 1) {
   let score = extendedScore(after.ext, weights, skills) - extendedScore(before.ext, weights, skills);
+  let regenScore = 0;
   for (const key of Object.keys(before)) {
     if (key === "ext") continue;
-    let amount = after[key] - before[key];
+    const amount = after[key] - before[key];
     if (!amount) continue;
     // A bonus EXP gem duplicates a regular gem. A 10% chance is valued
     // like +10% EXP. The combat stat and the chance to drop a card are untouched.
@@ -133,16 +134,18 @@ export function scoreStatChanges(before, after, weights, relativeWeights, isCard
       score += amount * weights.expMult;
       continue;
     }
-    if (isCard && key === "regen" && amount > 0) {
-      // Keep the existing curve through 3 HP/s. Above it, at most another
-      // quarter of the regen weight (3 GS) can be earned per card.
-      const base = Math.min(amount, REGEN_KNEE);
-      amount = base / (1 + base / 1.5) + 0.25 * (amount - base) / amount;
+    if (diminishRegen && key === "regen" && amount > 0 && scale > 0) {
+      // Only HP/s scales before scoring. Other pet stats keep their original rounding.
+      const rate = amount * scale;
+      const base = Math.min(rate, REGEN_KNEE);
+      // Above 3 HP/s the remaining gain is capped at a quarter of the weight (3 GS).
+      regenScore = (weights.regen ?? 0) * (base / (1 + base / 1.5) + 0.25 * (rate - base) / rate);
+      continue;
     }
     const relative = relativeWeights[key];
     score += relative === undefined
       ? (weights[key] ?? 0) * amount
       : relative * (amount / before[key]);
   }
-  return score;
+  return score * scale + regenScore;
 }

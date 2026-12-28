@@ -42,15 +42,32 @@ export function createBattle({ info, sheet, ground, Container, Sprite }) {
   }
   const loop = (sprite, age) => sprite.show(Math.floor(age / info.battle.arrow.delay) % info.battle.arrow.frames.length);
 
+  const launched = new WeakMap();
   const battle = {
+    // An arrow the engine moves by itself. Null keeps the engine's own picture.
+    arrowView(game, { from, duration, many }) {
+      if (!info.battle?.arrow || !room(game, "arrow")) return null;
+      const view = new Container(), sprite = picture("arrow");
+      let age = 0;
+      sprite.scale.set(many ? .63 : 1);
+      view.addChild(sprite);
+      count(game, "arrow", 1);
+      view.update = ms => {
+        if (age < duration && age + ms >= duration) count(game, "arrow", -1);
+        loop(sprite, age += ms);
+      };
+      // A volley leaves the bow at once, so it opens one flower.
+      if (launched.get(game) !== game.time) burst(game, "arrow-launch", from.x, from.y, 34);
+      launched.set(game, game.time);
+      return view;
+    },
     // Shots drawn as effects: `arrows` tells where each one is from 0 to 1 of its flight.
     shot(game, fx, { parts, arrows }) {
       if (!info.battle?.arrow || !room(game, "arrow")) return;
-      const world = game.world3d, start = arrows[0].at(0), size = arrows.length > 1 ? .63 : 1;
+      const world = game.world3d, start = arrows[0].at(0);
       const project = point => world.project(point.x, point.z, point.y - world.heightAt(point.x, point.z));
       const flying = arrows.map(arrow => {
         const sprite = picture("arrow");
-        sprite.scale.set(size);
         sprite.visible = false;
         fx.view.addChild(sprite);
         return { ...arrow, sprite };
@@ -122,6 +139,6 @@ export function createBattle({ info, sheet, ground, Container, Sprite }) {
   };
   // A picture that cannot be drawn must never stop the fight.
   return Object.fromEntries(Object.entries(battle).map(([name, run]) => [name, (...args) => {
-    try { run(...args); } catch (error) { console.warn("[costumes]", name, error); }
+    try { return run(...args); } catch (error) { console.warn("[costumes]", name, error); return null; }
   }]));
 }

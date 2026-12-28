@@ -102,7 +102,11 @@ try {
     }
     if (id==="more") assert.ok(await detail.locator(".wk-ach").count() >= 158);
     if (id==="stages") {
-      assert.equal(await detail.locator(".wk-map").count(),24);
+      assert.equal(await detail.locator(".wk-map").count(),25);
+      const ice = detail.locator('[data-wk-key="ice_dun03"]');
+      assert.match(await ice.innerText(),/烏龜將軍.*GS 730/);
+      assert.deepEqual(await ice.locator(".wk-spawn time").allTextContents(),["3:00","6:00","9:00"]);
+      assert.equal(await ice.getAttribute("data-quick"),"true");
       const hall = detail.locator('[data-wk-key="gl_knt01"]');
       assert.equal(await hall.count(),1);
       assert.match(await hall.innerText(),/闇●獵人.*GS 580/);

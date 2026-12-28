@@ -44,7 +44,7 @@ try {
     const page = await context.newPage(), errors = [];
     page.setDefaultTimeout(20000);
     page.on("pageerror", error => errors.push(error.message));
-    page.on("console", message => { if (/\[costumes?\]|costumes composeLook/.test(message.text())) errors.push(message.text()); });
+    page.on("console", message => { if (/\[costumes?\]|costumes composeLook|\[frame\]|custom shot/.test(message.text())) errors.push(message.text()); });
     const costumeFiles = [];
     page.on("request", request => { if (request.url().includes("/extensions/costumes/art/")) costumeFiles.push(new URL(request.url()).pathname.split("/").pop()); });
     await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
@@ -231,6 +231,13 @@ try {
         row.count++;
         if (shot.parts.every(part => !part.visible) && fx.view.children.length === shot.arrows.length) row.drawn++;
       };
+      const view = battle.arrowView;
+      battle.arrowView = (...args) => {
+        const own = view(...args), row = seen.shot.view ??= { count: 0, drawn: 0 };
+        row.count++;
+        if (own) row.drawn++;
+        return own;
+      };
     });
     // Nobody dies, or a level up would open the cards and pause the fight. Retreat needs an enemy within 260.
     await page.evaluate(() => { window.arrowTarget = () => {
@@ -241,7 +248,7 @@ try {
     await page.waitForFunction(() => { arrowTarget(); return arrowSeen.projectile > 1 && arrowSeen.hit > 1; }, null, { timeout: 40000 });
     await shot("gothic-bow");
     // One skill at a time, so its shots cannot be mistaken for another's.
-    const skills = { double_strafe: "R1", fire_arrow: "R1", arcane_shot: "R1", arrow_shower: "F7", retreat: "pT", arrow_rain: "L1" };
+    const skills = { double_strafe: "view", fire_arrow: "R1", arcane_shot: "R1", arrow_shower: "view", retreat: "pT", arrow_rain: "L1" };
     for (const [skill, kind] of Object.entries(skills)) {
       await page.evaluate(id => {
         const world = costumeTest.world();
@@ -254,6 +261,15 @@ try {
       assert.equal(drawn, count, skill);
       await page.waitForTimeout(90);
       await shot(`gothic-${skill}`);
+      // An error in a shot used to stop the whole fight.
+      // The clock ran on while everybody stood still, so count the player's own updates.
+      await page.evaluate(() => {
+        const { player } = costumeTest.world(), update = player.update;
+        window.playerUpdates = 0;
+        player.update = function (...args) { window.playerUpdates++; return update.apply(this, args); };
+      });
+      await page.waitForFunction(() => window.playerUpdates > 20, null, { timeout: 5000 }).catch(() => { throw Error(`the fight stopped after ${skill}`); });
+      await page.evaluate(() => { delete costumeTest.world().player.update; });
     }
     assert.ok(await page.evaluate(() => arrowSeen.release > 0));
 

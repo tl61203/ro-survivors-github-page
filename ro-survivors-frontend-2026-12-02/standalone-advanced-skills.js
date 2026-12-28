@@ -2,7 +2,7 @@ import { ORIGINAL_ADVANCED_SKILL_NAMES } from "./standalone-advanced-skill-names
 import { hasInjuredPartyMate, sharePartyHealingZone, skillHealing } from "./standalone-party-healing.js";
 import { glastAdvancement, hasGlastAdvancement } from "./standalone-glast-heim-story.js";
 
-// Advanced attacks start above the second jobs' 1.3 damage floor. Guild war keeps the unscaled base damage.
+// Advanced attacks start above the second jobs' 1.3 damage floor. The siege catalog exports these factors separately from the raw PK profiles.
 const ADVANCED_DAMAGE_SCALE = 1.5;
 // Raises for attacks that trail the second-job skills. Each value multiplies the 1.5 scale.
 const ADVANCED_DAMAGE_TUNING = {
@@ -751,6 +751,13 @@ for (const ids of Object.values(skillGroups)) {
 
 export const isAdvancedSkill = id => byId.has(id);
 
+export const SKILL_CARD_DAMAGE_LIMIT = 10;
+
+export function skillRankDamageMultiplier(advanced, rank = 1) {
+  const cards = Math.min(SKILL_CARD_DAMAGE_LIMIT, Math.max(0, rank - 1));
+  return 1 + (advanced ? 0.50 : 0.25) * (0.2 + 0.08 * cards);
+}
+
 export function skillCardDamageMultiplier(game, hit, secondJobSkills) {
   // Final hits (e.g. critical splash) already include the original hit's damage.
   if (!hit.src || hit.final) return 1;
@@ -759,8 +766,7 @@ export function skillCardDamageMultiplier(game, hit, secondJobSkills) {
 
   // Rank starts at 1. Each upgrade adds one rank, even past the skill level cap.
   const weapon = game.weapons.find(w => w.id === hit.src);
-  const cards = Math.min(10, Math.max(0, (weapon?.rank ?? weapon?.level ?? 1) - 1));
-  return 1 + (advanced ? 0.50 : 0.25) * (0.2 + 0.08 * cards);
+  return skillRankDamageMultiplier(advanced, weapon?.rank ?? weapon?.level);
 }
 
 export function advancedSkillFor(character) {

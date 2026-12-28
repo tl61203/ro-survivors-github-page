@@ -1,6 +1,10 @@
 // English interface text, keyed by the source string passed to uiText().
 // Loaded by standalone-ui-text.js when this language is selected.
 export default {
+  "略過動畫": "Skip animation",
+  "神器材料寶箱": "Artifact Material Chest",
+  "已開啟 {0} 箱，材料已存入公會。": "Opened {0} chest(s). Materials are in guild storage.",
+  "本次獲得 {0}。": "Received {0}.",
   "反射傷害": "Reflected damage",
   "」？": "”?",
   "」。": "”.",
@@ -683,6 +687,12 @@ export default {
   "萬能藥": "Panacea",
   "祝福": "Blessing",
   "料理": "Food",
+  "雷神之錘": "Mjolnir",
+  "雷神腰帶": "Megingjard",
+  "史雷普尼爾之靴": "Sleipnir",
+  "女神頸鍊": "Brisingamen",
+  "太陽神頭盔": "Helm of the Sun God",
+  "五種裝備都可重複鍛造、多人同時租用。南門所有玩家都看得到外觀，租用者在一般單人、組隊遠征、公會戰和 PK 場享有加成，公平 PvP 只顯示外觀。": "Guilds can forge multiple copies of each artifact for simultaneous rentals. Everyone at the South Gate can see them. Renters gain bonuses in regular solo and party expeditions, guild wars and the PK arena. In fair PvP, artifacts are cosmetic only.",
   "神器": "Artifact",
   "傷害": "Damage",
   "冷卻縮減": "Cooldown reduction",
@@ -1027,7 +1037,7 @@ export default {
   "👑 原城主開場已有 {0} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。": "👑 The previous owner starts with {0} capture(s). Most captures wins. Ties go to the previous owner, then kills, then whoever got there first.",
   "開戰或戰場重開時，守方公會可先進場，其他公會等 {0} 秒。無城主時全員可立即進場。進場與復活同時倒數，兩者都結束就能進場。": "When a battle starts or restarts, the defending guild enters first and the others wait {0} s. With no owner, everyone can enter at once. Entry and revival timers run together, and you can enter when both end.",
   "傷害、減傷、閃避、回血和技能冷卻由伺服器判定。多段攻擊與持續傷害會在施放時合併結算。換裝、復活或重連都會保留剩餘冷卻時間。": "The server decides damage, reduction, dodge, healing and cooldowns. Multi-hit and damage-over-time skills are settled together when cast. Changing gear, reviving or reconnecting keeps the remaining cooldowns.",
-  "復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。": "Revival takes {0} s, plus {1} s for each further death, up to {2} s.",
+  "復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。": "Revival takes {0} s, plus {1} s for each further death, up to {2} s. When the Emperium breaks, everyone’s death count resets and any current respawn timers end.",
   "現行時段與城主": "Current schedule and owners",
   "{0}城主　{1}": "{0} · Owner: {1}",
   "城主　{0}": "Owner: {0}",

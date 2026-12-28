@@ -4,9 +4,11 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync} from "node:fs";
 import {join,dirname} from "node:path";
 import {tmpdir} from "node:os";
 import {createGuildWar} from "../server/guild-war.mjs";
+import {createWarCombat,prepareCombat,train,warSkillDamageMultiplier} from "../server/guild-war-combat.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
 import {profiles} from "../server/guild-war-data.mjs";
-import {WAR_PROTOCOL,freshBuild,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {WAR_PROTOCOL,freshBuild,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {advancedDamageScale,isAdvancedSkill} from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 import {levelHand,addLevel,chestHand,addChest} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 
 const soldier=()=>({...freshBuild("swordsman"),skills:["bash","magnum","endure","hp_recovery"]});
@@ -110,7 +112,67 @@ test("server applies PvP setting, armor, shield, evasion and active Endure befor
   assert.ok(damage({roll:.12})>0);
   assert.equal(damage({roll:.12,shield:1}),0);
 });
-test("Martyr pays 5% HP once per siege cast and adds two base damage per HP before mastery",t=>{
+test("siege scales only second-job attacks, including original advanced exceptions, up to ten cards",()=>{
+  for(const job of Object.values(WAR_JOBS)){
+    for(const id of job.skills){
+      const advanced=isAdvancedSkill(id);
+      const second=job.base&&!WAR_JOBS[job.base].skills.includes(id);
+      for(const [rank,normal,promoted] of [[1,1.05,1.10],[2,1.07,1.14],[11,1.25,1.50],[21,1.25,1.50]]){
+        const expected=!profiles[id].damage||!second?1:advanced?advancedDamageScale(id)*promoted:normal;
+        assert.ok(Math.abs(warSkillDamageMultiplier(id,rank)-expected)<1e-10,id+" rank "+rank);
+      }
+    }
+  }
+  assert.equal(warSkillDamageMultiplier("atk_sword",11),1);
+  assert.equal(warSkillDamageMultiplier("advanced_acid_bomb"),1.2*1.1);
+  assert.equal(warSkillDamageMultiplier("advanced_sphere_mine"),1.1);
+});
+
+test("a cooldown card boosts only its own siege attack, without changing PK damage or healing",()=>{
+  const job="alchemist",skill="acid_terror",acid="advanced_acid_bomb",heal="advanced_slim_pitcher";
+  const build={...freshBuild(job),spec:0,secondarySpec:2,advancedJob:"creator",skills:[skill,acid,heal],
+    talents:{"alchemist.0.s1":1,"advanced_acid_bomb.mastery":1,"advanced_slim_pitcher.mastery":1}};
+  const kit=[WAR_WEAPONS[build.gear.weapon].attack,...build.skills];
+  let seed=0,choice=-1;
+  for(;seed<100;seed++){
+    choice=levelHand(seed,0,kit,{}).findIndex(c=>c.id===skill&&c.upgrade.aspect==="cd");
+    if(choice>=0)break;
+  }
+  assert.ok(choice>=0);
+  function run(siege){
+    const stats=warStats(job,build);
+    const p={id:1,guild:1,look:{job},build,skills:build.skills,stats,mhp:stats.mhp,hp:100,
+      picks:[],rollSeed:seed,ready:true,x:0,y:0,fields:{}};
+    prepareCombat(p,0,true);
+    assert.ok(train(p,2,0,choice));
+    const hits=[];
+    const combat=createWarCombat({siege,players:new Map([[p.id,p]]),targets:()=>[{id:2,hp:99999,x:10,y:0}],
+      level:()=>2,random:()=>.5,record(){},strike:(_,id,amount)=>{hits.push(amount);return amount;}});
+    for(const id of build.skills)combat.cast(p,id,null,1000);
+    return {hits,healed:p.hp-100,cooldowns:p.cooldowns};
+  }
+  const pk=run(undefined),war=run(true);
+  const melee=(1+.045*((134+90)/15.46)**2)*1.25;
+  const hybrid=(1+.045*((134+120+190)/15.46)**2)*1.25;
+  const raw=[46.8*melee*1.03,52*hybrid*1.03*1.08];
+  assert.deepEqual(pk.hits,raw.map(Math.round));
+  assert.deepEqual(war.hits,[Math.round(raw[0]*1.07),Math.round(raw[1]*1.2*1.10)]);
+  assert.deepEqual(war.cooldowns,pk.cooldowns);
+  assert.equal(war.healed,pk.healed);
+  assert.ok(Math.abs(war.healed-1260*.12*1.08)<1e-9);
+});
+
+test("Spiral Pierce still respects the PvP burst cap after its siege bonuses",t=>{
+  const g=battle(t,{initial:{...defaults,pvp:10,pvpBurst:200}});
+  const knight=g.enter("a","knight",{...freshBuild("knight"),advancedJob:"lord_knight",spec:1,
+    talents:{"advanced_spiral.mastery":1},skills:["advanced_spiral"]});
+  const target=g.enter("b");
+  g.time(2500);
+  knight.cast("advanced_spiral",target);
+  assert.equal(target.spawn[3]-target.hp(),Math.round((200-6)*.94*80/93));
+});
+
+test("Martyr pays 5% HP once, keeps the original base and gets the advanced rank bonus",t=>{
   const g=battle(t,{initial:{...defaults,pvp:10}});
   const paladin=g.enter("a","crusader",{...freshBuild("crusader"),advancedJob:"paladin",spec:0,
     talents:{"advanced_martyr.mastery":1},skills:["advanced_martyr"]});
@@ -119,9 +181,9 @@ test("Martyr pays 5% HP once per siege cast and adds two base damage per HP befo
   paladin.cast("advanced_martyr",target);
   const spent=paladin.spawn[3]*.05;
   assert.equal(paladin.spawn[3]-paladin.hp(),spent);
-  // The standard crusader has 132 ATK and 30 STR. Rank one adds 8% damage.
+  // The standard crusader has 132 ATK and 30 STR. Mastery and card rank are independent.
   const melee=(1+.045*((132+3*30)/15.46)**2)*1.25;
-  const raw=Math.round((78+spent*2)*melee*1.08);
+  const raw=Math.round((78+spent*2)*melee*1.08*1.10);
   assert.equal(target.spawn[3]-target.hp(),Math.round((raw*.1-6)*.94*80/93));
   assert.ok(nearby.hp()<nearby.spawn[3]);
 });

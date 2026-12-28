@@ -38,20 +38,20 @@ export const KNIGHTS_HINT = "Esquiva las lanzas de lado o en diagonal si se cruz
 export const ALICE_EGG = 9027;
 export const ALICE_PET = Object.freeze({
   petName: "Alice",
-  scale: .7,
+  scale: .9,
   fixedEggChance: .01,
 });
 export const ALIZA_EGG = 9120;
 export const ALIZA_PET = Object.freeze({
   petName: "Aliza",
-  scale: .7,
+  scale: .9,
   loyaltyOnly: true,
 });
 // Only the MVP of Glast Heim Prison 2F drops it, at the shared 1% boss egg rate.
 export const ZEALOTUS_EGG = 9026;
 export const ZEALOTUS_PET = Object.freeze({
   petName: "Zealotus",
-  scale: .7,
+  scale: .75,
 });
 
 export const KNIGHTS_MONSTERS = [

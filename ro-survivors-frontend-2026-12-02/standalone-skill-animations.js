@@ -148,6 +148,7 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
   }
 
   function preload(id) {
+    if (quality() === "off") return;
     const spec = resolve(id);
     if (!spec) return;
     return Promise.all([spec.name, spec.bottom, spec.second, spec.caster, spec.field,
@@ -422,7 +423,10 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
   // only interpolate between projected endpoints, never creating colliders.
   function arrow(game, id, from, to, side, duration, sprite) {
     if (!game.fxRoom?.()) return;
-    const view = movingView(id, sprite);
+    // A custom look may bring its own arrow. The path and timing stay the same.
+    const own = game.player?.dead ? null : game.player?.sprite?.sheets?.custom?.battle?.arrowView?.(game, { from, duration, many: id === "arrow_shower" });
+    if (own) sprite?.destroy();
+    const view = own ?? movingView(id, sprite);
     const anchor = { x: from.x, y: from.y };
     let elapsed = 0;
     const effect = {
@@ -445,6 +449,7 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
   }
 
   function volley(game, x, y, angle, reach, half, makeArrow) {
+    if (quality() === "off") return;
     const count = quality() === "low" ? 5 : 9;
     for (let i=0; i<count; i++) {
       const direction = angle + half*(2*i/(count-1)-1);

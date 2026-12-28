@@ -26,8 +26,12 @@ const war = process.argv.includes("--war") ? {
     reportProgress:report=>guildDB.reportProgress(report),
     now:()=>600000+Date.now()-warEpoch+warOffset,random:()=>war.potionFixture?0:((warSeed=warSeed*16807%2147483647)/2147483647),
   },true),
+  rentals(keys){
+    return war.testRental && keys.includes(war.testKey)?{[war.testKey]:{item:war.testRental,ms:60000}}:{};
+  },
   redeem(token){
     const user=guildDB.redeem(token);
+    if(user?.name==="星光旅團")war.testKey=user.battle_key;
     // Keep distinct redeemed seats but group the two clients for the healing round.
     return user&&war.potionFixture?{...user,guild:"potion-fixture",name:"同會測試",emblem:1}:user;
   },

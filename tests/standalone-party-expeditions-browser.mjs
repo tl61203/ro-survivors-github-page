@@ -115,7 +115,7 @@ async function player(name) {
     return [before,low,at,t.allowed("geffen_dungeon")];
   });
   assert.deepEqual(gates,[false,false,true,false]);
-  for(const [id,locked] of [["glast_heim",false],["geffen_dungeon",true],["gl_knt01",true],["gl_prison1",true],["in_sphinx5",true],["tur_dun01",true]]){
+  for(const [id,locked] of [["glast_heim",false],["geffen_dungeon",true],["gl_knt01",true],["gl_prison1",true],["in_sphinx5",true],["tur_dun01",true],["ice_dun03",true]]){
     await (await card(page,id)).click();
     assert.equal(await page.locator("#stg-go").isDisabled(),locked,id);
     assert.equal(await page.locator("#stg-story").isVisible(),false);
@@ -202,7 +202,7 @@ async function checkHallWaves(host,mate){
 }
 async function expedition(players,stage,map,mvp){
   const [leader]=players;
-  const hall=stage==="gl_knt01",prison=stage==="gl_prison1",sphinx=stage==="in_sphinx5",turtle=stage==="tur_dun01";
+  const hall=stage==="gl_knt01",prison=stage==="gl_prison1",sphinx=stage==="in_sphinx5",turtle=stage==="tur_dun01",ice=stage==="ice_dun03";
   if(hall)for(const p of players)
     assert.deepEqual(await p.evaluate(()=>window.expedition.hallGates()),[false,false,true]);
   await open(leader);
@@ -227,7 +227,7 @@ async function expedition(players,stage,map,mvp){
   assert.equal(pending.blocked,true);
   for(const p of players){
     await open(p);
-    await p.locator(".party-trip-text").filter({hasText:turtle?"烏龜島":sphinx?"人面獅身像 地下 5 樓":prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
+    await p.locator(".party-trip-text").filter({hasText:ice?"冰之洞窟":turtle?"烏龜島":sphinx?"人面獅身像 地下 5 樓":prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
     await p.locator(".pw-trip").filter({hasText:`目的地：${pace}×`}).waitFor();
     assert.ok((await p.locator(".party-trip-text").textContent()).includes("x"+pace));
     if(p!==leader)await action(p,"ready").click();
@@ -269,7 +269,12 @@ async function expedition(players,stage,map,mvp){
     await mate.waitForFunction(()=>window.expedition.world().buffValue("silence")>0);
     await host.evaluate(()=>window.expedition.cast("Juicio oscuro"));
   }else{
-    if(turtle){
+    if(ice){
+      assert.equal(stats[2],95);
+      // The first arm of the snowflake points at the target, so the closest hero is always hit by magic.
+      await host.evaluate(()=>window.expedition.cast("Copo de nieve"));
+      await mate.waitForFunction(()=>window.expedition.hits.some(h=>h.magic&&!h.share));
+    }else if(turtle){
       assert.equal(stats[2],90);
       // The first charge runs at the target, and both clients see where the shell stops.
       await host.evaluate(()=>window.expedition.cast("Caparazón giratorio"));
@@ -291,7 +296,7 @@ async function expedition(players,stage,map,mvp){
     for(const p of players){
       await p.waitForFunction(()=>window.expedition.boss()?.tierFury);
       const phase=await p.evaluate(()=>{const t=window.expedition,b=t.boss();return [b.hp,b.damage,t.rate(b)];});
-      assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison||sphinx||turtle?2:4]);
+      assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison||sphinx||turtle||ice?2:4]);
     }
     await host.waitForFunction(()=>window.expedition.boss().furyUntil<=window.expedition.world().time);
     if(prison){
@@ -307,10 +312,15 @@ async function expedition(players,stage,map,mvp){
       await host.evaluate(([x,y])=>Object.assign(window.expedition.boss(),{x,y}),spot);
       await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)<12;},spot);
     }
-    await host.evaluate(name=>window.expedition.cast(name),turtle?"Romper arma":sphinx?"Eclipse del desierto":prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
+    // One of the random safe circles may cover the target, so Absolute Zero gets a few tries.
+    for(let i=0;ice&&i<5;i++){
+      await host.evaluate(()=>window.expedition.cast("Cero absoluto"));
+      if(await mate.waitForFunction(()=>window.expedition.hits.some(h=>!h.share&&!h.magic),null,{timeout:6000}).then(()=>true,()=>false))break;
+    }
+    if(!ice)await host.evaluate(name=>window.expedition.cast(name),turtle?"Romper arma":sphinx?"Eclipse del desierto":prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
   }
-  // Zealotus's chains and the Turtle General's Weapon Break deal ordinary physical damage; the other challenge skills take a share of max HP.
-  await mate.waitForFunction(mode=>window.expedition.hits.some(hit=>mode.own?!hit.share&&!!hit.magic===mode.magic:hit.share),{own:prison||turtle,magic:false});
+  // Zealotus's chains, the Turtle General's Weapon Break and Ktullanux's Absolute Zero deal ordinary physical damage; the other challenge skills take a share of max HP.
+  await mate.waitForFunction(mode=>window.expedition.hits.some(hit=>mode.own?!hit.share&&!!hit.magic===mode.magic:hit.share),{own:prison||turtle||ice,magic:false});
   if(stage==="geffen_dungeon")await host.evaluate(()=>{
     // The last pickup travels over the real room socket before the host sends
     // "over". Its echo cannot arrive until after this simulation tick returns.
@@ -358,9 +368,9 @@ async function expedition(players,stage,map,mvp){
       if(sharedGear)assert.deepEqual(rewards.gear,sharedGear,"both inventories receive the same equipment rolls");
       sharedGear=rewards.gear;
     }
-    if(prison||sphinx||turtle)
+    if(prison||sphinx||turtle||ice)
       assert.ok(await p.evaluate(id=>window.expedition.saved().stagesCleared.includes(id),stage));
-    if(turtle){
+    if(ice){
       // Clearing the last expedition shows the "to be continued" notice.
       await p.locator("#npc-dialog").filter({hasText:"待續"}).waitFor();
       await p.locator("#npc-options button").first().click();
@@ -387,6 +397,7 @@ try{
   await expedition([leader,mate],"gl_prison1","gl_prison1","zealotus");
   await expedition([leader,mate],"in_sphinx5","in_sphinx5","pharaoh");
   await expedition([leader,mate],"tur_dun01","tur_dun01","turtle_general");
+  await expedition([leader,mate],"ice_dun03","ice_dun03","ktullanux");
   assert.deepEqual(errors,[]);
 }finally{
   server.kill();

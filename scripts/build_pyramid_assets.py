@@ -256,7 +256,7 @@ def hides_floor(item, radius, mask, heights, zoom, pitch=56):
     return np.count_nonzero(np.hypot(columns-x, rows-(y-north)) < radius*abs(item["scale"][0])*2/zoom) > 4
 
 
-def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=(), hidden_models=(), drop_black=False, plan=None, start=None, water=False, canopy_models=()):
+def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=(), hidden_models=(), drop_black=False, plan=None, start=None, water=False, canopy_models=(), reshape=None):
     """light_models: RSM file names whose instances become night lights (map.json "lights").
     hidden_models: RSM file names left out of the map, such as lamps that hang between the camera and the floor.
     drop_black: leave out ground, walls and model faces painted plain black. They fade rocks into a
@@ -264,11 +264,16 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
     plan: a FloorPlan that joins several native maps instead of reading `name`.
     start: the spawn cell of an uncropped map.
     water: also import the native water plane and its 32 animation frames.
-    canopy_models: RSM file names of treetops. Those that hide walkable floor are left out."""
+    canopy_models: RSM file names of treetops. Those that hide walkable floor are left out.
+    reshape: an object that edits the native ground, cells, props and minimap before the crop."""
     target.mkdir(parents=True)
     if plan and (crop or minimap_path):
         raise ValueError("A floor plan can't be cropped")
     parts,ground = plan.ground(client) if plan else (None,read_ground(client,name))
+    if reshape:
+        native = read_collision(client,name,ground)
+        models,flames,lighting = read_world(client.read(f"data/{name}.rsw"))
+        ground,cells_raw,models = reshape.apply(ground,native,models)
     width,height,zoom = ground.width,ground.height,ground.zoom
     textures,lightmaps,surfaces,cubes = ground.textures,ground.lightmaps,ground.surfaces,ground.cubes
     count = len(textures)
@@ -337,7 +342,7 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
     if plan:
         raw,mask,connected,discarded = plan.collision(client,parts)
     else:
-        raw = read_collision(client,name,ground)
+        raw = cells_raw if reshape else read_collision(client,name,ground)
         gh,gw = raw.shape
         walkable = walkable_cells(raw)
         if crop:
@@ -346,7 +351,10 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
         mask,connected,discarded = connected_mask(walkable)
     mask.tofile(target/"walk.bin")
     raw["heights"][:,:,[2,3,0,1]].astype("<f4").tofile(target/"altitude.bin")
-    instances,fires,lighting = plan.world(client,parts) if plan else read_world(client.read(f"data/{name}.rsw"))
+    if reshape:
+        instances,fires = models,flames
+    else:
+        instances,fires,lighting = plan.world(client,parts) if plan else read_world(client.read(f"data/{name}.rsw"))
     if plan:
         start = plan.start
     elif crop:
@@ -372,7 +380,9 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
     else:
         minimap_source = minimap_file(name)
         minimap = client.image(minimap_source,transparent=True)
-        if crop:
+        if reshape:
+            minimap = reshape.minimap(minimap, mask)
+        elif crop:
             minimap = crop.minimap(minimap, mask, gw, gh)
         save_png(minimap,target/"minimap.png",source_metadata(minimap_source))
     instances = [item for item in instances if item["file"].replace("\\","/").split("/")[-1] not in hidden_models]
@@ -426,6 +436,7 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
                           for part,(floor,left,top) in zip(parts,plan.floors)]} if plan else {}),
             **({"sourceBoundsGAT":crop.bounds,"playableRoomsGAT":crop.rooms} if crop else {}),
             **({"treetopsOverFloor":left_out} if canopy_models else {}),
+            **({"reshaped":reshape.report} if reshape else {}),
             "discardedDisconnectedCells":discarded,"models":len(models),"instances":len(instances)}
 
 

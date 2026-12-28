@@ -122,6 +122,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 | 函式 | 時機 |
 | --- | --- |
 | `shot(game, fx, { parts, arrows })` | 箭矢技能建立特效時。`parts` 是原本的模型。每支箭有 `at(t)`（0 至 1 的位置）、`delay` 與 `ms`。 |
+| `arrowView(game, { from, duration, many })` | 引擎自己移動的箭，例如二連矢與箭雨散射。回傳含 `update(ms)` 的 Container，或以 `null` 沿用原本的箭。箭頭朝右。 |
 | `projectile(game, shot)` | 投射物加入戰鬥前，例如弓的普通攻擊。可以替換 `view`。 |
 | `release(game, skill)` | 普通攻擊或技能成功施放後。 |
 | `hit(game, enemy, damage, hit)` | 傷害成立後。 |

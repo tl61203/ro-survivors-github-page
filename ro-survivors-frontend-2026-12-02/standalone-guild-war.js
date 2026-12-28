@@ -396,7 +396,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
           ? uiText("👑 本場排名　原城主開場已有 {0} 次攻佔。每次攻佔得 1 分，{1}時的守方另得 {2} 分。最高分獲勝，同分依序看原城主、擊殺數、先達成者。",opening,endLabel,round.holdPoints)
           : uiText("👑 原城主開場已有 {0} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。",opening)));
       content.append(text("p",uiText("開戰或戰場重開時，守方公會可先進場，其他公會等 {0} 秒。無城主時全員可立即進場。進場與復活同時倒數，兩者都結束就能進場。",DEFENDER_PRIORITY_MS/1000)));
-      if(rule)content.append(text("p",uiText("復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。",rule.respawn,rule.respawnStep,rule.respawnMax)));
+      if(rule)content.append(text("p",uiText("復活等待 {0} 秒，每次陣亡再增加 {1} 秒，最多 {2} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。",rule.respawn,rule.respawnStep,rule.respawnMax)));
       if(round?.castles){
         if(rule.enabled && rule.schedule==="dual" && round.scheduleChanges?.length)
           content.append(text("h3",uiText("現行時段與城主")));

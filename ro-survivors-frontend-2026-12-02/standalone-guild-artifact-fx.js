@@ -235,7 +235,7 @@ export function renderGuildArtifacts(scene, resources, ownItem, others) {
     const sprite = player?.sprite;
     if (!sprite || (!item && !sprite.guildOutfit)) return;
     const parts = scene.guildFxResources ??= resources();
-    syncGuildOutfit(sprite,item,parts.hammer);
+    syncGuildOutfit(sprite,item,parts.hammer,parts.helmet);
     if (item !== 2630 || player.dead || !player.view.visible || !player.view.alpha) return;
     if (!scene.guildFx) {
       scene.guildFx = makeBatch(scene.world3d,parts);
@@ -244,7 +244,11 @@ export function renderGuildArtifacts(scene, resources, ownItem, others) {
     scene.guildFx.center(player);
     drawGuildNecklace(sprite,scene.guildFx.draw,player.view.alpha);
   }
-  if (others) for (const peer of others.values()) render(peer.player,peer.look?.artifact);
+  if (others) for (const peer of others.values()) {
+    // Battle rosters carry verified costumes outside the player-supplied look.
+    if (peer.avatar) render(peer.avatar.player,peer.artifact);
+    else render(peer.player,peer.look?.artifact);
+  }
   render(scene.player,ownItem);
   scene.guildFx?.flush();
 }

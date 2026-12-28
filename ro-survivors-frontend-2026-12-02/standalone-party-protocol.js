@@ -59,6 +59,8 @@ export function validatePartyProfile(value) {
   }
   for (const key of ["headTop","headMid","headLow","weapon","shield","offhand","cart"]) {
     const id = look.equip?.[key];
+    // The Sun God Helm is a server-issued overlay, never ordinary headgear.
+    if (id === 5022) continue;
     if (id === undefined) continue;
     if (!Number.isSafeInteger(id) || id < (key === "cart" ? 0 : 1) || id > 9999999) return null;
     result.look.equip[key] = id;
@@ -70,7 +72,7 @@ export function validatePartyProfile(value) {
 // story stays in the solo picker, only its regular expedition is a party trip.
 // The Snow Festival (xmas) runs its boss skills, ice and weather through the same
 // replicated boss casts as the Lantern Festival.
-const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1","in_sphinx5","tur_dun01"];
+const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1","in_sphinx5","tur_dun01","ice_dun03"];
 // Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
 // the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
 export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
@@ -87,7 +89,7 @@ const partyStages = new Set(PARTY_STAGES);
 const challengeStages = new Set(["geffen","goblin_camp","goblin_throne",...extraExpeditions]);
 const challengeKeys = ["bossUp","revenge","totem","caster"];
 // Native party difficulty ceilings (solo allows higher values).
-export const PARTY_DIFF_LIMITS = Object.freeze({count:3,damage:1.5,hp:2,speed:1.5,events:2});
+export const PARTY_DIFF_LIMITS = Object.freeze({count:3.5,damage:1.5,hp:2,speed:1.5,events:2});
 // Battle speed multipliers the leader may choose (matches the solo x1/x2/x3 picker).
 export const PARTY_PACES = Object.freeze([1,2,3]);
 export const partyStageAllowed = stage => typeof stage === "string" && partyStages.has(stage);

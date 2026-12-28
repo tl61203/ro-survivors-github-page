@@ -1,4 +1,12 @@
 /* South-gate mode inherits the existing game's RO windows and buttons. */
+#lobby-options {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 12px;
+}
+#lobby-options svg { flex: none; pointer-events: none; }
 /* The row with the Guild button needs room on either side of the plaza sign. */
 @media (min-width: 721px) and (max-width: 1440px) and (min-height: 501px) {
   .in-lobby:not(.in-south-gate-town) #lobby-place { top: 64px; }
@@ -64,6 +72,15 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
 #south-gate-town .town-wb-ticker[hidden], #south-gate-town .town-wb-ticker > [hidden] { display: none; }
 .town-actions .ro-btn { min-height: 38px; margin: 0; }
+/* Leave room for the central quick actions and the place heading. */
+@media (min-width: 601px) and (max-width: 1260px) {
+  .town-actions { gap: 6px; }
+  #south-gate-town .town-actions .ro-btn { padding-inline: 9px; }
+}
+@media (min-width: 601px) and (max-width: 1080px) {
+  #south-gate-town .town-actions .ro-btn { padding-inline: 6px; }
+  .town-actions .town-long { display: none; }
+}
 .town-minimap { top: 66px; right: max(16px, env(safe-area-inset-right)); width: 144px; }
 #town-count {
   text-align: center; padding-inline: 3px;
@@ -95,6 +112,10 @@
   #south-gate-town:not([lang|="zh"]) .town-quick-actions { top: max(66px, calc(env(safe-area-inset-top) + 50px)); }
 }
 
+/* Reserve space for the party count even just above the phone breakpoint. */
+@media (max-width: 640px) {
+  .town-actions .desktop-only { display: none; }
+}
 @media (max-width: 600px) {
   .town-heading {
     top: max(8px, env(safe-area-inset-top));
@@ -105,11 +126,11 @@
   .town-place-body { gap: 1px; padding: 6px 10px; }
   .town-actions { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
   .town-actions .ro-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; }
-  .town-actions .desktop-only { display: none; }
   /* standalone-town.js moves 人物/組隊 into the heading row and 離開 into its title bar. */
   #south-gate-town .town-long { display: none; }
-  .town-heading-tools { flex-wrap: wrap; margin-top: 4px; }
+  .town-heading-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 4px; }
   .town-heading-tools .town-actions { display: contents; }
+  .town-heading-tools #lobby-options { order: 1; }
   #south-gate-town .town-heading-tools .ro-btn { min-height: 30px; padding: 2px 8px; font-size: 12px; line-height: 1.2; }
   .town-heading > .ro-title { padding-right: 52px; }
   #south-gate-town .town-heading > #town-exit { position: absolute; top: 4px; right: 5px; margin: 0; min-height: 0; height: 24px; padding: 0 9px; font-size: 12px; line-height: 1; }

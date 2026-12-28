@@ -162,6 +162,7 @@ function makeHud(game,session,emblem,quit,cast){
 
 export function mountNativeWar({game:g,session,build,native,emblem,send,cast,quit,onRespawn}){
   const me=session.me, people=new Map(),targets=new Map(),byNid=new Map();
+  g.guildPeers=people;
   const metal=emperium(g,native.emperium);
   const hud=makeHud(g,session,emblem,quit,cast);
   let epoch=session.epoch,life=session.spawn[6],host=false,active=true,loaded=false,respawnAt=0;
@@ -180,7 +181,8 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
   resetPos(session.spawn);
   // Frame HP is authoritative. Keep the native HUD in local display units.
   const baseHp=g.stats.maxHp,issuedHp=build.mhp;
-  const hpScale=()=>g.stats.maxHp/issuedHp;
+  let serverHp=issuedHp;
+  const hpScale=()=>g.stats.maxHp/serverHp;
   const recompute=g.recomputeStats.bind(g);
   g.recomputeStats=()=>{
     const ratio=g.hp/g.stats.maxHp;
@@ -341,9 +343,18 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     const present=new Set();
     for(const row of packet.entities){
       present.add(row.id);
-      if(row.id===me)continue;
+      if(row.id===me){
+        serverHp=row.mhp;
+        if(g.guildArtifact!==row.artifact){
+          g.guildArtifact=row.artifact;
+          g.recomputeStats();
+        }
+        continue;
+      }
       const current=people.get(row.id);
       if(current){
+        current.mhp=row.mhp;
+        current.artifact=row.artifact;
         if(current.avatar)syncName(current,row,guilds.get(row.guild));
         // A short leave keeps the same seat, even after a wardrobe change.
         if(current.avatar && JSON.stringify(current.look)!==JSON.stringify(row.look)){
@@ -424,7 +435,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       actions=[];selected=null;
     }
     if(Math.hypot(g.player.x-own[1],g.player.y-own[2])>170)resetPos(own);
-    g.hp=own[3]/issuedHp*g.stats.maxHp;
+    g.hp=own[3]*hpScale();
     host=packet.host===me;
     const defense=packet.holder===myGuild;
     if(epoch!==packet.epoch){epoch=packet.epoch;remove(0);native.capture(g,CENTER);}

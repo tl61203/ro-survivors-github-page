@@ -980,3 +980,32 @@ test("the NPC is away while the service is closed or has another version", async
   answer = () => { throw TypeError("Failed to fetch"); }; assert.equal(await arenaOpen(), true);
   config.enabled = false; assert.equal(await arenaOpen(), false);
 });
+
+test("a PK kit, move or forged status cannot activate a rental, and reconnect always needs fresh proof", t => {
+  const {arena, enter}=setup();
+  t.after(()=>arena.close());
+  const normal=kitFor(), forged={artifact:2410,guildArtifact:2410,battle_key:randomUUID(),mhp:99999999};
+  const a=enter("rentals",{gear:forged});
+  const p=a.p, pace=p.pace;
+  assert.deepEqual(p.stats,normal.stats);
+  assert.equal(p.mhp,normal.stats.mhp);
+  assert.equal(a.say({t:"artifact",item:2410,...forged}),false);
+  assert.ok(a.say({t:"move",life:p.life,x:p.x,y:p.y,f:0,...forged}));
+  assert.equal(p.mhp,normal.stats.mhp);
+  assert.equal(a.of("artifact").length,0);
+  p.hp=p.mhp/2;
+  p.room.setArtifact(p,2410);
+  assert.equal(p.mhp,Math.round(normal.stats.mhp*1.12));
+  assert.equal(p.hp,p.mhp/2);
+  assert.ok(Math.abs(p.pace-pace*1.12)<1e-6);
+  assert.equal(p.kit.power,normal.power);
+  const other=enter("witness");
+  const row=other.of("welcome")[0].players.find(([id])=>id===p.id);
+  assert.equal(row[9],2410);
+  const back=enter("rentals",{gear:forged});
+  assert.equal(back.p,p);
+  assert.equal(back.p.mhp,normal.stats.mhp);
+  assert.equal(back.p.hp,normal.stats.mhp/2);
+  assert.equal(back.p.pace,pace);
+  assert.equal(other.of("artifact").at(-1).item,0);
+});

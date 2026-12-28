@@ -16,6 +16,7 @@ declare
   alice text:=jsonb_build_object('sub',a,'session_id',gen_random_uuid())::text;
   bob text:=jsonb_build_object('sub',b,'session_id',gen_random_uuid())::text;
   leader jsonb; member jsonb; g jsonb; chest jsonb; batch jsonb;
+  battle_pass uuid; binding uuid; permit jsonb; answer jsonb; service_secret text:=repeat('7',64);
   latest_rare integer; forge jsonb; loan jsonb; old_loan jsonb; before_helm jsonb; kind integer;
 begin
   insert into auth.users(id) values(a),(b);
@@ -23,12 +24,18 @@ begin
   insert into ro_guard.guilds(id,name,emblem,merit_total,merit_available) values(gid,'神器寶庫',0,0,0);
   insert into ro_guard.guild_roles values(gid,0,'會長',true,true,true),(gid,3,'會員',false,false,false);
   insert into ro_guard.guild_members(owner_id,guild_id,rank) values(a,gid,0),(b,gid,3);
+  assert not has_function_privilege('authenticated','public.ro_guild_battle_artifacts(text,uuid[])','execute');
+  assert not has_function_privilege('anon','ro_guard.redeem_before_artifacts(uuid)','execute');
+  insert into ro_guard.guild_war_sender(digest) values(sha256(convert_to(service_secret,'UTF8')))
+    on conflict(singleton) do update set digest=excluded.digest;
   assert not has_table_privilege('authenticated','ro_guard.guild_artifact_chests','insert');
   assert not has_table_privilege('authenticated','ro_guard.guild_artifacts','update');
   assert not has_table_privilege('anon','ro_guard.guild_artifacts','insert');
   assert not has_table_privilege('authenticated','ro_guard.guild_artifact_events','delete');
   assert not has_table_privilege('authenticated','ro_guard.guild_artifact_events','select');
   assert not has_function_privilege('authenticated','ro_guard.guild_chest_roll()','execute');
+  assert not has_function_privilege('authenticated','ro_guard.announce_guild_chest()','execute');
+  assert not has_function_privilege('anon','ro_guard.announce_guild_chest()','execute');
   assert not has_function_privilege('authenticated','ro_guard.guild_artifact_balanced(uuid)','execute');
   assert not has_table_privilege('anon','ro_guard.guild_artifact_chests','select');
   assert not has_function_privilege('authenticated','ro_guard.guild_action_before_chest(text,jsonb)','execute');
@@ -69,6 +76,9 @@ begin
   assert chest @> '{"opened":10,"misses":0,"stock":{"6481":9,"7058":1}}';
   assert chest->'stock'='{"6481":9,"7058":1}'::jsonb;
   assert chest#>'{history,0}' @> '{"spent":25,"opener":"chest_leader","drops":[7058]}';
+  assert jsonb_array_length(g->'messages')=1;
+  assert g#>'{messages,0}' @> '{"sender":"公會寶箱","body":"會長 chest_leader 開啟 1 箱，獲得 魔法鐵鏈 ×1。"}';
+  assert g#>>'{messages,0,at}'=chest#>>'{history,0,opened_at}';
   assert ro_guild_action('transfer',leader||jsonb_build_object('target',member->>'member_id'))='ok';
   assert ro_guild_action('artifact_chest',leader||'{"opened":10}')='denied';
   perform set_config('request.jwt.claims',bob,true);
@@ -78,12 +88,15 @@ begin
   chest:=g->'artifact_chest';
   batch:=chest#>'{history,0}';
   assert batch @> '{"opened":20,"spent":250,"opener":"chest_member","drops":[7058]}';
+  assert jsonb_array_length(g->'messages')=2;
+  assert g#>'{messages,1}' @> '{"sender":"公會寶箱","body":"會長 chest_member 開啟 10 箱，獲得 魔法鐵鏈 ×1、太陽神的象徵 ×9。"}';
   assert jsonb_array_length(batch->'drops')=10;
   select max(n) into latest_rare from jsonb_array_elements_text(batch->'drops') with ordinality t(id,n) where id='7058';
   assert (chest->>'misses')::int=10-latest_rare;
   assert (select sum(value::int) from jsonb_each_text(chest->'stock'))=20;
   assert g->'war_merit' @> '{"total":500,"available":0}';
   assert ro_guild_action('artifact_chest',member||'{"opened":20}')='merit_low';
+  assert ro_guild_snapshot()#>'{guild,messages}'=g->'messages';
   assert ro_guild_snapshot()#>'{guild,artifact_chest}'=chest;
   assert chest#>'{recipes,5022}'='{"6481":20,"6599":7,"6600":7,"7058":5,"7086":1}'::jsonb;
   assert not exists (select from jsonb_each(chest->'recipes') where key<>'5022'
@@ -94,6 +107,9 @@ begin
   assert ro_guild_action('artifact_forge',member||'{"item":"invalid"}')='invalid_artifact';
   reset role;
   perform ro_guard.fixture_artifacts(gid,'{"6481":100,"6599":35,"6600":35,"7058":30}',50,1);
+  -- The two announcements and ordinary chat share the 100-message limit.
+  insert into ro_guard.guild_messages(guild_id,sender,body)
+    select gid,'chest_member','line-'||n from generate_series(1,98) as n;
   assert ro_guard.guild_artifact_balanced(gid);
   update ro_guard.guilds set merit_available=49 where id=gid;
   set local role authenticated;
@@ -119,7 +135,11 @@ begin
   assert ro_guild_action('artifact_forge',member||forge||'{"item":5022}')='artifact_changed';
   assert ro_guild_action('artifact_forge',member||jsonb_build_object('item',5022,'recipe',chest#>'{recipes,5022}','total',0))='materials_low';
   assert ro_guild_action('artifact_chest',member||'{"opened":200}')='ok';
-  chest:=ro_guild_snapshot()#>'{guild,artifact_chest}';
+  g:=ro_guild_snapshot()->'guild';
+  assert jsonb_array_length(g->'messages')=100;
+  assert g#>>'{messages,0,body}'='會長 chest_member 開啟 10 箱，獲得 魔法鐵鏈 ×1、太陽神的象徵 ×9。';
+  assert g#>>'{messages,99,body}'='會長 chest_member 開啟 1 箱，獲得 太陽神的象徵 ×1。';
+  chest:=g->'artifact_chest';
   assert (select sum(value::int) from jsonb_each_text(chest->'stock'))=162;
   assert chest#>'{history,0,drops}'='[7086]'::jsonb;
   assert chest#>>'{stock,7086}'='1' and chest->>'misses'='2';
@@ -169,15 +189,40 @@ begin
   assert jsonb_array_length(chest#>'{artifacts,5022,loans}')=2;
   assert chest#>>'{artifacts,5022,loans,0,borrower}'=leader->>'member_id';
   assert chest#>>'{artifacts,5022,loans,1,borrower}'=member->>'member_id';
+  perform set_config('request.jwt.claims',alice,true);
+  battle_pass:=ro_guild_war_pass();
+  reset role;
+  set local role anon;
+  permit:=ro_redeem_guild_war_pass(battle_pass);
+  assert ro_redeem_guild_war_pass(battle_pass) is null;
+  binding:=(permit->>'battle_key')::uuid;
+  assert binding is not null;
+  begin
+    perform ro_guild_battle_artifacts(repeat('8',64),array[binding]);
+    assert false,'wrong service credential accepted';
+  exception when insufficient_privilege then null;
+  end;
+  answer:=ro_guild_battle_artifacts(service_secret,array[binding,gen_random_uuid()]);
+  assert answer->binding::text->>'item'='5022' and (answer->binding::text->>'ms')::integer>0;
+  assert (select count(*) from jsonb_object_keys(answer))=1;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims',bob,true);
   old_loan:=chest#>'{artifacts,5022,loans,0}';
   loan:=chest#>'{artifacts,5022,loans,1}';
   assert ro_guild_action('artifact_return',member||old_loan||'{"item":5022}')='ok';
   assert ro_guild_snapshot()#>'{guild,artifact_chest,artifacts,5022,loans}'=jsonb_build_array(loan);
   perform set_config('request.jwt.claims',alice,true);
+  reset role;
+  assert ro_guild_battle_artifacts(service_secret,array[binding])='{}'::jsonb;
+  set local role authenticated;
   assert ro_guild_action('artifact_rent',leader||'{"item":5022,"rent_seq":2}')='ok';
   perform set_config('request.jwt.claims',bob,true);
   assert ro_guild_action('artifact_return',member||old_loan||'{"item":5022}')='artifact_changed';
   reset role;
+  assert ro_guild_battle_artifacts(service_secret,array[binding])->binding::text->>'item'='5022';
+  update ro_guard.war_passes set lease=gen_random_uuid() where battle_key=binding;
+  assert ro_guild_battle_artifacts(service_secret,array[binding])='{}'::jsonb;
   assert exists(select from ro_guard.guild_artifact_events where guild_id=gid and action='recall' and actor_id<>borrower);
   assert exists(select from ro_guard.guild_artifact_events where guild_id=gid and action='return' and actor_id=borrower);
   assert exists(select from ro_guard.guild_artifact_events where guild_id=gid and action='rent' and actor_id=borrower);

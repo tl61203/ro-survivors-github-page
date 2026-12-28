@@ -43,6 +43,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","server/guild-rename.sql");
     pg("","-f","server/guild-admin-overview.sql");
     pg("","-f","server/guild-artifact-chest.sql");
+    pg("","-f","server/guild-battle-artifacts.sql");
+    pg("","-f","server/guild-chest-announcement.sql");
     pg("","-f","tests/fixtures/guild-artifact-ledger.sql");
     pg("","-f","tests/guilds.sql");
     pg("","-f","tests/guild-directory.sql");
@@ -180,6 +182,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
       "select pg_sleep(0.2);commit;";
     const purchases=await Promise.all([buy,buy].map(query=>promisify(execFile)("psql",[...options,"-c",query])));
     assert.deepEqual(purchases.map(r=>r.stdout.trim()).sort(),["chest_changed","ok"]);
+    assert.equal(pg("select count(*) from ro_guard.guild_messages where guild_id=:'id' and sender='公會寶箱';","-v","id="+guild),"1");
     assert.equal(pg("select merit_available from ro_guard.guilds where id=:'id';","-v","id="+guild),"25");
     pg("insert into ro_guard.guild_artifacts(guild_id,item,copy_no,paid) values"+
       "(:'id',1530,1,'{}'),(:'id',5022,1,'{}'),(:'id',5022,2,'{}');","-v","id="+guild);

@@ -24,7 +24,7 @@ def bgm_name(client, map_name):
     raise KeyError(f"No BGM for {map_name}")
 
 
-def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), hidden_models=(), front_npcs=(), shared_bgm=None, drop_black=False, plan=None, start=None, water=False, canopy_models=(), clips=None):
+def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), hidden_models=(), front_npcs=(), shared_bgm=None, drop_black=False, plan=None, start=None, water=False, canopy_models=(), clips=None, reshape=None):
     """MONSTERS: (asset id, client sprite name) pairs to import into sprites/FOLDER/.
     light_models: RSM file names whose instances light up at night (map.json "lights").
     hidden_models: RSM file names left out because they hang over the floor and cover the hero.
@@ -33,6 +33,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
     start: the spawn cell of an uncropped map.
     water: import the native water plane too.
     canopy_models: RSM file names of treetops, left out only where they hide walkable floor.
+    reshape: edits the native terrain on purpose, see build_map.
     clips: {asset id: extra states}, see build_sprite."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--source", type=Path, required=True)
@@ -62,7 +63,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
         stage = Path(temporary)
         (stage/f"sprites/{FOLDER}").mkdir(parents=True)
         report = build_map(client, stage/f"maps/{MAP}", name=MAP, map_id=MAP, crop=crop, minimap_path=minimap_path,
-                           light_models=light_models, hidden_models=hidden_models, drop_black=drop_black, plan=plan, start=start, water=water, canopy_models=canopy_models)
+                           light_models=light_models, hidden_models=hidden_models, drop_black=drop_black, plan=plan, start=start, water=water, canopy_models=canopy_models, reshape=reshape)
         if variants:
             # Generate related maps in the same staging directory and provenance report.
             report["variants"] = variants(stage/f"maps/{MAP}")
@@ -114,6 +115,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
                  (", shared BGM" if shared_bgm else ", the map's own BGM") +
                  ", SPR pixels (indexed and truecolor) and ACT timing. "
                  "Lossless packing only; no generated artwork or custom recoloring."
+                 + (" " + reshape.note if reshape else "")
                  + (" Plain black ceiling masks are left out." if drop_black else "")
                  + (" Left out because they cover the floor: " + ", ".join(hidden_models) + "." if hidden_models else "")
                  + (" Treetops left out where they hide the walkable floor: " + ", ".join(canopy_models) + "." if canopy_models else "")})

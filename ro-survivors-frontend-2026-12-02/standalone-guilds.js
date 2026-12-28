@@ -5,6 +5,7 @@ setEmblemTranslator(uiText);
 // Guild data lives in the signed-in account service, never the local save.
 // Town advertises invite availability separately from the guild nameplate.
 export let guildService, guildArtifactRules;
+export function requestBattlePass(){return guildService?.battlePass();}
 
 const errors = {
   denied:"你沒有這項權限。", changed:"會籍或邀請已變更，請確認最新名單。",
@@ -896,7 +897,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     const leader=g.rank===0;
     const list=el("div",null,"guild-artifacts");
     list.append(el("p","免費租用 2 小時，每人限一件。到期或離會自動歸還，會長可隨時收回。"),
-      el("small","五種裝備都可重複鍛造、多人同時租用。南門所有玩家都看得到外觀，只有租用者在一般單人和組隊遠征中享有加成。"));
+      el("small",uiText("五種裝備都可重複鍛造、多人同時租用。南門所有玩家都看得到外觀，租用者在一般單人、組隊遠征、公會戰和 PK 場享有加成，公平 PvP 只顯示外觀。")));
     const time=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
     const prices=Object.values(recipes);
     const common=pool.filter(({id})=>prices.length && prices[0][id] &&
@@ -976,6 +977,77 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     }
     content.append(list);
   }
+  // Reuse the festival reel. Only the matching server receipt decides where
+  // each strip lands. Skipping or leaving the panel never repeats a purchase.
+  function revealChest(drops,pool,summary) {
+    const prizes=drops.map(id=>pool.find(item=>item.id===id));
+    if (!dialog.open || showArtifacts) return;
+    if (prizes.some(item=>!item)) return message(summary);
+    const panel=el("div",null,"guild-draw");
+    panel.dataset.dirty=""; // Keep the reveal through background guild updates.
+    const multi=prizes.length>1;
+    const grid=el("div",null,"guild-draw-grid"+(multi?" multi":""));
+    grid.setAttribute("aria-hidden","true");
+    const skip=button(uiText("略過動畫"),()=>{
+      for (const animation of grid.getAnimations({subtree:true})) animation.finish();
+    },true);
+    const title=el("h3",uiText("神器材料寶箱")+" ×"+prizes.length);
+    const chest=el("img");
+    chest.src="./assets/sprites/chest_silver.png";
+    chest.alt="";
+    panel.append(row(chest,title,skip),grid);
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const icon=id=>{
+      const img=el("img");
+      img.src="./assets/items/"+id+".png";
+      img.alt="";
+      return img;
+    };
+    const reels=prizes.map((item,index)=>{
+      const card=el("div",null,"guild-draw-card");
+      const reel=el("div",null,"fe-reel");
+      const strip=el("div",null,"fe-strip");
+      const winner=icon(item.id);
+      if (!reduced) {
+        const stop=18;
+        strip.style.setProperty("--reel",stop);
+        strip.style.setProperty("--spin",multi?"1.3s":"1.7s");
+        strip.style.setProperty("--delay",index*95+"ms");
+        for (let i=0;i<stop+3;i++) {
+          strip.append(i===stop?winner:icon(pool[(i+index)%pool.length].id));
+        }
+        reel.append(strip);
+      }
+      if (multi) card.append(el("span",String(index+1).padStart(2,"0")));
+      card.append(reel,el("b"));
+      grid.append(card);
+      return {item,card,reel,strip,winner};
+    });
+    content.replaceChildren(panel);
+    content.scrollTop=0;
+    skip.focus({preventScroll:true});
+    let remaining=reels.length;
+    for (const {item,card,reel,strip,winner} of reels) {
+      const land=()=>{
+        if (!panel.isConnected) return;
+        reel.replaceChildren(winner);
+        card.querySelector("b").textContent=item.name;
+        card.classList.add("landed");
+        if (item.chance<=5) card.classList.add("rare");
+        if (--remaining===0) {
+          message(summary);
+          skip.textContent=uiText("完成");
+          skip.onclick=()=>{
+            render();
+            nav.querySelector('[data-page="chest"]')?.focus({preventScroll:true});
+          };
+        }
+      };
+      const spin=strip.getAnimations().find(a=>a.animationName==="fe-spin");
+      if (spin) spin.finished.then(land,land);
+      else land();
+    }
+  }
   function renderChest(g) {
     if (g.artifact_chest.recipes) {
       const pages=el("div",null,"guild-chest-pages");
@@ -997,7 +1069,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     chest.src="./assets/sprites/chest_silver.png";
     chest.alt="";
     const title=el("div");
-    title.append(el("h3","神器材料寶箱"),el("small","全會已開 "+opened.toLocaleString("zh-TW")+" 箱"));
+    title.append(el("h3",uiText("神器材料寶箱")),el("small","全會已開 "+opened.toLocaleString("zh-TW")+" 箱"));
     head.append(chest,title,meritInfo(g.war_merit));
     const guarantee=el("div",null,"guild-chest-pity");
     const meter=el("div");
@@ -1027,11 +1099,12 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
       });
     }
     async function draw(count) {
-      const ok=await act("artifact_chest",{member_id:g.member_id,count,cost,opened},"已開啟 "+count+" 箱，材料已存入公會。");
+      const ok=await act("artifact_chest",{member_id:g.member_id,count,cost,opened},uiText("已開啟 {0} 箱，材料已存入公會。",count));
       if (!ok || tab!=="chest" || guild()?.member_id!==g.member_id) return;
       // Match this purchase, even if another tab has opened more boxes.
       const receipt=guild().artifact_chest?.history.find(r=>r.opened===opened+count);
-      if (receipt) message("本次獲得 "+rewards(receipt).map(r=>r.label).join("、")+"。");
+      if (receipt?.drops.length===count)
+        revealChest(receipt.drops,pool,uiText("本次獲得 {0}。",rewards(receipt).map(r=>r.label).join("、")));
     }
     box.append(head,guarantee,table);
     if (g.rank===0) {
@@ -1225,6 +1298,16 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
   }
   guildService = {
     currentArtifact:()=>rental?.current(),
+    // The socket needs a fresh, opaque, one-use pass. Never send an account
+    // token, a guild membership ID, or a client-selected artifact.
+    async battlePass() {
+      const member=guild()?.member_id;
+      if(!member||!ready())return;
+      try {
+        const pass=await rpc("ro_guild_war_pass");
+        if(member===guild()?.member_id&&ready())return pass;
+      }catch { /* Guests and unverified accounts play without a rental. */ }
+    },
     readingChanged() {
       watch();
       if (town?.readingGuild()) void load();

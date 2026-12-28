@@ -367,7 +367,11 @@
     "scorpion": "sprites/sograt_desert/scorpion.json",
     "frilldora": "sprites/sograt_desert/frilldora.json",
     "magnolia": "sprites/sograt_desert/magnolia.json",
-    "phreeoni_pet": "sprites/phreeoni_pet.json"
+    "phreeoni_pet": "sprites/phreeoni_pet.json",
+    "siroma": "sprites/ice_dun03/siroma.json",
+    "gazeti": "sprites/ice_dun03/gazeti.json",
+    "sasquatch": "sprites/ice_dun03/sasquatch.json",
+    "ktullanux": "sprites/ice_dun03/ktullanux.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2580,7 +2584,26 @@
     "sograt_desert_frilldora_die": "sounds/sograt_desert/sograt_desert_frilldora_die.wav",
     "sograt_desert_magnolia_attack": "sounds/sograt_desert/sograt_desert_magnolia_attack.wav",
     "sograt_desert_monster_poring": "sounds/monster_poring.wav",
-    "sograt_desert_magnolia_die": "sounds/sograt_desert/sograt_desert_magnolia_die.wav"
+    "sograt_desert_magnolia_die": "sounds/sograt_desert/sograt_desert_magnolia_die.wav",
+    "ice_dun03_siroma_move": "sounds/ice_dun03/ice_dun03_siroma_move.wav",
+    "ice_dun03_siroma_attack": "sounds/ice_dun03/ice_dun03_siroma_attack.wav",
+    "ice_dun03_siroma_damage": "sounds/ice_dun03/ice_dun03_siroma_damage.wav",
+    "ice_dun03_siroma_die": "sounds/ice_dun03/ice_dun03_siroma_die.wav",
+    "ice_dun03_gazeti_attack": "sounds/ice_dun03/ice_dun03_gazeti_attack.wav",
+    "ice_dun03_gazeti_damage": "sounds/ice_dun03/ice_dun03_gazeti_damage.wav",
+    "ice_dun03_gazeti_die": "sounds/ice_dun03/ice_dun03_gazeti_die.wav",
+    "ice_dun03_bigfoot_stand1": "sounds/ice_dun03/ice_dun03_bigfoot_stand1.wav",
+    "ice_dun03_bigfoot_step1": "sounds/bigfoot_step1.wav",
+    "ice_dun03_bigfoot_step2": "sounds/bigfoot_step2.wav",
+    "ice_dun03_bigfoot_attack": "sounds/bigfoot_attack.wav",
+    "ice_dun03_monster_feather": "sounds/monster_feather.wav",
+    "ice_dun03_bigfoot_damage": "sounds/bigfoot_damage.wav",
+    "ice_dun03_bigfoot_die": "sounds/bigfoot_die.wav",
+    "ice_dun03_bigfoot_die2": "sounds/bigfoot_die2.wav",
+    "ice_dun03_ktullanux_stand": "sounds/ice_dun03/ice_dun03_ktullanux_stand.wav",
+    "ice_dun03_ktullanux_attack": "sounds/ice_dun03/ice_dun03_ktullanux_attack.wav",
+    "ice_dun03_ktullanux_damage": "sounds/ice_dun03/ice_dun03_ktullanux_damage.wav",
+    "ice_dun03_ktullanux_die": "sounds/ice_dun03/ice_dun03_ktullanux_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2605,7 +2628,9 @@
     "biolab_b1": "bgm/biolab_b1.mp3",
     "xmas": "bgm/xmas.mp3",
     "tur_dun01": "bgm/tur_dun01.mp3",
-    "sograt_desert": "bgm/sograt_desert.mp3"
+    "sograt_desert": "bgm/sograt_desert.mp3",
+    "ice_dun03": "bgm/ice_dun03.mp3",
+    "ice_dun03_opus": "bgm/ice_dun03.webm"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2642,7 +2667,8 @@
     "abyss_lake": "maps/abyss_lake/map.json",
     "in_sphinx5": "maps/in_sphinx5/map.json",
     "tur_dun01": "maps/tur_dun01/map.json",
-    "moc_fild17": "maps/moc_fild17/map.json"
+    "moc_fild17": "maps/moc_fild17/map.json",
+    "ice_dun03": "maps/ice_dun03/map.json"
   },
   "characters": {
     "bodies": {
@@ -15843,6 +15869,53 @@
         "_______________________",
         "Type: Card",
         "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4216": {
+      "name": "Sasquatch Card",
+      "image": "cards/4216.png",
+      "description": [
+        "VIT +2.",
+        "Max HP +60.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4416": {
+      "name": "Siroma Card",
+      "image": "cards/4416.png",
+      "description": [
+        "INT +3.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4418": {
+      "name": "Gazeti Card",
+      "image": "cards/4418.png",
+      "description": [
+        "DEX +2.",
+        "Cooldowns -3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4419": {
+      "name": "Ktullanux Card",
+      "image": "cards/4419.png",
+      "description": [
+        "INT +4.",
+        "Cooldowns -6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
         "Weight: 1"
       ]
     }

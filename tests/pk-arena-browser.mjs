@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { battleAccounts } from "./fixtures/battle-artifacts.mjs";
 import { createPartyServer } from "../server/party-server.mjs";
 import { createPkArena } from "../server/pk-arena.mjs";
 import { pkKit } from "../server/pk-arena-kit.mjs";
@@ -28,7 +29,8 @@ const main = await readFile(new URL("build/main-B5fPZH1M.js", frontend), "utf8")
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 // At the gate the arena's clock stands still at 20:29:20 in Taiwan until the opening hours are checked.
 let pkClock = () => (24 + 20 - 8) * 36e5 + (29 * 60 + 20) * 1000;
-const pkArena = createPkArena({ now: () => pkClock() }), app = createPartyServer({ pkArena }), base = await app.listen();
+const artifactService=battleAccounts();
+const pkArena = createPkArena({ now: () => pkClock() }), app = createPartyServer({ pkArena, artifactService }), base = await app.listen();
 function openAllDay() { const { version } = pkArena.manage("gm", { mode: "read" }); pkArena.manage("gm", { mode: "now", version, rules: { openFrom: 0, openUntil: 0 } }); pkClock = Date.now; }
 if (part === "arena") openAllDay();
 const town = JSON.parse(await readFile(new URL("standalone-town-config.json", frontend), "utf8")); town.chatRelay = { enabled: false };
@@ -89,6 +91,7 @@ async function open(url, hero, viewport = { width: 1280, height: 850 }, extra = 
     headers["content-security-policy"] = headers["content-security-policy"].replace("connect-src 'self'", `connect-src 'self' ${bus.address}`);
     await route.fulfill({ response, headers });
   });
+  if(part==="arena"&&hero===HEROES[0])await artifactService.borrower(page);
   // The test can cut this player's connection to the arena.
   const link = { down: false, open: new Set() };
   await page.routeWebSocket(/\/pk-arena\/socket$/, ws => { if (link.down) return void ws.close({ code: 1011 }); ws.connectToServer(); link.open.add(ws); });
@@ -284,6 +287,22 @@ try {
   assert.deepEqual(["騎士甲", "祭司丁", "巫師乙", "獵人丙"].map(name => seat(name).team), ["A", "A", null, null]);
   await b.page.locator("#pka-board li", { hasText: "[A 隊] 騎士甲" }).waitFor();
   check("four players see each other in one room; only the party member is an ally");
+  const knight=seat("騎士甲"),withoutBoots=knight.mhp;
+  const originalPace=await a.page.evaluate(()=>window.pkTest.world().stats.speedMult);
+  artifactService.item=2410;
+  await a.page.waitForFunction(()=>window.pkTest.world().guildArtifact===2410);
+  await b.page.waitForFunction(()=>[...window.pkTest.world().guildPeers.values()].some(p=>p.avatar?.player?.sprite.guildOutfit?.item===2410));
+  assert.equal(knight.mhp,Math.round(withoutBoots*1.12));
+  assert.equal(await a.page.evaluate(()=>window.pkTest.world().stats.maxHp),knight.mhp);
+  assert.ok(Math.abs(await a.page.evaluate(()=>window.pkTest.world().stats.speedMult)-originalPace*1.12)<1e-6);
+  assert.equal(await b.page.evaluate(()=>window.pkTest.world().guildArtifact),undefined);
+  artifactService.item=1530;
+  await a.page.waitForFunction(()=>window.pkTest.world().player.sprite.guildOutfit?.parts?.weapon&&window.pkTest.world().guildArtifact===1530);
+  await b.page.waitForFunction(()=>[...window.pkTest.world().guildPeers.values()].some(p=>p.avatar?.player?.sprite.guildOutfit?.item===1530));
+  artifactService.item=undefined;
+  await a.page.waitForFunction(()=>!window.pkTest.world().guildArtifact&&!window.pkTest.world().player.sprite.guildOutfit);
+  assert.equal(knight.mhp,withoutBoots);
+  check("verified PK boots and hammer, opponent appearance and live rental removal");
   // Zoomed out, the minimap spans 90 walk cells from (25, 12). It shows the hall, not the city of the map's own picture.
   const [hallway, wall, carpet] = await a.page.evaluate(cells => {
     const canvas = document.querySelector("#minimap canvas"), at = (cell, start) => Math.floor((cell - start + .5) / 90 * canvas.width);

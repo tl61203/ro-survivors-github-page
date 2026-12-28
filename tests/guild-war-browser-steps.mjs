@@ -148,7 +148,7 @@ function farmTo(war,target){
 async function verifyWalking(page,war,label){
   const speed=()=>page.evaluate(()=>{const g=window.__warGame();return {me:g.guildWar.me,own:g.classDef.speed*1.3*g.stats.speedMult,artifact:g.guildArtifact};});
   const {me,own,artifact}=await speed(),p=war.arena.player(me);
-  assert.ok(!artifact,`${label}: guild artifacts cannot boost guild war movement`);
+  assert.ok(!artifact,`${label}: the recalled boots no longer boost guild war movement`);
   assert.ok(Math.abs(walkPace(p)-own)<.01,`${label}: the game walks ${own}, the service expects ${walkPace(p)}`);
   const {control}=war.arena;let steps=0,refused=0,far=0;
   war.arena.control=(id,input)=>{
@@ -1480,6 +1480,23 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
       peer.player.sprite.sprites.get("hg0")?.visible),hat,{timeout:15000});
   }
   console.log("Both players retained their town headgear in the HUD portrait, local and remote sprites.");
+  // Both sides must see an authenticated rental, with no change to the
+  // other player's stats. The original gear returns on a live recall.
+  const movement=page=>page.evaluate(()=>window.__warGame().stats.speedMult);
+  const beforeBoot=await movement(a),otherSpeed=await movement(b);
+  war.testRental=2410;
+  await a.waitForFunction(()=>window.__warGame().guildArtifact===2410,null,{timeout:10000});
+  await b.waitForFunction(()=>[...window.__warPeers.values()].some(peer=>peer.player?.sprite.guildOutfit?.item===2410),null,{timeout:10000});
+  assert.ok(Math.abs(await movement(a)-beforeBoot*1.12)<1e-6);
+  assert.equal(await movement(b),otherSpeed);
+  war.testRental=5022;
+  await a.waitForFunction(()=>window.__warGame().player.sprite.guildOutfit?.parts?.headgear.length>0,null,{timeout:10000});
+  await b.waitForFunction(()=>[...window.__warPeers.values()].some(peer=>peer.player?.sprite.guildOutfit?.item===5022&&peer.player.sprite.guildOutfit.parts),null,{timeout:10000});
+  war.testRental=null;
+  await a.waitForFunction(()=>!window.__warGame().guildArtifact&&!window.__warGame().player.sprite.guildOutfit,null,{timeout:10000});
+  await b.waitForFunction(()=>![...window.__warPeers.values()].some(peer=>peer.player?.sprite.guildOutfit),null,{timeout:10000});
+  assert.equal(await movement(a),beforeBoot);
+  console.log("Verified boots, helmet and live recall updated both war clients.");
   for(const page of [a,b]){
 
     await page.locator(".war-ranks").click();

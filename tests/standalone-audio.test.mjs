@@ -161,6 +161,26 @@ test("iOS uses the device sample rate and shares music playback without taking o
   assert.equal(session.type, "play-and-record");
 });
 
+test("map music prefers native WebM/Opus and falls back to MP3 when unsupported", t => {
+  let support;
+  class Track {
+    dataset = {};
+    canPlayType(type) { assert.equal(type, 'audio/webm; codecs="opus"'); return support; }
+    play() { return Promise.resolve(); }
+  }
+  mockGlobals(t, { Audio: Track, window: new EventTarget(), document: new EventTarget() });
+  const bgm = new Map([["ice_dun03", "ice_dun03.mp3"], ["ice_dun03_opus", "ice_dun03.webm"]]);
+  for (const [capability, expected] of [["probably", "ice_dun03.webm"], ["", "ice_dun03.mp3"]]) {
+    support = capability;
+    const audio = new GameAudio({bgm}, {music: 1, master: 1, muted: false}, () => {}, () => {});
+    audio.ctx = {};
+    audio.music("ice_dun03");
+    assert.equal(audio.bgmEl.src, expected);
+    assert.equal(audio.bgmEl.dataset.id, "ice_dun03");
+    assert.equal(audio.bgmEl.loop, true);
+  }
+});
+
 test("music waits for unlock and volume, and switching songs cancels the old transfer", t => {
   const events = [];
   class Track {

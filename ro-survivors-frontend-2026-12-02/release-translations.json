@@ -1,4 +1,42 @@
 {
+  "2.13.0": {
+    "en": [
+      "[New] Ice Dungeon (T4, Lv. 90–95): defeat the Turtle General on Turtle Island with your chosen character and reach GS 730 to face Ktullanux solo or in a party.",
+      "[New] In the guild menu’s chest tab, the guild leader can spend 25 guild merit points to open 1 Artifact Material Chest.",
+      "[New] Guild leaders can use materials to forge 5 types of artifacts. Each member can borrow 1 at a time for 2 hours at no cost. Artifact bonuses apply in expeditions, guild wars and the PK Arena.",
+      "[Change] Regular expeditions: you can now set “Number of enemies” up to 500% solo or 350% in a party.",
+      "[Change] The bonuses for second-job and advanced second-job skills in regular expeditions now also apply in guild wars. When the castle changes hands, everyone’s accumulated respawn delay resets.",
+      "[Change] Zealotus, Aliza and Alice are now closer in height when they follow you as pets.",
+      "[Improvement] At the South Gate, click the gear or press Esc to open settings. Set “Effect quality” to “Off” to hide skill and hit effects and damage numbers. Ground warnings, enemy arrows and loot stay visible."
+    ],
+    "es": [
+      "[Nuevo] Cueva de Hielo (T4, nv. 90–95): derrota al General Tortuga en Isla Tortuga con el personaje que vayas a usar y alcanza 730 GS para enfrentarte a Ktullanux a solas o en grupo.",
+      "[Nuevo] En la pestaña de cofres del gremio, el líder puede gastar 25 puntos de mérito para abrir 1 cofre de materiales de artefactos.",
+      "[Nuevo] El líder del gremio puede usar materiales para forjar 5 tipos de artefactos. Cada miembro puede pedir prestado 1 a la vez, gratis, durante 2 horas. Las bonificaciones se aplican en las expediciones, la guerra de gremios y la Arena PK.",
+      "[Cambio] Expediciones normales: el límite de «Número de enemigos» sube al 500% en solitario y al 350% en grupo.",
+      "[Cambio] Las habilidades de segunda clase y de segunda clase avanzada reciben ahora en la guerra de gremios las mismas bonificaciones que ya tenían en las expediciones normales. Cuando el castillo cambia de manos, se reinicia para todos el tiempo de espera acumulado para reaparecer.",
+      "[Cambio] Las mascotas Zealotus, Aliza y Alice ahora tienen una altura más parecida cuando te siguen.",
+      "[Mejora] En la Puerta Sur, pulsa el engranaje o la tecla Esc para abrir los ajustes. Elige «No» en «Calidad de los efectos» para ocultar los efectos de habilidades e impactos y las cifras de daño. Seguirás viendo los avisos del suelo, las flechas enemigas y el botín."
+    ],
+    "pt-BR": [
+      "[Novo] Caverna de Gelo (T4, Nv. 90–95): derrote o General Tartaruga na Ilha das Tartarugas com o personagem que vai usar e alcance 730 de GS para enfrentar Ktullanux a sós ou em grupo.",
+      "[Novo] Na aba de baús do clã, o líder pode gastar 25 pontos de mérito para abrir 1 baú de materiais de artefatos.",
+      "[Novo] O líder do clã pode usar materiais para forjar 5 tipos de artefatos. Cada membro pode pegar emprestado 1 artefato por vez, de graça, por 2 horas. Os bônus valem nas expedições, no Cerco e na Arena PK.",
+      "[Ajuste] Expedições normais: o limite de “Número de inimigos” subiu para 500% no modo solo e 350% em grupo.",
+      "[Ajuste] As habilidades de segunda classe e de segunda classe avançada agora recebem no Cerco os mesmos bônus que já tinham nas expedições normais. Quando o castelo muda de mãos, o tempo de espera acumulado para renascer volta a zero para todos.",
+      "[Ajuste] Os mascotes Zealotus, Aliza e Alice agora têm alturas mais parecidas ao seguir você.",
+      "[Melhoria] No Portão Sul, toque na engrenagem ou pressione Esc para abrir as configurações. Selecione “Desl.” em “Qualidade dos efeitos” para ocultar efeitos de habilidades e impactos e os números de dano. Os avisos no chão, as flechas inimigas e o saque continuam visíveis."
+    ],
+    "ja": [
+      "[新規] 氷の洞窟（T4、Lv 90–95）：出撃するキャラクターでタートルアイランドのタートルジェネラルを倒し、GS 730 に達すると、ソロでもパーティーでもクトルラナックスに挑めます。",
+      "[新規] ギルドマスターは「ギルド → 宝箱」で戦功25ポイントを使って神器素材の宝箱を1箱開けられます。",
+      "[新規] ギルドマスターは素材を使って5種類の神器を鍛造できます。メンバーは同時に1個まで、2時間無料で借りられます。神器のボーナスは遠征、ギルド戦、PKアリーナで有効です。",
+      "[調整] 通常遠征：「敵の数」の上限がソロで500%、パーティーで350%になりました。",
+      "[調整] 通常遠征で適用されていた二次職・上位二次職スキルのボーナスが、ギルド戦でも有効になりました。城の占領ギルドが変わると、全員の復活待ち時間の累積がリセットされます。",
+      "[調整] ペットのジェルツシュ、エリザ、アリスがついてくるときの身長をほぼ同じにそろえました。",
+      "[改善] 南門の設定：歯車をタップするかEscキーを押すと設定が開きます。「エフェクトの品質」を「オフ」にすると、スキルとヒットの演出、ダメージ数値を非表示にできます。地面の警告、敵の矢、ドロップは引き続き表示されます。"
+    ]
+  },
   "2.12.0": {
     "en": [
       "[New] In South Gate chat on mobile, tap the blue paper plane to the right of the emoji button to send a message. You can still send it from the keyboard.",

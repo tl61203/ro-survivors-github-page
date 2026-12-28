@@ -9,7 +9,7 @@ const game = new URL("../ro-survivors-frontend-2026-12-02/", import.meta.url);
 
 // Runs inside the game's bundle, which is why it may use the bundle's names.
 // facts: lines added to a Wiki passage, by "chapter:key". docs: passages of their own.
-/* global extensions Lk Fi x$ k$ Rc L5 southGateServices uiText Zr xh Wl tI oI ki As G7 du KNIGHTS_ID KNIGHTS_HINT PRISON_ID PRISON_HINT ABYSS_ID ABYSS_HINT SPHINX_ID SPHINX_HINT TURTLE_ID TURTLE_HINT raidJobHint Ri sK eK o8 expeditionBossHpTags Ae Zt We pt Xe jr qi dg $n It we Ue Is d S kt jt uu kn ig ry un wn n8 e8 _u t8 TL Vo Jd ua _e La kl Dr An ej xn pV isRaidStage stageEnemyDefinition */
+/* global extensions Lk Fi x$ k$ Rc L5 southGateServices uiText Zr xh Wl tI oI ki As G7 du KNIGHTS_ID KNIGHTS_HINT PRISON_ID PRISON_HINT ABYSS_ID ABYSS_HINT SPHINX_ID SPHINX_HINT TURTLE_ID TURTLE_HINT ICE_ID ICE_HINT raidJobHint Ri sK eK o8 expeditionBossHpTags Ae Zt We pt Xe jr qi dg $n It we Ue Is d S kt jt uu kn ig ry un wn n8 e8 _u t8 TL Vo Jd ua _e La kl Dr An ej xn pV isRaidStage stageEnemyDefinition */
 export function gameData({ looks, squares }) {
   const facts = {}, docs = [];
   const fact = (id, ...lines) => { for (const line of lines) if (line) (facts[id] ??= []).push(line); };
@@ -159,7 +159,7 @@ export function gameData({ looks, squares }) {
     `掉卡率：普怪與菁英怪每隻 ${percent(kl.mob)}，頭目 ${percent(kl.boss)}。一般遠征的「模式」選「簡單」時，普怪 ${percent(kl.mob * Lk)}，頭目不掉卡。`,
     "掉裝率：每件裝備、每種魔物不同，請看各關卡的裝備掉落率。普怪約 0.09%～0.3%，頭目高得多。",
     `寵物蛋：多數魔物 ${percent(un(false))}，頭目 ${percent(un(true))}。帳號已有的寵物不會再掉蛋。`,
-    `能提高掉落機率的只有難度滑桿與大型遠征的難度。滑桿全滿時，單人 ×${round(solo, 2)}（普怪掉卡 ${percent(kl.mob * solo)}、頭目 ${percent(kl.boss * solo)}），組隊 ×${round(group, 2)}（頭目 ${percent(kl.boss * group)}）。五個滑桿的加成相同，但「敵人數量」還會讓怪物變多，擊殺更多就判定更多次。`,
+    `能提高掉落機率的只有難度滑桿與大型遠征的難度。滑桿全滿時，單人 ×${round(solo, 2)}（普怪掉卡 ${percent(kl.mob * solo)}、頭目 ${percent(kl.boss * solo)}），組隊 ×${round(group, 2)}（頭目 ${percent(kl.boss * group)}）。「敵人數量」單人最高 500%，組隊最高 350%。只調這個滑桿時，350% 的戰利品倍率為 ×1.3，之後每增加 50 個百分點再加 0.05，500% 時為 ×1.45。擊殺更多怪物也會增加掉落判定次數。`,
     "尋寶率只提高裝備的品質，不會提高掉落機率。LUK 等素質、裝備與卡片也不會提高掉寶、掉卡或掉裝機率。",
     `普怪掉卡 ${percent(kl.mob)} 時，擊殺 ${kills(kl.mob)[0]} 隻約有一半機會拿到，${kills(kl.mob)[1]} 隻約九成。頭目 ${percent(kl.boss)} 時是 ${kills(kl.boss)[0]} 隻與 ${kills(kl.boss)[1]} 隻。每次擊殺獨立計算，沒有保底。`].join("\n") });
   docs.push({ section: "online", entry: "掉落與選卡", path: ["組隊", "人數與獎勵"], id: "online:rules", words: ["組隊:"], title: "組隊人數對怪物、經驗與掉寶的影響", text: ["一般遠征與單人相比：",
@@ -277,7 +277,7 @@ export function gameData({ looks, squares }) {
   table("progress:job-exp", "progress", "職業等級每一級所需經驗", ["等級", "經驗表"], "兩種不同的等級", steps(50, level => xh(level, {})), ["經驗:職業"]);
 
   // What to bring to a stage, from the traits of everything that appears there.
-  const hints = { [KNIGHTS_ID]: KNIGHTS_HINT, [PRISON_ID]: PRISON_HINT, [ABYSS_ID]: ABYSS_HINT, [SPHINX_ID]: SPHINX_HINT, [TURTLE_ID]: TURTLE_HINT };
+  const hints = { [KNIGHTS_ID]: KNIGHTS_HINT, [PRISON_ID]: PRISON_HINT, [ABYSS_ID]: ABYSS_HINT, [SPHINX_ID]: SPHINX_HINT, [TURTLE_ID]: TURTLE_HINT, [ICE_ID]: ICE_HINT };
   for (const stage of stages) {
     const name = stageName(stage), here = inStage(stage).filter(id => jr[id]), mobs = here.filter(id => !Xe[id].boss), bosses = here.filter(id => Xe[id].boss);
     const count = (ids, keysOf, names) => [...Map.groupBy(ids.flatMap(id => keysOf(jr[id]).map(key => [key, id])), ([key]) => key)].sort((a, b) => b[1].length - a[1].length).map(([key, list]) => `${d(names[key])} ${list.length} 種（${list.map(([, id]) => uu(id)).join("、")}）`).join("；");

@@ -224,6 +224,11 @@ try{
   await a.page.locator('#stg-close').click();await a.page.locator('.standalone-party .party-trip').waitFor();
   await a.page.locator('[data-party-action="trip"]').click();await a.page.locator('#stg-list .stg-card[data-i="0"]').click();await a.page.locator('#stg-go').click();
   await a.page.locator('#npc-dialog .diff').waitFor();
+  const countSlider = a.page.locator('#npc-dialog .diff [data-key="count"]');
+  assert.equal(await countSlider.getAttribute("max"), "3.5");
+  await countSlider.press("End");
+  assert.equal(await a.page.locator('#npc-dialog [data-out="count"]').textContent(), "350%");
+  assert.equal(await a.page.locator('#npc-dialog [data-out="drop"]').textContent(), "×1.3");
   // The leader picks the battle speed for the whole party, like the solo dialog.
   assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-speed]').evaluateAll(nodes=>nodes.map(node=>node.dataset.speed)),["1","2","3"]);
   await a.page.locator('#npc-dialog .diff [data-speed="2"]').click();
@@ -427,6 +432,7 @@ try{
     assert.equal(await person.page.locator('#chat-tabs .chat-tab').count(),2);
     assert.equal(await person.page.locator('#chat-tabs .party.on').count(),1);
     assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.pace),2,"every member runs at the leader's speed");
+    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.count),3.5,"every member uses the leader's 350% enemy count");
   }
   await a.page.evaluate(()=>window.dispatchEvent(new Event('ro-pause')));
   assert.equal(await a.page.locator('#btn-quit').textContent(),'離開戰鬥並返回南門');await a.page.locator('#btn-resume').click();

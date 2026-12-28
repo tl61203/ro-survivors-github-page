@@ -280,6 +280,9 @@ export function warStats(job,build,catalog=WAR_CARDS) {
   return warTotals(job,s,build.talents);
 }
 // Bonuses from any gear to combat stats. The PK arena brings the player's own.
+export function warMaxHp(s){
+  return Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0))*knightsHpFactor(s));
+}
 export function warTotals(job,s,talents) {
   const add = values=>{for (const [key,n] of Object.entries(values)) s[key]=(s[key]??0)+n;};
   if (s.rideword && ["acolyte","priest","monk"].includes(job)) add({int:1,armor:1});
@@ -287,7 +290,7 @@ export function warTotals(job,s,talents) {
     const hp=WAR_TALENTS[id].hp?.[rank-1];
     if(hp)add({maxHp:hp[0],maxHpPct:hp[1]});
   }
-  const mhp=Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0))*knightsHpFactor(s));
+  const mhp=warMaxHp(s);
   return {...s,mhp,attack:100+(s.power??0)+2*(s.str??0)+2*(s.dex??0),
     speed:180*(1+(s.speedMult??0)+.01*(s.agi??0)),magic:1+(s.matk??0)/100+(s.timeholderMatk??0)+.02*(s.int??0),
     haste:1+(s.haste??0)+.01*(s.agi??0)};

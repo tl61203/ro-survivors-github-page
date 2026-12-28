@@ -115,7 +115,7 @@ async function selectCharacter(options){
 
 async function checkChatControls(page,keyboard=0){
   const blocked=await page.evaluate(kb=>{
-    const selectors=['#town-room-open','#town-character','#town-party','#town-exit','#town-quick','#town-quick-pvp','#chat-input','#chat-emote','#chat-form .phone-send'];
+    const selectors=['#town-room-open','#town-character','#town-party','#town-exit','#lobby-options','#town-quick','#town-quick-pvp','#chat-input','#chat-emote','#chat-form .phone-send'];
     if(!kb)selectors.push('#chat-toggle','#lobby-prompt');
     if(innerHeight-kb>=250)selectors.push('#chat-tabs .general','#chat-tabs .whisper');
     if(!document.querySelector('#emote-panel').classList.contains('hidden'))selectors.push('#emote-panel .emote-cell');
@@ -141,6 +141,12 @@ async function verifyMobileChat(){
   await page.locator('#lobby-town').tap();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});
   await page.locator('#loading').waitFor({state:'hidden'});
+  const settings=page.locator('.town-actions #lobby-options');
+  assert.equal(await settings.locator('svg').count(),1);
+  assert.ok(await settings.locator('kbd').isHidden());
+  await settings.tap();
+  await page.locator('#options:not(.hidden)').waitFor();
+  await page.locator('#opt-close').tap();
   await page.evaluate(()=>window.__servicesTest.near('armory'));
   const prompt=page.locator('#lobby-prompt'),input=page.locator('#chat-input');
   await prompt.waitFor();
@@ -217,6 +223,24 @@ try{
   const page=await selectCharacter({viewport:{width:1280,height:900},locale:'zh-TW'});
   await page.locator('#btn-town').click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
+  const settings=page.locator('.town-actions #lobby-options');
+  assert.ok(await settings.locator('kbd').isVisible());
+  await settings.click();
+  await page.locator('#options:not(.hidden)').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#options').waitFor({state:'hidden'});
+  await page.locator('#chat-input').focus();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#options').isHidden(),'Escape in chat only leaves the input');
+  await page.keyboard.press('Escape');
+  await page.locator('#options:not(.hidden)').waitFor();
+  await page.locator('#opt-close').click();
+  assert.ok(await page.locator('#south-gate-town[data-connection="online"]').isVisible());
+  await page.setViewportSize({width:1024,height:768});
+  const actions=await page.locator('.town-actions').boundingBox();
+  const quick=await page.locator('.town-quick-actions').boundingBox();
+  assert.ok(quick.x+quick.width<=actions.x || actions.y+actions.height<=quick.y,'the settings button leaves space for both quick actions');
+  await page.setViewportSize({width:1280,height:900});
   await page.locator('[data-town-service]').first().waitFor();
   const kafraAlert=page.locator('[data-town-service="presets"] .npc-alert');
   await kafraAlert.locator('.emote-loop > span').waitFor();
@@ -353,6 +377,7 @@ try{
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);
   await page.screenshot({path:fileURLToPath(new URL('south-gate-services-mobile.png',results)),animations:'disabled'});
   await page.locator('#town-exit').click();await page.waitForFunction(()=>!document.querySelector('#south-gate-town'));
+  assert.equal(await page.locator('#lobby-actions #lobby-options').count(),1);
   await page.setViewportSize({width:1280,height:900});
   await page.locator('#btn-play').click();
   await page.waitForFunction(()=>window.__servicesTest.lobby()?.map.name==='prontera_plaza');

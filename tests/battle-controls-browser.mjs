@@ -110,6 +110,34 @@ try {
   }
   await page.evaluate(() => window.__battleTest.start());
   const desktop = await graphics();
+  await page.keyboard.press("Escape");
+  await page.locator("#btn-pause-options").click();
+  await page.locator('[data-opt-tab="graphics"]').click();
+  const quality = page.locator('[data-level="fxQuality"]');
+  assert.deepEqual(await quality.allTextContents(), ["高","中","低","關"]);
+  assert.deepEqual(await page.locator('[data-level="resolution"]').allTextContents(), ["高","中","低"]);
+  await quality.last().click();
+  assert.equal(await page.locator('[data-level="fxQuality"].active').textContent(), "關");
+  const disabled = await page.evaluate(() => {
+    const w = window.__battleTest.world();
+    const saved = JSON.parse(localStorage.getItem("ro-survivors:settings"));
+    w.renderWorld();
+    const before = w.numbers.length;
+    w.addNumber(123, w.player.x, w.player.y, 40, 0xffffff);
+    return [saved.fxQuality, saved.fxOpacity, saved.damageNumbers, w.fxRoom(), w.fxLayer.visible,
+      w.warnLayer.visible, w.numberLayer.visible, w.numbers.length-before];
+  });
+  assert.deepEqual(disabled, ["off",1,true,false,false,true,true,0]);
+  assert.deepEqual(await graphics(), {...desktop, preferred:"off", effects:"off"});
+  await quality.first().click();
+  await page.locator("#opt-close").click();
+  await page.locator("#btn-resume").click();
+  assert.ok(await page.evaluate(() => {
+    const w = window.__battleTest.world();
+    w.renderWorld();
+    return w.fxLayer.visible && w.fxRoom();
+  }));
+  assert.deepEqual(await graphics(), desktop);
   const minimapToggle = page.locator("#minimap-toggle");
   const mapCanvas = page.locator("#minimap canvas");
   assert.equal(await minimapToggle.getAttribute("aria-label"), "關閉小地圖");

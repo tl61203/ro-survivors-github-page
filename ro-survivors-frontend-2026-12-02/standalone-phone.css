@@ -612,7 +612,8 @@ html.phone-ui #charselect .brand {
   border:0; border-radius:9px; background:none; box-shadow:none;
 }
 .phone-ui #lobby-actions .ro-btn:active { background:#d8e9ff; }
-.phone-ui #lobby-actions .phone-icon { width:24px; height:24px; color:#315995; }
+.phone-ui #lobby-actions .phone-icon,
+.phone-ui #lobby-options svg { width:24px; height:24px; color:#315995; }
 .phone-ui #lobby-actions #lobby-options {
   position:fixed; top:var(--ph-top); right:var(--ph-right); height:44px; width:44px;
   font-size:0; gap:0; border:1px solid #647da8; border-radius:50%; background:var(--ph-chrome); box-shadow:var(--ph-shadow);
