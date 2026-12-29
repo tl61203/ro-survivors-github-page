@@ -649,8 +649,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.x=(x+.5+[0,-1,1][slot])*CELL;
     p.y=(y+.5)*CELL;
   }
-  // A downed seat cannot move. Its last accepted position is also its
-  // revival position, even if the player reconnects after the countdown.
+  // Reviving without leaving keeps the death position. Admission always assigns a corner.
   function beginLife(p,at) {
     p.hp=p.mhp;p.face=0;p.respawn=0;p.protect=at+2200;p.life=(p.life||0)+1;
     p.attack=0;p.lastMove=at;
@@ -760,7 +759,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       p.stats=stats;
       p.build=build;
     }
-    if(corner)assignSpawnPoint(p,corner,slot);
+    assignSpawnPoint(p,corner,slot);
     if(p.rollSeed===undefined){
       p.rollSeed=randomInt(0x100000000);
       p.picks=[];
@@ -870,8 +869,8 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     const old=seatsToJoin[0].old;
     if(reconnect&&(!old||old.waiting))return {error:"restarted"};
-    const resume=entries.length===1&&old&&!old.waiting&&(reconnect||old.respawn);
-    const corner=resume?null:drawCorner();
+    // Draw once per successful admission, including reconnects and returns after death.
+    const corner=drawCorner();
     // Persist new builds and roll sequences together before welcoming any member.
     const needsSave=seatsToJoin.some(seat=>seat.changed||seat.old?.rollSeed===undefined);
     const joined=seatsToJoin.map((seat,i)=>admit(seat,at,corner,i));
@@ -1163,8 +1162,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(!failed){
       for(const p of players.values()){
         if(p.offline&&p.offline<=at){players.delete(p.id);revision++;continue;}
-        // During the five-second disconnect grace period, leave the revival
-        // to admit() so a late exit cannot turn it into a fresh corner spawn.
+        // A disconnected seat starts its next life only when it is admitted.
         if(!p.offline&&p.respawn&&at>=p.respawn)beginLife(p,at);
         if(!p.offline&&living(p)&&p.ready){
           const hp=p.hp;

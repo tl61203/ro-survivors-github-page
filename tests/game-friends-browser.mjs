@@ -38,7 +38,7 @@ const war = process.argv.includes("--war") ? {
   advance(ms){warOffset+=ms;},
   nextHour(){warOffset+=3600000;}
 } : null;
-const battle = createPartyServer({guildWar:war});
+const battle = createPartyServer({guildWar:war,battleEntry:war?{}:null});
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0", "--party-server", await battle.listen()], {
   cwd: new URL("../", import.meta.url),
 });

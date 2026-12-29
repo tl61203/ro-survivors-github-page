@@ -1058,13 +1058,9 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
         // Transfer Preserve's mastery/upgrades while retaining the copied skill's own attack power.
         const power = this.power(game);
         const strength = power > 0 && skill.damage > 0 ? damage / (skill.damage * power) : 0;
-        const boost = 0.65 * strength, previousPoisonScale = copied.poisonPowerScale;
-        copied.poisonPowerScale = boost;
-        try { copied.fireBoosted(game, copiedAim, boost); }
-        finally {
-          if (previousPoisonScale === undefined) delete copied.poisonPowerScale;
-          else copied.poisonPowerScale = previousPoisonScale;
-        }
+        const boost = 0.65 * strength;
+        // Keep the skill's combat identity. Only the damage meter needs to know it was copied.
+        copied.fireBoosted(game, copiedAim, boost, { poisonPowerScale: boost, preserved: true });
         return true;
       };
       // These STRs belong to individual recipients. Reuse this cast's existing

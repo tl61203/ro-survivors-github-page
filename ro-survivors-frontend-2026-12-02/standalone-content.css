@@ -505,6 +505,24 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
 }
 #minimap-toggle .mm-map { width: 26px; height: 26px; stroke-width: 1.7; }
 #minimap:has(#minimap-body[hidden]) #dps-toggle { left: -32px; bottom: 10px; }
+/* Leave room for the battle controls beside the minimap and the centered timer. */
+#hud.has-battle-controls #dps {
+  right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 72px);
+}
+#dps:has(.dps-copy) { width: 268px; }
+@media (max-width: 1180px) {
+  #hud #dps { top: 94px; }
+}
+/* Keep both skill names visible when the damage figures need their own line. */
+.dps-list .dps-row.dps-copy {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 19px;
+  row-gap: 0;
+  padding-block: 2px;
+}
+.dps-copy .dps-val { margin-left: auto; }
+.go-dps .dps-row.dps-copy { min-height: 24px; }
 html:not(.phone-ui) #minimap .ro-title {
   display: flex;
   flex-direction: column;

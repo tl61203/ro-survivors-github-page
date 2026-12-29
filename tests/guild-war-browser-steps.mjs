@@ -171,9 +171,17 @@ async function verifyWalking(page,war,label){
   assert.ok(steps>15&&far>200,`${steps} steps, ${far} px`);
   assert.equal(refused,0);
 }
+async function verifySoloCorner(page,reason){
+  const [x,y]=await page.evaluate(()=>{
+    const {player}=window.__warGame();
+    return [player.x,player.y];
+  });
+  assert.ok([53,86].some(col=>x===(col+.5)*CELL)&&[18,76].some(row=>y===(row+.5)*CELL),
+    `${reason} placed the player at (${x}, ${y}), expected a corner`);
+}
 async function verifyProgression(a,b,war){
   // Keep the shared room live. Isolate a single player's kills from incidental
-  // attacks, and collect their drops only once the first elite has died.
+  // attacks, and collect enough XP to reach the five personal levels asserted below.
   await Promise.all([a,b].map(page=>page.evaluate(()=>{
     const g=window.__warGame();
     g.god=true;
@@ -194,10 +202,10 @@ async function verifyProgression(a,b,war){
   try{
     await b.waitForFunction(()=>{
       const drops=window.__warGame().pickups;
-      // A chest can drop after only a few kills. Collect a full wave of
-      // private XP gems before checking all five personal levels below.
-      return drops.filter(p=>p.kind.startsWith("gem_")).length>=10&&
-        drops.some(p=>p.kind==="chest")&&drops.some(p=>p.kind==="meat")&&drops.some(p=>p.kind==="zeny"&&p.value>=30);
+      // An early chest can arrive with only four personal levels. Count kill IDs
+      // because multiple gems can merge into one pickup.
+      const gems=drops.reduce((n,p)=>n+(p.warGems?.length??0),0);
+      return gems>=14&&drops.some(p=>p.kind==="chest")&&drops.some(p=>p.kind==="meat")&&drops.some(p=>p.kind==="zeny"&&p.value>=30);
     },null,{timeout:45000});
   }finally{clearInterval(harvest);}
   const drops=await b.evaluate(()=>{
@@ -274,6 +282,7 @@ async function verifyProgression(a,b,war){
   });
   await b.waitForFunction(()=>window.__warGame()?.guildWar.waiting);
   await b.waitForFunction(()=>window.__warGame()?.guildWar.waiting===false,null,{timeout:15000});
+  await verifySoloCorner(b,"reconnect with chest open");
   assert.ok(await b.evaluate(()=>window.__warGame().hand===window.__originalWarHand));
   assert.deepEqual(await b.evaluate(()=>[window.__warGame().zeny,window.__warGame().chestsOpened]),paid);
   console.log("Reconnect preserved the open, paid chest.");
@@ -1036,7 +1045,7 @@ async function verifyWarParty({a,b,alice,bob,guildDB,war,click,guild,screen}){
   assert.equal(war.arena.status().rules.regenPercent,2);
   await b.locator(".war-skills [data-skill=guardian]:enabled").click();
   for(const p of [a,b]){
-    await p.locator(".war-skills [data-skill=guardian]:disabled").waitFor();
+    await p.locator(".war-skills [data-skill=guardian]:disabled").filter({hasText:"已用"}).waitFor();
     await p.locator(".war-guardian").filter({hasText:"守城"}).waitFor();
     await p.locator(".war-mvp:not(.war-rival)").waitFor({state:"attached"});
     assert.equal(await p.evaluate(()=>window.__warGame().enemies.some(e=>!!e.guardianGuild)),false);
@@ -1542,8 +1551,15 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   if(process.env.GUILD_SCREENSHOTS)await a.screenshot({path:process.env.GUILD_SCREENSHOTS+"/death.png"});
   await a.locator(".war-ranks").click();
   const recall=a.locator(".war-skills [data-skill=recall]");
+  // The click must give feedback synchronously, even before the next frame.
+  await recall.evaluate(button=>button.addEventListener("click",()=>{
+    const current=document.querySelector(".war-skills [data-skill=recall]");
+    window.recallPending=current.disabled && current.getAttribute("aria-busy")==="true";
+  },{once:true}));
   await recall.click();
-  await a.locator(".war-skills [data-skill=recall]:disabled").waitFor();
+  assert.equal(await a.evaluate(()=>window.recallPending),true);
+  await recall.filter({hasText:"已用"}).waitFor();
+  assert.ok(await recall.isDisabled());
   await a.locator(".war-ranks").click();
   await countdown.waitFor({state:"hidden",timeout:10000});
   assert.ok(await a.evaluate(()=>!window.__warGame().player.dead && window.__warGame().hp>0));
@@ -1599,6 +1615,7 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   }finally{release();}
   await b.locator("#guild-war-hud[data-hp]").waitFor({timeout:50000});
   await b.unroute("**/guild-war",slowStatus);
+  await verifySoloCorner(b,"entry after the death countdown");
   assert.deepEqual(await b.evaluate(()=>window.__warGame().slots),["lightning","soul_strike","napalm","firebolt"]);
   assert.equal(requests,1,"opening and joining share the same pending status lookup");
   assert.equal(war.arena.roster().filter(r=>r.id>0).length,2);

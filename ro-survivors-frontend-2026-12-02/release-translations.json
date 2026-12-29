@@ -1,4 +1,34 @@
 {
+  "2.14.1": {
+    "en": [
+      "[Change] Phreeoni is now the World Boss. Scores, rankings and prizes stay separate for each hunt. Get out of the red zone before his bite hits everyone inside.",
+      "[Fix] Safety Wall in Guild War and PK Arena lasts until it blocks 3 hits, or 5 with Eternal Wall.",
+      "[Change] Guild War entries and reconnects start in a corner. Stay on the field to revive in place. Leaving keeps the countdown and does not restore spent revives.",
+      "[Change] World Boss, Dungeon Boss, PK Arena and Guild War share one entry limit. Only one character per account or browser can fight at a time. Your spot is held for 60 seconds after a disconnect. Players sharing a network may need to complete a human verification check.",
+      "[Improvement] Update the game before entering. Guests can still join World Boss, Dungeon Boss and PK Arena. Guild War requires guild membership."
+    ],
+    "es": [
+      "[Cambio] Phreeoni es el nuevo jefe mundial. Cada cacería tiene sus propios puntos, clasificación y premios. Su mordisco alcanza a todos en la zona roja.",
+      "[Arreglo] En guerra de gremios y Arena PK, Safety Wall dura hasta bloquear 3 golpes, o 5 con Muro eterno.",
+      "[Cambio] Al entrar o reconectarte en la guerra de gremios apareces en una esquina. Si te quedas, revives donde caíste. Salir no reinicia la cuenta ni recupera resurrecciones.",
+      "[Cambio] Jefe mundial, jefe de mazmorra, Arena PK y guerra de gremios comparten un límite de un personaje por cuenta o navegador a la vez. Si te desconectas, se reserva tu plaza durante 60 segundos. Si compartes red, quizá debas completar una verificación.",
+      "[Mejora] Actualiza el juego antes de entrar. Los invitados pueden seguir luchando contra ambos jefes y en la Arena PK. Para la guerra de gremios debes pertenecer a un gremio."
+    ],
+    "pt-BR": [
+      "[Ajuste] Phreeoni é o novo chefe mundial. Cada caçada tem pontuação, classificação e prêmios separados. A mordida atinge todos na área vermelha.",
+      "[Correção] Na guerra de guildas e na Arena PK, Safety Wall dura até bloquear 3 golpes, ou 5 com a melhoria final.",
+      "[Ajuste] Ao entrar ou se reconectar na guerra de guildas, você aparece em um canto. Se ficar, revive onde caiu. Sair mantém a contagem e não repõe ressurreições usadas.",
+      "[Ajuste] Chefe mundial, chefe de masmorra, Arena PK e guerra de guildas compartilham o limite de um personagem por conta ou navegador de cada vez. Se você se desconectar, sua vaga fica reservada por 60 segundos. Quem compartilha a rede pode precisar passar por uma verificação.",
+      "[Melhoria] Atualize o jogo antes de entrar. Visitantes ainda podem enfrentar os dois chefes e participar da Arena PK. A guerra de guildas exige participação em uma guilda."
+    ],
+    "ja": [
+      "[調整] ワールドボスにフリオニが登場！討伐点、順位、報酬はダンジョンボスと別です。赤い範囲内の全員が噛みつきの対象になります。",
+      "[修正] ギルド戦と PK 場のセイフティウォールは3回防ぐまで持続し、最終才能で5回になります。",
+      "[調整] ギルド戦の入場・再接続時は四隅のいずれかから開始します。場内に残るとその場で復活します。退出しても待ち時間と復活回数はリセットされません。",
+      "[調整] ワールドボス、ダンジョンボス、PK 場、ギルド戦を通じて、同じアカウントまたはブラウザーから同時に参戦できるのは1キャラクターまでです。切断後は60秒間、参加枠を確保します。同じ回線を使っている場合は認証を求められることがあります。",
+      "[改善] 入場前にゲームを更新してください。ゲストも引き続き両ボスと PK 場に参加できます。ギルド戦にはギルドへの所属が必要です。"
+    ]
+  },
   "2.14.0": {
     "en": [
       "[New] Visit the Chronicler of Deeds in the Fountain Plaza or at the South Gate and choose “Skill seals”. Slots cost 10, 20 and 30 deed points in that order. You can also seal starting skills granted by talents.",

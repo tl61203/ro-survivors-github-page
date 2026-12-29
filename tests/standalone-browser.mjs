@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { STANDALONE_GEAR_IDS } from "../ro-survivors-frontend-2026-12-02/standalone-content.js";
 import { verifySkillJewels } from "./skill-jewels-browser.mjs";
 import { verifySkillDeitySplash } from "./skill-deity-browser.mjs";
+import { verifySecondJobTalents } from "./second-job-talents-browser.mjs";
 import { verifyTalentGates } from "./talent-gates-browser.mjs";
 import { verifyFalcon } from "./falcon-browser.mjs";
 import { verifyMount } from "./mount-browser.mjs";
@@ -260,6 +261,8 @@ try {
   console.log('Combat rules:',JSON.stringify(report.combatRules));
   report.skillDeitySplash = await verifySkillDeitySplash(page);
   console.log("Skill deity splash cases:", report.skillDeitySplash);
+  report.secondJobTalents = await verifySecondJobTalents(page);
+  console.log("Second job talent checks:", report.secondJobTalents);
   report.katarCrit = await verifyKatarCrit(page);
   report.stealth = await verifyStealth(page);
   console.log("Stealth:", JSON.stringify(report.stealth));

@@ -49,11 +49,12 @@ test("each corner is walkable, connected to the metal and drawn only once per pa
   const first=one();
   arena.control(first.id,{t:"native",life:1,seq:1,x:first.spawn[1]+10,y:first.spawn[2]});
   arena.leave(first.id);
-  assert.equal(arena.join(user("solo"),hero,build(),0,true).spawn[1],first.spawn[1]+10);
-  assert.equal(draws,5);
-  const second=one();
+  const resumed=arena.join(user("solo"),hero,build(),0,true);
+  assert.ok(resumed.spawn[1]>84*CELL&&resumed.spawn[2]<21*CELL);
   assert.equal(draws,6);
-  assert.ok(first.spawn[1]<56*CELL&&second.spawn[1]>84*CELL);
+  const second=one();
+  assert.equal(draws,7);
+  assert.ok(first.spawn[1]<56*CELL&&second.spawn[1]<56*CELL&&second.spawn[2]>75*CELL);
   assert.equal(second.id,first.id);
 });
 
@@ -1271,7 +1272,7 @@ test("the PvP ratio applies before a player cap that is separate from the metal'
 });
 
 for(const mode of ["online","rejoin during countdown","rejoin after countdown","leave just before revival","Osiris card"]){
-  test("revive at the exact death position: "+mode,()=>{
+  test("revive in place if online, at a corner on re-entry: "+mode,()=>{
     let at=0;
     const arena=createLedger({now:()=>at,random:()=>0});
     const kit=build(),instant=mode==="Osiris card";
@@ -1292,7 +1293,8 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
       at+=2000;
     }
     const checkAlive=target=>{
-      assert.deepEqual(target.slice(1,4),[...position,spawn[3]]);
+      const expected=instant||mode==="online"?position:spawn.slice(1,3);
+      assert.deepEqual(target.slice(1,4),[...expected,spawn[3]]);
       assert.equal(target[5],0);
       assert.equal(target[6],2);
     };
@@ -1302,6 +1304,15 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
       const revived=arena.join(user("b"),hero,kit,0,true);
       lethalHits(arena,arena.join(user("a"),hero,build(),0),revived,ms=>at+=ms);
       assert.equal(row()[5],at+7000,"an instant card revive did not add a death");
+      arena.leave(id);
+      at+=3000;
+      assert.deepEqual(join(),{error:"respawning",retryAfterMs:4000});
+      at+=4000;
+      const returned=join();
+      assert.deepEqual(returned.spawn.slice(1,3),spawn.slice(1,3));
+      assert.equal(arena.player(id).revive,0);
+      lethalHits(arena,arena.join(user("a"),hero,build(),0),returned,ms=>at+=ms);
+      assert.equal(row()[5],at+10000,"leaving does not restore the card or reset the next death");
       return;
     }
     const due=at+7000;
@@ -1498,14 +1509,30 @@ test("the sender reports actual captures for live XP and final merit via separat
   const {arena}=guildWarFromEnv(env);
   const {id,spawn}=arena.join(user("a"),hero,build(),HOUR);
   const journal=JSON.parse(readFileSync(env.GUILD_WAR_FILE));
-  // Restore a player standing at the crystal for a real server-computed bash.
-  journal.seats[0][1].x=CENTER.x;journal.seats[0][1].y=CENTER.y;
+  // The player must walk back from the newly assigned corner before the last hit.
   journal.round.hp=1;arena.close();
   writeFileSync(env.GUILD_WAR_FILE,JSON.stringify(journal));
   const live=guildWarFromEnv(env).arena;
   t.after(()=>{live.close();rmSync(dir,{recursive:true,force:true});});
-  live.join(user("a"),hero,build(),HOUR,true);
-  live.control(id,{t:"native",life:spawn[6],seq:1,actions:[{skill:"bash",target:0,life:0}]});
+  const {spawn:[,x,y]}=live.join(user("a"),hero,build(),HOUR,true);
+  const queue=[{x,y,path:[]}],seen=new Set();
+  let seq=0;
+  for(const step of queue){
+    const {x,y,path}=step,key=x+","+y;
+    if(seen.has(key)||!allowedPoint(x,y))continue;
+    seen.add(key);
+    if(Math.hypot(x-CENTER.x,y-CENTER.y)<CELL){
+      for(const point of path){
+        at+=250;
+        live.control(id,{t:"native",life:spawn[6],seq:++seq,...point});
+      }
+      break;
+    }
+    for(const point of [{x:x+CELL,y},{x:x-CELL,y},{x,y:y+CELL},{x,y:y-CELL}])
+      queue.push({...point,path:[...path,point]});
+  }
+  assert.ok(seq>0);
+  live.control(id,{t:"native",life:spawn[6],seq:++seq,actions:[{skill:"bash",target:0,life:0}]});
   assert.ok(!JSON.stringify([live.tick(),live.status(),live.roster()]).includes(secret));
   assert.ok(!readFileSync(env.GUILD_WAR_FILE,"utf8").includes(secret));
   await live.flushProgress();
@@ -2131,11 +2158,10 @@ test("a server-controlled MVP guards only the holder, with no friendly hits, con
   assert.equal(guardian.kind,"osiris");
   arena.close();
   const journal=JSON.parse(readFileSync(file));
-  // Put both reconnecting players in melee range, on the same tile.
-  for(const [,seat] of journal.seats){seat.x=CENTER.x;seat.y=CENTER.y+64;}
   writeFileSync(file,JSON.stringify(journal));
   arena=createLedger(options);
   const ally=ready(home),foe=ready(away);
+  for(const id of [ally,foe])Object.assign(arena.player(id),{x:CENTER.x,y:CENTER.y+64});
   assert.equal(arena.castSkill(home,"guardian"),"used");
   const mob=state=>state.entities.find(row=>row[0]===guardian.id);
   at+=2500;

@@ -16,8 +16,32 @@
 // boss is the key of who appears, in BOSSES below and BOSS_TEXT in
 // standalone-world-boss.js. The last-hit hint there states the numbers they share.
 export const BOSS_MODES = Object.freeze({
-  world: Object.freeze({ boss: "maya", path: "shared-boss", startMinute: 30, attack: 3, size: 1.5, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
+  world: Object.freeze({ boss: "phreeoni", path: "shared-boss", startMinute: 30, attack: 3, size: 1.5, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
   dungeon: Object.freeze({ boss: "phreeoni", path: "world-boss", startMinute: 0, attack: 1, size: 1, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
+});
+
+// Exported collision cell. Both modes spawn at its centre, minimap (98, 90).
+export const SOGRAT_BOSS_AT = Object.freeze([98, 107]);
+
+// Times are game seconds. A hunt runs at a fixed 2x pace, so they pass twice as fast.
+export const PHREEONI = Object.freeze({
+  tongue: Object.freeze({ cooldown: 6, reach: 550, width: 90, warning: 1, damage: 1.8, slowSecs: .8, perHode: .1, maxHodes: 3 }),
+  quake: Object.freeze({ cooldown: 11, radius: 58, gap: 130, warning: 1, second: .8, damage: 1.7 }),
+  burrow: Object.freeze({ cooldown: 14, warning: 1.1, dive: .45, open: .35, sink: .25, rest: 1.5, bursts: Object.freeze([
+    Object.freeze({ radius: 95, damage: 1.6 }), Object.freeze({ radius: 95, damage: 1.6 }), Object.freeze({ radius: 130, damage: 2.2 }),
+  ]) }),
+  stone: Object.freeze({ cooldown: 20, radius: 200, warning: 4, secs: 6 }),
+  // The fan opens `back` px behind his middle, so that all of his body is inside:
+  // standing on him is no way out. reach and bite are measured from his middle.
+  swallow: Object.freeze({
+    cooldown: 16, secs: 4, reach: 480, half: 40 * Math.PI / 180, back: 122, bite: 170, damage: 8, push: 180,
+    pull: .6, hodePull: 300, mouth: 1.5, blink: 1,
+  }),
+  whirl: Object.freeze({ cooldown: 12, warning: 1, secs: 6, radius: 190, tick: .5, damage: 1.7, dizzy: 2 }),
+  fury: Object.freeze({ damage: 1.3, speed: 1.3, haste: .7, tint: 0xff9a90 }),
+  // No swallow or whirlwind right after the tongue slowed someone. A hero turned to
+  // stone gets no such mercy: he follows up with whatever is ready.
+  guard: 2,
 });
 
 // The multipliers of the current hunt. An older service does not send them.

@@ -355,6 +355,29 @@ try {
           }
           enemy[effect+"Until"]=0;enemy[effect+"Dps"]=0;enemy.poisons.clear();
         }
+        // Copied attacks still hit twice. Both hits belong to Preserve, including
+        // only its share of a tick shared with the native poison skill.
+        const copied=id=>run.dmgLog.get("advanced_preserve")?.get(id)??0;
+        const beforeBash=copied("bash"),beforeHit=enemy.hp;
+        run.damageEnemy(enemy,31,{src:"bash",final:true,preserved:true});
+        check(beforeHit-enemy.hp===62&&copied("bash")-beforeBash===62,"copied bash attribution");
+        const beforePoison=copied("envenom"),beforeTick=enemy.hp;
+        run.addPoison(enemy,"envenom","Poison",100,4,0,false);
+        run.addPoison(enemy,"envenom","Poison",100,4,0,true);
+        enemy.poisonTick=.499;tick();
+        const loss=beforeTick-enemy.hp;
+        check(loss>0&&copied("envenom")-beforePoison===2*Math.round(loss/4),"mixed copied poison");
+        enemy.poisonUntil=enemy.poisonDps=0;enemy.poisons.clear();
+        const beforeProc=enemy.hp;
+        run.procDamage(enemy,17,"bash","Bonus",0xffbf60,{fromHit:true});
+        check(beforeProc-enemy.hp===34,"secondary damage from hit");
+        for(const [id,seconds] of [["bash",.5],["charge_attack",10]]){
+          const skill=we[id].create();
+          run.aimer=skill;skill.capCooldown(run,0);skill.cdExtra=2;
+          skill.startCooldown(run);run.aimer=null;
+          skill.capCooldown(run,0);
+          check(skill.timer===seconds&&skill.cdTotal===seconds,"kill reset overrode fixed timer "+id);
+        }
         for(const src of ["heal","blessing","summon_flora","call_homunculus","atk_sword","pet"]){
           const hp=enemy.hp;
           run.damageEnemy(enemy,5,{src,final:true});

@@ -162,6 +162,9 @@ try {
   assert.equal(await page.locator("#sd-detail [data-world]").count(),0);
   assert.equal(await shared.locator(".stg-state").textContent(),"南門限定");
   await card.click();
+  const bossName=mob==="maya"?"蟻后":"皮里恩";
+  assert.equal((await card.locator(".stg-card-info small").textContent()).trim(),"MVP "+bossName);
+  assert.equal(await page.locator("#sd-detail .stg-banner-mvp").getAttribute("data-mvp"),mob);
   assert.equal(await go.textContent(),"單人挑戰");
   assert.ok(await go.isEnabled());
   assert.equal(await page.locator("#sd-detail [data-world]").count(),0);

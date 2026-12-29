@@ -1,6 +1,16 @@
 // Brazilian Portuguese interface text, keyed by the source string passed to uiText().
 // Loaded by standalone-ui-text.js when this language is selected.
 export default {
+  "此瀏覽器已有角色參戰。請先離場，斷線時最多保留 60 秒。": "Já há um personagem deste navegador em combate. Saia primeiro. Em caso de desconexão, a vaga fica reservada por até 60 segundos.",
+  "此帳號已有角色參戰。請先離場，斷線時最多保留 60 秒。": "Esta conta já está em combate. Saia primeiro. Em caso de desconexão, a vaga fica reservada por até 60 segundos.",
+  "同一網路的參戰名額已滿，請稍後再試。": "Não há mais vagas para esta rede. Tente novamente mais tarde.",
+  "無法確認遊玩權限，請重新登入。": "Não foi possível validar a sessão. Entre novamente.",
+  "參戰資格已過期，請重新準備或進場。": "Seu acesso expirou. Confirme que está pronto ou entre novamente.",
+  "本場已結束，請重新確認開放時間。": "A rodada terminou. Confira os horários.",
+  "無法完成入場驗證，請稍後再試。": "Não foi possível validar a entrada. Tente novamente mais tarde.",
+  "請允許此網站儲存裝置碼，再重新進場。": "Permita que este site salve um código de dispositivo e entre novamente.",
+  "此網路已有其他玩家參戰，請完成人機驗證。": "Há outros jogadores desta rede em combate. Conclua a verificação humana.",
+  "未能確認參與獎領取資格。": "Não foi possível confirmar o direito à recompensa de participação.",
   "略過動畫": "Pular animação",
   "神器材料寶箱": "Baú de materiais de artefatos",
   "已開啟 {0} 箱，材料已存入公會。": "Baús abertos ×{0}. Os materiais foram guardados na guilda.",

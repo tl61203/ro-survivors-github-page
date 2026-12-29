@@ -1,6 +1,16 @@
 // English interface text, keyed by the source string passed to uiText().
 // Loaded by standalone-ui-text.js when this language is selected.
 export default {
+  "此瀏覽器已有角色參戰。請先離場，斷線時最多保留 60 秒。": "A character in this browser is already in battle. Leave first. Disconnected seats are held for up to 60 seconds.",
+  "此帳號已有角色參戰。請先離場，斷線時最多保留 60 秒。": "This account is already in battle. Leave first. Disconnected seats are held for up to 60 seconds.",
+  "同一網路的參戰名額已滿，請稍後再試。": "All battle slots for this network are taken. Try again later.",
+  "無法確認遊玩權限，請重新登入。": "Could not verify your session. Sign in again.",
+  "參戰資格已過期，請重新準備或進場。": "Your entry expired. Ready up or enter again.",
+  "本場已結束，請重新確認開放時間。": "This round has ended. Check the schedule again.",
+  "無法完成入場驗證，請稍後再試。": "Entry verification failed. Try again later.",
+  "請允許此網站儲存裝置碼，再重新進場。": "Allow this site to store a device code, then enter again.",
+  "此網路已有其他玩家參戰，請完成人機驗證。": "Other players on this network are in battle. Complete the human verification check.",
+  "未能確認參與獎領取資格。": "Could not confirm eligibility for the participation reward.",
   "略過動畫": "Skip animation",
   "神器材料寶箱": "Artifact Material Chest",
   "已開啟 {0} 箱，材料已存入公會。": "Opened {0} chest(s). Materials are in guild storage.",

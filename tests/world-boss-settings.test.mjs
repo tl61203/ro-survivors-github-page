@@ -554,3 +554,50 @@ test("the game shows, draws and accepts the hunt's own table, and an older or br
   await run.flush();
   assert.equal(run.lastHitReward,1207);
 });
+
+test("the same boss has independent, persistent skill settings in each mode",t=>{
+  let now=noon+minute;
+  const file=fileFor(t), make=()=>createWorldBoss({now:()=>now,mode:"world",startMinute:0,file});
+  const world=make(), dungeon=createWorldBoss({now:()=>now});
+  assert.equal(read(world).boss,"phreeoni");
+  assert.equal(read(dungeon).event.boss,"phreeoni");
+  const defaults=read(world).skillFields;
+  for(const {key,value} of defaults)assert.equal(read(world).rules[key],value);
+  const before=dungeon.view().event.skills;
+  assert.deepEqual(before.moves[4],{cd:16,secs:4,pull:.6,damage:8});
+  const patch={phreeoniPhase2:100,phreeoniPhase3:50,swallowCd:9.5,swallowDamage:2.4,
+    swallowSecs:3,swallowPull:90,casting:150,whirlSecs:9,whirlCd:15,stoneSecs:2.5};
+  set(world,patch);
+  assert.equal(world.view().event.phase,2);
+  const {skills}=world.view().event;
+  assert.equal(skills.casting,1.5);
+  assert.deepEqual(skills.moves[4],{cd:9.5,secs:3,pull:.9,damage:2.4});
+  assert.equal(skills.moves[5].cd,27);
+  assert.equal(skills.moves[3].secs,2.5);
+  assert.deepEqual(dungeon.view().event.skills,before);
+  set(dungeon,{swallowSecs:7,casting:70});
+  assert.equal(dungeon.view().event.skills.casting,.7);
+  assert.equal(world.view().event.skills.moves[4].secs,3);
+  set(world,{phreeoniPhase2:55});
+  assert.equal(world.view().event.phase,2,"lowering the threshold cannot repeat a transformation");
+  const old=read(world);
+  old.rules={...old.rules};
+  for(const {key} of defaults)delete old.rules[key];
+  assert.equal(world.manage("old",{version:old.version,mode:"now",rules:old.rules}).rules.swallowCd,9.5);
+  set(world,{swallowCd:40},"at",now+2*minute);
+  world.save();
+  const restarted=make();
+  assert.deepEqual(restarted.view().event.skills,skills);
+  assert.equal(restarted.view().event.phase,2);
+  now+=3*minute;
+  assert.equal(restarted.view().event.skills.moves[4].cd,40);
+  assert.equal(dungeon.view().event.skills.moves[4].cd,16);
+});
+
+test("reject invalid skill ranges, precision and reversed phase thresholds",()=>{
+  const boss=createWorldBoss({now:()=>noon+minute}), {rules,version}=read(boss);
+  for (const bad of [{phreeoniPhase3:66},{phreeoniPhase2:32},{phreeoniPhase3:1.5},{swallowPull:-1},
+    {tongueCd:0},{burrowLastDamage:1.51},{whirlSecs:30},{stoneSecs:"3"},{swallowDamage:Infinity}]){
+    assert.equal(boss.manage("operator",{mode:"now",version,rules:{...rules,...bad}}).error,"invalid");
+  }
+});
