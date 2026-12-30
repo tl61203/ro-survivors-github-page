@@ -61,6 +61,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source + `
       window.labTest = {
+        track: () => H.bgmEl?.dataset.id ?? H.pendingTrack,
         game: () => W, st, P3, Ff, An, We, cl, Ao, Ae, W5, qi, Xe, ry, bossAttackRate, me, Ec, d,
         make(id, slot, unlocked) {
           const hero = {
@@ -201,6 +202,7 @@ try {
     return [game.stageId,game.world3d.map.name,game.difficulty.easy,game.time];
   });
   assert.deepEqual(initial, [BIOLAB_STORY_ID,"prt_throne",1,0]);
+  assert.equal(await page.evaluate(() => window.labTest.track()), "prt_throne");
   await dialogue("audience");
   const advance = async phase => {
     await page.evaluate(phase => {

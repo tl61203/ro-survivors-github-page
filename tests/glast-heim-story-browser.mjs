@@ -59,6 +59,7 @@ try {
       return say.call(this, speaker, line);
     };
     window.glastTest = {
+      track: () => H.bgmEl?.dataset.id ?? H.pendingTrack,
       spoken,
       make(id, job, unlocked, slot = 0, { jobLevel = 50, gearscore = 460 } = {}) {
         const character = {
@@ -604,6 +605,7 @@ try {
     };
   });
   assert.deepEqual({ ...whenPicking, title: "" }, { rescued: true, ranked: false, map: "prt_throne", gameover: false, title: "" });
+  assert.equal(await page.evaluate(() => window.glastTest.track()), "prt_throne");
   assert.match(whenPicking.title, /進階二轉|Advanced second job/);
   const ending = await page.evaluate(() => window.glastTest.spoken);
   assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主平安到南門|The princess is here/.test(line)));

@@ -2673,7 +2673,16 @@
     "abyss_lake": "bgm/abyss_lake.mp3",
     "abyss_lake_opus": "bgm/abyss_lake.webm",
     "nameless_abbey": "bgm/nameless_abbey.mp3",
-    "nameless_abbey_opus": "bgm/nameless_abbey.webm"
+    "nameless_abbey_opus": "bgm/nameless_abbey.webm",
+    "prt_throne": "bgm/prt_throne.mp3",
+    "prt_throne_opus": "bgm/prt_throne.webm",
+    "pyramid": "bgm/pyramid.mp3",
+    "pyramid_opus": "bgm/pyramid.webm",
+    "in_sphinx5": "bgm/in_sphinx5.mp3",
+    "in_sphinx5_opus": "bgm/in_sphinx5.webm",
+    "glast_heim_opus": "bgm/glast_heim.webm",
+    "gl_knt01": "bgm/gl_knt01.mp3",
+    "gl_knt01_opus": "bgm/gl_knt01.webm"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",

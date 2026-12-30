@@ -76,7 +76,7 @@ export const KNIGHTS_TRAITS = {
 };
 
 export const KNIGHTS_STAGE = {
-  map: KNIGHTS_ID, bgm: "glast", runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.15,
+  map: KNIGHTS_ID, bgm: KNIGHTS_ID, runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.15,
   syncWaveStats: true,
   // At opposite ends of the central aisle, in local north-up GAT cells.
   start: [74, 102], mvpAt: [74, 50],
@@ -135,7 +135,7 @@ export const PRISON_TRAITS = {
 };
 
 export const PRISON_STAGE = {
-  map: PRISON_ID, bgm: "glast", runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.4,
+  map: PRISON_ID, bgm: "glast_heim", runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.4,
   syncWaveStats: true,
   // The south entrance of the yard and the open ground below the north cells,
   // in local north-up GAT cells.

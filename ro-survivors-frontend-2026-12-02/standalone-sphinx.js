@@ -24,8 +24,7 @@ export const SPHINX_TRAITS = {
 };
 
 export const SPHINX_STAGE = {
-  // The extracted client has no music, so the chamber shares the Pyramid's theme.
-  map: SPHINX_ID, bgm: "glast", runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.8,
+  map: SPHINX_ID, bgm: SPHINX_ID, runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.8,
   syncWaveStats: true,
   // The impact of the Pharaoh's eclipse, borrowed from the Pyramid.
   preload: ["fx_pyramid_blackbubble"],
