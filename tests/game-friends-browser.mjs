@@ -405,6 +405,8 @@ async function device(url, viewport, hasTouch=false) {
       window.__warTown=()=>ce;
       window.__warDress=hat=>{
         jE([hat,1718]);VP(pc,"head_top",hat);VP(pc,"weapon",1718);
+        // Keep the two fighters close to the reference stats for the live combat sequence.
+        window.__warFixture={...friendScene().read(),level:60,stats:{str:29,agi:30,vit:31,int:30,dex:30,luk:30}};
         return Qs(st(pc)).headTop;
       };
       window.__warPortraitMatches=()=>{

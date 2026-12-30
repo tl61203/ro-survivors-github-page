@@ -8,10 +8,12 @@ import {createWarCombat,prepareCombat,train,warSkillDamageMultiplier} from "../s
 import {defaults} from "../server/guild-war-settings.mjs";
 import {ADVANCED_SKILL_EFFECT_EXPECTATIONS} from "./advanced-skill-effect-expectations.mjs";
 import {profiles} from "../server/guild-war-data.mjs";
-import {WAR_PROTOCOL,freshBuild,equipWeapon,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_TALENTS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {WAR_PROTOCOL,freshBuild as newBuild,warBaseStats,equipWeapon,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_TALENTS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {advancedDamageScale,isAdvancedSkill} from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 import {levelHand,addLevel,chestHand,addChest} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 
+// Keep the combat reference values independent of the character used to join.
+const freshBuild=job=>newBuild(job,{level:60,stats:warBaseStats(30)});
 const soldier=()=>({...freshBuild("swordsman"),skills:["bash","magnum","endure","hp_recovery"]});
 const user=(seat,guild=seat)=>({guild,seat,name:guild,emblem:1});
 const hero=job=>({name:"test",look:{job,gender:"f"}});

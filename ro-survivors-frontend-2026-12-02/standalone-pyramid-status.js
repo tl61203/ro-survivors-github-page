@@ -37,7 +37,8 @@ export function capturePyramidEffects(game, enemy) {
   const bleedLeft = remaining(enemy.bleedUntil, game.time), wound = positive(enemy.wound);
   if (bleedLeft || wound || tick(enemy.bleedTick)) saved.bleed = { remaining: bleedLeft, dps: bleedLeft ? positive(enemy.bleedDps) : 0,
     tick: tick(enemy.bleedTick), src: source(enemy.bleedSrc?.src), part: source(enemy.bleedSrc?.part),
-    ...copyCredit(enemy.bleedSrc), wound, woundN: count(enemy.woundN) };
+    ...copyCredit(enemy.bleedSrc), wound, woundN: count(enemy.woundN),
+    ...(wound ? { woundSrc: source(enemy.woundSrc), copiedWound: positive(enemy.copiedWound) } : {}) };
   const burnLeft = remaining(enemy.burnUntil, game.time);
   if (burnLeft || tick(enemy.burnTick) || positive(enemy.burnAcc)) saved.burn = { remaining: burnLeft, dps: burnLeft ? positive(enemy.burnDps) : 0, tick: tick(enemy.burnTick),
     acc: Math.min(1, positive(enemy.burnAcc)), src: source(enemy.burnSrc), noChain: enemy.burnNoChain === true };
@@ -94,6 +95,10 @@ export function restorePyramidEffects(game, enemy, saved) {
     enemy.bleedSrc = { src: source(saved.bleed.src), part: source(saved.bleed.part) ?? "Sangrado", ...copyCredit(saved.bleed) };
     enemy.wound = positive(saved.bleed.wound);
     enemy.woundN = count(saved.bleed.woundN);
+    // Older saves credited all wounds to the last bleed source.
+    enemy.woundSrc = source(saved.bleed.woundSrc) ?? "caltrops";
+    enemy.copiedWound = saved.bleed.copiedWound === undefined && saved.bleed.src === "caltrops" && saved.bleed.preserved === true
+      ? enemy.wound : Math.min(enemy.wound, positive(saved.bleed.copiedWound));
     if (left || enemy.wound || enemy.bleedTick) game.dotSeen = true;
   }
   if (saved.burn && typeof saved.burn === "object") {

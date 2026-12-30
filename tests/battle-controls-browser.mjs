@@ -124,10 +124,11 @@ try {
     w.renderWorld();
     const before = w.numbers.length;
     w.addNumber(123, w.player.x, w.player.y, 40, 0xffffff);
-    return [saved.fxQuality, saved.fxOpacity, saved.damageNumbers, w.fxRoom(), w.fxLayer.visible,
+    return [saved.fxQuality, Object.hasOwn(saved, "fxOpacity"), saved.damageNumbers, w.fxRoom(), w.fxLayer.visible,
       w.warnLayer.visible, w.numberLayer.visible, w.numbers.length-before];
   });
-  assert.deepEqual(disabled, ["off",1,true,false,false,true,true,0]);
+  // The fork uses per-skill opacity and no longer persists a global slider.
+  assert.deepEqual(disabled, ["off",false,true,false,false,true,true,0]);
   assert.deepEqual(await graphics(), {...desktop, preferred:"off", effects:"off"});
   await quality.first().click();
   await page.locator("#opt-close").click();
@@ -472,7 +473,7 @@ try {
   await page.evaluate(() => window.__battleTest.start());
   await control("autoPick").click();
   await control("speed").click();
-  for (const [name,width,height] of [["desktop",1280,900],["large-desktop",3840,2160],["retina-desktop",1920,1000],["tablet",768,1024],["mobile",390,844],["small-mobile",320,568],["short-mobile",320,480],["landscape",844,390],["small-landscape",568,320]]) {
+  for (const [name,width,height] of [["desktop",1280,900],["large-desktop",3840,2160],["retina-desktop",1920,1000],["tablet",768,1024],["portrait-window",560,840],["short-window",320,480],["mobile",390,844],["small-mobile",320,568],["short-mobile",320,480],["landscape",844,390],["small-landscape",568,320]]) {
     if(name === "mobile" || name === "retina-desktop") {
       const touch = name === "mobile";
       const layoutContext = await browser.newContext({viewport:{width,height},locale:"zh-TW",hasTouch:touch,isMobile:touch,deviceScaleFactor:2,serviceWorkers:"block"});
@@ -497,7 +498,7 @@ try {
         assert.deepEqual(await graphics(), {...original, effects:"mid"}, "2× to 3× keeps the current effects level");
         assert.deepEqual(await slowFrames(30), {...original, effects:"low", world:1, overlay:1}, "A phone that stays slow also renders fewer pixels");
         const saved = await page.evaluate(() => {
-          window.__battleTest.settings({fxOpacity:0.8});
+          window.__battleTest.settings({weatherFx:false});
           return JSON.parse(localStorage.getItem("ro-survivors:settings"));
         });
         assert.equal(saved.fxQuality, "high");
@@ -505,12 +506,43 @@ try {
         await control("speed").tap();
         assert.deepEqual(await slowFrames(1), original, "1× restores the chosen effects and resolution on the next frame");
         assert.deepEqual(await slowFrames(30), original, "1× does not adapt");
-        await page.evaluate(() => window.__battleTest.settings({fxOpacity:1}));
+        await page.evaluate(() => window.__battleTest.settings({weatherFx:true}));
         await control("speed").tap();
       }
     }
     await page.setViewportSize({width,height});
     await page.evaluate(() => {const t=window.__battleTest;t.app.resize();t.hud().update();t.world().renderWorld();t.app.render()});
+    if (name.endsWith("-window")) {
+      // A narrow desktop uses the clock column, even when a party has enough
+      // buffs to wrap. Let layout and ResizeObserver settle after each change.
+      const layout = await page.evaluate(async () => {
+        const box = id => document.getElementById(id).getBoundingClientRect();
+        const cards = document.getElementById("card-cooldowns");
+        const measure = async () => {
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const strip = box("battle-controls"), timer = box("timer-box");
+          return {x:strip.x, y:strip.y, right:strip.right, timerRight:timer.right, timerBottom:timer.bottom, buffs:box("buffs").height};
+        };
+        const samples = [];
+        for (const party of [false, true]) {
+          document.body.classList.toggle("in-standalone-party-battle", party);
+          const icons = Array.from({length:8}, () => document.createElement("div"));
+          cards.append(icons[0]);
+          const before = await measure();
+          cards.append(...icons.slice(1));
+          const after = await measure();
+          icons.forEach(icon => icon.remove());
+          samples.push({before, after});
+        }
+        document.body.classList.remove("in-standalone-party-battle");
+        return samples;
+      });
+      for (const {before, after} of layout) {
+        assert.ok(before.right === before.timerRight && before.y >= before.timerBottom, JSON.stringify(before));
+        assert.ok(after.buffs > before.buffs);
+        assert.deepEqual([after.x, after.y], [before.x, before.y]);
+      }
+    }
     const bounds = await page.locator("#battle-controls").evaluate(el => {
       const r=el.getBoundingClientRect();
       const overlaps = ["#basic-info","#minimap","#timer-box","#skillbar","#runitems",".tc-pause"].flatMap(selector=>{

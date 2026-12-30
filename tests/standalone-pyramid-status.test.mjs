@@ -61,6 +61,25 @@ test("Preserve credit survives resume per poison charge and on the active bleed"
   assert.deepEqual(restored.bleedSrc, original.bleedSrc);
 });
 
+test("Caltrops wound shares survive resume alongside a separate bleed and respect the wound total", () => {
+  const original = enemy(), restored = {};
+  original.woundSrc = "caltrops";
+  original.copiedWound = 3;
+  const game = { stageId: "pyramid", time: 100 };
+  const saved = JSON.parse(JSON.stringify(capturePyramidEffects(game, original)));
+  restorePyramidEffects(game, restored, saved);
+  assert.equal(restored.copiedWound, 3);
+  assert.equal(restored.woundSrc, original.woundSrc);
+  assert.deepEqual(restored.bleedSrc, original.bleedSrc);
+  saved.bleed.copiedWound = 999;
+  restorePyramidEffects(game, restored, saved);
+  assert.equal(restored.copiedWound, original.wound);
+  saved.bleed = { src: "caltrops", preserved: true, wound: 6, woundN: 2 };
+  restorePyramidEffects(game, restored, saved);
+  assert.equal(restored.copiedWound, 6);
+  assert.equal(restored.woundSrc, "caltrops");
+});
+
 test("legacy and foreign-stage records do not create effects or alter combat defaults", () => {
   const target = { weak: 0, slowUntil: 0, poisons: new Map() };
   restorePyramidEffects({ stageId: "pyramid", time: 100 }, target, undefined);

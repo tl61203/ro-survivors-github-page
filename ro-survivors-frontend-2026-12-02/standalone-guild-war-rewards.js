@@ -35,7 +35,7 @@ export const drops = {
   "d_str": {"slot":"dish","range":[1,5],"unit":true,"stats":{"str":1}},
   "d_agi": {"slot":"dish","range":[1,5],"unit":true,"stats":{"agi":1}},
   "d_vit": {"slot":"dish","range":[1,5],"unit":true,"stats":{"vit":1}},
-  "d_int": {"slot":"dish","range":[1,5],"unit":true,"stats":{"int":1}},
+  "d_int": {"slot":"dish","range":[1,5],"unit":true,"stats":{"int":1,"intPoints":1}},
   "d_dex": {"slot":"dish","range":[1,5],"unit":true,"stats":{"dex":1}},
   "d_luk": {"slot":"dish","range":[1,5],"unit":true,"stats":{"luk":1}},
   "g_avarice": {"slot":"deity","range":[10,20],"unit":true,"stats":{"zenyMult":0.01,"discovery":0.004}},

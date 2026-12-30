@@ -617,11 +617,11 @@ export function createWikiLibrary(data) {
           "Los Asesinos y Assassin Cross con katar duplican la probabilidad total de crítico hasta el 100%. El panel ya lo incluye. Los bonos temporales también se duplican, por ejemplo de +8 a +16 puntos. El daño crítico no cambia.",
           "アサシンとアサシンクロスがカタールを装備すると合計クリティカル率が2倍になり、上限は100%です。ステータス画面は適用済みです。一時効果も+8ポイントなら+16になります。クリティカルダメージは変わりません。")) + "</div>" +
       `<div data-wk-key="stun">` + article(stunTitle,
-        t("每 1 點總 VIT 縮短 1% 暈眩時間，100 點免疫，觸發機率不變。公會戰基礎 VIT 為 30，伏虎拳的 1.4 秒會縮短至 0.98 秒。暈眩時不能移動、普攻或施放技能。再次暈眩取較晚的結束時間。",
-          "Each point of total VIT shortens stun by 1% without changing its chance. At 100 VIT you are immune. With the base 30 VIT in sieges, Tiger Fist lasts 0.98 s instead of 1.4 s. Stun stops movement, attacks and skills. Overlapping stuns keep the later end time.",
-          "Cada ponto de VIT total reduz a duração em 1% sem mudar a chance. Com 100 há imunidade. Com os 30 de VIT do cerco, um atordoamento de 1,4 s dura 0,98 s. Não é possível andar, atacar ou usar habilidades. Prevalece o término mais tardio.",
-          "Cada punto de VIT total acorta el aturdimiento un 1% sin cambiar su probabilidad. Con 100 hay inmunidad. Con la VIT base de 30 del asedio, 1,4 s pasan a 0,98 s. Impide moverse, atacar y usar habilidades. Si se solapan, rige el final más tardío.",
-          "合計VITが1増すごとにスタン時間が1%短縮され、100で無効になります。発動率は変わりません。攻城戦の基本VIT30なら1.4秒が0.98秒になります。スタン中は移動・通常攻撃・スキル使用ができず、重複時は遅い方の終了時刻を使います。")) + "</div>";
+        t("每 1 點總 VIT 縮短 1% 暈眩時間，100 點免疫，觸發機率不變。例如總 VIT 為 30 時，伏虎拳的 1.4 秒會縮短至 0.98 秒。暈眩時不能移動、普攻或施放技能。再次暈眩取較晚的結束時間。",
+          "Each point of total VIT shortens stun by 1% without changing its chance. At 100 VIT you are immune. With 30 total VIT, Tiger Fist lasts 0.98 s instead of 1.4 s. Stun stops movement, attacks and skills. Overlapping stuns keep the later end time.",
+          "Cada ponto de VIT total reduz a duração em 1% sem mudar a chance. Com 100 há imunidade. Com 30 de VIT total, um atordoamento de 1,4 s dura 0,98 s. Não é possível andar, atacar ou usar habilidades. Prevalece o término mais tardio.",
+          "Cada punto de VIT total acorta el aturdimiento un 1% sin cambiar su probabilidad. Con 100 hay inmunidad. Con 30 de VIT total, 1,4 s pasan a 0,98 s. Impide moverse, atacar y usar habilidades. Si se solapan, rige el final más tardío.",
+          "合計VITが1増すごとにスタン時間が1%短縮され、100で無効になります。発動率は変わりません。合計VITが30なら1.4秒が0.98秒になります。スタン中は移動・通常攻撃・スキル使用ができず、重複時は遅い方の終了時刻を使います。")) + "</div>";
   }
   function earlierBalance() {
     const phreeoni = wikiLink("pets",mob("phreeoni").name,"phreeoni");
@@ -948,6 +948,11 @@ export function createWikiLibrary(data) {
       t("按「公會 → 情報 → 公會戰」。預設每個整點開新場，每場 60 分鐘。先看「戰況」確認時段、場次與規則。下列為預設值，開戰時間、血量、傷害及計分依站台設定。",
         "Open Guild → Info → Siege. By default a 60-minute round begins every hour. Check Status for the schedule and current rules. Timing, HP, damage and scoring can differ from the defaults below.",
           "Abra Clã → Informações → Cerco. Por padrão, uma rodada de 60 minutos começa a cada hora. Confira horários e regras no painel de estado. Tempo, HP, dano e pontuação podem diferir dos padrões abaixo.","Abre Gremio → Información → Asedio. Por defecto empieza una ronda de 60 minutos cada hora. Mira en Situación el horario y las reglas vigentes. Horarios, HP, daño y puntuación pueden diferir de los valores de abajo.","「ギルド → 情報 → 攻城戦」を開きます。初期設定では60分の戦いが毎時始まります。日程と現在のルールは「戦況」で確認してください。時間、HP、ダメージ、得点は下の初期値と異なることがあります。"),
+      t("素質點數依出戰角色等級計算，與場內等級無關。預設帶入角色目前的六圍，可自由重配並存入五格紀錄，不會改動角色。點數不足時無法載入該配置。",
+        "Your character level determines the stat budget independently of battlefield levels. Start with your current stats, redistribute points and save up to five presets without changing your character. Loading a preset requires enough points.",
+        "Os pontos de atributo dependem do nível do personagem, sem contar os níveis da batalha. Redistribua seus atributos atuais e salve até cinco configurações sem alterar o personagem. É preciso ter pontos suficientes para carregar uma configuração.",
+        "Los puntos de atributo dependen del nivel de tu personaje, sin contar los niveles de batalla. Redistribuye tus atributos actuales y guarda hasta cinco configuraciones sin cambiar tu personaje. Para cargar una configuración necesitas suficientes puntos.",
+        "ステータスポイントは出撃キャラのレベルで決まり、戦場レベルの影響を受けません。現在の能力値から自由に振り直し、5件まで保存できます。元のキャラには影響しません。ポイントが不足する記録は読み込めません。"),
       t("依序設定職業天賦、出戰技能、制式裝備與卡片。可重新帶入角色天賦，攻城配點獨立保存。同公會可組 2–3 人隊伍，每人都要按「組隊進場」。",
         "Set talents, skills, issued gear and cards. Import your character talents or adjust the separate siege build. Each member must confirm party entry. Form a party of 2–3 guildmates.",
           "Escolha talentos, habilidades, equipamentos fornecidos e cartas. Importe talentos do personagem ou ajuste a configuração separada do cerco. Forme um grupo com 2 ou 3 membros do clã. Todos precisam confirmar a entrada.","Elige talentos, habilidades, equipo asignado y cartas. Puedes importar los talentos de tu personaje o ajustar la configuración propia del asedio. Cada miembro debe confirmar la entrada en grupo. Forma un grupo de 2 o 3 miembros del gremio.","天賦、スキル、支給装備、カードを決めます。キャラクターの天賦を取り込むことも、攻城戦用に別に調整することもできます。パーティ入場は全員の確認が必要です。同じギルドの2～3人で組んでください。")) +

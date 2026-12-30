@@ -1,4 +1,54 @@
 {
+  "2.16.0": {
+    "en": [
+      "[New] On expeditions, check the top left for card cooldowns in seconds and the Osiris card’s auto-revive status. Tap the arrow to collapse the row or a card to see what triggers it.",
+      "[New] Guild War uses your character’s Base Lv to calculate stat points and copies all six stats by default. After leaving the battle, you can switch to another character on the same account.",
+      "[Change] Higher difficulties now grant more Base EXP in Nameless Island Abbey and Abyss Lake Underground Cave. All 8 monster types in the Abbey also grant more EXP.",
+      "[Change] The Beelzebub card now grants +5 cooldown reduction. The Necromancer card’s INT bonus rises from +1 to +4.",
+      "[Change] With Free Falcon, each basic hit has a base 15% chance to trigger a falcon attack. Every 3 points of LUK, including gear bonuses, raise that chance by 1 percentage point.",
+      "[Change] Each point of INT from dishes or stat allocation adds 2% poison damage to physical skills. Gear INT is excluded. Physical classes with poison skills can now find INT Dishes in chests.",
+      "[Change] Star Gladiators and Soul Linkers with Quick Spin start new expeditions with Lv.1 Tornado Kick.",
+      "[Change] Guild War’s standard two-handed weapons now have higher physical ATK. The sword has 70, the spear 74 and the axe 78.",
+      "[Fix] Jur, Katar, Infiltrator and Bloody Roar are once again two-handed katars exclusive to Assassins and Assassin Crosses. Weapons and shields you can no longer equip return to your inventory.",
+      "[Fix] Stalkers can now copy Back Stab and Graffiti with Preserve. Copied poison clouds deal 65% damage. Damage from Intimidate and Caltrops is now credited correctly."
+    ],
+    "es": [
+      "[Nuevo] En las expediciones, arriba a la izquierda verás la recarga de las cartas en segundos y el estado de la resurrección automática de la carta de Osiris. Toca la flecha para ocultar la fila o una carta para ver cómo se activa.",
+      "[Nuevo] En la guerra de gremios, los puntos de atributo dependen del nivel base de tu personaje. Por defecto se copian sus seis atributos. Tras salir de la batalla, puedes cambiar a otro personaje de la misma cuenta.",
+      "[Cambio] A mayor dificultad, más EXP base en la Abadía de la Isla sin Nombre y la Cueva subterránea del Lago del Abismo. Los 8 tipos de monstruos de la abadía también dan más EXP.",
+      "[Cambio] La carta de Belcebú ahora otorga +5 de reducción de recarga. La bonificación de INT de la carta de Necromancer sube de +1 a +4.",
+      "[Cambio] Con Halcón libre, cada golpe básico tiene una probabilidad base del 15% de activar el ataque del halcón. Cada 3 puntos de LUK, incluidos los del equipo, suman 1 punto porcentual.",
+      "[Cambio] Cada punto de INT de platos o asignado al personaje aumenta un 2% el daño de veneno de las habilidades físicas. No cuenta la INT del equipo. Las clases físicas con habilidades que envenenan también pueden encontrar platos de INT en cofres.",
+      "[Cambio] Los Star Gladiator y Soul Linker con Giro rápido empiezan las expediciones nuevas con Patada tornado de nivel 1.",
+      "[Cambio] En la guerra de gremios, las armas reglamentarias de dos manos ganan ataque físico. La espada sube a 70, la lanza a 74 y el hacha a 78.",
+      "[Arreglo] Jur, Katar, Infiltrator y Bloody Roar vuelven a ser katares de dos manos exclusivos de Asesinos y Assassin Cross. Las armas y los escudos que ya no puedas equipar vuelven a la mochila.",
+      "[Arreglo] Preservar ya copia Puñalada trasera y Grafiti. La nube venenosa copiada causa el 65% del daño. Se corrigió la atribución del daño de Intimidar y Abrojos."
+    ],
+    "pt-BR": [
+      "[Novo] Nas expedições, o canto superior esquerdo mostra a recarga das cartas em segundos e o estado da ressurreição automática da carta de Osíris. Toque na seta para recolher a barra ou na carta para ver como ativá-la.",
+      "[Novo] Na guerra de guildas, os pontos de atributo dependem do nível de base do seu personagem. Por padrão, os seis atributos dele são copiados. Ao sair da batalha, você pode trocar de personagem na mesma conta.",
+      "[Ajuste] Quanto maior a dificuldade, mais EXP de base na Abadia da Ilha sem Nome e na Caverna Subterrânea do Lago do Abismo. Os 8 tipos de monstros da abadia também dão mais EXP.",
+      "[Ajuste] A carta de Belzebu agora concede +5 de redução de recarga. O bônus de INT da carta de Necromante passou de +1 para +4.",
+      "[Ajuste] Com Falcão Livre, cada acerto de ataque básico tem uma chance base de 15% de fazer o falcão atacar. A cada 3 pontos de LUK, incluindo os bônus dos equipamentos, a chance sobe 1 ponto percentual.",
+      "[Ajuste] Cada ponto de INT obtido com pratos ou distribuído pelo jogador aumenta em 2% o dano de veneno das habilidades físicas. A INT dos equipamentos não conta. Classes físicas com habilidades que envenenam também podem achar pratos de INT nos baús.",
+      "[Ajuste] Mestres Taekwon e Espiritualistas com Giro Rápido começam novas expedições com Chute do Tornado no nível 1.",
+      "[Ajuste] Na guerra de guildas, as armas padrão de duas mãos ganharam ataque físico. A espada passou para 70, a lança para 74 e o machado para 78.",
+      "[Correção] Jur, Katar, Infiltrador e Rugido Sangrento voltam a ser katares de duas mãos exclusivos de Mercenários e Algozes. Armas e escudos que você não pode mais equipar voltam à mochila.",
+      "[Correção] Preservar já copia Apunhalar e Graffiti. A nuvem de veneno copiada causa 65% do dano. Corrigimos a atribuição do dano de Rapto e Estrepes."
+    ],
+    "ja": [
+      "[新規] 遠征中は画面の左上にカードのクールタイムの残り秒数と、オシリスカードの自動復活の状態を表示します。左の矢印で折りたたみ、カードをタップすると発動条件を確認できます。",
+      "[新規] ギルド戦では出撃キャラクターのBase Lvに応じてステータスポイントが決まり、初期設定ではそのキャラクターの6つのステータスを引き継ぎます。退場後は同じアカウントの別キャラクターに切り替えられます。",
+      "[調整] 名もなき島の修道院とアビスレイク地下洞窟では難易度が高いほどBase EXPが増えます。修道院のモンスター全8種の経験値も増えました。",
+      "[調整] ベルゼブブカードにクールタイム短縮+5を追加しました。ネクロマンサーカードのINT補正は+1から+4に上がりました。",
+      "[調整] ハンターの「自由な鷹」で通常攻撃の命中時に鷹が自動攻撃する基本確率は15%です。装備補正を含むLUKが3増えるごとに発動率が1ポイント上がります。",
+      "[調整] 料理とステータス振り分けで得たINTに応じて、物理スキルの毒ダメージが1ポイントあたり2%増えます。装備のINTは対象外です。毒を与えるスキルを持つ物理職も宝箱からINT料理を入手できます。",
+      "[調整] 「速攻スピン」を習得した拳聖とソウルリンカーは、新しい遠征の開始時から「旋風蹴り」Lv.1を使えます。",
+      "[調整] ギルド戦の支給武器の物理攻撃力を、両手剣は70、両手槍は74、両手斧は78に引き上げました。",
+      "[修正] ジュル、カタール、インフィルトレイター、ブラッディロアをアサシンとアサシンクロス専用の両手カタールに戻しました。装備できなくなった武器や盾はバッグに戻ります。",
+      "[修正] チェイサーの「プリザーブ」でバックスタブとグラフィティを複製できます。複製した毒霧の威力を65%にし、インティミデイトとマキビシのダメージ集計を修正しました。"
+    ]
+  },
   "2.15.1": {
     "en": [
       "[Change] The cost of a Card Gacha draw has gone from 10 cards to 40 loose cards and 500,000 Kafra Points. Each draw gives you 1 random card.",

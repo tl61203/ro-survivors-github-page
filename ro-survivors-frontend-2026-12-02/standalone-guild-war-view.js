@@ -364,9 +364,16 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       if(current){
         current.mhp=row.mhp;
         current.artifact=row.artifact;
-        if(current.avatar)syncName(current,row,guilds.get(row.guild));
-        // A short leave keeps the same seat, even after a wardrobe change.
-        if(current.avatar && JSON.stringify(current.look)!==JSON.stringify(row.look)){
+        if(!current.avatar)continue;
+        // A different character can return before the old avatar despawns.
+        syncName(current,row,guilds.get(row.guild));
+        current.avatar.name=row.name;
+        const target=targets.get(row.id);
+        if(target){
+          target.def.name=row.name;
+          target.def.hp=target.maxHp=row.mhp;
+        }
+        if(JSON.stringify(current.look)!==JSON.stringify(row.look)){
           current.look=row.look;
           current.avatar.setLook(row.look);
         }

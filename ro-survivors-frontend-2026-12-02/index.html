@@ -248,7 +248,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-player.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-status.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-raid-menu.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-animations.js" />
@@ -257,7 +256,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-test.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-toggle.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-sphinx.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stage-state.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-startup-assets.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stealth.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-time-stop.js" />
@@ -360,7 +358,11 @@
           <div class="hud-exp"><span>EXP</span><div class="bar exp"><div id="exp-fill"></div></div><span id="exp-text">0.0%</span></div>
         </div>
       </div>
-      <div id="buffs"></div>
+      <div id="buffs">
+        <button id="card-cooldowns-toggle" type="button" aria-controls="card-cooldowns" hidden></button>
+        <div id="card-cooldowns"></div>
+        <div id="active-buffs"></div>
+      </div>
       <div id="battle-controls" hidden></div>
       <div id="timer-box">
         <div id="timer">00:00</div>

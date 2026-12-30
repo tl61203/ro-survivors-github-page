@@ -283,6 +283,39 @@ try {
         }
         return tested;
       },
+      oldKatars(job,slot){
+        const id="old-"+job,uid=n=>id+"-"+n,ids=[1250,1253,1261,1265];
+        io({...OI(job,true),id,slot,job,promotion:job,name:id,level:99,jobLevel:50,
+          record:II(),createdAt:Date.now(),look:{gender:"m",hair:1,hairColor:0,cloth:0}});
+        const hero=st(id);
+        for(const itemId of [...ids,1207,2104]){
+          const item={...Lh(itemId,6),uid:uid(itemId),tier:4,quality:5,affixes:[]};
+          if(ids.includes(itemId)){
+            item.refine=99;
+            item.cards=Array(6).fill(itemId===1253?4324:4115);
+            item.jewels=Array(6).fill("g.str.4");
+          }
+          hero.inventory.push(item);
+        }
+        io(hero);
+        const wear=(main,off)=>{
+          const all=Tn();
+          all.find(h=>h.id===id).equipped={weapon:uid(main),shield:uid(off)};
+          sd(all);
+          const saved=st(id),load=yg(saved);
+          for(const k of ids){
+            const items=saved.inventory.filter(i=>i.uid===uid(k));
+            const [item]=items;
+            if(items.length!==1 || item.refine!==99 || item.cards.filter(n=>n===(k===1253?4324:4115)).length!==6 ||
+               item.jewels.filter(n=>n==="g.str.4").length!==6)throw Error("Katar contents changed: "+job+"/"+k);
+          }
+          return [Y5(saved,"weapon")?.id,Y5(saved,"shield")?.id,load.trainerOffhand?.itemId,load.shield,load.hasCard(4324)];
+        };
+        const pair=wear(1250,1253),preset=v9(st(id)),guard=wear(1261,2104),left=wear(1207,1265);
+        const notes=w9(st(id),preset);
+        const restored=st(id);
+        return {pair,guard,left,preset:[Y5(restored,"weapon")?.id,Y5(restored,"shield")?.id,notes.length]};
+      },
       async battle(){
         Gt.hide();
         await Zi(handsHero(),undefined,{...An},"prontera",null,1,null,null,null);
@@ -305,8 +338,9 @@ try {
         const enemy=run.spawnEnemy("poring",1,false,{x:run.player.x+35,y:run.player.y});
         enemy.hp=enemy.maxHp=1e10;
         const report=[];
-        for(const [right,left] of [[1105,1105],[1117,1105],[1105,1117],[1117,1117],[1117,2103],[1117,0]]){
+        for(const [right,left] of [[1105,1105],[1117,1105],[1105,1117],[1117,1117],[1117,2103],[1117,0],[1250,1253],[1207,1261],[1265,2103]]){
           const hero={...base,inventory:[{...Lh(right,0),uid:"r"},{...Lh(left,0),uid:"s"}],equipped:{weapon:"r",...left?{shield:"s"}:{}}};
+          if([1250,1253,1261,1265].some(k=>k===right||k===left)) hero.job="assassin";
           run.loadout=yg(hero);
           const dual=left!==0 && left!==2103;
           check(!!run.loadout.trainerOffhand===dual,"wrong secondary");
@@ -593,6 +627,14 @@ try {
   assert.equal(await page.evaluate(uid=>hands.kept(uid),kept),true);
   assert.deepEqual((await state()).equipped,equipped);
   console.log("Settlement saved only the same-tier affix upgrade and preserved equipped upgrades");
+  const assassin=await page.evaluate(()=>hands.oldKatars("assassin",1));
+  assert.deepEqual(assassin,{pair:[1250,1253,1253,false,true],guard:[1261,2104,undefined,true,false],
+    left:[1207,1265,1265,false,false],preset:[1250,1253,0]});
+  const rogue=await page.evaluate(()=>hands.oldKatars("rogue",2));
+  assert.ok(rogue.pair[0] && ![1250,1253,1261,1265].includes(rogue.pair[0]));
+  assert.deepEqual(rogue.pair.slice(1),[undefined,undefined,false,false]);
+  assert.deepEqual(rogue.left,[1207,undefined,undefined,false,false]);
+  console.log("Katar saves, equipped cards, presets and job requirements passed",assassin,rogue);
   assert.deepEqual(errors,[]);
   console.log("Two-handed weapon pair, off-hand effects, upgrades, cards, preset and reload passed");
 }finally{await browser?.close();server.kill()}
