@@ -601,3 +601,52 @@ test("reject invalid skill ranges, precision and reversed phase thresholds",()=>
     assert.equal(boss.manage("operator",{mode:"now",version,rules:{...rules,...bad}}).error,"invalid");
   }
 });
+
+test("world and dungeon use separate real-time victory bands when calculating the next pool",()=>{
+  let now=noon+minute;
+  const make=mode=>createWorldBoss({mode,startMinute:0,firstPool:100000,now:()=>now});
+  const world=make("world"),dungeon=make("dungeon");
+  set(world,{growBefore:7.5,goal:10,grow:40,shrink:10,rateFirst:5000,rateMax:5000});
+  set(dungeon,{growBefore:2,goal:5.5,grow:15,shrink:30,rateFirst:5000,rateMax:5000});
+  assert.equal(world.view().event.max,100000);
+  now=noon+6*minute;
+  for(const boss of [world,dungeon]){
+    for(let i=0;i<100&&!boss.view().event.result;i++){
+      boss.report({...user,key:user.key+i,seq:1,points:10000});
+    }
+    assert.equal(boss.view().event.result,"defeated");
+  }
+  assert.deepEqual([read(world).pool,read(dungeon).pool],[140000,70000]);
+});
+
+test("a legacy snapshot derives the lower cutoff from each saved goal, including queued changes",t=>{
+  let now=noon+minute;
+  const file=fileFor(t),make=()=>createWorldBoss({file,now:()=>now});
+  const original=make();
+  set(original,{goal:8});
+  set(original,{goal:11},"at",now+minute);
+  original.save();
+  const saved=JSON.parse(readFileSync(file)),c=saved.bossControl;
+  for(const action of [c,...c.queue,...c.history]){
+    for(const rules of [action.rules,action.prior])if(rules)delete rules.growBefore;
+  }
+  writeFileSync(file,JSON.stringify(saved));
+  const boss=make(),s=read(boss);
+  assert.equal(s.rules.growBefore,7.2);
+  assert.equal(s.history[0].prior.growBefore,7.2);
+  assert.equal(s.queue[0].rules.growBefore,9.9);
+  now+=2*minute;
+  assert.equal(read(boss).rules.growBefore,9.9);
+  set(boss,{growBefore:4.1,goal:8});
+  const {rules,version}=read(boss),{growBefore,...old}=rules;
+  assert.equal(boss.manage("operator",{mode:"now",version,rules:{...old,attack:250}}).rules.growBefore,4.1);
+  assert.equal(read(make()).rules.growBefore,4.1);
+});
+
+test("the dashboard rejects ambiguous or invalid automatic HP adjustments",()=>{
+  const boss=createWorldBoss({now:()=>noon+minute}),{rules,version}=read(boss);
+  for(const change of [{growBefore:0},{growBefore:5},{growBefore:5.1},{growBefore:2.25},
+    {growBefore:"2"},{growBefore:null},{goal:11.22},{grow:300.5},{shrink:-1}]){
+    assert.equal(boss.manage("operator",{mode:"now",version,rules:{...rules,...change}}).error,"invalid");
+  }
+});

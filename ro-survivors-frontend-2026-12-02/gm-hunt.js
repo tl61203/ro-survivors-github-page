@@ -76,7 +76,7 @@ export class GmHunt {
       else {
         // Share the route with the arrow renderer, including the special
         // path for the princess escort. Replan from the new side after warping.
-        if (!stuck && story.planRoute(key)) {
+        if (!stuck && story.planRoute?.(key)) {
           const legs = story.route.legs;
           points = legs[0].pts;
           // The marker is beside the stairs. Only enter the portal on the last leg.
@@ -145,6 +145,15 @@ export class GmHunt {
     if (!this.active) return null;
     const story = run.story ?? run.glastStory;
     if (story?.target) return this.follow(run,story);
+    // The Abbey clears all monsters while the 90-second exit timer runs.
+    // Walk to the gate using click-to-walk collision data. Normal raid logic
+    // decides when the player actually arrived and advances the floor.
+    const raid = run.raid;
+    if (raid?.state?.gateAt && !run.coop && !raid.replica && !raid.remote) {
+      if (raid.state.moveAt) return null;
+      const target = raid.gate;
+      if (target) return this.follow(run, {phase:"raid-gate", target});
+    }
     if (this.route) this.reset();
     if (time >= this.nextScan || (this.target && !alive(this.target,time))) {
       const enemy = this.pick(run);

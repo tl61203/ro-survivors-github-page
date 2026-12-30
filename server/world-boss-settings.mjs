@@ -15,7 +15,8 @@ const strengthLimits={
 };
 // How automatic HP follows from a hunt (nextWorldBossPool).
 const tuningLimits={
-  goal:[1,120],            // a hunt should last this many minutes
+  growBefore:[.1,120,.1],  // below this time, grow the next pool
+  goal:[1,120,.1],         // above this time, shrink it (the original goal)
   grow:[0,300],            // HP added when she falls too soon, %
   shrink:[0,90],           // HP removed at most when it takes too long, %
 };
@@ -100,14 +101,19 @@ export const isHuntGear=id=>Object.hasOwn(ITEMS,id)&&!ITEMS[id].starter;
 function initialExtras(mode){
   const {attack,size}=BOSS_MODES[mode],{goal,grow,shrink}=WORLD_BOSS_TUNING;
   return {...skillDefaults,attack:attack*100,size:size*100,casting:100,spread:ARENA_PLAYERS_PER_TREMOR,spreadMax:ARENA_MAX_TREMORS,bar:100,
-    goal,grow:grow*100,shrink:shrink*100,
+    growBefore:goal*9/10,goal,grow:grow*100,shrink:shrink*100,
     rateFirst:WORLD_BOSS_RATE.first,rateMax:WORLD_BOSS_RATE.max,rateRamp:WORLD_BOSS_RATE.ramp/60,crowd:false,prizes:true,loot:null};
 }
 // Rules saved before these fields existed, or sent by an older dashboard,
 // keep the values of base (by default the event's own).
 export function completeBossRules(rules,mode,base=initialExtras(mode)){
   if(!rules || typeof rules!=="object")return rules;
-  return {...Object.fromEntries(extraKeys.map(k=>[k,base[k]])),...rules};
+  const completed={...Object.fromEntries(extraKeys.map(k=>[k,base[k]])),...rules};
+  // Migrate each saved schedule and history record using its own original
+  // goal. An older client editing unrelated settings keeps the live cutoffs.
+  if(!Object.hasOwn(rules,"growBefore") && Number.isSafeInteger(rules.goal) &&
+     (mode || rules.goal!==base.goal))completed.growBefore=rules.goal*9/10;
+  return completed;
 }
 // The same as multipliers, for the battle.
 export function strengthOf(r){
@@ -117,7 +123,7 @@ export function rateOf(r){
   return {first:r.rateFirst,max:r.rateMax,ramp:r.rateRamp*60};
 }
 export function tuningOf(r){
-  return {goal:r.goal,grow:r.grow/100,shrink:r.shrink/100};
+  return {growBefore:r.growBefore,goal:r.goal,grow:r.grow/100,shrink:r.shrink/100};
 }
 
 // The hunt clock and event IDs must also work with existing Maya clients.
@@ -137,7 +143,10 @@ const number=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=ma
 function minutes(slot){return Number(slot.slice(0,2))*60+Number(slot.slice(3));}
 export function validBossRules(r) {
   if(!r || Object.keys(r).length!==9+extraKeys.length || [r.enabled,r.auto,...switches.map(k=>r[k])].some(v=>typeof v!=="boolean") ||
-    Object.entries(limits).some(([k,[min,max]])=>!number(r[k],min,max)) || r.rateFirst>r.rateMax || !validSkills(r) ||
+    Object.entries(limits).some(([k,[min,max,step]])=>step===.1
+      ? !Number.isFinite(r[k]) || !number(r[k]*10,min*10,max*10)
+      : !number(r[k],min,max)) ||
+    r.growBefore>=r.goal || r.rateFirst>r.rateMax || !validSkills(r) ||
     (r.loot!==null && !validLoot(r.loot,isHuntGear)) ||
     !["repeat","weekly","manual"].includes(r.schedule) ||
     !number(r.duration,1,1440) || !number(r.interval,1,1440) || !number(r.startMinute,0,1439) ||

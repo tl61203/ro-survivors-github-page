@@ -1403,3 +1403,14 @@ test("a zero-credit receipt is final and a replaced run cannot send new points",
   assert.deepEqual(submitted, [[1,600,"ok"],[2,500,"capped"],[3,60,"replaced"]]);
   assert.equal(boss.view(KEY).me.points,601);
 });
+
+test("custom automatic HP cutoffs include both endpoints and zero adjustments retain exact HP",()=>{
+  const next=(ms,extra={})=>nextWorldBossPool(100037,{
+    result:"defeated",minutes:ms/60000,growBefore:3.5,goal:8.2,grow:.3,shrink:.1,...extra
+  });
+  assert.deepEqual([209999,210000,330000,492000,492001].map(ms=>next(ms)),
+    [130000,100037,100037,100037,90100]);
+  assert.equal(next(1000,{grow:0}),100037);
+  assert.equal(next(600000,{shrink:0}),100037);
+  assert.equal(next(600000,{result:"escaped",players:0,share:1}),100037);
+});

@@ -490,7 +490,7 @@ test("one item or one stage narrows the list, and other questions are left to th
   assert.match(rag.answer({ question: "烏龜島掉什麼裝備" }).answer, /火靈拳刃：火焰龜/u);
   for (const doc of corpus.docs.filter(doc => ["equip", "cards"].includes(doc.section) && doc.key)) for (const { stage } of dropsOf(doc.text))
     assert.ok(rag.answer({ question: `${stage}掉什麼` }).answer.includes(doc.title.replace(/ ?🏮 ?/u, "・")), `${stage}: ${doc.title}`);
-  assert.match(rag.answer({ question: "血拳刃哪裡拿" }).answer, /收藏商店/u);
+  assert.match(rag.answer({ question: "卡塔勒拳刃哪裡拿" }).answer, /收藏商店/u);
   for (const question of ["弓箭手在哪轉職", "精煉有什麼風險？", "拳刃修練要怎麼點", "刺客初期適合打哪裡的拳刃", "哪把弓最好", "我現在能去哪打拳刃", "裝備哪裡掉", "弓箭手的技能有哪些"])
     assert.equal(rag.lists.list(question), null, question);
   assert.ok(!rag.retrieve("弓箭手的技能有哪些").some(doc => doc.section === "equip"));

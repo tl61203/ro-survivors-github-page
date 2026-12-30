@@ -269,23 +269,20 @@ export function validWorldBossRequest(value) {
   return { ...request, run: value.run, seq: value.seq, points: value.points, burrows };
 }
 
-// How the next pool follows from a hunt: beaten sooner than 90% of goal minutes
-// it grows, later than goal it shrinks. The dashboard can change all three.
+// The two cutoffs include their endpoints in the stable interval. Older
+// settings only specify the upper cutoff (goal).
 export const WORLD_BOSS_TUNING = Object.freeze({ goal: 5, grow: .25, shrink: .2 });
 // Measure real minutes from the event opening, independent of the hunt window.
-export function nextWorldBossPool(pool, { result, minutes, share, players = 1, min = WORLD_BOSS_MIN_POOL, goal = WORLD_BOSS_TUNING.goal, grow = WORLD_BOSS_TUNING.grow, shrink = WORLD_BOSS_TUNING.shrink }) {
+export function nextWorldBossPool(pool, { result, minutes, share, players = 1, min = WORLD_BOSS_MIN_POOL, goal = WORLD_BOSS_TUNING.goal, growBefore = goal * 9 / 10, grow = WORLD_BOSS_TUNING.grow, shrink = WORLD_BOSS_TUNING.shrink }) {
   let next = pool;
   if (result === "defeated") {
-    if (minutes < goal * .9) next = pool * (1 + grow);
-    else if (minutes <= goal) {
-      // Keep the exact pool in between (by default 4:30 through 5:00), even for non-round starting HP.
-      return Math.max(min, pool);
-    } else {
-      // Round up to a hundred so the reduction never exceeds shrink.
-      next = Math.ceil(pool * (1 - shrink) / 100) * 100;
-    }
-  } else if (result === "escaped" && players > 0) next = pool * Math.max(1 - shrink, 1 - share);
-  return Math.max(min, Math.round(next / 100) * 100);
+    if (minutes < growBefore && grow) next = Math.max(pool, Math.round(pool * (1 + grow) / 100) * 100);
+    // Round up to a hundred so the reduction never exceeds shrink.
+    if (minutes > goal && shrink) next = Math.min(pool, Math.ceil(pool * (1 - shrink) / 100) * 100);
+  } else if (result === "escaped" && players > 0 && shrink) {
+    next = Math.min(pool, Math.round(pool * Math.max(1 - shrink, 1 - share) / 100) * 100);
+  }
+  return Math.max(min, next);
 }
 
 // "always" starts a hunt every hour at startMinute. Explicit HH:MM lists use the given

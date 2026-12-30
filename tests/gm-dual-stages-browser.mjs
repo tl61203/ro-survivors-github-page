@@ -135,7 +135,7 @@ try {
       }
       return {stage,mode,recovered,result};
     };
-    window.roster=[...new Set([...Object.keys(pt),DARK_LORD_RAID,ABYSS_RAID])];
+    window.roster=[...new Set([...Object.keys(pt),DARK_LORD_RAID,...FLOOR_RAIDS])];
   `}));
   async function open(){
     await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded",timeout:60000});
@@ -143,7 +143,7 @@ try {
   }
   await open();
   const stages=await page.evaluate(()=>window.roster);
-  assert.ok(stages.includes("in_sphinx5")&&stages.includes("endless")&&stages.includes("dark_lord_raid")&&stages.includes("abyss_03"));
+  assert.ok(stages.includes("in_sphinx5")&&stages.includes("endless")&&stages.includes("dark_lord_raid")&&stages.includes("abyss_03")&&stages.includes("abbey_03"));
   let saved;
   const failures=[];
   for(const stage of stages){
