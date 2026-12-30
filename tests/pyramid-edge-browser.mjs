@@ -57,8 +57,9 @@ export async function verifyPyramidEdges(page) {
     t.close();
     await t.start(t.make("knight"),undefined,{...t.An,bank:1,bossUp:1},"pyramid");
     w=t.getWorld();await w.world3d.whenReady();
-    w.god=true;w.bossArena=true;
+    w.god=true;w.bossArena=true;w.expNext=1e9; // Keep the fixed-step boss fixture clear of level-up choices.
     w.events.onDrop=()=>{w.state="playing";};
+    w.events.onChest=()=>w.chooseChest(null);
     const hits=[];
     let nativeImpacts=0;
     const addFx=w.addFx;

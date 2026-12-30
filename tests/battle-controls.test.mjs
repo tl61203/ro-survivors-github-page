@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextBattleSpeed, resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys, pickSkillDeity, wantsAutoDeity, wantsAutoSell, readAutoSell } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
+import { resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys, pickSkillDeity, wantsAutoDeity, wantsAutoSell, readAutoSell } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
 import { createBattleEffects, renderWithoutEffects } from "../ro-survivors-frontend-2026-12-02/standalone-battle-effects.js";
 
 function battleEffects(options = {}) {
@@ -86,11 +86,11 @@ test("temporary effects stay within the latest manual choice and never overwrite
 
 test("party speed and skip controls stay absent before coop initialization while auto choices remain available",()=>{
   assert.deepEqual(battleControlKeys({standaloneParty:{}}),["autoPick","autoChest","autoDeity","autoSell"]);
-  assert.deepEqual(battleControlKeys({}),["speed","compact","autoPick","autoChest","autoDeity","autoSell"]);
-  // A world boss run keeps its fixed speed: no speed button (practice keeps it).
+  assert.deepEqual(battleControlKeys({}),["compact","autoPick","autoChest","autoDeity","autoSell"]);
+  // The same fixed clock applies in practice and solo play.
   assert.deepEqual(battleControlKeys({script:{worldRun:true}}),["autoPick","autoChest","autoDeity","autoSell"]);
   assert.deepEqual(battleControlKeys({script:{guildWar:true}}),["autoPick","autoChest","autoDeity","autoSell"]);
-  assert.deepEqual(battleControlKeys({script:{}}),["speed","compact","autoPick","autoChest","autoDeity","autoSell"]);
+  assert.deepEqual(battleControlKeys({script:{}}),["compact","autoPick","autoChest","autoDeity","autoSell"]);
 });
 
 test("direct duel drafting cannot bypass its counted choices with expedition auto controls",()=>{
@@ -163,7 +163,7 @@ test("drop simplification preserves roll decisions and unlock presentations", ()
     assert.equal(canSimplifyBattleDrop({kind,result:{}}),false);
   }
   for(const kind of ["dye","cosmetic"])assert.equal(canSimplifyBattleDrop({kind}),false);
-  assert.deepEqual([1,2,3].map(nextBattleSpeed),[2,3,1]);
+  for (const key of [{}, {script:{raid:true}}, {script:{worldRun:true}}]) assert.ok(!battleControlKeys(key).includes("speed"));
 });
 
 test("auto sell covers the chosen quality and everything below it, and is off by default", () => {

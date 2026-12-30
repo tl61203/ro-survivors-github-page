@@ -53,7 +53,8 @@ window.__battleTest={
   io(c);await Zi(st(c.id),saved,{...An,pace:1},stage);
   await W.world3d.whenReady();yt.update();W.renderWorld();Es.render();
  },
- // Play the same seeded battle with one or several drawings per frame.
+ // Compare simulation state. Cosmetic draws consume Math.random independently of the run.
+ // At normal speed, a 20 Hz display batches three physics steps per frame.
  async replay(stage,batched){
   const supports=battlePace.supports,random=Math.random;let seed=5;
   Math.random=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);
@@ -67,8 +68,8 @@ window.__battleTest={
     game.hp=game.stats.maxHp;
     if(game.state!=="playing"){game.pendingLevelUps=0;game.state="playing";}
     if(i%7===0)for(const enemy of game.enemies)if(!enemy.def.boss){enemy.kx+=40;enemy.ky-=25;}
-    game.advance(1/60,3);
-    if(i%150===0)log.push([game.time,game.kills,seed,...game.enemies.flatMap(e=>[e.x,e.y,e.hp,e.state,e.stateTime])]);
+    game.advance(1/20,1);
+    if(i%150===0)log.push([game.time,game.kills,game.stateHash(),...game.enemies.flatMap(e=>[e.x,e.y,e.hp,e.state,e.stateTime])]);
    }
    return log;
   } finally {battlePace.supports=supports;Math.random=random;}
@@ -160,8 +161,7 @@ try {
   assert.equal(await page.evaluate(() => window.__battleTest.hud().minimap.zoomIndex), 1);
   await minimapToggle.press("Space");
   assert.equal(await minimapToggle.getAttribute("aria-label"), "開啟小地圖");
-  assert.equal(await control("speed").count(), 1);
-  assert.equal(await page.locator("#battle-controls > button").getAttribute("data-battle-control"), "speed");
+  assert.equal(await control("speed").count(), 0);
   const autoTitle = page.locator("#battle-auto-title");
   assert.equal(await autoTitle.textContent(), "自動");
   assert.equal(await autoTitle.getAttribute("aria-expanded"), "true", "Desktop starts with the auto group open");
@@ -181,7 +181,7 @@ try {
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1);
 
   async function checkSpeed(expected) {
-    // A 12 fps frame used to cap both accelerated modes at normal speed.
+    // The simulated step stays at real time even on slow frames.
     const rates = [60, 30, 15, 12];
     const frame = await page.evaluate(rates => {
       const t = window.__battleTest;
@@ -193,19 +193,13 @@ try {
     for (const [index, fps] of rates.entries()) {
       assert.ok(Math.abs(frame.elapsed[index] - expected / fps) < 1e-8, JSON.stringify({fps, ...frame}));
     }
-    assert.equal(await control("speed").locator(".battle-control-label").textContent(), `${expected}×`);
+    assert.equal(await control("speed").count(), 0);
   }
-  for (const expected of [2, 3, 1]) {
-    await control("speed").click();
-    await checkSpeed(expected);
-    assert.deepEqual(await graphics(), desktop, "Speed changes alone preserve both renderers and effects");
-  }
-  await control("speed").focus();
-  await page.keyboard.press("Enter");
-  assert.equal(await page.evaluate(() => window.__battleTest.speed()), 2);
-  assert.equal(await page.locator("#speed-btn").isVisible(), false, "Keep a single speed indicator");
-  assert.equal(await control("speed").getAttribute("aria-label"), "戰鬥加速 2×");
-  assert.equal(await control("speed").locator(".battle-control-label").textContent(), "2×");
+  await checkSpeed(1);
+  await page.keyboard.press("v");
+  await checkSpeed(1);
+  assert.deepEqual(await graphics(), desktop);
+  assert.equal(await page.locator("#speed-btn").isVisible(), false);
 
   await control("autoPick").click();
   await control("autoChest").click();
@@ -229,7 +223,7 @@ try {
   assert.equal(auto.saved.autoPick, 1);
   assert.equal(auto.saved.autoChest, 1);
   await page.evaluate(saved => window.__battleTest.start(saved), auto.saved);
-  assert.equal(await page.evaluate(() => window.__battleTest.speed()), 2);
+  assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1);
   assert.equal(await control("autoPick").getAttribute("aria-pressed"), "true");
   assert.equal(await control("autoChest").getAttribute("aria-pressed"), "true");
   await control("autoPick").click();
@@ -430,20 +424,20 @@ try {
   assert.ok(top.includes(chosen.deity), JSON.stringify({top,chosen}));
   await control("autoDeity").click();
 
-  // Start through the real T3 difficulty dialog and check both the clock and the saved preference.
+  // Check the clock, fixed options and legacy snapshots through the real T3 dialog.
   const [firstStage, ...otherStages] = await page.evaluate(() => window.__battleTest.tier3);
   assert.ok(firstStage, "Expected at least one T3 stage");
   const activeSpeed = page.locator("#npc-text [data-speed].active");
   async function openDifficulty(stage, expected) {
     await page.evaluate(id => window.__battleTest.difficulty(id), stage);
-    assert.deepEqual(await page.locator("#npc-text .diff [data-speed]").allTextContents(), ["x1", "x2", "x3"], stage);
+    assert.deepEqual(await page.locator("#npc-text .diff [data-speed]").allTextContents(), ["x1"], stage);
     assert.equal(await activeSpeed.getAttribute("data-speed"), String(expected), stage);
     assert.equal(await page.locator("#npc-text .diff-t3").isVisible(), true, stage);
   }
   await openDifficulty(firstStage, 1);
-  await page.locator('#npc-text [data-speed="3"]').click();
+  assert.deepEqual(await page.locator("#npc-text .diff [data-bank]").allTextContents(), ["立即"]);
   await page.locator('#npc-text [data-easy="1"]').click();
-  assert.equal(await activeSpeed.getAttribute("data-speed"), "3");
+  assert.equal(await activeSpeed.getAttribute("data-speed"), "1");
   await page.locator('#npc-text [data-easy="0"]').click();
   await page.locator("#npc-options button.primary").click();
   await page.waitForFunction(id => window.__battleTest.world()?.stageId === id, firstStage);
@@ -452,16 +446,14 @@ try {
     await t.world().world3d.whenReady();
     t.hud().update();
   });
-  await checkSpeed(3);
-  for (const expected of [1, 2]) {
-    await control("speed").click();
-    await checkSpeed(expected);
-  }
+  await checkSpeed(1);
   const checkpoint = await page.evaluate(() => window.__battleTest.world().snapshot());
+  Object.assign(checkpoint.difficulty, { pace: 3, bank: 1 });
   await page.evaluate(saved => window.__battleTest.start(saved, saved.stage), checkpoint);
-  await checkSpeed(2);
+  await checkSpeed(1);
+  assert.equal(await page.evaluate(() => window.__battleTest.world().banking), false);
   for (const stage of otherStages) {
-    await openDifficulty(stage, 3);
+    await openDifficulty(stage, 1);
     await page.locator("#npc-options button:not(.primary)").click();
   }
 
@@ -472,7 +464,7 @@ try {
   });
   await page.evaluate(() => window.__battleTest.start());
   await control("autoPick").click();
-  await control("speed").click();
+  await checkSpeed(1);
   for (const [name,width,height] of [["desktop",1280,900],["large-desktop",3840,2160],["retina-desktop",1920,1000],["tablet",768,1024],["portrait-window",560,840],["short-window",320,480],["mobile",390,844],["small-mobile",320,568],["short-mobile",320,480],["landscape",844,390],["small-landscape",568,320]]) {
     if(name === "mobile" || name === "retina-desktop") {
       const touch = name === "mobile";
@@ -486,28 +478,21 @@ try {
       const original = await graphics();
       assert.equal(await page.locator("#battle-auto-title").getAttribute("aria-expanded"), String(!touch), "Phones start collapsed, desktops open");
       if(touch) await page.locator("#battle-auto-title").tap();
-      await control("speed")[touch?"tap":"click"]();
+      assert.equal(await control("speed").count(), 0);
       await control("autoPick")[touch?"tap":"click"]();
-      assert.equal(await page.evaluate(()=>window.__battleTest.speed()),2);
+      assert.equal(await page.evaluate(()=>window.__battleTest.speed()),1);
       assert.deepEqual(await graphics(), original);
       if (touch) {
         assert.deepEqual(original, {resolution:"high", preferred:"high", effects:"high", world:1.5, overlay:1.5});
-        assert.deepEqual(await slowFrames(29), original);
-        assert.deepEqual(await slowFrames(1), {...original, effects:"mid"});
-        await control("speed").tap();
-        assert.deepEqual(await graphics(), {...original, effects:"mid"}, "2× to 3× keeps the current effects level");
-        assert.deepEqual(await slowFrames(30), {...original, effects:"low", world:1, overlay:1}, "A phone that stays slow also renders fewer pixels");
+        assert.deepEqual(await slowFrames(60), original, "Normal speed preserves the selected quality");
         const saved = await page.evaluate(() => {
           window.__battleTest.settings({weatherFx:false});
           return JSON.parse(localStorage.getItem("ro-survivors:settings"));
         });
         assert.equal(saved.fxQuality, "high");
         assert.equal(saved.resolution, "high");
-        await control("speed").tap();
-        assert.deepEqual(await slowFrames(1), original, "1× restores the chosen effects and resolution on the next frame");
         assert.deepEqual(await slowFrames(30), original, "1× does not adapt");
         await page.evaluate(() => window.__battleTest.settings({weatherFx:true}));
-        await control("speed").tap();
       }
     }
     await page.setViewportSize({width,height});
@@ -554,15 +539,14 @@ try {
         zoom:Number(getComputedStyle(el).zoom)||1,
         touch:matchMedia("(pointer: coarse)").matches,
         width:r.width,height:r.height,
-        heights:[...el.querySelectorAll(".battle-control:not([data-battle-control=speed])")].map(b=>b.getBoundingClientRect().height),
-        rows:["[data-battle-control=speed]","#battle-auto-title"].map(s=>el.querySelector(s).getBoundingClientRect().height)};
+        heights:[...el.querySelectorAll(".battle-control")].map(b=>b.getBoundingClientRect().height),
+        rows:["#battle-auto-title"].map(s=>el.querySelector(s).getBoundingClientRect().height)};
     });
     assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.right<=width&&bounds.bottom<=height, JSON.stringify({name,bounds}));
     assert.deepEqual(bounds.overlaps, [], JSON.stringify({name,bounds}));
     assert.ok(bounds.width/bounds.zoom<=56, JSON.stringify({name,bounds}));
-    // Six toggles plus the open auto-group header row: the four-button budget (12500) scaled by 13/8.
+    // Preserve the compact auto controls budget without a speed row.
     assert.ok(bounds.width*bounds.height/(bounds.zoom*bounds.zoom)<20400, JSON.stringify({name,bounds}));
-    assert.equal(bounds.rows[0], bounds.rows[1], JSON.stringify({name,bounds,note:"Speed matches the 自動 header"}));
     assert.ok(bounds.rows[0]/bounds.zoom>=(bounds.touch?31.9:27.9), JSON.stringify({name,bounds}));
     assert.ok(bounds.heights.every(h=>h/bounds.zoom>=(bounds.touch?43.9:31.9)), JSON.stringify({name,bounds}));
     const selected = await control("autoPick").evaluate(button => {
@@ -622,12 +606,9 @@ try {
   await page.waitForFunction(() => window.__battleTest && !document.querySelector("#sp-play").disabled, undefined, { timeout: 120000 });
   await page.evaluate(() => window.__battleTest.start());
   await checkSpeed(1);
-  for (const speed of [2, 3, 1]) {
-    await control("speed").tap();
-    await checkSpeed(speed);
-  }
+  assert.equal(await control("speed").count(), 0);
   assert.deepEqual(errors, []);
-  console.log("Battle controls passed: T3 difficulty and resume, 1/2/3x simulation and keyboard, auto choices/payment, auto deity, compact rewards, exit, desktop/mobile/landscape layout.");
+  console.log("Battle controls passed: T3 difficulty and resume, fixed 1x simulation and keyboard, auto choices/payment, auto deity, compact rewards, exit, desktop/mobile/landscape layout.");
 } catch (error) {
   if(page) {
     await page.screenshot({path:fileURLToPath(new URL("failure.png",artifacts))}).catch(()=>{});

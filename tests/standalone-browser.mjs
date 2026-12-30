@@ -232,15 +232,15 @@ try {
   report.combatRules = await page.evaluate(async () => {
     const t = window.__roTest, c = t.make('swordsman');
     const difficulty = {...t.An, bank:1, pace:3};
-    if (t.normalizeDifficulty(difficulty,true).pace !== 3
+    if (t.normalizeDifficulty(difficulty,true).pace !== 1 || t.normalizeDifficulty(difficulty,true).bank !== 0
         || t.normalizeDifficulty({...difficulty,pace:4},true).pace !== 1
         || t.normalizeDifficulty({...difficulty,pace:5},true).pace !== 1) {
-      throw Error('Normal stage speed must support 1–3x and reject the test-only 4/5x settings');
+      throw Error('Local stages must ignore old speed and banking settings');
     }
     try {
       t.close();await t.start(c,undefined,difficulty,'prontera');
       let w=t.getWorld();await w.world3d.whenReady();
-      if (w.god || w.player.dead || w.difficulty.pace !== 3) throw Error('Fresh combat fixture is invalid');
+      if (w.god || w.player.dead || w.difficulty.pace !== 1 || w.banking) throw Error('Fresh combat fixture is invalid');
       const before=w.hp;
       w.hurtPlayer(10,undefined,true);
       if (w.hp !== before-10) throw Error('A normal standalone run must lose HP when hit');

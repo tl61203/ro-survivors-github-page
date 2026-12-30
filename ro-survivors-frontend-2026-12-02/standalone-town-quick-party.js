@@ -6,7 +6,7 @@ import {PARTY_DEFAULT_TRIP, PARTY_LIMIT, PARTY_STAGES, validatePartyTrip} from "
 // advertise their trip in town Presence, the earliest seeker leads, creates an
 // ordinary room and sends ordinary direct invitations that seekers auto-accept.
 export const QUICK_PARTY_WAIT = 30000;
-export const QUICK_PARTY_PACE = 3;
+export const QUICK_PARTY_PACE = 1;
 export const QUICK_INVITE_RETRY = 12000;
 export const QUICK_LEADER_PATIENCE = 15000;
 const SEARCHING = "正在南門尋找選了相同地圖的隊友…";

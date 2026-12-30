@@ -98,7 +98,7 @@ try {
   await page.locator("#sd-detail").filter({ hasText: "迪塔勒泰晤勒斯" }).filter({ hasText: "大型遠征・深淵湖地下洞穴" }).filter({ hasText: "每位頭目限時 5 分鐘" }).waitFor();
   await page.locator('#sd-list [data-stage="abbey_03"]').click();
   await page.locator('#sd-detail [data-raid-raid="2"]').click();
-  await page.locator('#sd-detail [data-raid-pace="2"]').click();
+  assert.deepEqual(await page.locator("#sd-detail [data-raid-pace]").allTextContents(), ["x1"]);
   await page.locator("#sd-go").click();
   assert.deepEqual(await page.evaluate(() => window.abbey.launched), ["abbey_03"]);
 
@@ -106,7 +106,7 @@ try {
     const w = await window.abbey.depart(), boss = w.spawnBoss("beelzebub", w.player.x + 200, w.player.y);
     return [w.difficulty.pace, w.raid.scale.name, w.raid.loot, boss.maxHp];
   });
-  assert.deepEqual(hard.slice(0, 3), [2, "困難", 3]);
+  assert.deepEqual(hard.slice(0, 3), [1, "困難", 3]);
   assert.ok(Math.abs(hard[3] / levelHp[2] - 1) < 1e-4, `${hard[3]} HP, listed as ${levelHp[2]}`);
 
   const start = await page.evaluate(async () => {

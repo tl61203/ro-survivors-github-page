@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkMapMusic } from "./helpers/map-music.mjs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -38,6 +39,7 @@ try {
       .replace("abyssCardCounter(this,t,ge)", "abyssCardCounter(this,t,()=>window.abyss.luck??ge())")
       .replace("abyssMagicWard(this,ge)", "abyssMagicWard(this,()=>window.abyss.luck??ge())") + `
       window.abyss = {
+        audio: () => H.bgmEl,
         pm, jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
         Sh, itemName: kt, extraSkills: S1,
         openSpecialDungeons, K1, ry, expeditionStageRequirements, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
@@ -108,9 +110,8 @@ try {
   const levelHp = listed.map(text => Number(text.replace(/\D/g, ""))), listedHp = levelHp[1];
   const picked = () => page.locator("#sd-detail .diff-bank .active").allTextContents();
   assert.deepEqual(await picked(), ["標準", "x1", "立即"]);
-  await page.locator('#sd-detail [data-bank="1"]').click();
-  assert.deepEqual(await picked(), ["標準", "x1", "累積"]);
-  assert.match(await page.locator('#sd-detail [data-out="bank"]').textContent(), /升級.*B/);
+  assert.deepEqual(await page.locator("#sd-detail [data-bank]").allTextContents(), ["立即"]);
+  assert.deepEqual(await page.locator("#sd-detail [data-raid-pace]").allTextContents(), ["x1"]);
   await page.locator("#sd-detail [data-raid-tank]").check();
   await page.locator("#sd-go").click();
   assert.deepEqual(await page.evaluate(() => window.abyss.launched), ["abyss_03"]);
@@ -119,28 +120,28 @@ try {
     const w = await window.abyss.depart();
     return [w.map.name, w.itemTier(), w.itemLevel(), w.charExp.jobCap, w.spawnable(w.player.x, w.player.y), w.difficulty.hp, w.raid.tank, w.banking];
   });
-  assert.deepEqual(start, ["abyss_lake", 4, 80, 100, true, 1, true, true]);
+  assert.deepEqual(start, ["abyss_lake", 4, 80, 100, true, 1, true, false]);
   await page.waitForFunction(() => window.abyss.world().time > .4);
   assert.equal(await page.locator("#minimap-name").textContent(), "深淵湖地下洞穴 1 樓");
   await page.screenshot({ path: output + "lake.png" });
-  const earnedAt = await page.evaluate(() => {
+  await page.evaluate(() => {
     const w = window.abyss.world();
-    w.gainExp((w.expNext - w.exp + .1) / w.stats.expMult);
     w.zeny = w.chestCost();
     w.tryOpenChest({});
-    return w.time;
   });
-  await page.waitForFunction(t => window.abyss.world().time > t + .2, earnedAt);
-  assert.equal(await page.locator("#bank-n").textContent(), "2");
-  assert.equal(await page.locator("#picker").isVisible(), false);
-  await page.keyboard.press("b");
   await page.waitForFunction(() => window.abyss.world().hand?.chest);
+  assert.equal(await page.locator("#bank-btn").isVisible(), false);
   // Card animations keep the buttons moving. Wait for the input lock, then use the number shortcut.
   const choose = async () => {
     await page.waitForTimeout(1100);
     await page.keyboard.press("1");
   };
   await choose();
+  await page.waitForFunction(() => window.abyss.world().state === "playing");
+  await page.evaluate(() => {
+    const w = window.abyss.world();
+    w.gainExp((w.expNext - w.exp + .1) / w.stats.expMult);
+  });
   await page.waitForFunction(() => window.abyss.world().hand?.level);
   await choose();
   await page.waitForFunction(() => window.abyss.world().state === "playing" && !window.abyss.world().bankOpen);
@@ -175,6 +176,8 @@ try {
   // A crowd by the first boss: every resident is on screen at some point.
   const crowd = await page.evaluate(() => {
     const w = window.abyss.world();
+    // The instant picker was exercised above. Keep the synchronous wave simulation free of modal choices.
+    w.expNext = 1e9;
     while (w.time < 170) w.tick(.05);
     w.state = "paused";
     w.renderWorld();
@@ -187,6 +190,7 @@ try {
 
   const floors = [];
   for (let floor = 0; floor < 3; floor++) {
+    await checkMapMusic(page, "abyss", "abyss_lake", 152.1);
     floors.push(await page.evaluate(floor => {
       const w = window.abyss.world(), raid = w.raid, seen = new Set(), area = w.script.areas[floor], { cell } = raid.effects;
       const inside = ({ x, y }) => x / cell >= area.x0 && x / cell < area.x1 && y / cell >= area.y0 && y / cell < area.y1;
@@ -449,6 +453,7 @@ try {
     t.cl();
     const w = await t.enter(false), items = () => t.st("lake").inventory.length;
     t.kI("lake", { v: 1, stage: "gl_prison1", time: 78, level: 7 });
+    w.expNext = 1e9; // Keep level prompts out of this synchronous death / loot simulation.
     const before = items(), exp = JSON.stringify([t.st("lake").level, t.st("lake").exp]);
     const run = seconds => { for (let i = 0; i < seconds * 20; i++) w.tick(.05); };
     run(1);
@@ -474,9 +479,9 @@ try {
   await page.screenshot({ path: output + "defeat.png" });
   await page.evaluate(() => window.abyss.td("lake"));
 
-  // Each level and speed picked in the panel reaches the battle.
+  // Every difficulty reaches the battle at normal speed.
   const levels = [];
-  for (const [raid, name, pace] of [[0, "簡單", 3], [1, "標準", 1], [2, "困難", 2], [3, "噩夢", 2]]) {
+  for (const [raid, name] of [[0, "簡單"], [1, "標準"], [2, "困難"], [3, "噩夢"]]) {
     await page.evaluate(() => {
       window.abyss.cl();
       for (const id of ["gameover", "npc-dialog"]) window.abyss.close(id);
@@ -484,8 +489,7 @@ try {
       document.querySelector('#sd-list [data-stage="abyss_03"]').click();
     });
     await page.locator(`#sd-detail [data-raid-raid="${raid}"]`).click();
-    await page.locator(`#sd-detail [data-raid-pace="${pace}"]`).click();
-    assert.deepEqual(await picked(), [name, "x" + pace, "累積"]);
+    assert.deepEqual(await picked(), [name, "x1", "立即"]);
     if (raid === 3) await page.screenshot({ path: output + "levels.png", animations: "disabled" });
     await page.locator("#sd-go").click();
     levels.push(await page.evaluate(async () => {
@@ -504,7 +508,7 @@ try {
     }));
   }
   console.log(levels);
-  assert.deepEqual(levels.map(l => [l.pace, l.loot, l.rolls]), [[3, 1, 4], [1, 2, 4], [2, 3, 5], [2, 5, 6]]);
+  assert.deepEqual(levels.map(l => [l.pace, l.loot, l.rolls]), [[1, 1, 4], [1, 2, 4], [1, 3, 5], [1, 5, 6]]);
   for (const [i, l] of levels.entries()) assert.ok(Math.abs(l.bossHp / levelHp[i] - 1) < 1e-4, `${l.bossHp} HP, listed as ${levelHp[i]}`);
   // Hits grow by a quarter on standard, by 60% on hard and by 110% on nightmare.
   for (const key of ["hit", "bossHit"]) {
@@ -512,7 +516,7 @@ try {
     assert.ok(Math.abs(standard / easy - 1.25) < .03 && Math.abs(hard / easy - 1.6) < .03 && Math.abs(nightmare / easy - 2.1) < .04, key + " " + [easy, standard, hard, nightmare]);
   }
   assert.ok(levels[0].mob < levels[1].mob && levels[1].mob < levels[2].mob);
-  assert.ok(levels[0].speed > levels[1].speed * 1.8 && levels[2].speed > levels[1].speed * 1.3, "battle speeds " + levels.map(l => l.speed));
+  for (const { speed } of levels) assert.ok(speed > 0 && speed < 1.15, "normal battle speed " + speed);
   // Every boss teleports on nightmare: it lands beside a hero who kept away and strikes
   // the circle around itself, which running straight out of it avoids.
   const blinks = await page.evaluate(() => {
@@ -594,7 +598,7 @@ try {
     const box = await button.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 390, "button inside the phone screen");
   }
-  await page.locator('#sd-detail [data-bank="0"]').click();
+  assert.deepEqual(await page.locator('#sd-detail [data-bank]').allTextContents(), ["立即"]);
   await page.locator("#sd-go").click();
   assert.equal(await page.evaluate(async () => {
     const w = await window.abyss.depart();

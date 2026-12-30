@@ -102,7 +102,7 @@ export async function verifyPyramidPlayerContinuity(page) {
           w.zeny = 1000; w.dropPickup("chest", w.player.x, w.player.y, 0);
           w.tryOpenChest(w.pickups.at(-1));
         }
-        w.pressBank();
+        if (kind === "level") w.openLevelUp();
         const hand = JSON.parse(JSON.stringify(w.hand)), money = w.zeny;
         await prepare(JSON.parse(JSON.stringify(w.snapshot())));
         menus.push({ kind, hand, restored: w.hand, state: w.state, money, restoredMoney: w.zeny });

@@ -62,11 +62,11 @@ async function pickProntera(page){
 async function quickFromCaptain(value){
   await value.page.locator("[data-town-captain]").click();
   await value.page.locator('[data-captain-action="quick"]').waitFor({timeout:15000});
-  assert.match(await value.page.locator(".town-captain-menu").textContent(),/戰鬥速度固定為 3x/);
+  assert.match(await value.page.locator(".town-captain-menu").textContent(),/戰鬥速度固定為 1x/);
   await value.page.locator('[data-captain-action="quick"]').click();
   await pickProntera(value.page);
   await value.page.locator("#town-quick-party:not([hidden])").waitFor();
-  assert.match(await value.page.locator("#town-quick-party .ro-title").textContent(),/3x/);
+  assert.match(await value.page.locator("#town-quick-party .ro-title").textContent(),/1x/);
 }
 const status=value=>value.page.locator("#town-quick-party p").textContent();
 
@@ -130,11 +130,11 @@ try{
   const sizes=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().coop.mates.size)));
   assert.deepEqual(sizes,[2,2,2]);
   assert.deepEqual(await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().stageId))),["prontera","prontera","prontera"]);
-  // Normal mode, default details and 3x speed on every client.
+  // Normal mode, default details and 1x speed on every client.
   const difficulties=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>{const d=window.__qpTest.world().difficulty;return{count:d.count,damage:d.damage,hp:d.hp,speed:d.speed,events:d.events,easy:d.easy??0,bank:d.bank??0,pace:d.pace,challenges:["bossUp","revenge","totem","caster"].filter(key=>d[key]===1)};})));
-  for(const value of difficulties)assert.deepEqual(value,{count:1,damage:1,hp:1,speed:1,events:1,easy:0,bank:0,pace:3,challenges:[]});
+  for(const value of difficulties)assert.deepEqual(value,{count:1,damage:1,hp:1,speed:1,events:1,easy:0,bank:0,pace:1,challenges:[]});
   for(const {page,name} of [a,b,c]){
-    assert.equal(await page.evaluate(()=>window.__qpTest.battleSpeed()),3,`${name}: the battle runs at 3x`);
+    assert.equal(await page.evaluate(()=>window.__qpTest.battleSpeed()),1,`${name}: the battle runs at 1x`);
     assert.equal(await page.locator('[data-battle-control="speed"]').count(),0,`${name}: no manual speed control`);
   }
   report.fixedDifficulty=difficulties[0];

@@ -229,16 +229,15 @@ try{
   await countSlider.press("End");
   assert.equal(await a.page.locator('#npc-dialog [data-out="count"]').textContent(), "350%");
   assert.equal(await a.page.locator('#npc-dialog [data-out="drop"]').textContent(), "×1.3");
-  // The leader picks the battle speed for the whole party, like the solo dialog.
-  assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-speed]').evaluateAll(nodes=>nodes.map(node=>node.dataset.speed)),["1","2","3"]);
-  await a.page.locator('#npc-dialog .diff [data-speed="2"]').click();
-  assert.equal(await a.page.locator('#npc-dialog .diff [data-speed].active').getAttribute('data-speed'),"2");
+  // The leader can propose only normal speed and immediate choices.
+  assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-speed]').allTextContents(),["x1"]);
+  assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-bank]').evaluateAll(nodes=>nodes.map(n=>n.dataset.bank)),["0"]);
   await a.page.screenshot({path:fileURLToPath(new URL("party-difficulty.png",results)),animations:"disabled"});
   await a.page.locator('#npc-options button.primary').click();await a.page.locator('.standalone-party .party-trip').waitFor();
   report.leaderTripPicker=true;
   for(const person of people){
     await openPartyUI(person);
-    await person.page.waitForFunction(()=>/x2/.test(document.querySelector('.standalone-party .party-trip-text')?.textContent??""),null,{timeout:15000});
+    await person.page.waitForFunction(()=>/x1/.test(document.querySelector('.standalone-party .party-trip-text')?.textContent??""),null,{timeout:15000});
     if(person===b){
       assert.equal(await person.page.locator('[data-party-action="ready"]').textContent(),"準備","new difficulty clears the previous ready");
       await person.page.locator('[data-party-action="ready"]').click();
@@ -359,7 +358,7 @@ try{
   await a.page.locator('[data-party-window="trip"]').click();
   await a.page.locator('#stg-list .stg-card[data-i="0"]').click();
   await a.page.locator('#stg-go').click();
-  await a.page.locator('#npc-dialog .diff [data-speed="2"]').click();
+  assert.equal(await a.page.locator('#npc-dialog .diff [data-speed="1"].active').count(),1);
   await a.page.locator('#npc-options button.primary').click();
   assert.equal(await a.page.locator('#npc-dialog').isVisible(),false);
   assert.equal(await a.page.locator('[data-party-window="start"]').isEnabled(),true,"unchanged settings keep the team ready");
@@ -431,7 +430,7 @@ try{
     await person.page.locator('#hud #lobby-chat').waitFor();
     assert.equal(await person.page.locator('#chat-tabs .chat-tab').count(),2);
     assert.equal(await person.page.locator('#chat-tabs .party.on').count(),1);
-    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.pace),2,"every member runs at the leader's speed");
+    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.pace),1,"every member runs at the leader's speed");
     assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.count),3.5,"every member uses the leader's 350% enemy count");
   }
   await a.page.evaluate(()=>window.dispatchEvent(new Event('ro-pause')));

@@ -8,9 +8,11 @@ export async function verifyPyramid(page) {
       const w = t.getWorld();
       await w.world3d.whenReady();
       w.god = true;
+      w.expNext = 1e9; // Keep prompts out of this synchronous wave and resume test.
       // Confirm pickup reveals without waiting for real-time UI animations
       // during the synchronous simulation; collection and rewards stay real.
       w.events.onDrop = () => { w.state = "playing"; };
+      w.events.onChest = () => w.chooseChest(null); // Decline immediately and continue ticking.
       return w;
     };
     const stage = t.stage("pyramid"), index = t.We.findIndex(s => s.id === "pyramid");
@@ -22,7 +24,7 @@ export async function verifyPyramid(page) {
     c.mvpsDefeated = [prerequisite];
     const lockedBelowGs = !gate(369).unlocked, unlockedAtGs = gate(370).unlocked;
     t.io(c);
-    await t.start(c, undefined, { ...t.An, bank: 1 }, "pyramid");
+    await t.start(c, undefined, { ...t.An, bank: 0 }, "pyramid");
     const w = await t.pyramidReady();
     return { map: w.map.name, walkable: !!w.walk, runLength: stage.runLength,
       schedule: stage.bosses.map(b => ({ id: b.id, t: b.t })),
@@ -78,14 +80,14 @@ export async function verifyPyramid(page) {
       }
       const c = t.st("browser-test");
       t.close();
-      await t.start(c, snapshot, { ...t.An, bank: 1 }, "pyramid");
+      await t.start(c, snapshot, { ...t.An, bank: 0 }, "pyramid");
       const restored = await t.pyramidReady();
       let migratedSnapshot;
       if (id === "osiris") {
         migratedSnapshot = JSON.parse(JSON.stringify(restored.snapshot()));
         if (migratedSnapshot.mvpTime !== 180) throw Error("Pyramid save did not record the migrated timer");
         t.close();
-        await t.start(c, migratedSnapshot, { ...t.An, bank: 1 }, "pyramid");
+        await t.start(c, migratedSnapshot, { ...t.An, bank: 0 }, "pyramid");
         await t.pyramidReady();
       }
       const current = t.getWorld();

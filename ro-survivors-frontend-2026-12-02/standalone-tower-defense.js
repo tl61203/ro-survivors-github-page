@@ -371,7 +371,6 @@ class DefenseScene {
     this.overlay.addChild(this.shots, this.effectLayer, this.bars, this.numberLayer);
     kit.app.stage.addChild(this.overlay);
     this.board = buildBoard({ three: kit.three, world: this.world, at: (x, y) => this.at(x, y) });
-    this.speed = 1;
     this.abort = new AbortController();
     this.buildHud();
     this.listen();
@@ -460,9 +459,8 @@ class DefenseScene {
     const stats = element("div", "td-stats");
     stats.append(stat(T("Camp", "營地", "Base"), this.livesText, "lives"), stat(T("Enemies", "敵人", "Inimigos"), this.killsText, "kills"), stat(T("Time", "時間", "Tempo"), this.timeText, "time"));
     const controls = element("div", "td-controls");
-    this.speedButton = button("ro-btn td-speed", "1×", () => { this.speed = this.speed === 1 ? 2 : 1; this.updateHud(); });
     this.pauseButton = button("ro-btn td-pause", T("Pause", "暫停", "Pausar"), () => this.pause(true));
-    controls.append(this.speedButton, this.pauseButton);
+    controls.append(this.pauseButton);
     this.top.append(stats, controls);
     this.message = element("div", "td-message");
     this.message.setAttribute("role", "status");
@@ -909,7 +907,6 @@ class DefenseScene {
     set(this.livesText, `${battle.lives}/${LIVES}`);
     set(this.killsText, `${battle.kills + battle.leaked}/${battle.total}`);
     set(this.timeText, clock(battle.time));
-    set(this.speedButton, `${this.speed}×`);
     set(this.pointsText, battle.points === Infinity ? "∞" : String(Math.floor(battle.points)));
     this.pointsBar.style.transform = `scaleX(${battle.points >= 99 ? 1 : battle.points % 1})`;
     const deployed = battle.deployed;
@@ -1121,7 +1118,7 @@ class DefenseScene {
   tick(seconds) {
     const { battle } = this, dt = Math.min(.1, seconds);
     // Give the player time to think while a direction or an ally is open.
-    const pace = this.paused ? 0 : this.speed * (this.placing || this.selected ? .15 : 1), step = dt * pace;
+    const pace = this.paused ? 0 : (this.placing || this.selected ? .15 : 1), step = dt * pace;
     if (battle.state === "playing") battle.advance(step);
     for (const event of battle.drain()) this.handle(event);
     const ms = step * 1000;

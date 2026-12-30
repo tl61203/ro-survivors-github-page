@@ -128,10 +128,10 @@ try {
   await leader.locator(`#sd-list [data-stage="${stageId}"]`).click();
   await leader.locator("#sd-detail").filter({ hasText: "五人強度" }).waitFor();
   assert.equal(await leader.locator("#sd-detail [data-raid-tank]").count(), 0);
-  await leader.locator('#sd-detail [data-raid-raid="3"]').click();
+  await leader.locator('#sd-detail [data-raid-raid="2"]').click();
   assert.match(await leader.locator('#sd-detail [data-out="raid"]').textContent(), /經驗增加/);
-  await leader.locator('#sd-detail [data-raid-pace="2"]').click();
-  await leader.locator('#sd-detail [data-bank="0"][aria-pressed="true"]').waitFor();
+  assert.deepEqual(await leader.locator("#sd-detail [data-raid-pace]").allTextContents(), ["x1"]);
+  assert.deepEqual(await leader.locator("#sd-detail [data-bank]").allTextContents(), ["立即"]);
   assert.match(await leader.locator('#sd-detail [data-out="bank"]').textContent(), /不會暫停/);
   await leader.locator("#sd-go").click();
   await leader.locator(".party-trip-text").filter({ hasText: "立即" }).waitFor();
@@ -140,13 +140,12 @@ try {
   await act(healer, "ready").click();
   await act(healer, "ready").filter({ hasText: "取消準備" }).waitFor();
   await act(leader, "trip").click();
-  await leader.locator('#sd-detail [data-bank="1"]').click();
-  assert.match(await leader.locator('#sd-detail [data-out="bank"]').textContent(), /隊長.*全隊/);
+  await leader.locator('#sd-detail [data-raid-raid="3"]').click();
   await leader.locator("#sd-go").click();
   for (const page of pages) {
     await open(page);
-    await page.locator(".party-trip-text").filter({ hasText: raid.title }).filter({ hasText: "噩夢" }).filter({ hasText: "2 倍速" }).filter({ hasText: "累積" }).waitFor();
-    assert.doesNotMatch(await act(page, "ready").textContent(), /取消準備/, "changing just the pick mode resets readiness");
+    await page.locator(".party-trip-text").filter({ hasText: raid.title }).filter({ hasText: "噩夢" }).filter({ hasText: "1 倍速" }).filter({ hasText: "立即" }).waitFor();
+    assert.doesNotMatch(await act(page, "ready").textContent(), /取消準備/, "changing the raid difficulty resets readiness");
     if (page === leader) await page.locator(".standalone-party [data-raid-tank]").check();
     await act(page, "ready").click();
   }
@@ -171,7 +170,7 @@ try {
     return [g.stageId, g.raid.scale.boss, g.raid.state.floor, g.raid.tank, g.difficulty.hp, g.raid.compactRoster,
       g.difficulty.pace, g.raid.loot, Math.round(g.mobDmg / .7 * 100) / 100];
   });
-  assert.deepEqual(setup, pages.map(page => [stageId, 26.7, 0, page === leader, 1, true, 2, 5, 4.2]));
+  assert.deepEqual(setup, pages.map(page => [stageId, 26.7, 0, page === leader, 1, true, 1, 5, 4.2]));
 
   // Nightmare triples Base EXP on every client. Job EXP keeps the normal stage rate.
   const rewards = await each(() => {
@@ -182,33 +181,25 @@ try {
   });
   assert.deepEqual(rewards, pages.map(() => [300, 510]));
 
-  // The leader's shared XP and chest must wait until the leader opens the bank.
-  assert.deepEqual(await each(() => window.raidTest.world().banking), pages.map(() => true));
+  // All four players receive each offer immediately, with no bank controls.
+  assert.deepEqual(await each(() => window.raidTest.world().banking), pages.map(() => false));
   await host.evaluate(() => {
     const g = window.raidTest.world();
-    g.gainExp((g.expNext - g.exp + .1) / g.coop.expMult(g.stats.expMult));
     g.zeny = g.chestCost();
     g.tryOpenChest({});
   });
-  await all(() => document.querySelector("#bank-n").textContent === "2");
-  assert.deepEqual(await each(() => document.querySelector("#bank-btn").disabled), hosts.map(isHost => !isHost));
-  const overlaps = await each(() => {
-    const button = document.querySelector("#bank-btn").getBoundingClientRect();
-    return ["#dark-lord-raid", "#run-party"].filter(id => {
-      const box = document.querySelector(id).getBoundingClientRect();
-      return button.left < box.right && button.right > box.left && button.top < box.bottom && button.bottom > box.top;
-    });
-  });
-  assert.deepEqual(overlaps, pages.map(() => []), "upgrade button clears the boss and party on desktop and both phone layouts");
-  await guest.keyboard.press("b");
-  assert.deepEqual(await each(() => window.raidTest.world().state), pages.map(() => "playing"));
-  await host.locator("#bank-btn").click();
-  await all(() => window.raidTest.world().hand?.chest && window.raidTest.world().bankOpen);
+  await all(() => window.raidTest.world().hand?.chest && !window.raidTest.world().bankOpen);
+  for (const page of pages) assert.equal(await page.locator("#bank-btn").isVisible(), false);
   const choose = async () => {
     await host.waitForTimeout(1100); // Allow all four pickers to finish their entrance animation.
     await Promise.all(pages.map(page => page.keyboard.press("1")));
   };
   await choose();
+  await all(() => window.raidTest.world().state === "playing");
+  await host.evaluate(() => {
+    const g = window.raidTest.world();
+    g.gainExp((g.expNext - g.exp + .1) / g.coop.expMult(g.stats.expMult));
+  });
   await all(() => window.raidTest.world().hand?.level);
   await choose();
   await all(() => {

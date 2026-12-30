@@ -63,7 +63,6 @@ async function checkBattleDrags(page) {
   };
   const item = await center("#runitems .run-slot:first-child");
   const skill = await center("#skillbar [data-skill]:first-child");
-  const speed = await center('[data-battle-control="speed"]');
   const auto = await center("#battle-auto-title");
   const stats = await center("#run-stats-btn");
   const stick = page.locator("#touch-ui .joy-base");
@@ -93,13 +92,12 @@ async function checkBattleDrags(page) {
   await drag(item, skill.y);
   await drag(skill, item.y-50, "touchCancel");
   await drag(stats, skill.y);
-  await drag(speed, item.y);
-  await drag(auto, speed.y);
+  await drag(auto, item.y);
   assert.equal(await page.locator("#run-stats").isVisible(), false);
   assert.equal(await page.locator("#skill-tip").isVisible(), false);
   assert.equal(await page.locator(".phone-hint").isVisible(), false);
   assert.equal(await page.locator("#battle-auto-title").getAttribute("aria-expanded"), "false");
-  assert.equal(await page.locator('[data-battle-control="speed"]').textContent(), "1×");
+  assert.equal(await page.locator('[data-battle-control="speed"]').count(),0);
   await client.detach();
 }
 
@@ -339,13 +337,11 @@ try {
     await page.setViewportSize(size);
     await page.waitForTimeout(120);
     await page.evaluate(()=>window.phoneFixture.resize());
-    const speed=await bounds(rate), auto=await bounds("#battle-auto-title"), items=await bounds("#runitems");
-    assert.equal(speed.height,46);
-    assert.equal(auto.height,speed.height);
-    assert.equal(auto.y+auto.height,speed.y);
-    assert.ok(speed.y+speed.height<=items.y || speed.x>=items.x+items.width);
+    const auto=await bounds("#battle-auto-title"), items=await bounds("#runitems");
+    assert.equal(auto.height,46);
+    assert.ok(auto.y+auto.height<=items.y || auto.x>=items.x+items.width);
     await tap("#battle-auto-title");
-    assert.deepEqual(await bounds(rate),speed);
+    assert.equal(await page.locator(rate).count(),0);
     assert.deepEqual(await bounds("#battle-auto-title"),auto);
     await fit("#battle-controls","#basic-info","#timer-box","#minimap","#skillbar","#runitems","#run-stats-btn");
     const map=await bounds("#minimap"), controls=await bounds("#battle-controls");
@@ -367,8 +363,7 @@ try {
     assert.equal(await page.locator(".phone-map-toggle").getAttribute("aria-expanded"),"false");
     await tap("#battle-auto-title");
   }
-  await tap(rate);
-  assert.equal(await page.locator(rate).textContent(),"2×");
+  assert.equal(await page.locator(rate).count(),0);
   await tap(".phone-map-toggle");
   await fit("#minimap .mm-zoom");
   const large=await bounds("#minimap"), pause=await bounds(".tc-pause");

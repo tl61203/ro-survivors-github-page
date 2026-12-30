@@ -16,7 +16,7 @@ const url=await new Promise((resolve,reject)=>{
 const hook=`
 window.__towerTest={
  st,io,Pt,Yo,Tn,OI,II,Ps,Wc,Xn,mA,rf,ve,Rw,MI,sC,e3,b9,g9,Cn,Qs,Ta,Rf,iS,yv,Al,
- app:Es,scene:()=>re,world:()=>W,character:()=>Ht,transport:()=>Qt,
+ app:Es,scene:()=>re,world:()=>W,pace:()=>qc,character:()=>Ht,transport:()=>Qt,
  store:standaloneTower,close:cl,settle:Pc,suspend:QV,skills:dB,upgrade:lB,reset:LB,resetFloors:cB,
  syncDyes:syncStandaloneTowerDyes,rewards:towerDyeRewards,
  hideOver(){ve('gameover');ve('npc-dialog');ve('towerkeeper');rf();},
@@ -110,6 +110,7 @@ try{
   assert.ok(skill);await tile.click();
   await page.waitForFunction(()=>window.__towerTest.Xn(window.__towerTest.st('tower-browser')).skills.length===1);
   report.skill=skill;
+  await page.evaluate(()=>localStorage.setItem("ro-survivors:tower-speed","4"));
   let attempts = 0;
   const mapAsset = "**/assets/maps/endless/map.json";
   await page.route(mapAsset, route => ++attempts === 1
@@ -118,6 +119,9 @@ try{
   await page.locator('#tk-nav [data-tab="tower"]').click();await page.locator('#tk-new').click();
   if(await page.locator('#npc-dialog').isVisible())await page.locator('#npc-options button').first().click();
   await worldReady();
+  await page.keyboard.press("v");
+  assert.equal(await page.evaluate(()=>window.__towerTest.pace()),1);
+  assert.equal(await page.locator(".eh-speed,[data-battle-control=speed]").count(),0);
   await page.unroute(mapAsset);
   assert.ok(attempts >= 2, "Transient map failure should recover automatically");
   assert.deepEqual(await page.evaluate(()=>window.towerEntry), { stage: "endless", resumed: false });

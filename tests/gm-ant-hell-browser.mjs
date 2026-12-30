@@ -44,10 +44,12 @@ try {
           await ce.world3d.whenReady();
           zV("gm-nest");
         },
+        reopen(){Gt.hide();zV("gm-nest");},
         ready(){return !X0&&W?.stageId===testSpec.stage},
         async battle(){
           Es.ticker.stop();
           const run=W;
+          if (qc!==1 || run.banking) throw Error("Solo hunt speed or upgrade mode changed");
           await run.world3d.whenReady();
           const check=(ok,message)=>{if(!ok)throw Error(message)};
           check(run.script.gmSoloNest&&!run.script.worldRun&&!run.coop&&run.localStageLoot&&!run.wbRun,"Unexpected world hunt");
@@ -198,6 +200,8 @@ try {
   await page.reload();
   await ready();
   assert.deepEqual(await page.evaluate(()=>nestTest.saved()),{cards:20,wins:1,gear:result.gear});
+  await page.evaluate(()=>nestTest.reopen());
+  assert.equal(await page.locator("#sd-list .sel").getAttribute("data-stage"),stage);
   assert.deepEqual(external,[]);
   assert.deepEqual(errors,[]);
   await page.close();

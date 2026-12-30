@@ -187,7 +187,7 @@ try {
   const single=await player("獨行劍士","swordsman");pages.push(single);
   await open(single);await action(single,"create").click();
   await single.locator(".party-members").waitFor();
-  await single.keyboard.press("Escape");
+  await action(single,"close").click();
   await dungeon(single);
   await open(single);
   await single.locator(".party-trip-text").filter({hasText:"固定五人難度"}).waitFor();
@@ -218,7 +218,7 @@ try {
   for(const p of [tank,healer])await join(p);
   await leader.waitForFunction(()=>document.querySelector(".pw-trip") && document.querySelectorAll(".party-members li strong").length===3);
   for(const p of pages)assert.equal(await p.locator(".standalone-party [data-raid-tank]").count(),0);
-  for(const p of pages)await p.keyboard.press("Escape");
+  for(const p of pages)await action(p,"close").click();
   await dungeon(leader);
   if(five){
     await leader.locator(".pw-heading").filter({hasText:"3/5"}).waitFor({state:"attached"});

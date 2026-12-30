@@ -60,7 +60,7 @@ export const ABYSS_TRAITS = {
 
 export const ABYSS_STAGE = {
   // The extracted client has no music, so the cave shares the Geffen Dungeon theme.
-  map: "abyss_lake", bgm: "geffen_dungeon", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 3.65,
+  map: "abyss_lake", bgm: "abyss_lake", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 3.65,
   syncWaveStats: true,
   start: ABYSS_FLOORS[0].start,
   raidLevels: ABYSS_LEVELS, raidFloors: ABYSS_FLOORS, raidBurst: "破盾失敗・深淵爆發",

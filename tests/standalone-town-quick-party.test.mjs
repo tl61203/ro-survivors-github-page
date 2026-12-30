@@ -4,7 +4,7 @@ import {createQuickParty, markQuickPartyClient, isQuickPartyClient, quickPartyKe
 import {validTownPartyMessage} from "../ro-survivors-frontend-2026-12-02/standalone-town-party-protocol.js";
 import {PARTY_DEFAULT_TRIP, PARTY_LIMIT, PARTY_STAGES} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
-const tripA = {stage:"prontera",diff:{count:1,damage:1,hp:1,speed:1,events:1,pace:3}};
+const tripA = {stage:"prontera",diff:{count:1,damage:1,hp:1,speed:1,events:1,pace:1}};
 const tripB = {...tripA,stage:"payon"};
 
 // A small in-memory South Gate: Presence is each player's live quick.presence(),
@@ -246,16 +246,17 @@ test("start refuses an existing party, a blocked character and invalid trips", (
   assert.match(busy.start(tripA), /已有隊伍/);
 });
 
-test("quick party always uses Normal mode, default details and 3x speed", async () => {
+test("quick party always uses Normal mode, default details and 1x speed", async () => {
   const fixed = tripA;
   for (const stage of QUICK_PARTY_STAGES) {
     assert.deepEqual(quickPartyTrip(stage), {stage,diff:fixed.diff}, stage);
   }
   assert.equal(quickPartyKey(fixed), JSON.stringify(fixed));
   assert.equal(PARTY_DEFAULT_TRIP.diff.pace, 1, "ordinary parties still default to 1x");
-  // Legacy seekers with omitted or 1x pace and other settings cannot match.
+  // Ordinary 1x and normalized default pace match, legacy 2x/3x cannot.
   const {pace,...noPace} = fixed.diff;
-  for (const diff of [noPace,PARTY_DEFAULT_TRIP.diff,{...fixed.diff,pace:2},{...fixed.diff,easy:1},{...fixed.diff,count:2},{...fixed.diff,bank:1}]) {
+  for (const diff of [noPace,PARTY_DEFAULT_TRIP.diff]) assert.equal(quickPartyKey({stage:"prontera",diff}),quickPartyKey(fixed));
+  for (const diff of [{...fixed.diff,pace:3},{...fixed.diff,pace:2},{...fixed.diff,easy:1},{...fixed.diff,count:2},{...fixed.diff,bank:1}]) {
     assert.equal(quickPartyKey({stage:"prontera",diff}), null, JSON.stringify(diff));
     assert.equal(validQuickSeek({trip:{stage:"prontera",diff},at:5}), null);
   }
@@ -271,7 +272,7 @@ test("quick party always uses Normal mode, default details and 3x speed", async 
   const world = town();
   const a = world.add("a","甲"), b = world.add("b","乙");
   assert.equal(a.quick.start({stage:"prontera",diff:{...fixed.diff,easy:1,count:3,pace:2}}), null);
-  assert.match(a.messages[0], /一般難度・3x/);
+  assert.match(a.messages[0], /一般難度・1x/);
   assert.equal(b.quick.start(PARTY_DEFAULT_TRIP), null);
   assert.deepEqual(a.quick.presence().trip, fixed);
   await world.settle();
@@ -303,7 +304,7 @@ test("Presence and invitations carry only a validated trip", () => {
   assert.equal(quickLeader([{id:"b",at:5},{id:"a",at:5}]).id, "a");
   const base = {type:"invite",inviteId:crypto.randomUUID(),code:"ABCDEF",expiresAt:Date.now()+1000};
   assert.equal(validTownPartyMessage({...base,quick:quickPartyKey(tripA)}).quick, quickPartyKey(tripA));
-  assert.equal("quick" in validTownPartyMessage({...base,quick:JSON.stringify(PARTY_DEFAULT_TRIP)}), false, "1x invites cannot auto-match");
+  assert.equal("quick" in validTownPartyMessage({...base,quick:JSON.stringify({...tripA,diff:{...tripA.diff,pace:3}})}), false, "3x invites cannot auto-match");
   assert.equal("quick" in validTownPartyMessage({...base,quick:'{"stage":"nowhere"}'}), false);
   assert.equal("quick" in validTownPartyMessage({...base,quick:"not json"}), false);
 });

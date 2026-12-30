@@ -55,6 +55,7 @@ window.expedition={
   },
   world:()=>W, rate:bossAttackRate, index:id=>We.findIndex(s=>s.id===id),
   saved:()=>st(window.fixtureId),
+  lastExpedition:()=>We.filter(stage=>stage.map&&!stage.season).at(-1).id,
   allowed:stage=>!canStartStandaloneParty(window.fixtureId,{stage,diff:{...An}}),
   make(name){
     window.fixtureId=crypto.randomUUID();
@@ -211,8 +212,8 @@ async function expedition(players,stage,map,mvp){
   assert.equal(await leader.locator("#stg-story").isVisible(),false);
   await leader.locator("#stg-go").click();
   await leader.locator('#npc-dialog [data-t3="bossUp"]').check();
-  const pace=stage==="glast_heim"?2:3;
-  await leader.locator(`#npc-dialog [data-speed="${pace}"]`).click();
+  const pace=1;
+  assert.deepEqual(await leader.locator("#npc-dialog [data-speed]").allTextContents(),["x1"]);
   // Inspect the same task as the click, before the socket can confirm the new trip.
   const pending=await leader.locator("#npc-options button.primary").evaluate(button=>{
     button.click();
@@ -246,7 +247,7 @@ async function expedition(players,stage,map,mvp){
       return [w.map.name,!!w.glastStory,!!w.isStory,w.charExp.jobCap,w.t3Boss,w.difficulty.pace];
     });
     assert.deepEqual(result,[map,false,false,100,true,pace]);
-    assert.equal(await p.locator("#speed-btn").isVisible(),true);
+    assert.equal(await p.locator("#speed-btn").isVisible(),false);
     assert.equal(await p.locator("#speed-label").textContent(),"x"+pace);
     assert.equal(await p.locator('[data-battle-control="speed"]').count(),0);
     const elapsed=await p.evaluate(()=>window.expedition.slowFrame());
@@ -370,7 +371,7 @@ async function expedition(players,stage,map,mvp){
     }
     if(prison||sphinx||turtle||ice)
       assert.ok(await p.evaluate(id=>window.expedition.saved().stagesCleared.includes(id),stage));
-    if(ice){
+    if(stage===await p.evaluate(()=>window.expedition.lastExpedition())){
       // Clearing the last expedition shows the "to be continued" notice.
       await p.locator("#npc-dialog").filter({hasText:"待續"}).waitFor();
       await p.locator("#npc-options button").first().click();

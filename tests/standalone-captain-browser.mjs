@@ -135,9 +135,9 @@ try{
   await a.page.keyboard.down('Space');
   await a.page.keyboard.up('Space');
   assert.equal(await a.page.locator('#npc-dialog .diff').isVisible(),true,'holding Space must not confirm difficulty');
-  assert.equal(await a.page.locator('[data-speed="2"]').count(),1);
-  await a.page.locator('[data-speed="2"]').click();await a.page.locator('#npc-options button.primary').click();await a.page.waitForFunction(()=>window.__captainTest.world()?.southGateReturn,null,{timeout:60000});
-  await a.page.evaluate(()=>window.__captainTest.freeze());assert.equal(await a.page.evaluate(()=>window.__captainTest.world().difficulty.pace),2);
+  assert.deepEqual(await a.page.locator("#npc-dialog .diff [data-speed]").allTextContents(),["x1"]);
+  await a.page.locator('#npc-options button.primary').click();await a.page.waitForFunction(()=>window.__captainTest.world()?.southGateReturn,null,{timeout:60000});
+  await a.page.evaluate(()=>window.__captainTest.freeze());assert.equal(await a.page.evaluate(()=>window.__captainTest.world().difficulty.pace),1);
   await a.page.keyboard.press('Escape');await a.page.locator('#pause:not(.hidden)').waitFor();assert.equal(await a.page.locator('#btn-quit').textContent(),'儲存並返回南門');await a.page.locator('#btn-quit').click();await backToTown(a);
   const saved=await a.page.evaluate(()=>window.__captainTest.saved());assert.ok(saved);report.soloDifficultyAndSaveReturn=true;
   await talk(a);await a.page.locator('[data-captain-action="solo"]').click();await selectProntera(a);await a.page.locator('#npc-options button').nth(1).click();
