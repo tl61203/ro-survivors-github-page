@@ -48,8 +48,7 @@ export const SWARM_POOLS = Object.freeze({ boss: "beelzebub", first: 8, every: 1
 export const ABBEY_GATE = Object.freeze({ secs: 90, leave: 3, radius: 2.6, warn: 15 });
 
 export const ABBEY_STAGE = {
-  // The extracted client has no music, so the abbey shares the Glast Heim theme.
-  map: "nameless_abbey", bgm: "glast_heim", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 4.4,
+  map: "nameless_abbey", bgm: "nameless_abbey", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 4.4,
   syncWaveStats: true,
   start: ABBEY_FLOORS[0].start,
   // The five-player levels are shared by every expedition with floors.

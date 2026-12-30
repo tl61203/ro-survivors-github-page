@@ -96,6 +96,10 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
     shared = []
     audio = {"file": bgm_file, "bytes": len(bgm_bytes), "sha256": hashlib.sha256(bgm_bytes).hexdigest()}
     (shared if shared_bgm else outputs).append(audio)
+    if shared_bgm and (opus_file := manifest["bgm"].get(shared_bgm + "_opus")):
+        opus = (ASSETS/opus_file).read_bytes()
+        bgm["opus"] = Path(opus_file).name
+        shared.append({"file": opus_file, "bytes": len(opus), "sha256": hashlib.sha256(opus).hexdigest()})
     for relative in sorted({value for key, value in manifest["sounds"].items()
                             if key.startswith(FOLDER+"_") and not value.startswith(f"sounds/{FOLDER}/")}):
         data = (ASSETS/relative).read_bytes()

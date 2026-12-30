@@ -32,8 +32,15 @@ test("the abbey loads its native map, preview, sounds and complete directional a
     assert.ok(f.left >= x0 && f.top >= y0 && f.left + f.width <= x1 && f.top + f.height <= y1, f.source);
   });
   assert.ok(read("stages/" + ABBEY_ID + ".jpg").length);
-  assert.ok(read(manifest.bgm[stage.bgm]).length);
-  for (const { file, sha256 } of [...provenance.outputs, ...provenance.sharedOutputs ?? []]) {
+  assert.equal(stage.bgm, "nameless_abbey");
+  assert.equal(provenance.bgm.nativeTrack, "113.mp3");
+  assert.equal(manifest.bgm[stage.bgm], "bgm/nameless_abbey.mp3");
+  assert.equal(manifest.bgm[stage.bgm + "_opus"], "bgm/nameless_abbey.webm");
+  const files = [...provenance.outputs, ...provenance.sharedOutputs ?? []];
+  for (const key of [stage.bgm, stage.bgm + "_opus"]) {
+    assert.ok(files.some(r => r.file === manifest.bgm[key] && r.bytes > 0));
+  }
+  for (const { file, sha256 } of files) {
     assert.equal(createHash("sha256").update(read(file)).digest("hex"), sha256, file);
   }
   for (const { id } of monsters) {

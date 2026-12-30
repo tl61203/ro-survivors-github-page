@@ -2669,7 +2669,9 @@
     "sograt_desert": "bgm/sograt_desert.mp3",
     "sograt_desert_opus": "bgm/sograt_desert.webm",
     "ice_dun03": "bgm/ice_dun03.mp3",
-    "ice_dun03_opus": "bgm/ice_dun03.webm"
+    "ice_dun03_opus": "bgm/ice_dun03.webm",
+    "nameless_abbey": "bgm/nameless_abbey.mp3",
+    "nameless_abbey_opus": "bgm/nameless_abbey.webm"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",

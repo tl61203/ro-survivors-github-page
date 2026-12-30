@@ -12,8 +12,8 @@ if __name__ == "__main__":
     plan = FloorPlan(500, 210, (("abbey01", 103, 116), ("abbey02", 259, 96), ("abbey03", 375, 40)), (287, 298),
                      crops={"abbey01": (196, 232, 332, 392), "abbey02": (88, 142, 212, 294), "abbey03": (0, 120, 70, 190)},
                      cuts={"abbey02": ((88, 260, 122, 294), (178, 260, 212, 294))})
-    # The extracted data has no external BGM directory. Share the Glast Heim theme.
+    # Keep the Abbey recording supplied with the web game when rebuilding the map.
     actors = (("zombie_slaughter", "zombie_slaughter"), ("ragged_zombie", "ragged_zombie"),
               ("hell_poodle", "hell_poodle"), ("banshee", "banshee"), ("flame_skull", "flame_skull"),
               ("necromancer", "necromancer"), ("fallen_bishop", "fallingbishop"), ("beelzebub", "beelzebub_"))
-    import_native_stage("nameless_abbey", "abbey_03", actors, __doc__, shared_bgm="glast_heim", drop_black=True, plan=plan)
+    import_native_stage("nameless_abbey", "abbey_03", actors, __doc__, shared_bgm="nameless_abbey", drop_black=True, plan=plan)

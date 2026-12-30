@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { checkMapMusic } from "./helpers/map-music.mjs";
 import { verifyAbbeyCards } from "./abbey-cards-browser.mjs";
 
 // ABBEY_PREVIEW=1 also rewrites assets/stages/abbey_03.jpg from the native map.
@@ -37,6 +38,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source.replace(roll, "o&&u>0&&(guaranteed||(window.abbey.cardRoll??ge())<u)&&") + `
       window.abbey = {
+        audio: () => H.bgmEl,
         phreeoniNative,
         jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, itemName: kt, extraSkills: S1, close: ve,
         openSpecialDungeons, K1, We, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
@@ -182,6 +184,7 @@ try {
   for (let floor = 0; floor < 3; floor++) {
     await page.evaluate(() => { window.abbey.world().state = "playing"; });
     await page.locator("#minimap-name").filter({ hasText: titles[floor] }).waitFor();
+    await checkMapMusic(page, "abbey", "nameless_abbey", 253.1);
     floors.push(await page.evaluate(floor => {
       const w = window.abbey.world(), raid = w.raid, seen = new Set(), area = w.script.areas[floor], { cell } = raid.effects;
       const inside = ({ x, y }) => x / cell >= area.x0 && x / cell < area.x1 && y / cell >= area.y0 && y / cell < area.y1;
