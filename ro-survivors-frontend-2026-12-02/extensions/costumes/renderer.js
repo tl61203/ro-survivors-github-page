@@ -1,5 +1,6 @@
 // Loads one costume and draws its layers. All layers share the body's foot point.
 import { createBattle } from "./battle.js";
+import { mintCombat } from "./mint-combat.js";
 
 export const artURL = (id, file, version) => new URL(`./art/${id}/${file}?v=${version}`, import.meta.url).href;
 
@@ -41,7 +42,9 @@ export async function compose(look, version, { Sheet, assets, Container, Sprite,
     effects && info.ground ? once(key + "ground", async () => Texture.from(await assets.read(file(info.ground.image), picture))) : null,
   ]);
   const battle = shots || ground ? createBattle({ info, sheet: shots, ground, Container, Sprite }) : null;
-  return { body, custom: createLook({ id, info, body, glow, aura, front, hit, portrait, battle }) };
+  const combat = id === "mint" && info.version === "4d510e6744ff"
+    ? await once(key + "combat", async () => mintCombat(body, Sheet)) : null;
+  return { body, custom: createLook({ id, info, body, glow, aura, front, hit, portrait, battle, combat }) };
 }
 
 const facing = dir => ((Math.round(dir) % 8) + 8) % 8;
@@ -54,7 +57,7 @@ export function glowAlpha(now) {
 }
 
 // What the engine asks of a custom look. See "Custom looks" in docs/extensions.md.
-export function createLook({ id, info, body, glow, aura, front, hit, portrait, battle }) {
+export function createLook({ id, info, body, glow, aura, front, hit, portrait, battle, combat }) {
   // Attack flashes belong to one character, while the art is shared by all of them.
   const flashes = new WeakMap();
   return {
@@ -67,14 +70,15 @@ export function createLook({ id, info, body, glow, aura, front, hit, portrait, b
     pose(action, dir, index, now) {
       const { delay, dirs } = body.action(action), line = dirs[facing(dir) % dirs.length];
       const [frame] = line[Math.max(0, Math.floor(index)) % line.length];
-      const layers = [{ role: "body", sheet: body, frame, x: 0, y: 0 }];
+      const pose = combat?.replacements[frame];
+      const layers = [{ role: "body", sheet: pose?.combat ? combat.sheet : body, frame: pose?.frame ?? frame, x: 0, y: 0 }];
       if (aura && action !== "dead") {
         layers.unshift({ role: "customBack", sheet: aura, frame: frameOf(info.aura.dirs, dir, Math.floor(now / info.aura.delay)), x: 0, y: 0 });
       }
       // Effects in front are left out of the character's size, like the aura behind.
       if (front && action !== "dead") {
         layers.push({ role: "customFront", sheet: front, frame: frameOf(info.front.dirs, dir, Math.floor(now / info.front.delay)), x: 0, y: 0, effect: true });
-      } else if (glow) layers.push({ role: "customFront", sheet: glow, frame, x: 0, y: 0, alpha: glowAlpha(now) });
+      } else if (glow) layers.push({ role: "customFront", sheet: glow, frame: pose?.glow ?? frame, x: pose?.dx ?? 0, y: pose?.dy ?? 0, alpha: glowAlpha(now) });
       return { layers, count: line.length, delay };
     },
     // Basic attacks go through the hit variants in turn; every other skill has its own.
