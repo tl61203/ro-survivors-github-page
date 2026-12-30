@@ -225,14 +225,14 @@ try {
   ];
   const cards = page.locator("#stg-detail .stg-boss");
   assert.deepEqual(await cards.evaluateAll(rows => rows.map(row => row.dataset.mob)), bosses.map(b => b.id));
-  for (const [index, { level, easy, normal }] of bosses.entries()) {
+  for (const [index, { level, normal }] of bosses.entries()) {
     const card = cards.nth(index);
     assert.ok((await card.locator("small").innerText()).endsWith(`${3 * (index + 1)}:00`));
     await card.hover();
     const tip = page.locator("#skill-tip");
     assert.match(await tip.locator(".st-head small").innerText(), new RegExp(`\\b${level}\\b`));
     const hp = await tip.locator(".st-boss-hp span").allTextContents();
-    assert.deepEqual(hp.slice(1).map(tag => Number(tag.replace(/\D/g, ""))), [easy[0], normal[0]]);
+    assert.deepEqual(hp.slice(1).map(tag => Number(tag.replace(/\D/g, ""))), [normal[0]]);
     assert.doesNotMatch(await tip.innerText(), /320,000|71,250/);
   }
   assert.equal(await storyButton.isDisabled(), true, "Baphomet still gates the story");
@@ -747,11 +747,18 @@ try {
     lostHp: 1, addedSlots: 0, level: 5, aimedAtAttacker: true, impacts: 6,
     stunChance: .1, stunned: true,
   });
-  const regularVictory = await page.evaluate(() => {
+  // A GS 460 expedition starts and resumes with capped stats but no GS challenge.
+  assert.deepEqual(await page.evaluate(()=>{
+    const game=window.glastTest.world(),d=game.difficulty;
+    return [d.easy,d.hp,d.damage,game.t3n];
+  }), [0,2.5,1.75,0]);
+  const baseline = { count:1, hp:1, damage:1, events:1, speed:1, pace:1, bank:0, easy:0 };
+  const regularVictory = await page.evaluate(base => {
     const game = window.glastTest.world();
     game.player.dead = false;
     game.god = true;
-    game.setDifficulty({ ...game.difficulty, easy: 1 });
+    // Compare the story duel against an old Easy run with default enemy stats.
+    game.setDifficulty({ ...base, easy: 1 });
     game.autoPick = true;
     game.debugStart(540, true);
     game.step(0.01);
@@ -762,7 +769,7 @@ try {
     return { remaining: game.closeAt - game.time, hasStory: !!game.glastStory, hp: boss.maxHp, damage: boss.damage,
       gear: game.runLoot.length + game.pickups.filter(drop => drop.kind === "loot").length,
       card: game.pickups.some(drop => drop.kind === "card" && drop.ref === 4168) };
-  });
+  },baseline);
   assert.equal(regularVictory.remaining, 15);
   assert.equal(regularVictory.hasStory, false);
   assert.ok(Math.abs(regularVictory.hp - 1900000) <= 1);
@@ -783,7 +790,7 @@ try {
   for (const defeated of [false, true]) {
     const knight = { id: "abysmal_knight", ...advancedSave.player, hp: 490000, maxHp: 980000 };
     const oldRun = {
-      ...advancedSave, time: 240, nextBoss: 1, bosses: defeated ? [] : [knight],
+      ...advancedSave, difficulty:baseline, time: 240, nextBoss: 1, bosses: defeated ? [] : [knight],
       killsBy: defeated ? [[knight.id, 1]] : [],
     };
     const resumed = await page.evaluate(async save => {

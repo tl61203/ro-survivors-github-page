@@ -224,11 +224,10 @@ try{
   await a.page.locator('#stg-close').click();await a.page.locator('.standalone-party .party-trip').waitFor();
   await a.page.locator('[data-party-action="trip"]').click();await a.page.locator('#stg-list .stg-card[data-i="0"]').click();await a.page.locator('#stg-go').click();
   await a.page.locator('#npc-dialog .diff').waitFor();
-  const countSlider = a.page.locator('#npc-dialog .diff [data-key="count"]');
-  assert.equal(await countSlider.getAttribute("max"), "3.5");
-  await countSlider.press("End");
+  assert.equal(await a.page.locator("#npc-dialog .diff input").count(),0);
+  assert.deepEqual(await a.page.locator("#npc-dialog .diff-sliders b").allTextContents(),["350%","150%","200%","150%","200%"]);
   assert.equal(await a.page.locator('#npc-dialog [data-out="count"]').textContent(), "350%");
-  assert.equal(await a.page.locator('#npc-dialog [data-out="drop"]').textContent(), "×1.3");
+  assert.equal(await a.page.locator('#npc-dialog [data-out="drop"]').textContent(), "×2.1");
   // The leader can propose only normal speed and immediate choices.
   assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-speed]').allTextContents(),["x1"]);
   assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-bank]').evaluateAll(nodes=>nodes.map(n=>n.dataset.bank)),["0"]);

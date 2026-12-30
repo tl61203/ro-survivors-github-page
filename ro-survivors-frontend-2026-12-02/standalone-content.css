@@ -1220,3 +1220,9 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 .st-toggle { display: flex; flex-direction: column; padding: 6px 10px; color: #1f7a3a; font-size: var(--fs-sm); border-top: 1px solid var(--ro-border); }
 .st-toggle.off { color: #b3261e; }
 .st-toggle span { color: var(--ro-text); }
+
+/* Read-only expedition values and automatic gear-score challenges. */
+.diff [data-t3].diff-check, .diff .diff-bank .ro-btn, #sd-detail .diff-bank span.ro-btn { cursor: default; }
+.diff [data-t3] > b { color: var(--ro-muted); text-align: center; }
+.diff [data-t3][data-active="1"] > b { color: #207746; }
+.diff .diff-bank > b, #sd-detail [data-raid-raid] { color: var(--ro-blue-2); font-variant-numeric: tabular-nums; }

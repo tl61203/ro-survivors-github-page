@@ -92,22 +92,22 @@ try {
   await page.screenshot({ path: output + "picker.png", animations: "disabled" });
   await page.locator('#sd-detail [data-mob="beelzebub"]').hover();
   const levelHp = (await page.locator(".st-boss-hp span").allTextContents()).slice(1).map(text => Number(text.replace(/\D/g, "")));
-  assert.equal(levelHp.length, 4);
+  assert.equal(levelHp.length, 1);
   // The other raid is one click away and keeps its own bosses.
   await page.locator('#sd-list [data-stage="abyss_03"]').click();
   await page.locator("#sd-detail").filter({ hasText: "迪塔勒泰晤勒斯" }).filter({ hasText: "大型遠征・深淵湖地下洞穴" }).filter({ hasText: "每位頭目限時 5 分鐘" }).waitFor();
   await page.locator('#sd-list [data-stage="abbey_03"]').click();
-  await page.locator('#sd-detail [data-raid-raid="2"]').click();
+  assert.deepEqual(await page.locator("#sd-detail [data-raid-raid]").allTextContents(), ["噩夢"]);
   assert.deepEqual(await page.locator("#sd-detail [data-raid-pace]").allTextContents(), ["x1"]);
   await page.locator("#sd-go").click();
   assert.deepEqual(await page.evaluate(() => window.abbey.launched), ["abbey_03"]);
 
-  const hard = await page.evaluate(async () => {
+  const nightmare = await page.evaluate(async () => {
     const w = await window.abbey.depart(), boss = w.spawnBoss("beelzebub", w.player.x + 200, w.player.y);
     return [w.difficulty.pace, w.raid.scale.name, w.raid.loot, boss.maxHp];
   });
-  assert.deepEqual(hard.slice(0, 3), [1, "困難", 3]);
-  assert.ok(Math.abs(hard[3] / levelHp[2] - 1) < 1e-4, `${hard[3]} HP, listed as ${levelHp[2]}`);
+  assert.deepEqual(nightmare.slice(0, 3), [1, "噩夢", 5]);
+  assert.ok(Math.abs(nightmare[3] / levelHp[0] - 1) < 1e-4, `${nightmare[3]} HP, listed as ${levelHp[0]}`);
 
   const start = await page.evaluate(async () => {
     window.abbey.cl();
@@ -308,7 +308,7 @@ try {
   }
   console.log(floors);
   assert.deepEqual(floors.map(f => f.name), ["行妖術者", "墮落大神官", "貝雷傑"]);
-  assert.ok(Math.abs(floors[2].hp / levelHp[1] - 1) < 1e-4);
+  assert.ok(Math.abs(floors[2].hp / (levelHp[0]*13.4/26.7) - 1) < 1e-4);
   assert.ok(floors.every(f => f.alive >= 40), "crowds of " + floors.map(f => f.alive));
   assert.deepEqual([...new Set(floors.flatMap(f => f.monsters))].sort(), ["banshee", "flame_skull", "hell_poodle", "ragged_zombie", "zombie_slaughter"]);
 

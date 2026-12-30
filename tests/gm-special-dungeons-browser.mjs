@@ -39,6 +39,7 @@ try {
           });
         },
         bookmark:(id,stage)=>rememberPickerChoice(st(id),"lastSpecialDungeon",stage),
+        legacy(id,stage){localStorage.setItem(raidOptionKey(id,stage),JSON.stringify({raid:0,raidTank:true}));},
         corrupt(id,stage){localStorage.setItem(raidOptionKey(id,stage),"{bad");},
         async resume() {
           cl(); Es.ticker.stop();
@@ -65,7 +66,6 @@ try {
   const ready=()=>page.waitForFunction(()=>window.dungeonTest&&!document.querySelector("#sp-play").disabled);
   const open=id=>page.evaluate(id=>window.dungeonTest.open(id),id);
   const select=stage=>page.locator(`#sd-list [data-stage="${stage}"]`).click();
-  const choose=n=>page.locator(`#sd-detail [data-raid-raid="${n}"]`).click();
   const tank=page.locator("#sd-detail [data-raid-tank]");
   const launch=async()=>{
     await page.locator("#sd-go").click();
@@ -75,7 +75,9 @@ try {
   const expect=async(stage,level,checked)=>{
     assert.equal(await page.locator("#sd-list .sel").getAttribute("data-stage"),stage);
     if (level!=null) {
-      assert.equal(await page.locator("#sd-detail [data-raid-raid].active").getAttribute("data-raid-raid"),String(level));
+      assert.deepEqual(await page.locator("#sd-detail [data-raid-raid]").allTextContents(),["噩夢"]);
+      assert.equal(await page.locator("#sd-detail [data-raid-raid]").getAttribute("data-raid-raid"),String(level));
+      assert.equal(await page.locator("#sd-detail button[data-raid-raid]").count(),0);
       assert.deepEqual(await page.locator("#sd-detail [data-raid-pace]").allTextContents(),["x1"]);
       assert.deepEqual(await page.locator("#sd-detail [data-bank]").allTextContents(),["立即"]);
     }
@@ -90,34 +92,36 @@ try {
   await ready();
   await open("one");
   await select("abyss_03");
-  await expect("abyss_03",1,false);
-  await choose(3);await tank.check();
+  await expect("abyss_03",3,false);
+  await tank.check();
   const trip=await launch();
   assert.deepEqual([trip.raid,trip.raidTank,trip.pace,!!trip.bank],[3,true,1,false]);
   await reload();
   await open("one");await expect("abyss_03",3,true);
-  await select("abbey_03");await expect("abbey_03",1,false);
-  await choose(0);await tank.check();await tank.uncheck();
+  await select("abbey_03");await expect("abbey_03",3,false);
+  await tank.check();await tank.uncheck();
   await close();
   await open("one");await expect("abyss_03",3,true);
-  await select("abbey_03");await expect("abbey_03",0,false);
+  await select("abbey_03");await expect("abbey_03",3,false);
   await launch();
-  await open("two");await select("abyss_03");await expect("abyss_03",1,false);
-  await select("abbey_03");await choose(2);await tank.check();await launch();
+  await open("two");await select("abyss_03");await expect("abyss_03",3,false);
+  await select("abbey_03");await tank.check();await launch();
   await reload();
-  await open("two");await expect("abbey_03",2,true);await close();
-  await open("one");await expect("abbey_03",0,false);
+  await open("two");await expect("abbey_03",3,true);await close();
+  await open("one");await expect("abbey_03",3,false);
   await select("abyss_03");await expect("abyss_03",3,true);
   await tank.uncheck();await launch();
   await reload();
   await open("one");await expect("abyss_03",3,false);await close();
-  await page.evaluate(()=>window.dungeonTest.bookmark("two","dark_lord_raid"));
+  await page.evaluate(()=>window.dungeonTest.legacy("two","abyss_03"));
+  await open("two");await select("abyss_03");await expect("abyss_03",3,true);await close();
+  await page.evaluate(()=>window.dungeonTest.bookmark("two","removed-raid"));
   await open("two");
   assert.equal(await page.locator("#sd-list .sel").count(),1);
   assert.equal(await page.locator("#sd-list .stg-card").first().evaluate(el=>el.classList.contains("sel")),true);
   await close();
   await page.evaluate(()=>window.dungeonTest.corrupt("two","abyss_03"));
-  await open("two");await select("abyss_03");await expect("abyss_03",1,false);await close();
+  await open("two");await select("abyss_03");await expect("abyss_03",3,false);await close();
   assert.deepEqual(await page.evaluate(()=>window.dungeonTest.resume()),{
     events:[["chest",0],["chest",7],["level"]],zeny:57,pace:1,banking:false,open:false,count:0,state:"playing"});
   assert.deepEqual(errors,[]);

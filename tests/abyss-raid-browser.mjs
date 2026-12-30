@@ -125,10 +125,10 @@ try {
   await leader.locator('#sd-list [data-stage="shared_boss"] .stg-state').filter({ hasText: "最多 3 人" }).waitFor();
   assert.equal(await leader.locator("#sd-go").isDisabled(), true);
   await leader.screenshot({ path: output + "party-of-four-dungeons.png" });
-  await leader.locator(`#sd-list [data-stage="${stageId}"]`).click();
+  await leader.locator(`#sd-list [data-stage="${stageId==="abyss_03"?"abbey_03":"abyss_03"}"]`).click();
   await leader.locator("#sd-detail").filter({ hasText: "五人強度" }).waitFor();
   assert.equal(await leader.locator("#sd-detail [data-raid-tank]").count(), 0);
-  await leader.locator('#sd-detail [data-raid-raid="2"]').click();
+  assert.deepEqual(await leader.locator("#sd-detail [data-raid-raid]").allTextContents(),["噩夢"]);
   assert.match(await leader.locator('#sd-detail [data-out="raid"]').textContent(), /經驗增加/);
   assert.deepEqual(await leader.locator("#sd-detail [data-raid-pace]").allTextContents(), ["x1"]);
   assert.deepEqual(await leader.locator("#sd-detail [data-bank]").allTextContents(), ["立即"]);
@@ -140,12 +140,12 @@ try {
   await act(healer, "ready").click();
   await act(healer, "ready").filter({ hasText: "取消準備" }).waitFor();
   await act(leader, "trip").click();
-  await leader.locator('#sd-detail [data-raid-raid="3"]').click();
+  await leader.locator(`#sd-list [data-stage="${stageId}"]`).click();
   await leader.locator("#sd-go").click();
   for (const page of pages) {
     await open(page);
     await page.locator(".party-trip-text").filter({ hasText: raid.title }).filter({ hasText: "噩夢" }).filter({ hasText: "1 倍速" }).filter({ hasText: "立即" }).waitFor();
-    assert.doesNotMatch(await act(page, "ready").textContent(), /取消準備/, "changing the raid difficulty resets readiness");
+    assert.doesNotMatch(await act(page, "ready").textContent(), /取消準備/, "changing the raid destination resets readiness");
     if (page === leader) await page.locator(".standalone-party [data-raid-tank]").check();
     await act(page, "ready").click();
   }

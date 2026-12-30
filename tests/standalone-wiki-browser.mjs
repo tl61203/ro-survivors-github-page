@@ -124,6 +124,7 @@ try {
     }
     if (id==="special") {
       const raid = detail.locator('[data-wk-key="abyss-raid"]');
+      assert.equal(await raid.locator("tbody tr").count(),1);
       assert.match(await raid.locator("tbody tr").last().innerText(),/噩夢\s+×26\.7\s+×8\.4\s+×5/);
       assert.match(await detail.locator('[data-wk-key="goblin-camp"]').innerText(),/8 人.*7 人/);
     }
@@ -143,7 +144,7 @@ try {
       assert.equal(await hall.getAttribute("data-quick"),"true");
       for (const raid of ["abyss_03","abbey_03"]) {
         const text = await detail.locator(`[data-wk-key="${raid}"]`).innerText();
-        for (const part of ["大型遠征 1～5 人","簡單／標準／困難／噩夢 · 1 倍速","1 樓","3 樓",raid==="abyss_03"?"會掉寶":"死亡天譴"]) assert.ok(text.includes(part),part);
+        for (const part of ["大型遠征 1～5 人","噩夢 · 1 倍速","1 樓","3 樓",raid==="abyss_03"?"會掉寶":"死亡天譴"]) assert.ok(text.includes(part),part);
       }
       const prison = detail.locator('[data-wk-key="gl_prison1"]');
       assert.match(await prison.innerText(),/迷幻之王.*GS 610/);
@@ -165,7 +166,7 @@ try {
     }
     if (id==="monsters") {
       assert.ok(result.targets.includes("maya") && result.targets.length>=200);
-      assert.match(result.text,/單人預設 HP/);
+      assert.match(result.text,/單人基礎 HP/);
     }
     if (id==="cards") assert.ok(result.targets.length>=158);
     if (id==="stats") {

@@ -249,7 +249,7 @@ export function createWikiLibrary(data) {
     const raid = isRaidStage(s.id), supportsParty = raid || PARTY_STAGES.includes(s.id), supportsQuick = QUICK_PARTY_STAGES.includes(s.id);
     const modes = raid ? [t("大型遠征 1～5 人","Large expedition, 1–5 players","Grande expedição, 1–5 jogadores","Gran expedición, 1–5 jugadores","大型遠征 1～5人")] : [single, supportsParty && party, supportsQuick && quick].filter(Boolean);
     const requirements = [s.previous && mob(s.previous.mvp.id).name,s.gsMin && "GS "+s.gsMin,s.jobLvMin && "Job Lv "+s.jobLvMin].filter(Boolean);
-    const label = s.storyOnly ? story : raid ? t("簡單／標準／困難／噩夢 · 1 倍速","Easy, Standard, Hard or Nightmare · ×1 speed","Fácil, Padrão, Difícil ou Pesadelo · velocidade ×1","Fácil, Estándar, Difícil o Pesadilla · velocidad ×1","イージー／標準／ハード／ナイトメア · 1倍速") : t("一般","Normal", "Normal","Normal","通常");
+    const label = s.storyOnly ? story : raid ? t("噩夢 · 1 倍速","Nightmare · ×1 speed","Pesadelo · velocidade ×1","Pesadilla · velocidad ×1","ナイトメア · 1倍速") : t("一般","Normal", "Normal","Normal","通常");
     return `<article class="wk-map" data-wk-key="${s.id}" data-wk-entry="${s.name}" data-tier="${s.tier}" data-party="${supportsParty}" data-quick="${supportsQuick}" data-season="${!!s.season}">
       <div class="wk-map-cover" style="--art:url('${art(s.id)}')">
       ${indexing?"":image(sprite(s.mvp.id,1.25))}<span>T${s.tier} · ${s.levelsLabel}${!s.storyOnly && !raid ? " · "+clock(s.duration) : ""}</span><b>${s.name}</b><small>${modes.join(" · ")}</small></div>
@@ -286,12 +286,16 @@ export function createWikiLibrary(data) {
   appendGuide("run",()=>
     `<div data-wk-key="difficulty">` +
     article(t("出發前的難度設定","Difficulty settings", "Configurações de dificuldade","Ajustes de dificultad","難易度の設定"),
-      t(`一般遠征固定 ${data.speeds.join("／")} 倍速。一般難度的普怪（含稀有怪）與菁英怪基礎掉卡率為 0.1%，頭目為 1%。簡單模式下，普怪（含稀有怪）與菁英怪降至 0.05%，頭目不直接掉卡片，高品質裝備也較少。`,
-        `Normal expeditions run at ${data.speeds.join("/")}× speed. On Normal, base card rates are 0.1% for regular and rare monsters and 1% for bosses. Easy lowers these to 0.05% and zero respectively, and reduces high-quality gear.`,
-          `A velocidade das expedições normais é ${data.speeds.join("/")}×. No normal, as chances básicas de carta são de 0,1% para monstros comuns e raros e de 1% para chefes. No fácil, caem para 0,05% e zero, respectivamente, e há menos equipamentos de alta qualidade.`,`Las expediciones normales se juegan a velocidad ${data.speeds.join("/")}×. En Normal, la probabilidad base de carta es del 0,1% para monstruos comunes y raros y del 1% para jefes. En Fácil baja al 0,05% y a cero, y hay menos equipo de alta calidad.`,`通常遠征では${data.speeds.join("/")}倍速で固定です。ノーマルの基本カード率は通常とレアが0.1%、ボスが1%です。イージーではそれぞれ0.05%と0になり、高品質の装備も減ります。`),
-      t(`T${data.challengeTier} 起的一般遠征可額外勾選挑戰。關卡圖鑑依序列出勾選 1 到 ${data.challenges.length} 項所需的 GS。組隊看全隊最低 GS。每多勾一項，掉出的裝備越容易是傳說與聖物。「模式」選「正常」時不勾選也可能掉聖物，選「簡單」則不會。`,
-        `From T${data.challengeTier}, normal expeditions offer extra challenges. The atlas shows GS for 1 to ${data.challenges.length} choices. The lowest party GS counts. Each one makes Legendary and Relic gear more likely. Normal mode can drop Relics without any challenge; Easy cannot.`,
-          `A partir de T${data.challengeTier}, há desafios extras nas expedições normais. O atlas mostra o GS para 1 a ${data.challenges.length} desafios. Vale o menor GS do grupo. Cada desafio aumenta a chance de equipamentos lendários e relíquias. No modo Normal, relíquias podem cair mesmo sem desafios; no Fácil, não.`,`Desde T${data.challengeTier}, las expediciones normales ofrecen desafíos extra. El atlas muestra el GS para 1 a ${data.challenges.length} opciones. Cuenta el GS más bajo del grupo. Cada uno hace más probable el equipo Legendario y Reliquia. En modo Normal pueden caer Reliquias sin ningún desafío; en Fácil, no.`,`T${data.challengeTier}以降の通常遠征では追加の挑戦を選べます。図鑑には1～${data.challenges.length}個選んだときのGSが載っています。パーティでは最も低いGSを使います。1つ選ぶごとにレジェンダリーとレリックの装備が出やすくなります。ノーマルでは挑戦を選ばなくてもレリックが出ることがありますが、イージーでは出ません。`),
+      t(`一般遠征固定 ${data.speeds.join("／")} 倍速，五項難度數值自動設為上限。一般模式的普怪（含稀有怪）與菁英怪基礎掉卡率為 0.1%，頭目為 1%。`,
+        "Normal expeditions run at 1× with all five difficulty values at maximum. Base card rates are 0.1% for regular, rare and elite monsters and 1% for bosses.",
+        "Expedições normais usam 1× e cinco parâmetros no máximo. A chance básica de carta é 0,1% para monstros comuns, raros e de elite e 1% para chefes.",
+        "Las expediciones normales van a 1× con los cinco ajustes al máximo. La tasa base de cartas es del 0,1% para enemigos normales, raros y de élite y del 1% para jefes.",
+        "通常遠征は1倍速で、5項目は最大値に固定。カードの基本ドロップ率は通常・レア・エリートが0.1%、ボスが1%です。"),
+      t(`T${data.challengeTier} 起，依 GS 自動開啟最多 ${data.challenges.length} 項挑戰。關卡圖鑑會列出各項門檻。挑戰越多，掉落傳說與聖物裝備的機會越高。組隊時每位隊員都要符合門檻。`,
+        `From T${data.challengeTier}, GS automatically activates up to ${data.challenges.length} challenges. Check the atlas for GS thresholds. More challenges improve Legendary and Relic odds. Each party member must qualify.`,
+        `A partir de T${data.challengeTier}, o GS ativa até ${data.challenges.length} desafios automaticamente. Veja os requisitos no atlas. Mais desafios aumentam as chances de itens lendários e relíquias. Todos precisam do GS exigido.`,
+        `Desde T${data.challengeTier}, el GS activa hasta ${data.challenges.length} desafíos según los requisitos del atlas. Aumentan las probabilidades de equipo legendario y reliquias. Todos deben alcanzar el GS requerido.`,
+        `T${data.challengeTier}からGSに応じて最大${data.challenges.length}項目が自動で有効になります。必要GSは図鑑で確認できます。項目が多いほど伝説・聖物の確率が上がります。全員が条件を満たす必要があります。`),
       ...data.challenges.map(rule=>`<b>${rule.name}</b> · ${rule.desc}`)) +
     article(t("T4 頭目爆氣","T4 boss Fury", "Fúria dos chefes T4","Furia de jefes T4","T4ボスの激怒"),
       t(`一般遠征的小頭目與 MVP 降到半血時會中斷攻擊，接下來 ${FURY_SECONDS} 秒不會受傷。之後傷害、移動速度和攻擊頻率都變為 ${BOSS_FURY_MULTIPLIER} 倍。趁爆氣動畫拉開距離。`,
@@ -299,11 +303,11 @@ export function createWikiLibrary(data) {
           `Ao chegar à metade do HP, minichefes e MVPs interrompem os ataques e ficam imunes por ${FURY_SECONDS} s. Dano, movimento e frequência de ataque sobem para ${BOSS_FURY_MULTIPLIER}×. Afaste-se durante a explosão.`,`Con la mitad del HP, los minis y MVP interrumpen su ataque e ignoran el daño durante ${FURY_SECONDS} s. Daño, movimiento y ritmo de ataque pasan a ${BOSS_FURY_MULTIPLIER}×. Aléjate durante la explosión.`,`HPが半分になると中ボスとMVPは攻撃を中断し、${FURY_SECONDS}秒間ダメージを受けません。その後ダメージ、移動、攻撃速度が${BOSS_FURY_MULTIPLIER}倍になります。爆発中は離れてください。`)) +
     "</div>" +
     `<div data-wk-key="banked-upgrades">` + article(pickTitle,
-      t("一般遠征、深淵湖與無名島固定 1 倍速，升級或開箱立即選卡。每個角色分別記住各特殊副本的難度與坦克姿態。組隊時由隊長選擇難度，隊員各自選卡。",
-        "Expeditions, Abyss Lake and Nameless Abbey run at 1×. Pick cards immediately on level-up or opening a chest. Solo difficulty and tank stance are saved per hero and dungeon. In parties the leader chooses difficulty and each player picks cards.",
-        "Expedições, Lago do Abismo e Abadia usam 1×. Escolha cartas ao subir de nível ou abrir baús. No solo, dificuldade e postura de tanque ficam salvas por personagem e masmorra. No grupo, o líder escolhe a dificuldade e cada um escolhe cartas.",
-        "Las expediciones, el Lago del Abismo y la Abadía van a 1×. Elige cartas al subir de nivel o abrir cofres. En solitario, la dificultad y la postura de tanque se guardan por personaje y mazmorra. En grupo, el líder elige la dificultad y cada uno sus cartas.",
-        "通常遠征、アビスレイク、修道院は1倍速で、レベルアップや宝箱のたびに選びます。ソロの難易度とタンク姿勢はキャラクターとダンジョンごとに記憶されます。パーティーではリーダーが難易度を決め、各自でカードを選びます。")) + "</div>" +
+      t("一般遠征、深淵湖與無名島固定 1 倍速，升級或開箱立即選卡。單人模式依角色和副本記住坦克姿態。組隊由隊長選擇目的地，隊員各自選卡。",
+        "Expeditions, Abyss Lake and Nameless Abbey run at 1×. Pick cards immediately at level-up or when opening a chest. Solo tank stance is saved per hero and raid. The leader picks the destination and each player picks cards.",
+        "Expedições, Lago do Abismo e Abadia usam 1×. Escolha cartas ao subir de nível ou abrir baús. O modo solo salva a postura de tanque por herói e masmorra. O líder escolhe o destino e cada jogador suas cartas.",
+        "Las expediciones, el Lago del Abismo y la Abadía van a 1×. Elige cartas al subir de nivel o abrir cofres. En solitario se guarda la postura por héroe y mazmorra. El líder elige el destino y cada uno sus cartas.",
+        "通常遠征、アビスレイク、修道院は1倍速で、レベルアップや宝箱のたびに選びます。ソロのタンク姿勢はキャラクターとダンジョンごとに記憶します。リーダーが行き先を決め、各自でカードを選びます。")) + "</div>" +
     box(t("位移技能的自動施放","Movement skill auto-cast","Uso automático de habilidades de movimento","Lanzamiento automático de desplazamientos","移動スキルの自動発動"),
       p(t("電腦點技能圖示可切換單招，按 F 一次切換所有已學的位移技能。手機長按圖示。","Click a skill icon to toggle one skill, or press F to toggle all equipped movement skills. On mobile, hold the icon.",
         "Clique no ícone para alternar uma habilidade ou pressione F para todas as de movimento equipadas. No celular, segure o ícone.","Pulsa un icono para cambiar una habilidad o F para todas las de movimiento equipadas. En móvil mantén pulsado el icono.","アイコンをクリックして個別に切り替え、Fキーで装備中の移動スキルをまとめて切り替えます。スマホはアイコンを長押しします。")) +
@@ -423,11 +427,11 @@ export function createWikiLibrary(data) {
       ["world","dungeon"].map(mode => p(data.lastHit(mode)) + '<div class="wk-links">' + wikiLink("cards",card(bossOf(mode).card),String(bossOf(mode).card)) +
       bossOf(mode).gear.map(({id})=>wikiLink("equip",item(id),String(id))).join("") + "</div>").join("")) +
     `<div data-wk-key="abyss-raid">` + box(t("大型遠征・深淵湖地下洞穴","Abyss Lake raid","Grande expedição ao Lago do Abismo","Gran expedición al Lago del Abismo","大型遠征・アビスレイク地下洞窟"),
-      p(t("從「特殊副本」出發，1～5 人，免 GS。組隊由隊長選難度與選卡方式。難度不隨人數調整。中途陣亡仍保留已取得的獎勵，直接關閉網頁則會失去本次收穫。",
-        "Enter via Special Dungeons with 1–5 players and no GS requirement. The leader sets difficulty and upgrades. Difficulty stays fixed regardless of party size. Defeat keeps earned loot, but closing the tab loses this run’s rewards.",
-        "Entre por Masmorras especiais com 1 a 5 jogadores, sem GS mínimo. O líder escolhe dificuldade e melhorias. A dificuldade não varia com o grupo. A derrota preserva o saque, mas fechar a aba perde as recompensas.",
-        "Entra desde Mazmorras especiales con 1 a 5 jugadores, sin GS mínimo. El líder elige dificultad y mejoras. La dificultad no varía con el grupo. Conservas el botín al caer, pero lo pierdes si cierras la pestaña.",
-        "特殊ダンジョンから1～5人で参加。GS制限はありません。リーダーが難易度と強化方法を選びます。人数で難易度は変わりません。倒れても獲得品は残りますが、タブを閉じると今回の報酬は失われます。")) +
+      p(t("從「特殊副本」出發，1～5 人，免 GS。固定噩夢，升級立即選卡。難度不隨人數調整。中途陣亡仍保留已取得的獎勵，直接關閉網頁則會失去本次收穫。",
+        "Enter via Special Dungeons with 1–5 players and no GS requirement. Nightmare is fixed. Choose upgrades immediately. Difficulty stays fixed regardless of party size. Defeat keeps earned loot, but closing the tab loses this run’s rewards.",
+        "Entre por Masmorras especiais com 1 a 5 jogadores, sem GS mínimo. Pesadelo fixo e melhorias imediatas. A dificuldade não varia com o grupo. A derrota preserva o saque, mas fechar a aba perde as recompensas.",
+        "Entra desde Mazmorras especiales con 1 a 5 jugadores, sin GS mínimo. Pesadilla fija y mejoras inmediatas. La dificultad no varía con el grupo. Conservas el botín al caer, pero lo pierdes si cierras la pestaña.",
+        "特殊ダンジョンから1～5人で参加。GS制限はありません。ナイトメア固定で即時強化されます。人数で難易度は変わりません。倒れても獲得品は残りますが、タブを閉じると今回の報酬は失われます。")) +
       p(t("坦克姿態使仇恨值 ×5、受到傷害 −15%、造成傷害 −20%。紅框代表頭目正在追你，黃框代表仇恨已達當前目標的 80%。噩夢難度的頭目會瞬移到目標身旁，看到紅圈就往外跑。",
         "Tank stance gives ×5 threat, −15% damage taken and −20% damage dealt. Red marks the boss target and yellow means at least 80% of that threat. Nightmare bosses teleport to their target. Leave the red circle.",
         "Postura de tanque dá ameaça ×5, dano recebido −15% e causado −20%. Vermelho marca o alvo e amarelo indica 80% da ameaça dele. No Pesadelo, o chefe se teletransporta até o alvo. Saia do círculo vermelho.",
@@ -435,8 +439,8 @@ export function createWikiLibrary(data) {
         "タンク姿勢でヘイト5倍、被ダメージ−15%、与ダメージ−20%。赤枠はボスの標的、黄枠はその80%以上のヘイトです。ナイトメアではボスが標的のそばに瞬間移動するので赤い円から離れましょう。")) +
       newsTable([t("難度","Difficulty","Dificuldade","Dificultad","難易度"),t("頭目 HP","Boss HP","HP do chefe","HP del jefe","ボスHP"),
         t("頭目傷害","Boss damage","Dano do chefe","Daño del jefe","ボス攻撃力"),t("戰利品","Loot","Saque","Botín","ドロップ")],
-        ABYSS_LEVELS.map(({boss,damage,loot},i)=>[
-          [t("簡單","Easy","Fácil","Fácil","イージー"),t("標準","Standard","Padrão","Estándar","標準"),t("困難","Hard","Difícil","Difícil","ハード"),t("噩夢","Nightmare","Pesadelo","Pesadilla","ナイトメア")][i],
+        ABYSS_LEVELS.slice(-1).map(({boss,damage,loot})=>[
+          t("噩夢","Nightmare","Pesadelo","Pesadilla","ナイトメア"),
           ...[boss,damage*ABYSS_BOSS_HIT,loot].map(n=>figure("×"+n))])) +
       `<div class="wk-links">${wikiLink("stages",stage(ABYSS_ID).name,ABYSS_ID)}${wikiLink("run",pickTitle,"banked-upgrades")}</div>`) + "</div>" +
     `<div data-wk-key="goblin-camp">` + article(t("哥布靈營地防衛戰","Goblin Camp Defense","Defesa do Acampamento Goblin","Defensa del campamento goblin","ゴブリンキャンプ防衛戦"),
@@ -828,9 +832,9 @@ export function createWikiLibrary(data) {
 
   add("online",t("組隊遠征","Party expeditions", "Expedições em grupo","Expediciones en grupo","パーティ遠征"),t("邀請、快速組隊與分配","Invites, matchmaking and loot", "Convites, busca de grupo e saque","Invitaciones, emparejamiento y botín","招待、マッチング、ドロップ"),"npc_knight","byalan",()=>
     article(t("從南門出發","Depart from the South Gate", "Partida pelo Portão Sul","Salir desde la Puerta Sur","南門から出発"),
-      t(`點玩家名字選「邀請組隊」，對方需在 60 秒內接受。也能向遠征隊長開房，分享邀請連結或房號。一般遠征最多 ${PARTY_LIMIT} 人，大型遠征最多 ${RAID_LIMIT} 人；隊伍超過 ${PARTY_LIMIT} 人時只能選大型遠征。隊長選關卡與難度，固定 1 倍速。每位隊員都要符合門檻並按準備，更換設定後要重新準備。`,
-        `Select a player and invite them within the South Gate. Invitations last 60 seconds. Or create a room at the Captain and share its link or code. Ordinary expeditions take up to ${PARTY_LIMIT} players and large ones up to ${RAID_LIMIT}. A party of more than ${PARTY_LIMIT} can only pick a large expedition. The leader sets map and difficulty. Speed is fixed at 1×. Everyone must qualify and ready up again after changes.`,
-          `Selecione um jogador no Portão Sul para convidá-lo. O convite vale por 60 segundos. Outra opção é criar uma sala com o capitão e compartilhar o link ou código. Expedições comuns aceitam até ${PARTY_LIMIT} jogadores e as grandes, até ${RAID_LIMIT}. Grupos com mais de ${PARTY_LIMIT} só podem escolher uma grande expedição. O líder escolhe mapa e dificuldade. A velocidade é 1×. Após mudanças, todos precisam cumprir os requisitos e confirmar de novo.`,`Elige a un jugador en la Puerta Sur e invítalo. Las invitaciones duran 60 segundos. También puedes crear una sala con el Capitán y compartir su enlace o código. Hasta ${PARTY_LIMIT} jugadores. El líder fija mapa y dificultad. La velocidad es 1×. Todos deben cumplir los requisitos y volver a prepararse tras cada cambio.`,`南門でプレイヤーを選んで招待します。招待は60秒間有効です。遠征隊長で部屋を作り、リンクかコードを共有することもできます。最大${PARTY_LIMIT}人です。リーダーがマップと難易度を決めます。速度は1倍です。変更後は全員が条件を満たし、準備し直す必要があります。`),
+      t(`點玩家名字選「邀請組隊」，對方需在 60 秒內接受。也能向遠征隊長開房，分享邀請連結或房號。一般遠征最多 ${PARTY_LIMIT} 人，大型遠征最多 ${RAID_LIMIT} 人；隊伍超過 ${PARTY_LIMIT} 人時只能選大型遠征。隊長選關卡，固定 1 倍速。每位隊員都要符合門檻並按準備，更換設定後要重新準備。`,
+        `Select a player and invite them within the South Gate. Invitations last 60 seconds. Or create a room at the Captain and share its link or code. Ordinary expeditions take up to ${PARTY_LIMIT} players and large ones up to ${RAID_LIMIT}. A party of more than ${PARTY_LIMIT} can only pick a large expedition. The leader chooses the map. Speed is fixed at 1×. Everyone must qualify and ready up again after changes.`,
+          `Selecione um jogador no Portão Sul para convidá-lo. O convite vale por 60 segundos. Outra opção é criar uma sala com o capitão e compartilhar o link ou código. Expedições comuns aceitam até ${PARTY_LIMIT} jogadores e as grandes, até ${RAID_LIMIT}. Grupos com mais de ${PARTY_LIMIT} só podem escolher uma grande expedição. O líder escolhe o mapa. A velocidade é 1×. Após mudanças, todos precisam cumprir os requisitos e confirmar de novo.`,`Elige a un jugador en la Puerta Sur e invítalo. Las invitaciones duran 60 segundos. También puedes crear una sala con el Capitán y compartir su enlace o código. Hasta ${PARTY_LIMIT} jugadores. El líder elige el mapa. La velocidad es 1×. Todos deben cumplir los requisitos y volver a prepararse tras cada cambio.`,`南門でプレイヤーを選んで招待します。招待は60秒間有効です。遠征隊長で部屋を作り、リンクかコードを共有することもできます。最大${PARTY_LIMIT}人です。リーダーがマップを決めます。速度は1倍です。変更後は全員が条件を満たし、準備し直す必要があります。`),
       t(`「快速組隊」選地圖即可，一般難度、固定 ${QUICK_PARTY_PACE} 倍速。滿員立即出發，兩人一起等待 ${QUICK_PARTY_WAIT/1000} 秒也會出發。可在關卡圖鑑篩選支援的地圖。`,
         `Quick party matches a map at Normal difficulty and ${QUICK_PARTY_PACE}×. Depart when full or after two players wait ${QUICK_PARTY_WAIT/1000} seconds together. Filter the atlas for eligible maps.`,
           `O grupo rápido reúne jogadores no mesmo mapa, em dificuldade normal e velocidade ${QUICK_PARTY_PACE}×. A partida começa com o grupo completo ou após 2 pessoas esperarem ${QUICK_PARTY_WAIT/1000} segundos juntas. Filtre o atlas para ver os mapas disponíveis.`,`El grupo rápido busca un mapa en Normal a ${QUICK_PARTY_PACE}×. Sale al completarse o cuando dos jugadores esperan juntos ${QUICK_PARTY_WAIT/1000} segundos. Filtra el atlas para ver los mapas disponibles.`,`クイックパーティはノーマル、${QUICK_PARTY_PACE}倍速でマップごとに仲間を探します。満員になるか、2人が一緒に${QUICK_PARTY_WAIT/1000}秒待つと出発します。対象マップは図鑑で絞り込めます。`)) +

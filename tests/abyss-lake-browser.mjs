@@ -43,8 +43,8 @@ try {
         pm, jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
         Sh, itemName: kt, extraSkills: S1,
         openSpecialDungeons, K1, ry, expeditionStageRequirements, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
-        async enter(raidTank = true) {
-          await Zi(st("lake"), undefined, { ...raidTrip(ABYSS_ID, { bank: 1 }).diff, raidTank }, ABYSS_ID);
+        async enter(raidTank = true, raid = 1) {
+          await Zi(st("lake"), undefined, { ...raidTrip(ABYSS_ID, { raid, bank: 0 }).diff, raidTank }, ABYSS_ID);
           await W.world3d.whenReady();
           W.god = true;
           W.events.onDrop = () => { W.state = "playing"; };
@@ -103,13 +103,13 @@ try {
   await page.locator("#skill-tip:not(.hidden), #item-tip:not(.hidden), .tip-item").first().waitFor();
   for (const text of ["艾斯恩魔女", "640", "🔒"]) assert.equal(menu.detail.includes(text), false, "no requirement: " + text);
   assert.equal(await page.locator("#sd-go").isDisabled(), false, "a hero without gear can depart");
-  // The tooltip lists the HP of each level. The runs below must agree.
+  // The only advertised HP is Nightmare. Check the standard scaling separately for legacy sessions.
   await page.locator('#sd-detail [data-mob="detale"]').hover();
   const listed = (await page.locator(".st-boss-hp span").allTextContents()).slice(1);
-  assert.deepEqual(listed.map(text => text.slice(0, 2)), ["簡單", "標準", "困難", "噩夢"]);
-  const levelHp = listed.map(text => Number(text.replace(/\D/g, ""))), listedHp = levelHp[1];
-  const picked = () => page.locator("#sd-detail .diff-bank .active").allTextContents();
-  assert.deepEqual(await picked(), ["標準", "x1", "立即"]);
+  assert.deepEqual(listed.map(text => text.slice(0, 2)), ["噩夢"]);
+  const levelHp = listed.map(text => Number(text.replace(/\D/g, ""))), listedHp = levelHp[0] * 13.4 / 26.7;
+  const picked = () => page.locator("#sd-detail [data-raid-raid], #sd-detail .diff-bank .active").allTextContents();
+  assert.deepEqual(await picked(), ["噩夢", "x1", "立即"]);
   assert.deepEqual(await page.locator("#sd-detail [data-bank]").allTextContents(), ["立即"]);
   assert.deepEqual(await page.locator("#sd-detail [data-raid-pace]").allTextContents(), ["x1"]);
   await page.locator("#sd-detail [data-raid-tank]").check();
@@ -117,7 +117,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.abyss.launched), ["abyss_03"]);
 
   const start = await page.evaluate(async () => {
-    const w = await window.abyss.depart();
+    const w = await window.abyss.enter();
     return [w.map.name, w.itemTier(), w.itemLevel(), w.charExp.jobCap, w.spawnable(w.player.x, w.player.y), w.difficulty.hp, w.raid.tank, w.banking];
   });
   assert.deepEqual(start, ["abyss_lake", 4, 80, 100, true, 1, true, false]);
@@ -479,21 +479,21 @@ try {
   await page.screenshot({ path: output + "defeat.png" });
   await page.evaluate(() => window.abyss.td("lake"));
 
-  // Every difficulty reaches the battle at normal speed.
+  // Old raid levels remain valid over the wire. Only Nightmare can be launched from this menu.
   const levels = [];
-  for (const [raid, name] of [[0, "簡單"], [1, "標準"], [2, "困難"], [3, "噩夢"]]) {
+  for (const raid of [0,1,2,3]) {
     await page.evaluate(() => {
       window.abyss.cl();
       for (const id of ["gameover", "npc-dialog"]) window.abyss.close(id);
       window.abyss.openSpecialDungeons("lake", () => {});
       document.querySelector('#sd-list [data-stage="abyss_03"]').click();
     });
-    await page.locator(`#sd-detail [data-raid-raid="${raid}"]`).click();
-    assert.deepEqual(await picked(), [name, "x1", "立即"]);
+    assert.equal(await page.locator("#sd-detail button[data-raid-raid]").count(),0);
+    assert.deepEqual(await picked(), ["噩夢", "x1", "立即"]);
     if (raid === 3) await page.screenshot({ path: output + "levels.png", animations: "disabled" });
     await page.locator("#sd-go").click();
-    levels.push(await page.evaluate(async () => {
-      const w = await window.abyss.depart(), { raid } = w, enemy = id => w.spawnEnemy(id, 1, false, { x: w.player.x + 200, y: w.player.y });
+    levels.push(await page.evaluate(async level => {
+      const w = level===3 ? await window.abyss.depart() : await window.abyss.enter(true,level), { raid } = w, enemy = id => w.spawnEnemy(id, 1, false, { x: w.player.x + 200, y: w.player.y });
       const mob = enemy("ferus"), boss = w.spawnBoss("detale", w.player.x + 200, w.player.y);
       const weights = window.abyss.qi.detale.map(({ id, rate }) => window.abyss.ry(id, rate, true) * raid.loot);
       let rolls = 0;
@@ -505,11 +505,11 @@ try {
       await new Promise(resolve => setTimeout(resolve, 1500));
       return { pace: w.difficulty.pace, speed: (w.time - from) / 1.5, mob: mob.maxHp, hit: mob.damage, bossHp: boss.maxHp, bossHit: boss.damage,
         loot: raid.loot, gear: 1 - weights.reduce((p, n) => p * (1 - Math.min(1, n)), 1), rolls };
-    }));
+    },raid));
   }
   console.log(levels);
   assert.deepEqual(levels.map(l => [l.pace, l.loot, l.rolls]), [[1, 1, 4], [1, 2, 4], [1, 3, 5], [1, 5, 6]]);
-  for (const [i, l] of levels.entries()) assert.ok(Math.abs(l.bossHp / levelHp[i] - 1) < 1e-4, `${l.bossHp} HP, listed as ${levelHp[i]}`);
+  assert.ok(Math.abs(levels[3].bossHp / levelHp[0] - 1) < 1e-4, `${levels[3].bossHp} HP, listed as ${levelHp[0]}`);
   // Hits grow by a quarter on standard, by 60% on hard and by 110% on nightmare.
   for (const key of ["hit", "bossHit"]) {
     const [easy, standard, hard, nightmare] = levels.map(l => l[key]);
@@ -591,7 +591,7 @@ try {
   const card = page.locator('#sd-list [data-stage="abyss_03"]');
   await card.scrollIntoViewIfNeeded();
   assert.ok((await card.boundingBox()).width >= 130, "readable cards on a phone");
-  await page.locator('#sd-detail [data-raid-raid="0"]').scrollIntoViewIfNeeded();
+  await page.locator('#sd-detail [data-raid-raid="3"]').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({ path: output + "levels-phone.png", animations: "disabled" });
   for (const button of await page.locator("#sd-detail .diff-bank button").all()) {

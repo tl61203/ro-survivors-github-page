@@ -5342,21 +5342,20 @@ function menuCard(id){return menuImage(Ca(id))}
 // CSS backgrounds inherit the stylesheet's base URL. Resolve unpacked art against the game page.
 function menuBanner(id){return new URL(menuImage("assets/stages/"+id+".jpg"),document.baseURI).href}
 function Tt(a,e=1){var i;const t=`${a}@${e}`;let s=Fd.get(t);if(s!==void 0)return s;s="";const n=re.sheetInfo(((i=Xe[a])==null?void 0:i.sprite)??a);if(!n)return Fd.set(t,s),s;const o=n.action("idle").dirs[0][0],preview=re.entryMedia?.portraitImage(n.id);if(preview)s=JM(preview,{x:0,y:0,width:o.frame.width,height:o.frame.height},e);else if(n.loaded&&!HE(o.source))s=JM(o.source.resource,o.frame,e);else if(n.url){const r=`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><desc>${t}</desc></svg>`)}`,finish=c=>{Fd.set(t,c);for(const u of Array.from(document.images))u.getAttribute("src")===r&&(u.src=c)};loadPortrait(re.entryMedia,n,o.frame,e,JM,finish,()=>Fd.delete(t));s=r}return Fd.set(t,s),s}function JM(a,e,t){try{const{x:s,y:n,width:o,height:i}=e,r=document.createElement("canvas");r.width=Math.round(o*t),r.height=Math.round(i*t);const l=r.getContext("2d");return l.imageSmoothingEnabled=!1,l.drawImage(a,s,n,o,i,0,0,r.width,r.height),r.toDataURL()}catch{return""}}const uu=a=>d(Xe[a]?.name??a);function QM(a){if(!a.secret)return{badge:"",pill:""};if(!dC(a.secret.job)){const n=d("Esconde un desbloqueo secreto");return{badge:`<span class="stg-secret" title="${n}">?</span>`,pill:`<span class="stg-banner-secret" title="${n}">? ${d("Secreto")}</span>`}}const e=_e(a.secret.job),t=`<img src="${re.icons.get(we[e.start].icon)}" alt="">`,s=d("Secreto descubierto: {job} desbloqueado",{job:e.name});return{badge:`<span class="stg-secret found" title="${s}">${t}</span>`,pill:`<span class="stg-banner-secret found" title="${s}">${t}${d("{job} desbloqueado",{job:e.name})}</span>`}}function xG(a){const e=[a.mvp.id,...a.minis.map(n=>n.id)],t=[...new Set(e.flatMap(n=>(qi[n]??[]).slice().sort((o,i)=>i.rate-o.rate).map(o=>o.id)))],s=e.map(n=>dg[n]).filter(n=>!!n);return{gear:t,cards:s}}
-// Difficulty is picked after the stage. Show both solo defaults before
-// slider, stronger-boss and party multipliers are applied.
+// Show the solo baseline before the difficulty, challenge and party multipliers.
 function expeditionBossHpTags(script, def) {
   const hp = (scale, raw) => {
     const adjusted = expeditionHp(Math.round(def.hp * scale), script, def.id);
     const total = stageBossHp(adjusted, def.hp, script.bossHp?.[def.id]);
     return raw ? total : total.toLocaleString(d("es-ES"));
   };
-  // The raid has the same strength for any party, one per level.
+  // The fixed raid difficulty has the same strength for every party size.
   if (script.raidLevels) {
     const total = hp(normalMobScale, true);
-    return `<div class="st-tags st-boss-hp"><span>HP</span>${script.raidLevels.map(level => `<span>${uiText(level.name)} ${Math.round(total * level.boss).toLocaleString(d("es-ES"))}</span>`).join("")}</div>`;
+    return `<div class="st-tags st-boss-hp"><span>HP</span>${script.raidLevels.slice(-1).map(level => `<span>${uiText(level.name)} ${Math.round(total * level.boss).toLocaleString(d("es-ES"))}</span>`).join("")}</div>`;
   }
-  const label = S("HP predeterminados en solitario","Default solo HP","單人預設 HP","HP solo padrão","ソロ標準HP");
-  return `<div class="st-tags st-boss-hp"><span>${label}</span><span>${d("Fácil")} ${hp(_2)}</span><span>${d("Normal")} ${hp(normalMobScale)}</span></div>`;
+  const label = S("HP base en solitario","Base solo HP","單人基礎 HP","HP base solo","ソロ基本HP");
+  return `<div class="st-tags st-boss-hp"><span>${label}</span><span>${d("Normal")} ${hp(normalMobScale)}</span></div>`;
 }
 function stageMonsterHeading() {
   // The plural translation is also used for total kills, which include bosses.
@@ -8213,13 +8212,13 @@ function N$(a){var e;return lo(`job_${a.id}`)||lo(((e=we[a.start])==null?void 0:
       ${Le(skillSealTitle(S),Oe(skillSealHelp(S)))}
       ${Le(S("Mejoras del roll (Cronista)","Roll perks (Chronicler)","抽卡特權（事蹟記錄者）","Melhorias do sorteio (Cronista)","カード選択の特典（記録者）"),`<div class="wk-items">${Bi.map(s=>`<div class="wk-item"><span class="wk-emoji sm">${j9[s.id]??"✨"}</span><div><b>${d(s.name)}</b><small>${d(s.desc)} ${S(`Hasta ${s.cost.length} ${s.cost.length>1?"usos":"uso"} por partida.`,`Up to ${s.cost.length} ${s.cost.length>1?"uses":"use"} per run.`,`每局最多 ${s.cost.length} 次。`,`Até ${s.cost.length} ${s.cost.length>1?"usos":"uso"} por partida.`,`1回のランにつき最大${s.cost.length}回使用できます。`)} ${glastText("Cost per rank","各級事蹟點數", "Custo por nível")} · ${s.cost.join(" / ")} ${Ew.has(s.id)?" "+S("Una vez comprada, se puede desactivar en el Cronista.","Once bought, it can be turned off at the Chronicler.","購買後可在事蹟記錄者處關閉。","Depois de comprada, pode ser desativada no Cronista.","購入後は記録者のところでオフにできます。"):""}</small></div></div>`).join("")}</div>`)}
       ${Le(S("Dificultad","Difficulty","難度","Dificuldade","難易度"),Oe(S(
-        "Con todos los controles al máximo, el botín llega a ×2,65 en solitario y ×2,1 en grupo. Por encima del 350% de enemigos, cada 50 puntos porcentuales suman 0,05 al multiplicador de botín.",
-        "Maxing all sliders gives ×2.65 loot solo or ×2.1 in a party. Above 350% enemy count, each additional 50 percentage points adds 0.05 to the loot multiplier.",
-        "所有難度滑桿拉滿時，單人戰利品最高 ×2.65，組隊最高 ×2.1。敵人數量超過 350% 後，每再提高 50 個百分點，戰利品倍率增加 0.05。",
-        "Com todos os controles no máximo, o saque chega a ×2,65 solo e ×2,1 em grupo. Acima de 350% de inimigos, cada 50 pontos percentuais somam 0,05 ao multiplicador de saque.",
-        "難易度をすべて最大にすると、戦利品はソロで最大×2.65、パーティで最大×2.1になります。敵の数が350%を超えると、50ポイント増えるごとに戦利品倍率が0.05上がります。"
-      ))+Wa([S("Control","Slider","滑桿","Controle","スライダー"),S("Rango","Range","範圍","Faixa","範囲"),S("Botín extra al máximo","Extra loot at max","拉滿時的額外戰利品","Saque extra no máximo","最大時の追加戦利品")],Fi.map(s=>[s.name,`×${Re(s.min,1)} – ×${Re(s.max,1)} (${S("solo","solo","單人","sozinho","ソロ")} ×${Re(s.soloMax,2)})`,"+"+it(difficultyLootBonus(s,s.max))+` (${S("solo","solo","單人","sozinho","ソロ")} +${it(difficultyLootBonus(s,s.soloMax))})`])))}
-      ${Le(S("Subidas acumuladas","Saved-up level-ups","累積升級","Níveis acumulados","レベルアップの保留"),Oe(S("Antes de salir eliges también cómo subes de nivel. «Al momento»: la partida se para en cada nivel y cada cofre. «Acumular»: los niveles y los cofres se guardan sin parar la partida y el botón «Subidas» (tecla B) dice cuántos llevas; al pulsarlo eliges todos seguidos, primero los cofres y luego los niveles, y no se cierra hasta el último. Los cofres se pagan al cogerlos (con su posibilidad de salir gratis) y sus cartas salen al abrirlos; la cura de cada nivel llega al subir. Si caes con subidas guardadas, se pierden. En grupo lo elige el líder y es él quien las abre, a la vez para todos (cada uno elige las suyas); si se va, las abre el siguiente líder. En las historias y en la Endless Tower se sube nivel a nivel.","Before heading out you also choose how you level up. «Right away»: the run stops at every level and every chest. «Save up»: levels and chests are stored without stopping the run and the «Level-ups» button (B key) shows how many you have; press it to pick them all in a row, chests first and then levels, and it does not close until the last one. Chests are paid when you pick them up (with their chance to be free) and their cards are rolled when you open them; the heal for each level happens when you level up. If you die with level-ups saved, they are lost. In a party the leader chooses and is the one who opens them, for everyone at once (each player picks their own); if they leave, the next leader opens them. Stories and the Endless Tower level up one level at a time.","出發前也要選擇升級方式。「立即」：每次升級和每個寶箱都會暫停關卡。「累積」：升級和寶箱會存起來而不暫停關卡，「升級」按鈕（B 鍵）會顯示你累積了多少；按下後依序選完全部，先寶箱再等級，選到最後一個才會關閉。寶箱在撿起時付款（仍有機會免費），卡片在打開時才抽出；每次升級的回復在升級時立即生效。若帶著累積的升級倒下，它們就會消失。組隊時由隊長決定，並由隊長替所有人同時打開（每個人選自己的）；隊長離開時，由下一位隊長打開。劇情與無盡之塔仍然一級一級升。","Antes de sair você também escolhe como sobe de nível. «Na hora»: a partida para a cada nível e a cada baú. «Acumular»: os níveis e os baús ficam guardados sem parar a partida e o botão «Níveis» (tecla B) mostra quantos você tem; ao apertar, você escolhe todos em sequência, primeiro os baús e depois os níveis, e ele não fecha até o último. Os baús são pagos ao pegar (com a chance de sair grátis) e as cartas saem ao abrir; a cura de cada nível chega ao subir. Se você cair com níveis guardados, eles se perdem. Em grupo quem escolhe é o líder, e é ele quem abre, ao mesmo tempo para todos (cada um escolhe os seus); se ele sair, o próximo líder abre. Nas histórias e na Endless Tower você sobe nível a nível.","出発前にレベルアップの方法も選べます。「すぐに」：レベルアップと宝箱のたびにランが止まります。「ためる」：ランを止めずにレベルと宝箱をためておき、「レベルアップ」ボタン（Bキー）に数が表示されます。押すと宝箱、レベルの順にまとめて選べ、最後の1つまで閉じません。宝箱は拾った時に支払い（無料になる確率あり）、カードは開けた時に決まります。レベルごとの回復はレベルアップした時に行われます。ためたまま倒れると失われます。パーティではリーダーが選び、全員分をまとめて開けます（選ぶのは各自）。リーダーが抜けると次のリーダーが開けます。ストーリーとエンドレスタワーでは1レベルずつ上がります。")))}`}};
+        "Las cinco opciones de expedición están al máximo. Botín ×2,65 en solitario y ×2,1 en grupo.",
+        "All five expedition values are fixed at maximum. Loot is ×2.65 solo or ×2.1 in a party.",
+        "一般遠征的五項難度數值固定最高，單人戰利品 ×2.65，組隊 ×2.1。",
+        "Os cinco valores da expedição ficam no máximo. Saque ×2,65 solo e ×2,1 em grupo.",
+        "通常遠征は5項目とも最大値です。戦利品はソロ×2.65、パーティ×2.1です。"
+      ))+Wa([S("Ajuste","Setting","項目","Ajuste","項目"),S("Solo","Solo","單人","Solo","ソロ"),S("Grupo","Party","組隊","Grupo","パーティ")],Fi.map(s=>[s.name,it(RT(s,true)),it(RT(s,false))])))}
+      ${Le(S("Subidas","Level-ups","升級","Níveis","レベルアップ"),Oe(S("Elige una carta al subir de nivel o abrir un cofre.","Choose a card on each level-up or chest opening.","升級或開啟寶箱時立即選卡。","Escolha uma carta ao subir de nível ou abrir um baú.","レベルアップや宝箱のたびにすぐカードを選びます。")))}`}};
 function O$(a){return a.scaling==="melee"?S("Cuerpo a cuerpo · STR","Melee · STR","近戰 · STR","Corpo a corpo · FOR","近接 · STR"):a.scaling==="ranged"?S("A distancia · DEX","Ranged · DEX","遠程 · DEX","À distância · DES","遠距離 · DEX"):S("Mágico · INT","Magic · INT","魔法 · INT","Mágico · INT","魔法 · INT")}const z9={id:"progress",name:()=>S("Niveles y talentos","Levels & talents","等級與天賦","Níveis e talentos","レベルとタレント"),sub:()=>S("Base Lv, Job Lv y árboles","Base Lv, Job Lv and trees","基本等級、職業等級與天賦樹","Nv de Base, Nv de Classe e árvores","ベースLv、ジョブLv、ツリー"),face:()=>or("🌳"),render:()=>{const a=[1,5,10,15,20,30,40,50,70,98].map(t=>[String(t),Zr(t).toLocaleString(qs())]),e=We.filter(t=>{var s;return((s=pt[t.id])==null?void 0:s.jobCap)&&!t.storyOnly}).map(t=>[t.name,`${stageJobRank(t.id)>=2?S("2ª clase ","2nd job ","二轉 ","2ª classe ","二次職 "):""}Job Lv ${pt[t.id].jobCap}`]);return`${ra(S("Crecer con el personaje","Growing your character","培養你的角色","Crescer com o personagem","キャラクターの成長"),S("Lo que se queda entre partidas","What stays between runs","局與局之間保留的東西","O que fica entre partidas","ランをまたいで残るもの"),S("Progreso","Progress","成長","Progresso","成長"),{tone:"wk-tone-green"})}
       ${Le(S("Dos niveles distintos","Two different levels","兩種不同的等級","Dois níveis diferentes","2種類のレベル"),`<div class="wk-trio">
         <div class="wk-trio-c melee"><b>🧍 Base Lv</b><small>${S("Hasta 99. Da puntos de estado para STR, AGI, VIT, INT, DEX y LUK. Su EXP crece de forma exponencial, como en RO.","Up to 99. Grants status points for STR, AGI, VIT, INT, DEX and LUK. Its EXP grows exponentially, like RO.","最高 99。提供 STR、AGI、VIT、INT、DEX 與 LUK 的素質點數。所需經驗呈指數成長，與 RO 相同。","Até 99. Dá pontos de atributo para FOR, AGI, VIT, INT, DES e SOR. A EXP cresce de forma exponencial, como no RO.","最大99。STR、AGI、VIT、INT、DEX、LUKのステータスポイントを得ます。必要EXPはROと同じく指数的に増えます。")}</small></div>
@@ -10717,6 +10716,7 @@ const raidEffects = (game, name) => ({
 });
 let raidHud, DarkLordBattle, AbyssBattle;
 // Only a large expedition needs its rules, so the title screen never downloads them.
+const maxRaidLevel=ABYSS_LEVELS.length-1;
 const FLOOR_RAID_NAMES = {[ABYSS_RAID]:ABYSS_RAID_NAME, [ABBEY_RAID]:ABBEY_RAID_NAME};
 const loadRaidBattle = async stage => {
   const raid = await import("../standalone-dark-lord-raid.js");
@@ -11506,16 +11506,12 @@ function soloRaidOptions(id,stage) {
   const key=raidOptionKey(id,stage);
   let value=unsavedRaidOptions.get(key);
   if(!value)try { value=JSON.parse(localStorage.getItem(key)); } catch {}
-  const index=value?.raid;
-  return {
-    raid:FLOOR_RAIDS.includes(stage) && Number.isInteger(index) && ABYSS_LEVELS[index] ? index : 1,
-    raidTank:value?.raidTank===true
-  };
+  // Legacy difficulty choices must not override the fixed level.
+  return {raid:maxRaidLevel,raidTank:value?.raidTank===true};
 }
 function saveSoloRaidOptions(id,stage,pick) {
   const key=raidOptionKey(id,stage);
   const value={raidTank:pick.raidTank===true};
-  if(FLOOR_RAIDS.includes(stage))value.raid=pick.raid;
   try {
     localStorage.setItem(key,JSON.stringify(value));
     unsavedRaidOptions.delete(key);
@@ -11541,19 +11537,6 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   let raidPick;
   const saveRaidPick=()=>{
     if(raidPick&&!raidPick.group&&!partyRoom())saveSoloRaidOptions(a,chosen,raidPick);
-  };
-  const choices=(key,selected,values)=>`<div class="diff-bank"><div class="seg">${values.map(([value,label])=>
-    `<button type="button" class="ro-btn small${selected===value?" active":""}" aria-pressed="${selected===value}" data-${key}="${value}">${label}</button>`
-  ).join("")}</div></div>`;
-  const bindChoice=(key,change)=>{
-    const buttons=g("sd-detail").querySelectorAll(`[data-${key}]`);
-    for(const button of buttons)button.onclick=()=>{
-      for(const other of buttons){
-        other.classList.toggle("active",other===button);
-        other.setAttribute("aria-pressed",String(other===button));
-      }
-      change(Number(button.getAttribute("data-"+key)));
-    };
   };
   const bankSection=grouped=>sec(d("Subidas"),
     `<div class="diff-bank"><div class="seg"><span class="ro-btn small active" data-bank="0">${d("Al momento")}</span></div></div>
@@ -11584,6 +11567,7 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   });
   const showFloorRaid=stageId=>{
     const group=partyRoom(),abyss=We.find(stage=>stage.id===stageId),floors=pt[stageId].raidFloors;
+    const fixedName=uiText(ABYSS_LEVELS[maxRaidLevel].name);
     const levelNote=()=>{
       const {note,hp,boss,damage,baseExp,loot,rolls,blink}=ABYSS_LEVELS[raidPick.raid];
       return uiText("{0} · 普怪 HP ×{1} · 頭目 HP ×{2} · 普怪傷害 ×{3} · 頭目傷害 ×{4} · 戰利品 ×{5}",uiText(note),hp,boss,damage,damage*ABYSS_BOSS_HIT,loot)
@@ -11597,9 +11581,9 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     g("sd-detail").innerHTML=`<div class="stg-banner" style="--art:url('${menuBanner(stageId)}')">
       <span class="stg-banner-lv">T${abyss.tier} · ${stageLevelLabel(abyss)}</span><span class="stg-banner-state open">${uiText("1～{0} 人",RAID_LIMIT)}</span>
       <span class="stg-banner-mvp" data-mvp="${abyss.mvp.id}">${portrait?`<img src="${portrait}" alt="">`:""}</span>
-      <div class="stg-banner-text"><b>${uiText(FLOOR_RAID_NAMES[stageId])}</b><small>${S(`${floors.length} pisos · 4 dificultades · ×1`,`${floors.length} floors · 4 difficulties · ×1`,`${floors.length} 層樓 · 四種難度 · 1 倍速`,`${floors.length} andares · 4 dificuldades · ×1`,`全${floors.length}階 · 難易度4種 · 1倍速`)}</small></div>
+      <div class="stg-banner-text"><b>${uiText(FLOOR_RAID_NAMES[stageId])}</b><small>${S(`${floors.length} pisos · ${fixedName} · ×1`,`${floors.length} floors · ${fixedName} · ×1`,`${floors.length} 層樓 · ${fixedName} · 1 倍速`,`${floors.length} andares · ${fixedName} · ×1`,`全${floors.length}階 · ${fixedName} · 1倍速`)}</small></div>
     </div>
-    ${sec(uiText("難度"),choices("raid-raid",raidPick.raid,ABYSS_LEVELS.map(({name},value)=>[value,uiText(name)]))+`<small class="diff-note" data-out="raid">${levelNote()}</small>`)}
+    ${sec(uiText("難度"),`<div class="diff-bank"><b data-raid-raid="${maxRaidLevel}">${fixedName}</b></div><small class="diff-note" data-out="raid">${levelNote()}</small>`)}
     ${sec(d("Velocidad"),`<div class="diff-bank"><div class="seg"><span class="ro-btn small active" data-raid-pace="1">x1</span></div></div>`+(group?`<small class="diff-note">${uiText("全隊使用相同難度與速度。")}</small>`:""))}
     ${bankSection(!!group)}
     ${group?"":raidTankOption(raidPick.raidTank)}
@@ -11611,11 +11595,6 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
       <li>${uiText("會掉寶，也有經驗。中途陣亡或結束，已拿到的寶物和經驗都會保留。中途不存檔，關閉網頁會失去這次收穫。")}</li></ul>`)}
     ${sec(stageMonsterHeading(),`<div class="stg-mobs">${abyss.monsters.map(id=>{const img=Tt(id);return `<span class="stg-mob" data-mob="${id}">${img?`<img src="${img}" alt="${jo(uu(id))}">`:"?"}</span>`;}).join("")}</div>`)}
     ${sec(d("Botín de los jefes"),`<div class="stg-loots">${loot.gear.map(id=>`<span class="stg-loot" data-gear="${id}"><img src="${Ee(id)}" alt="${jo(to(id,""))}"></span>`).join("")}${loot.cards.map(id=>`<span class="stg-loot card" data-card="${id}"><img src="${menuCard(id)}" alt="${jo(jt(id))}"></span>`).join("")}</div>`)}`;
-    bindChoice("raid-raid",value=>{
-      raidPick.raid=value;
-      saveRaidPick();
-      g("sd-detail").querySelector('[data-out="raid"]').textContent=levelNote();
-    });
   };
   const showRaid=()=>{
     const portrait=Tt("dark_lord",2);
@@ -11855,9 +11834,8 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     chosen=b.dataset.stage;
     const group=partyRoom();
     // A team uses its own trip and the ready roster, never a solo tank setting.
-    const trip=group?.room.trip;
     raidPick=!isRaidStage(chosen)?null:group
-      ? {raid:trip?.stage===chosen ? trip.diff.raid??1 : 1,group:true}
+      ? {raid:maxRaidLevel,group:true}
       : soloRaidOptions(a,chosen);
     if(huntModes[chosen])showAntNest(huntModes[chosen]);
     else if(chosen===TOWER_DEFENSE_STAGE)showDefense();
@@ -11913,7 +11891,7 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     }
     disarmWorldBossRun();close();go(a,Ou);
   };
-  const card=()=>g("sd-list").querySelector(".stg-card.sel"),cards=()=>[...g("sd-list").querySelectorAll(".stg-card")],btns=()=>[...g("sd-detail").querySelectorAll("[data-raid-raid]"),g("sd-go")];
+  const card=()=>g("sd-list").querySelector(".stg-card.sel"),cards=()=>[...g("sd-list").querySelectorAll(".stg-card")],btns=()=>[g("sd-go")];
   ro("special-dungeons",p=>{const b=p.focused;if(b!=null&&b.classList.contains("stg-card")){if(p.kind==="move"){const row=getComputedStyle(g("sd-list")).flexDirection==="row",[step,aside]=row?[p.dx,p.dy]:[p.dy,p.dx];if(step){const list=cards(),next=list[(list.indexOf(b)+(step>0?1:list.length-1))%list.length];select(next),Ct(next)}else aside>0&&Ct(g("sd-go"));return!0}if(p.kind==="A")return Ct(g("sd-go")),!0;return!1}if(b&&btns().includes(b)){if(p.kind==="move")return p.dx&&Ct(Un(btns(),b,p.dx,0)??b),!0;if(p.kind==="B")return Ct(card()),!0;return!1}return p.kind==="move"||p.kind==="enter"?(Ct(card()),!0):!1},p=>p&&btns().includes(p)?[["A",p.textContent??""],["B","Volver"]]:[["A","Elegir"],["B","Cerrar"]]);
   hideTips();gt("special-dungeons");
   revealExpeditionSelection();
@@ -11978,10 +11956,23 @@ function K1(a,e,flow){
   if(Ah(a.id))return j3(a,e,flow);
   Hg(a,e,void 0,flow)
 }
-function Hg(a,e,t,flow){var q,j,N,D,R;const glastStoryRun = !t && isGlastStoryRun(a,e);
+// Only new, configurable expeditions use these caps. Scripted fights,
+// a saved encounter and a remote leader's trip keep their original rules.
+function maxExpeditionSettings(stage,solo,score) {
+  const season=!!pt[stage]?.season;
+  const diff=season?BT(An):Object.fromEntries(Fi.map(field=>[field.key,RT(field,solo)]));
+  Object.assign(diff,{bank:0,pace:1,easy:0});
+  if(!solo)diff.pick=$c.min;
+  const eligible=!season&&xn(stage)>=Oi;
+  const base=zg(stage)?.gsMin??0;
+  // Apply the existing cumulative GS thresholds in challenge display order.
+  for(const [index,field] of Br.entries())
+    diff[field.key]=eligible&&score>=Eu(base,index+1)?1:0;
+  return diff;
+}
+function Hg(a,e,t,flow){var q,j,N;const glastStoryRun = !t && isGlastStoryRun(a,e);
 // Story stages, the arena and world boss runs start without the difficulty dialog:
-// a world run is always the standard difficulty at fixed 2x speed (only the level-up
-// banking choice is kept), so everyone's queen is equally hard.
+// a shared world run keeps the server-authoritative difficulty and clock.
 // Keep the same unfinished-run prompt as other local stages. Store the
 // variant in this run's difficulty snapshot, never in the default settings.
 if(huntLayouts[e]&&!t&&!flow&&!worldBossRunArmed()&&gmSoloNestAvailable()){
@@ -11991,9 +11982,19 @@ if(huntLayouts[e]&&!t&&!flow&&!worldBossRunArmed()&&gmSoloNestAvailable()){
   return Zi(character,void 0,{...An,bank:0,gmSoloNest:true},e);
 }
 const worldRun=!!huntLayouts[e]&&!t&&worldBossRunArmed();
-if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun||worldRun){const B=(N=pt[e])!=null&&N.arena?{...An,bank:0}:worldRun?{...An,bank:0,pace:WORLD_BOSS_PACE}:{...An};if(t)return t(B);const U=st(a.id);if(!U||glastStoryRun&&!checkGlastStoryEntry(U))return;if(flow)return void flow(U,void 0,B,e);Ws(),Zi(U,void 0,B,e);return}const s=!t,n=!!((D=pt[e])!=null&&D.season),o=n?BT(Sn(Nr(),s)):Sn(Nr(),s),i=B=>`${Math.round(B*100)}%`,r=n?"":Fi.map(B=>`<label class="diff-row"><span>${B.name}</span><input type="range" data-key="${B.key}" min="${B.min}" max="${RT(B,s)}" step="0.05" value="${o[B.key]}"><b data-out="${B.key}">${i(o[B.key])}</b></label>`).join("");t&&(o.pick=Sn({...o,pick:o.pick??$c.min}).pick);const l=()=>Math.round(cc*(o.pick??1)),c=t?`<label class="diff-row"><span>${d("Tiempo para elegir carta")}</span><input type="range" data-pick min="${cc*$c.min}" max="${cc*$c.max}" step="1" value="${l()}"><b data-out="pick">${l()} s</b></label>`:"";o.bank=0;o.pace=1;o.easy=o.easy===1?1:0;
+if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun||worldRun){const B=(N=pt[e])!=null&&N.arena?{...An,bank:0}:worldRun?{...An,bank:0,pace:WORLD_BOSS_PACE}:{...An};if(t)return t(B);const U=st(a.id);if(!U||glastStoryRun&&!checkGlastStoryEntry(U))return;if(flow)return void flow(U,void 0,B,e);Ws(),Zi(U,void 0,B,e);return}
+const n=!!pt[e]?.season,b=zg(e)?.gsMin??0,v=st(a.id);
+let x=v?hl(v):0,k="";
+if(t)for(const member of ce?.partyMembers?.()??[]){
+  if(Number.isFinite(member.gs)&&member.gs<x){x=member.gs;k=member.name;}
+}
+const o=maxExpeditionSettings(e,!t,x);
+const r=n?"":Fi.map(field=>`<div class="diff-bank"><span>${field.name}</span><b data-out="${field.key}">${Math.round(o[field.key]*100)}%</b></div>`).join("");
+const c=t?`<div class="diff-bank"><span>${d("Tiempo para elegir carta")}</span><b data-out="pick">${Math.round(cc*o.pick)} s</b></div>`:"";
 const h=`<div class="diff-bank"><span>${d("Subidas")}</span><div class="seg"><span class="ro-btn small active" data-bank="0">${d("Al momento")}</span></div></div>`;
-const g=`<div class="diff-bank"><span>${d("Velocidad")}</span><div class="seg"><span class="ro-btn small active" data-speed="1">x1</span></div></div>`,y=`<div class="diff-bank"><span>${d("Modo")}</span><div class="seg">${[0,1].map(B=>`<button type="button" class="ro-btn small${o.easy===B?" active":""}" data-easy="${B}">${B?d("Fácil"):d("Normal")}</button>`).join("")}</div></div><small class="diff-note" data-out="easy"${o.easy?"":" hidden"}>${S("Menos botín: la mitad de cartas, los jefes no sueltan carta y menos equipo de alta calidad.","Less loot: half the cards, bosses drop no cards, and fewer high-quality items.","戰利品減少：卡片減半、頭目不掉卡片，高品質裝備較少。","Menos saque: metade das cartas, chefes não soltam cartas e menos equipamento de alta qualidade.","戦利品は少なめ：カードは半分、ボスはカードを落とさず、高品質の装備も少なめ。")}</small>${g}`,p=!n&&xn(e)>=Oi;for(const B of Br)o[B.key]=p&&o.easy!==1&&o[B.key]===1?1:0;const b=((R=zg(e))==null?void 0:R.gsMin)??0,v=st(a.id);let x=v?hl(v):0,k="";if(t)for(const B of(ce==null?void 0:ce.partyMembers())??[])B.gs<x&&(x=B.gs,k=B.name);if(p){let B=0;for(const U of Br)o[U.key]===1&&(Eu(b,B+1)<=x?B++:o[U.key]=0)}const M=()=>{const B=Eu(b,Cu(o)),U=`<b class="${x>=B?"gs-ok":"gs-bad"}">${Math.floor(x)}</b>`,z=`<b class="gs-need">${B}</b>`;return k?d("Gearscore más bajo del grupo: {gs} ({name}) · Necesario: {need}",{gs:U,name:k.replace(/[&<>"]/g,""),need:z}):d("Tu Gearscore: {gs} · Necesario: {need}",{gs:U,need:z})},E=()=>{const B=Cu(o);if(!B)return d("Cada check hace más probable el equipo legendario.");const U=d("Legendario ×{n}",{n:Qe(1+Mq*B,2)});return B===Br.length?`${U} · ${d("Puede caer equipo Relic.")}`:U},$=p?`<div class="diff-t3"${o.easy===1?" hidden":""}>${Br.map(B=>`<label class="diff-check"><input type="checkbox" data-t3="${B.key}"${o[B.key]===1?" checked":""}><span><b>${B.name}</b><small>${B.desc}</small><small class="diff-need" data-need="${B.key}" hidden></small></span></label>`).join("")}<small class="diff-note" data-out="t3">${E()}</small><small class="diff-note diff-gs" data-out="gs">${M()}</small></div>`:"",C=n?"":`${$}<div class="diff-reward">${d("Botín")} <b data-out="drop">×${Qe(Dr(o),3)}</b></div>`;qe(d(n?"Subidas":"Dificultad"),`<div class="diff">${y}<div class="diff-sliders">${r}</div>${c}${h}${C}</div>`,[{label:d("Cancelar"),run:t&&t.cancel},{label:d(t?"Proponer al grupo":"Ir al campo"),primary:!0,run:()=>{if(OT(n?{...Nr(),bank:o.bank,easy:o.easy,pace:o.pace,...o.pick!==void 0?{pick:o.pick}:{}}:o),t)return t(o);const B=st(a.id);B&&(flow?flow(B,void 0,o,e):(Ws(),Zi(B,void 0,o,e)))}}]);for(const B of document.querySelectorAll("#npc-text .diff [data-easy]"))B.onclick=()=>{o.easy=B.dataset.easy==="1"?1:0;for(const Y of document.querySelectorAll("#npc-text .diff [data-easy]"))Y.classList.toggle("active",Y===B);document.querySelector('#npc-text [data-out="easy"]').hidden=o.easy!==1;const U=document.querySelector("#npc-text .diff-t3");if(U&&(U.hidden=o.easy===1,o.easy===1)){Object.assign(o,xN(o));for(const Y of U.querySelectorAll("input[data-t3]"))Y.checked=!1;U.querySelector('[data-out="t3"]').textContent=E(),T()}const z=document.querySelector('#npc-text [data-out="drop"]');z&&(z.textContent=`×${Qe(Dr(o),3)}`)};const L=[...document.querySelectorAll("#npc-text .diff input[data-t3]")],T=()=>{var z;const B=Eu(b,Cu(o)+1);for(const Y of L){const G=!Y.checked&&B>x;Y.disabled=G,(z=Y.closest(".diff-check"))==null||z.classList.toggle("off",G);const O=document.querySelector(`#npc-text [data-need="${Y.dataset.t3}"]`);O&&(O.hidden=!G,O.textContent=d("Necesitas {need} de Gearscore",{need:B}))}const U=document.querySelector('#npc-text [data-out="gs"]');U&&(U.innerHTML=M())};T();for(const B of L)B.onchange=()=>{const U=B.dataset.t3;o[U]=B.checked&&o.easy!==1?1:0,document.querySelector('#npc-text [data-out="t3"]').textContent=E(),T()};for(const B of document.querySelectorAll("#npc-text .diff input"))if(B.dataset.t3===void 0){if(B.dataset.pick!==void 0){B.oninput=()=>{o.pick=Number(B.value)/cc,document.querySelector('#npc-text [data-out="pick"]').textContent=`${l()} s`};continue}B.oninput=()=>{const U=B.dataset.key;o[U]=Number(B.value),document.querySelector(`#npc-text [data-out="${U}"]`).textContent=i(o[U]),document.querySelector('#npc-text [data-out="drop"]').textContent=`×${Qe(Dr(o),3)}`}}}function j3(a,e,flow){const t=Ah(a.id);if(!t)return;const s=Math.floor(t.time),n=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;qe(d("Partida a medias"),d("Dejaste una partida en <b>{stage}</b> en el minuto <b>{t}</b> (Nv {lv}). ¿Quieres seguir desde ahí?",{stage:Th(t.stage),t:n,lv:t.level}),[{label:d("Descartar"),run:()=>{const o=st(a.id);if(!o)return td(a.id);const i=V1(o,t);e&&o?Hg(o,e,void 0,flow):i&&qe(d("Partida descartada"),d("Cobras lo que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job, y el botín que habías conseguido.",{exp:i.exp,job:i.jobExp}),[{label:d("Vale"),primary:!0}])}},{label:d("Continuar"),primary:!0,run:()=>void WV(a.id,t,e,flow)}])}function V1(a,e){return td(a.id),e.rk&&t1(e.rk,e.run,e.stage??"prontera"),Rw(a,xI(e))}async function WV(a,e,t,flow){var i;const s=e.rk?await oB(e.rk):{s:"open",run:e.run},n=st(a);if(!n)return;if(!s)return void qe(d("Sin conexión"),"<p>"+d("Sin conexión con el servidor no se puede empezar una partida. Comprueba tu conexión e inténtalo de nuevo.")+"</p>",[{label:d("Vale"),primary:!0}]);const o=()=>t&&Hg(n,t,void 0,flow);if(s.s==="ended")return td(a),void qe(d("Partida a medias"),d("Esa partida ya terminó y se cobró: no se puede seguir."),[{label:d("Vale"),primary:!0,run:o}]);if(s.s==="mailed"){const r=V1(n,{...e,run:s.run??e.run}),l=(i=e.drops)!=null&&i.seed?d("Esa partida ya había terminado (se acabó su tiempo o empezaste otra): su botín entra en tu cuenta. Cobras la EXP que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job.",{exp:r.exp,job:r.jobExp}):d("Esa partida ya había terminado (se acabó su tiempo o empezaste otra): su botín te llega por el Cartero. Cobras la EXP que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job.",{exp:r.exp,job:r.jobExp});return void qe(d("Partida a medias"),l,[{label:d("Vale"),primary:!0,run:o}])}disarmWorldBossRun();e.rk&&t1(e.rk,s.run??e.run,e.stage??"prontera");if(flow)return void flow(n,e,void 0,e.stage);Ws(),Zi(n,e,void 0,e.stage)}
+const g=`<div class="diff-bank"><span>${d("Velocidad")}</span><div class="seg"><span class="ro-btn small active" data-speed="1">x1</span></div></div>`,y=`<div class="diff-bank"><span>${d("Modo")}</span><b data-easy="0">${d("Normal")}</b></div>${g}`,p=!n&&xn(e)>=Oi;
+const M=()=>{const B=Eu(b,Cu(o)),U=`<b class="${x>=B?"gs-ok":"gs-bad"}">${Math.floor(x)}</b>`,z=`<b class="gs-need">${B}</b>`;return k?d("Gearscore más bajo del grupo: {gs} ({name}) · Necesario: {need}",{gs:U,name:k.replace(/[&<>"]/g,""),need:z}):d("Tu Gearscore: {gs} · Necesario: {need}",{gs:U,need:z})},E=()=>{const B=Cu(o);if(!B)return `0 / ${Br.length}`;const U=d("Legendario ×{n}",{n:Qe(1+Mq*B,2)});return B===Br.length?`${U} · ${d("Puede caer equipo Relic.")}`:U},$=p?`<div class="diff-t3">${Br.map((field,i)=>`<div class="diff-check" data-t3="${field.key}" data-active="${o[field.key]}"><b>${o[field.key]?"✓":"–"}</b><span><b>${field.name}</b><small>${field.desc}</small>${o[field.key]?"":`<small class="diff-need">${d("Necesitas {need} de Gearscore",{need:Eu(b,i+1)})}</small>`}</span></div>`).join("")}<small class="diff-note" data-out="t3">${E()}</small><small class="diff-note diff-gs" data-out="gs">${M()}</small></div>`:"",C=n?"":`${$}<div class="diff-reward">${d("Botín")} <b data-out="drop">×${Qe(Dr(o),3)}</b></div>`;qe(d(n?"Subidas":"Dificultad"),`<div class="diff">${y}<div class="diff-sliders">${r}</div>${c}${h}${C}</div>`,[{label:d("Cancelar"),run:t&&t.cancel},{label:d(t?"Proponer al grupo":"Ir al campo"),primary:!0,run:()=>{if(t)return t(o);const B=st(a.id);B&&(flow?flow(B,void 0,o,e):(Ws(),Zi(B,void 0,o,e)))}}]);
+}function j3(a,e,flow){const t=Ah(a.id);if(!t)return;const s=Math.floor(t.time),n=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;qe(d("Partida a medias"),d("Dejaste una partida en <b>{stage}</b> en el minuto <b>{t}</b> (Nv {lv}). ¿Quieres seguir desde ahí?",{stage:Th(t.stage),t:n,lv:t.level}),[{label:d("Descartar"),run:()=>{const o=st(a.id);if(!o)return td(a.id);const i=V1(o,t);e&&o?Hg(o,e,void 0,flow):i&&qe(d("Partida descartada"),d("Cobras lo que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job, y el botín que habías conseguido.",{exp:i.exp,job:i.jobExp}),[{label:d("Vale"),primary:!0}])}},{label:d("Continuar"),primary:!0,run:()=>void WV(a.id,t,e,flow)}])}function V1(a,e){return td(a.id),e.rk&&t1(e.rk,e.run,e.stage??"prontera"),Rw(a,xI(e))}async function WV(a,e,t,flow){var i;const s=e.rk?await oB(e.rk):{s:"open",run:e.run},n=st(a);if(!n)return;if(!s)return void qe(d("Sin conexión"),"<p>"+d("Sin conexión con el servidor no se puede empezar una partida. Comprueba tu conexión e inténtalo de nuevo.")+"</p>",[{label:d("Vale"),primary:!0}]);const o=()=>t&&Hg(n,t,void 0,flow);if(s.s==="ended")return td(a),void qe(d("Partida a medias"),d("Esa partida ya terminó y se cobró: no se puede seguir."),[{label:d("Vale"),primary:!0,run:o}]);if(s.s==="mailed"){const r=V1(n,{...e,run:s.run??e.run}),l=(i=e.drops)!=null&&i.seed?d("Esa partida ya había terminado (se acabó su tiempo o empezaste otra): su botín entra en tu cuenta. Cobras la EXP que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job.",{exp:r.exp,job:r.jobExp}):d("Esa partida ya había terminado (se acabó su tiempo o empezaste otra): su botín te llega por el Cartero. Cobras la EXP que llevabas: <b>+{exp}</b> EXP base y <b>+{job}</b> EXP de job.",{exp:r.exp,job:r.jobExp});return void qe(d("Partida a medias"),l,[{label:d("Vale"),primary:!0,run:o}])}disarmWorldBossRun();e.rk&&t1(e.rk,s.run??e.run,e.stage??"prontera");if(flow)return void flow(n,e,void 0,e.stage);Ws(),Zi(n,e,void 0,e.stage)}
 async function retrySceneAssets(error, plaza = false) {
   console.warn(plaza ? "[plaza] Could not load assets" : "[battle] Could not load assets", error);
   ve("loading");

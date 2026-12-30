@@ -44,7 +44,14 @@ window.__battleTest={
  },
  tier3:We.filter(stage=>stage.tier===3).map(stage=>stage.id),
  // Glast Heim offers the regular difficulty picker after the rescue story.
- difficulty(stage){cl();Hg({...st('battle-test'),glastRescued:true},stage);},
+        difficulty(stage){cl();Hg({...st('battle-test'),glastRescued:true},stage);},
+        challenges(stage) {
+          const base=zg(stage).gsMin;
+          return [0,1,2,3,4].map(i=>{
+            const gs=Eu(base,i);
+            return [gs-1,gs].map(x=>Cu(maxExpeditionSettings(stage,true,x)));
+          });
+        },
  async start(saved,stage='prontera'){
   cl();Gt.hide();Es.ticker.stop();
   const job='swordsman';
@@ -436,9 +443,11 @@ try {
   }
   await openDifficulty(firstStage, 1);
   assert.deepEqual(await page.locator("#npc-text .diff [data-bank]").allTextContents(), ["立即"]);
-  await page.locator('#npc-text [data-easy="1"]').click();
-  assert.equal(await activeSpeed.getAttribute("data-speed"), "1");
-  await page.locator('#npc-text [data-easy="0"]').click();
+  assert.equal(await page.locator("#npc-text .diff input, #npc-text .diff button").count(),0);
+  assert.deepEqual(await page.locator("#npc-text [data-easy]").evaluateAll(nodes=>nodes.map(n=>n.dataset.easy)),["0"]);
+  assert.deepEqual(await page.locator("#npc-text .diff-sliders b").allTextContents(),["500%","175%","250%","175%","250%"]);
+  assert.equal(await page.locator("#npc-text [data-out=drop]").textContent(),"×2.65");
+  assert.deepEqual(await page.evaluate(id=>window.__battleTest.challenges(id),firstStage),[[0,0],[0,1],[1,2],[2,3],[3,4]]);
   await page.locator("#npc-options button.primary").click();
   await page.waitForFunction(id => window.__battleTest.world()?.stageId === id, firstStage);
   await page.evaluate(async () => {
@@ -447,6 +456,8 @@ try {
     t.hud().update();
   });
   await checkSpeed(1);
+  assert.deepEqual(await page.evaluate(()=>{const d=window.__battleTest.world().difficulty;
+    return [d.count,d.damage,d.hp,d.speed,d.events,d.easy,d.pace,d.bank];}),[5,1.75,2.5,1.75,2.5,0,1,0]);
   const checkpoint = await page.evaluate(() => window.__battleTest.world().snapshot());
   Object.assign(checkpoint.difficulty, { pace: 3, bank: 1 });
   await page.evaluate(saved => window.__battleTest.start(saved, saved.stage), checkpoint);
