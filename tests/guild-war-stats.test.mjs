@@ -6,7 +6,7 @@ import {join} from "node:path";
 import vm from "node:vm";
 import {createLedger,cleanupArenaFiles} from "./fixtures/guild-war-files.mjs";
 import {warLoadout} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-loadout.js";
-import {WAR_ATTRIBUTES,freshBuild,warBaseStats,warBudget,warBuild,warSpent,warStatCost,warStats}
+import {WAR_ATTRIBUTES,freshBuild,warBaseStats,warBudget,warBuild,warSpent,warStatCost,warStats,expeditionMaxHp}
   from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 
 const job="swordsman",profile={name:"騎士",look:{job,gender:"m"}};
@@ -73,13 +73,26 @@ test("draft and named builds copy independently, follow character level, and kee
   assert.equal(warBuild(job,legacy),null);
 });
 
+test("guild war HP follows the job and its advancement",()=>{
+  const hp=(job,advancedJob)=>warStats(job,{...freshBuild(job,{level:99,stats:{...warBaseStats(1),vit:99}}),advancedJob}).mhp;
+  // Job HP, issued gear HP, then 2% per VIT. Advancing adds 25% to the job's part.
+  assert.deepEqual([hp("crusader"),hp("wizard"),hp("rogue")],[(380+260)*2.98,(205+120)*2.98,205*2.98].map(Math.round));
+  assert.deepEqual([hp("crusader","paladin"),hp("rogue","stalker")],[1415+260*2.98,763].map(Math.round));
+  // A percent bonus gives the same share before and after advancing, whatever the VIT.
+  for(const vit of [0,69])for(const advancedHp of [false,true]){
+    const kit={jobHp:360,advancedHp,vit,maxHp:200};
+    assert.ok(Math.abs(expeditionMaxHp({...kit,maxHpPct:.2})/expeditionMaxHp(kit)-1.2)<1e-9);
+  }
+});
+
 test("server applies attributes once and locks the allocation during reconnect and restart",t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-stats-"));
   t.after(()=>cleanupArenaFiles(dir));
   const opts={now:()=>1000,file:join(dir,"war.json")};
   const raw=freshBuild(job,novice),kit=freshBuild(job,veteran);
   const a=warStats(job,raw),b=warStats(job,kit);
-  assert.equal(b.mhp-a.mhp,12*(46-9));
+  // Swordsman 130 HP plus 260 from the issued gear, 2% per VIT as on an expedition.
+  assert.deepEqual([a.mhp,b.mhp],[9,46].map(vit=>Math.round((130+260)*(1+.02*vit))));
   assert.equal(b.attack-a.attack,2*(80-9+38-1));
   const arena=createLedger(opts),{id,spawn}=arena.join(member,profile,kit,0);
   assert.equal(spawn[3],b.mhp);

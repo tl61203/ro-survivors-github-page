@@ -1,13 +1,12 @@
+import { arenaPrizes, isPermanentCard, cardSortControls, bindCardSort, compareCards, cardGachaName } from "./standalone-card-catalog.js";
+
 const CARDS_PER_DRAW = 40;
 const KAFRA_PER_DRAW = 500_000;
 const formatPoints = value => value.toLocaleString("en-US");
 
-// Both forms of the arena prize share Baphomet's artwork. Only the regular
-// card (4147) is a permanent card. Never use the art ID to check eligibility.
-const arenaPrizes = [94147, 94148];
+const eligible = (id, definitions) => isPermanentCard(id, definitions) && !definitions[id].shopOnly;
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const balance = stash => positive(stash.kafra) ? stash.kafra : 0;
-const eligible = (id, definitions) => positive(id) && definitions[id]?.id === id && !definitions[id].shopOnly && !arenaPrizes.includes(id);
 
 export function cardGachaPool(definitions) {
   // One slot per card ID, regardless of the number or type of drop sources.
@@ -52,7 +51,7 @@ export function drawCard(selection, { definitions, pool, readStash, saveStash, u
   return saveStash(next) ? reward : null;
 }
 
-export const cardGachaName = tr => tr("Máquina de cartas", "Card Gacha", "卡片轉蛋機", "Máquina de cartas", "カードガチャ");
+export { cardGachaName };
 export const cardGachaRules = tr => tr(
   "40 cartas y 500.000 puntos Kafra por 1 carta al azar. Todas las cartas tienen la misma probabilidad, incluso las MVP. Sin garantía.",
   "Spend 40 cards and 500,000 Kafra Points for 1 random card. Equal odds for all cards, including MVPs. No pity system.",
@@ -222,11 +221,6 @@ function showCardGacha(options, filters = { sort: "quantity", direction: -1, exc
     const stash = readStash();
     if (!stash || !pool.length) return fail();
     const rows = looseCards(stash.cards, definitions);
-    const sortKeys = [
-      ["quantity", tr("Cant.", "Qty", "數量", "Qtd.", "枚数")],
-      ["gs", "GS"],
-      ["tier", tr("Nivel T", "Tier", "T 等級", "Nível T", "ティア")],
-    ];
     const owned = new Map(rows);
     const choices = rows.map(([id, quantity]) => ({ id, quantity, gs: cardScore(id), tier: definitions[id].tier }));
     for (const [id, n] of selection) if ((owned.get(id) ?? 0) < n) selection.delete(id);
@@ -244,7 +238,6 @@ function showCardGacha(options, filters = { sort: "quantity", direction: -1, exc
       : tr("Disponibles", "Available", "可投入", "Disponíveis", "投入可能");
     const exclude = free ? tr("Ocultar MVP", "Hide MVPs", "隱藏王卡", "Ocultar MVP", "MVPを隠す")
       : tr("Excluir MVP", "Exclude MVPs", "排除王卡", "Excluir MVP", "MVPを除外");
-    const sortLabel = tr("Ordenar", "Sort by", "排序", "Ordenar", "並び順");
     const note = tr(
       `${pool.length} cartas, incluidas las de eventos y jefes mundiales.`,
       `${pool.length} cards, including festival and world boss cards.`,
@@ -278,9 +271,7 @@ function showCardGacha(options, filters = { sort: "quantity", direction: -1, exc
       <div class="cg-tools"><input type="search" aria-label="${search}" placeholder="${search}">
         <span>${available} <b class="cg-total"></b></span></div>
       <div class="cg-filters">
-        <div role="group" aria-label="${sortLabel}" class="cg-sort">
-          ${sortKeys.map(([key, label]) => `<button type="button" data-sort="${key}">${label}<span></span></button>`).join("")}
-        </div>
+        ${cardSortControls(tr)}
         <label class="cg-exclude"><input type="checkbox">${exclude}</label>
       </div>
       <div class="cg-low" hidden></div>
@@ -297,7 +288,6 @@ function showCardGacha(options, filters = { sort: "quantity", direction: -1, exc
     const list = panel.querySelector(".cg-list");
     const input = panel.querySelector("input[type=search]");
     const excludeMvp = panel.querySelector(".cg-exclude input");
-    const buttons = panel.querySelectorAll("[data-sort]");
     const items = panel.querySelector(".cg-items");
     const inspect = bindDetails(panel, stash.cards);
     input.value = query;
@@ -338,13 +328,7 @@ function showCardGacha(options, filters = { sort: "quantity", direction: -1, exc
     function render() {
       // Filtering changes only the payment. The reward pool always stays intact.
       const visible = choices.filter(({id}) => !filters.excludeMvp || !isMvp(id));
-      const { sort, direction } = filters;
-      visible.sort((a, b) => direction * (a[sort] - b[sort]) || b.quantity - a.quantity || a.id - b.id);
-      for (const button of buttons) {
-        const active = sort === button.dataset.sort;
-        button.setAttribute("aria-pressed", String(active));
-        button.querySelector("span").textContent = active ? (direction > 0 ? " ↑" : " ↓") : "";
-      }
+      visible.sort((a, b) => compareCards(a, b, filters));
       const total = visible.reduce((sum, card) => sum + card.quantity, 0);
       panel.querySelector(".cg-total").textContent = total;
       const low = panel.querySelector(".cg-low"), missing = CARDS_PER_DRAW - total;
@@ -363,13 +347,7 @@ function showCardGacha(options, filters = { sort: "quantity", direction: -1, exc
       applySearch();
       update();
     }
-    for (const button of buttons) button.onclick = () => {
-      const key = button.dataset.sort;
-      const defaultDirection = key === "quantity" ? -1 : 1;
-      filters.direction = key === filters.sort ? -filters.direction : defaultDirection;
-      filters.sort = key;
-      render();
-    };
+    bindCardSort(panel, filters, render);
     excludeMvp.onchange = () => {
       filters.excludeMvp = excludeMvp.checked;
       if (filters.excludeMvp) {

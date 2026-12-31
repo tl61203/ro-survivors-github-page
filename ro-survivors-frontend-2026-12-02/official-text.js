@@ -5,6 +5,11 @@ export const pageLanguage = {zh:"zh-Hant", es:"es", ja:"ja", pt:"pt-BR"}[languag
 
 const translations = {
   es: {
+    "Make room in your bag": "Haz espacio en tu mochila",
+    "Your bag holds more than 1,000 items": "Tienes más de 1.000 piezas en la mochila",
+    "Too much equipment can prevent cloud saves. Equipped items do not count toward this limit.": "El exceso de equipo puede impedir el guardado en la nube. No se cuentan los objetos equipados.",
+    "After signing in, sell unwanted gear to the Ore Merchant until you have 1,000 items or fewer in your bag.": "Al iniciar sesión, vende las piezas que no necesites al mercader de minerales hasta dejar 1.000 o menos en tu mochila.",
+    "I understand. Continue signing in": "Entendido. Continuar",
     "Could not connect. Close this window and try again from the game.": "No se pudo conectar. Cierra esta ventana e inténtalo de nuevo desde el juego.",
     "Official account sign-in": "Inicio de sesión oficial",
     "Site requesting access": "Sitio que solicita acceso",
@@ -59,6 +64,11 @@ const translations = {
     "No other players online.": "No hay más jugadores conectados.",
   },
   ja: {
+    "Make room in your bag": "バッグ整理のお知らせ",
+    "Your bag holds more than 1,000 items": "バッグの装備が1,000個を超えています",
+    "Too much equipment can prevent cloud saves. Equipped items do not count toward this limit.": "装備が多すぎるとクラウド同期に失敗することがあります。装着中の装備は数に含まれません。",
+    "After signing in, sell unwanted gear to the Ore Merchant until you have 1,000 items or fewer in your bag.": "ログイン後、鉱石商人に不要な装備を売り、バッグの装備を1,000個以下にしてください。",
+    "I understand. Continue signing in": "確認してログインを続ける",
     "Could not connect. Close this window and try again from the game.": "接続できません。この画面を閉じ、ゲームからやり直してください。",
     "Official account sign-in": "公式アカウントでログイン",
     "Site requesting access": "接続を求めているサイト",
@@ -113,6 +123,11 @@ const translations = {
     "No other players online.": "ほかにオンラインのプレイヤーはいません。",
   },
   pt: {
+    "Make room in your bag": "Libere espaço na mochila",
+    "Your bag holds more than 1,000 items": "Sua mochila tem mais de 1.000 equipamentos",
+    "Too much equipment can prevent cloud saves. Equipped items do not count toward this limit.": "O excesso de equipamentos pode impedir o salvamento na nuvem. Itens equipados não entram na contagem.",
+    "After signing in, sell unwanted gear to the Ore Merchant until you have 1,000 items or fewer in your bag.": "Após entrar, venda os itens desnecessários ao mercador de minérios até ter no máximo 1.000 equipamentos na mochila.",
+    "I understand. Continue signing in": "Entendi. Continuar",
     "Could not connect. Close this window and try again from the game.": "Não foi possível conectar. Feche esta janela e tente de novo pelo jogo.",
     "Official account sign-in": "Entrar com a conta oficial",
     "Site requesting access": "Site que pede acesso",

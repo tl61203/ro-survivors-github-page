@@ -115,6 +115,11 @@ try {
   page.on("pageerror", error => report.errors.push(error.message));
   const version = page.locator("#sp-version");
   const tag = "v" + release.version.replace(/^v(?=\d)/i, "");
+  let englishHistoryRequests = 0;
+  await page.route("**/standalone-news-history-en.js", route => {
+    englishHistoryRequests++;
+    return englishHistoryRequests === 1 ? route.abort() : route.continue();
+  });
   let mode = "delayed", requests = 0, resume;
   const gate = new Promise(resolve => { resume = resolve; });
   await page.route("**/release.json", async route => {
@@ -186,12 +191,23 @@ try {
   assert.equal(await page.locator("#sp-today").getAttribute("lang"), "pt-BR");
   assert.equal(await page.locator("#sp-today-title").innerText(), "Novidades de hoje");
   assert.equal(await page.locator("#sp-town").textContent(), "Portão Sul");
+  assert.equal(englishHistoryRequests, 0, "only opening history in a language that needs English loads it");
   if (translations?.["pt-BR"]) {
     assert.doesNotMatch(await page.locator("#sp-today").innerText(), /\p{Script=Han}/u);
     await page.locator("#sp-today-more").click();
     assert.equal(await page.locator("#news-body h3").innerText(), "Novidades");
     assert.doesNotMatch(await page.locator("#news-body").innerText(), /\p{Script=Han}/u);
     assert.equal(await page.locator("#news-body li").count(), release.changes.length);
+    // If the legacy archive is unavailable, the current notes and older
+    // Chinese history still work. Reopening retries without a page reload.
+    const original = page.locator("#news-tabs button").filter({ hasText: "The Last Ride" }).first();
+    await original.click();
+    assert.match(await page.locator("#news-body h2").innerText(), /2026 年 12 月 1 日/);
+    await page.keyboard.press("Escape");
+    await page.locator("#sp-today-more").click();
+    await original.click();
+    await page.locator("#news-body h2").filter({ hasText: "December 1, 2026" }).waitFor();
+    assert.equal(englishHistoryRequests, 2);
     await page.keyboard.press("Escape");
   }
   for (const [name, language, title, heading] of [["English", "en", "Today's updates", "What's new"],

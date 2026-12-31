@@ -1,4 +1,62 @@
 {
+  "2.17.0": {
+    "en": [
+      "[New] Visit Kafra in Fountain Plaza or at the South Gate to deposit or withdraw gear in batches. Your characters share 1,000 bag slots and 5,000 warehouse slots. Equipped gear takes no space.",
+      "[Change] New gear drops go to the warehouse when your bag is full. A warning appears when 100 or fewer slots remain across both. Once both are full, any new gear that won’t fit is sold automatically, even rare gear.",
+      "[New] Open Character → Cards to see your Card Album progress based on the cards you currently own, including socketed cards. Tap a card to see its effects and where to get it.",
+      "[New] At the smith, spend 100,000 Kafra Points to reroll a skill or basic attack damage bonus on Legendary or Relic gear. You can keep the original bonus after seeing the roll. The fee is nonrefundable.",
+      "[New] At the Skill Testing Ground, test basic attacks alone or with attack or support skills. DPS is listed separately. New targets include Elite Poring and Mastering (MVP).",
+      "[New] In solo battles, tap the diamond under Auto and choose Mini to see drops as small cards. MVP cards and pet eggs get special animations and stay pinned for 8 seconds.",
+      "[New] In Guild War, tap an enemy player to lock on and tap again to approach. Press Tab to cycle through enemy players on screen. When locked onto the Emperium, targeted skills prioritize it while it’s in range.",
+      "[New] On the main site, go to Cloud save → Delete account and confirm with the code sent to your email. Your account and cloud saves will be permanently deleted and cannot be recovered.",
+      "[Change] Guild War and the PK Arena now use the expedition formula for max HP. For first and second jobs, max HP percentage bonuses now apply after VIT. Fixed a bug that could lower max HP after a transcendent job change.",
+      "[Improvement] The Online count at the South Gate now includes signed-in players who are on solo expeditions or in menus.",
+      "[Improvement] The magnet on the minimap now appears above markers for drops, teammates and bosses.",
+      "[Fix] Guild War and World Boss battles reconnect automatically if updates stop arriving. Return on the same device with the same character to reclaim your spot."
+    ],
+    "es": [
+      "[Nuevo] Habla con Kafra en la Plaza de la Fuente o la Puerta Sur para guardar o retirar equipo en lotes. Tus personajes comparten 1.000 espacios de mochila y 5.000 de almacén. El equipo puesto no ocupa espacio.",
+      "[Cambio] Si la mochila está llena, el equipo nuevo pasa al almacén. Recibirás un aviso cuando queden 100 espacios o menos entre ambos. Si se llenan los dos, se venderá automáticamente todo el equipo nuevo que no quepa, incluso el raro.",
+      "[Nuevo] En Personaje → Cartas, el álbum muestra tu progreso según las cartas que tienes, incluidas las engarzadas. Toca una carta para ver sus efectos y cómo conseguirla.",
+      "[Nuevo] En el herrero, «Cambiar habilidad» cuesta 100.000 puntos Kafra y permite volver a sortear la bonificación de daño de habilidad o ataque básico del equipo legendario o Relic. Puedes conservar la original al ver el resultado. El coste no se reembolsa.",
+      "[Nuevo] En el Campo de pruebas puedes probar ataques básicos solos o con habilidades de ataque o apoyo. El DPS se muestra por separado. Ahora puedes elegir como objetivo a Poring élite o Mastering (MVP).",
+      "[Nuevo] En solitario, toca el rombo de «Auto» y elige «Breve» para ver el botín en tarjetas. Las cartas MVP y los huevos de mascota tienen animaciones propias y quedan fijados arriba durante 8 segundos.",
+      "[Nuevo] En la guerra de gremios, toca a un rival para fijarlo y vuelve a tocarlo para acercarte. Tab cambia entre jugadores enemigos visibles. Si fijas el Emperium, las habilidades dirigidas le dan prioridad mientras esté a su alcance.",
+      "[Nuevo] En el sitio principal, ve a Partida en la nube → Eliminar cuenta y confirma con el código que recibirás por correo electrónico. Tu cuenta y tus partidas en la nube se eliminarán de forma permanente y no podrás recuperarlas.",
+      "[Cambio] La guerra de gremios y la Arena PK usan la fórmula de HP máximo de las expediciones. En la primera y segunda clase, el bono porcentual de HP se aplica después del multiplicador de VIT. Se corrigió la pérdida de HP máximo al pasar a la segunda clase avanzada.",
+      "[Mejora] El contador «En línea» de la Puerta Sur también incluye a quienes han iniciado sesión y están en una expedición en solitario o en los menús.",
+      "[Mejora] En el minimapa, el imán aparece sobre los marcadores de botín, compañeros y jefes.",
+      "[Arreglo] La guerra de gremios y el jefe mundial se reconectan automáticamente si dejan de recibir datos. Vuelve con el mismo personaje en el mismo dispositivo para recuperar tu plaza."
+    ],
+    "pt-BR": [
+      "[Novo] Fale com a Kafra na Praça da Fonte ou no Portão Sul para guardar ou retirar equipamentos em lote. Seus personagens compartilham 1.000 espaços na mochila e 5.000 no armazém. Itens equipados não ocupam espaço.",
+      "[Ajuste] Quando a mochila enche, os novos equipamentos vão para o armazém. Um aviso aparece quando restam 100 espaços ou menos no total. Se ambos estiverem cheios, todos os equipamentos novos que não couberem serão vendidos automaticamente, inclusive os raros.",
+      "[Novo] Em Personagem → Cartas, o álbum mostra o progresso com base nas cartas que você possui, inclusive as inseridas nos equipamentos. Toque na carta para ver seus efeitos e como obtê-la.",
+      "[Novo] No ferreiro, use “Trocar habilidade” por 100.000 pontos Kafra para sortear novamente o bônus de dano de habilidade ou ataque básico de equipamentos lendários ou Relic. Você pode manter o bônus original após ver o resultado. A taxa não é devolvida.",
+      "[Novo] No Teste de habilidades, experimente ataques básicos sozinhos ou com habilidades de ataque ou suporte. O DPS aparece separado. Os novos alvos são Poring de elite e Mastering (MVP).",
+      "[Novo] Em batalhas solo, toque no losango em “Auto” e selecione “Breve” para ver os drops em cartões. Cartas MVP e ovos de mascote têm animações próprias e ficam no topo por 8 segundos.",
+      "[Novo] Na guerra de guildas, toque em um adversário para fixar o alvo e toque de novo para se aproximar. Tab alterna entre jogadores inimigos visíveis. Ao mirar no Emperium, as habilidades direcionadas dão prioridade a ele enquanto estiver ao alcance.",
+      "[Novo] No site principal, acesse Save na nuvem → Excluir conta e confirme com o código recebido por e-mail. Sua conta e seus saves na nuvem serão excluídos permanentemente e não poderão ser recuperados.",
+      "[Ajuste] A guerra de guildas e a Arena PK usam a fórmula de HP máximo das expedições. Na primeira e segunda classes, o bônus percentual de HP é aplicado após o multiplicador de VIT. Corrigida a queda de HP máximo ao avançar para a segunda classe transcendente.",
+      "[Melhoria] O contador “Online” do Portão Sul agora inclui os jogadores conectados que estão em expedições solo ou nos menus.",
+      "[Melhoria] No minimapa, o ícone do ímã aparece sobre os marcadores de drops, aliados e chefes.",
+      "[Correção] A guerra de guildas e as batalhas contra o chefe mundial tentam se reconectar se pararem de receber dados. Volte com o mesmo personagem no mesmo dispositivo para recuperar sua vaga."
+    ],
+    "ja": [
+      "[新規] 噴水広場と南門のカプラで装備をまとめて出し入れできます。同一アカウントの全キャラクターでバッグ1,000枠と倉庫5,000枠を共有します。装備中の品は枠を使いません。",
+      "[調整] バッグに入らない新しいドロップ装備は自動で倉庫に入ります。空きが合計100枠以下になると警告が出ます。両方が満杯になると、入りきらない新しい装備はレア品も含めて自動売却されます。",
+      "[新規] 「キャラクター → カード」のカードアルバムで、装備に挿したカードを含む現在の所持状況と収集率を確認できます。カードをタップすると効果と入手方法が表示されます。",
+      "[新規] 鍛冶屋の「スキル再抽選」では10万カプラポイントで伝説・Relic装備のスキルまたは通常攻撃のダメージボーナスを引き直せます。結果を見て元の効果を残せますが、費用は戻りません。",
+      "[新規] スキルテスト場で通常攻撃を単独で、または攻撃・支援スキルと組み合わせて試せます。DPSは別々に表示されます。標的にエリートポリンとマスターリング（MVP）を追加しました。",
+      "[新規] ソロ戦闘で「自動」のひし形をタップし、「簡易表示」を選ぶとドロップ品が小さなカードで表示されます。MVPカードとペットの卵は専用の演出付きで8秒間上部に固定されます。",
+      "[新規] ギルド戦で敵プレイヤーをタップするとロックし、もう一度タップすると近づきます。Tabで画面内の敵プレイヤーを切り替えられます。エンペリウムをロックすると対象指定スキルは射程内のエンペリウムを優先します。",
+      "[新規] 公式サイトの「クラウドセーブ → アカウントを削除」で、メールに届いた認証コードを使って削除を確定できます。アカウントとクラウドセーブは完全に削除され、復元できません。",
+      "[調整] ギルド戦とPKアリーナの最大HPを遠征と同じ計算式に変更しました。一次職と二次職の最大HPの割合ボーナスはVIT倍率と乗算されます。上位二次職への転職後に最大HPが減る不具合も修正しました。",
+      "[改善] 南門の「オンライン」人数に、ログイン中でソロ遠征をしているプレイヤーやメニューを開いているプレイヤーも含まれるようになりました。",
+      "[改善] ミニマップの磁石アイコンが、ドロップ品、仲間、ボスのマーカーより手前に表示されます。",
+      "[修正] ギルド戦やワールドボス戦でデータが一定時間届かないと自動で再接続します。同じ端末で同じキャラクターを使えば元の参加枠に戻れます。"
+    ]
+  },
   "2.16.0": {
     "en": [
       "[New] On expeditions, check the top left for card cooldowns in seconds and the Osiris card’s auto-revive status. Tap the arrow to collapse the row or a card to see what triggers it.",

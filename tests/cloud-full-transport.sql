@@ -43,7 +43,11 @@ begin
   assert public.ro_cloud_commit(args::text)='{"retry_json":true}'::jsonb;
   assert (select revision=rev and save=before_write from public.ro_cloud_saves);
   reset role;
-  assert (select run_account is not null from ro_guard.ro_cloud_saves where owner_id=actor);
+  if to_regclass('ro_guard.cloud_save_heads') is null then
+    assert (select run_account is not null from ro_guard.ro_cloud_saves where owner_id=actor);
+  else
+    assert (select run_account is not null from ro_guard.cloud_save_heads where owner_id=actor);
+  end if;
   update ro_guard.full_transport set rollout=100;
   update ro_guard.run_sync set enabled=false;
   set local role authenticated;
@@ -80,7 +84,11 @@ begin
   assert (public.ro_cloud_commit(token,rev,next_doc)->>'revision')::uuid=rev;
   assert (public.ro_cloud_commit(jsonb_set(args,'{p_revision}',to_jsonb(rev))::text)->>'revision')::uuid=rev;
   reset role;
-  assert (select run_account is null and run_account_bytes is null from ro_guard.ro_cloud_saves where owner_id=actor);
+  if to_regclass('ro_guard.cloud_save_heads') is null then
+    assert (select run_account is null and run_account_bytes is null from ro_guard.ro_cloud_saves where owner_id=actor);
+  else
+    assert (select run_account is null and run_account_bytes is null from ro_guard.cloud_save_heads where owner_id=actor);
+  end if;
   set local role authenticated;
   rev:=(public.ro_cloud_replace(token,rev,first_save)->>'revision')::uuid;
   assert (select save=first_save and revision=rev from public.ro_cloud_saves);

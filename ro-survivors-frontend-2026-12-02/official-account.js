@@ -35,6 +35,15 @@ export function accountQuery(client, owner, operation, value) {
     case "save":
       return client.from("ro_cloud_saves").select(operation === "save" ? metadata + ",save" : metadata)
         .eq("owner_id", owner).maybeSingle();
+    case "warehouse":
+    case "warehouseParts":
+      if (typeof value === "string" && /^[a-f0-9]{64}$/.test(value)) {
+        if (operation === "warehouseParts") {
+          return client.from("ro_cloud_warehouse_parts").select("parts").eq("owner_id", owner).eq("digest", value).maybeSingle();
+        }
+        return client.from("ro_cloud_warehouses").select("items").eq("owner_id", owner).eq("digest", value).maybeSingle();
+      }
+      break;
     case "history":
       return client.from("ro_cloud_history").select(metadata).eq("owner_id", owner)
         .order("archived_at", {ascending:false}).limit(10);

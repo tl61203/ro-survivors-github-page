@@ -244,8 +244,9 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     if (error?.code === "PGRST202") return uiText("此伺服器尚未開放公會。");
     return uiText("無法連線至公會服務，請重新整理。");
   }
-  async function rpc(name, args) {
-    const response = await getClient().rpc(name, args);
+  async function rpc(name, args, signal) {
+    const request = getClient().rpc(name, args);
+    const response = await (signal ? request.abortSignal(signal) : request);
     if (response.error) throw response.error;
     return response.data;
   }
@@ -638,7 +639,9 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
           advancedJob:character.advancedJob,secondarySpec:character.secondarySpec},
         getParty:()=>town?.busy()?null:town?.warParty(),
         takeParty:()=>town?.takeWarParty(),
-        ticket:async()=>member===guild()?.member_id && ready() ? rpc("ro_guild_war_pass") : null,
+        // A stuck request would hold up every later one, and the war with it.
+        ticket:async()=>member===guild()?.member_id && ready() ?
+          rpc("ro_guild_war_pass",undefined,AbortSignal.timeout(8000)) : null,
         suspend:()=>dialog.close(),
         resume:()=>{
           if(member!==guild()?.member_id||!ready())return false;

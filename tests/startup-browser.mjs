@@ -61,6 +61,7 @@ try {
     assert.ok(!paths.some(path=>/^\/standalone-guild-(artifact|wearable)/.test(path)), "load rentals and costumes after the title screen");
     assert.ok(!paths.includes("/standalone-party-ui.js"), "the party menu loads at the south gate");
     assert.ok(!paths.includes("/standalone-party-chat.js"), "party chat loads when joining a battle");
+    assert.ok(!paths.includes("/standalone-smith-reroll.js"), "the skill reroll loads with the smith");
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
     assert.ok(!paths.some(path => /\/pk-arena\/(?!index\.js)/.test(path)), "the PK arena loads when its NPC is asked");
     // 9 100 000 until Phreeoni: 9 142 371 with his skills and the text of both bosses.
@@ -73,6 +74,8 @@ try {
     assert.ok(!paths.includes("/standalone-abyss-raid.js"), "raid rules load when the run starts");
     assert.ok(!paths.includes("/standalone-dark-lord-raid.js"), "raid battles load when the run starts");
     assert.ok(!paths.some(path => /^\/standalone-card-cooldowns\.(js|css)$/.test(path)), "card cooldowns load with the battle HUD");
+    assert.ok(!paths.includes("/standalone-battle-controls.js") && !paths.includes("/standalone-party-loot-feed.js"),
+      "load shortcuts and drop notifications with the battle HUD");
     assert.ok(!paths.includes("/standalone-raid-threat.js"), "threat rings load with the raid HUD");
     // 130: battle pacing (standalone-battle-pace.js) is shared by the engine and the renderer.
     // 131: the Sphinx Dungeon B5 stage and its cards (standalone-sphinx.js).

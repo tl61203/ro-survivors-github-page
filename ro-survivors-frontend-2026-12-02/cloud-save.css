@@ -110,6 +110,11 @@
   margin: 0;
 }
 
+#cloud-save .cloud-delete {
+  color: #fff;
+  background: linear-gradient(#b3453d, #942b25);
+}
+
 .cloud-transfer-save h3 {
   margin: 0 0 4px;
   color: var(--ro-blue-3);

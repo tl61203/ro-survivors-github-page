@@ -1,6 +1,6 @@
 // The browser supplies movement and cast intentions. Only the server computes
 // combat results, spends cooldowns, updates HP and settles the standings.
-import {setBattleArtifact,battleArtifact,createWarCombat,prepareCombat,combatProgress,gainPersonal,pickLoot,train,walkPace} from "./guild-war-combat.mjs";
+import {setBattleArtifact,battleArtifact,createWarCombat,prepareCombat,combatProgress,skillReach,gainPersonal,pickLoot,train,walkPace} from "./guild-war-combat.mjs";
 import {WALK_START,slowDown,walkCredit,walkRate} from "./walking.mjs";
 import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {validGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-emblem.js";
@@ -10,7 +10,7 @@ import {CENTER,HOUR,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,CELL,HALL,WAR_MAP,WAR_PR
   from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {PARTY_LIMIT,validatePartyProfile} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
-import {defaults,validRules,upgradeRules,withCap,currentSlot,nextSlot,castleAt,durationFor,openCommands} from "./guild-war-settings.mjs";
+import {defaults,limits,validRules,upgradeRules,withCap,currentSlot,nextSlot,castleAt,durationFor,openCommands} from "./guild-war-settings.mjs";
 import {createWarCards} from "./guild-war-cards.mjs";
 import {createGuildWarHistory} from "./guild-war-history.mjs";
 
@@ -637,7 +637,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       boundary(at);
       if(failed)return {error:"unavailable"};
     }
-    return {version:version(),activeId,rules,now:at,start:round.start,end:round.end,open:!round.idle,
+    return {version:version(),activeId,rules,pvpStep:limits.pvp[2],now:at,start:round.start,end:round.end,open:!round.idle,
       ...scheduleStatus(true),hp:round.hp,
       players:[...players.values()].filter(p=>!p.offline).length,owner:round.owner?.name??null,
       queue:queue.map(q=>({...q,effectiveAt:Number.isFinite(due(q))?due(q):null})),history:commands.recent()};
@@ -787,7 +787,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     dirty=true;
     // Chest eligibility depends on the original basic attack and skills.
     const rollKit=p.rollKit??[WAR_WEAPONS[build.gear.weapon].attack,...p.skills];
-    return {id:p.id,spawn:pose(p,at),profile:{name:p.name,look:p.look},rollSeed:p.rollSeed,rollKit,picks:[...p.picks],progress:combatProgress(p)};
+    return {id:p.id,spawn:pose(p,at),profile:{name:p.name,look:p.look},rollSeed:p.rollSeed,rollKit,picks:[...p.picks],progress:combatProgress(p,round.level)};
   }
   // The client sends pickup IDs, never an XP amount. A monster can contribute
   // to the whole battlefield once, and only its credited killer can collect it.
@@ -824,9 +824,11 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     return !failed;
   }
+  // Upgrades can change how far skills reach. The next packet tells their owner.
+  const resized=new WeakSet();
   function progression(id){
     const p=players.get(id);
-    if(p)return combatProgress(p);
+    if(p)return combatProgress(p,round.level);
   }
   function upgrade(id,index,choice,deity){
     const p=players.get(id);
@@ -836,6 +838,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       if(round.level+p.bonus<20||deity!==basic&&!p.skills.includes(deity)||p.deity&&p.deity!==deity)return false;
       p.deity=deity;
     }else if(!train(p,round.level,index,choice))return false;
+    resized.add(p);
     dirty=true;
     return true;
   }
@@ -848,6 +851,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       if(paid&&(!Number.isSafeInteger(box)||!Object.hasOwn(p.boxes,box)))return null;
       if(Number.isSafeInteger(box))delete p.boxes[box];
       pickLoot(p,index,choice);
+      resized.add(p);
       p.picks.push(choice);
       persist();
     }
@@ -1156,7 +1160,8 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     if(id===host)hostReport(input.mobs,at);
     dirty=true;
-    if(Array.isArray(input.actions)&&input.actions.length)return {at,cooldowns:{...p.cooldowns}};
+    const changed=resized.delete(p);
+    if(changed||Array.isArray(input.actions)&&input.actions.length)return {at,cooldowns:{...p.cooldowns},reach:skillReach(p,round.level)};
   }
   function entities(){
     const all=[...players.values(),...monsters.values()];

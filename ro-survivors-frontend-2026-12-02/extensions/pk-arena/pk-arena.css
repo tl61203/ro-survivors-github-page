@@ -41,14 +41,7 @@ body.pka-on #dps { width: clamp(190px, 50% - 342px, 266px); font-variant-numeric
 body.pka-on #dps .dps-row { height: auto; min-height: 19px; flex-wrap: wrap; row-gap: 0; }
 body.pka-on #dps .dps-val { margin-left: auto; }
 #pka-hud [hidden] { display: none !important; }
-#pka-target { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 62px); transform: translateX(-50%); width: min(300px, 62vw); padding: 7px 10px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; pointer-events: auto; animation: none; border-color: #c2452f; }
-#pka-target div { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
-#pka-target b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a02c1a; font-size: 15px; }
-#pka-target small { flex: none; color: #4a5f80; font-size: 12px; }
-#pka-target i { position: relative; display: block; height: 15px; border-radius: 8px; overflow: hidden; background: #3a2426; }
-#pka-target i span { display: block; height: 100%; background: linear-gradient(#ff8b70, #d23c25); transition: width .15s linear; }
-#pka-target i em { position: absolute; inset: 0; font: 700 11px/15px system-ui, sans-serif; text-align: center; color: #fff; text-shadow: 0 1px 1px #000; font-variant-numeric: tabular-nums; }
-#pka-target .ro-btn { grid-column: 2; grid-row: 1 / 3; margin: 0; padding: 4px 10px; min-height: 40px; font-size: 13px; }
+#hud #pka-target { top: calc(max(10px, env(safe-area-inset-top)) + 62px); }
 
 #pka-board { position: absolute; left: max(10px, env(safe-area-inset-left)); top: 190px; width: 212px; pointer-events: auto; animation: none; }
 #pka-board .ro-title { width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; padding: 4px 10px; border: 0; font: 800 13px/1.3 system-ui, sans-serif; cursor: pointer; }
@@ -85,20 +78,16 @@ body.pka-on #dps .dps-val { margin-left: auto; }
 #run-labels .pka-name.pka-ally b { color: #8dff96; }
 #run-labels .pka-name.away { opacity: .6; }
 #run-labels .pka-name.pka-down { display: none; }
-#run-labels .pka-name.pka-locked { z-index: 2; opacity: 1; }
-#run-labels .pka-name.pka-locked b { padding: 1px 10px; border-radius: 999px; background: #b3301b; color: #fff; text-shadow: none; }
-#run-labels .pka-name.pka-locked b::before { content: "◎ "; }
-#run-labels .pka-name.pka-locked i { width: 72px; height: 7px; }
 /* Phones: portrait keeps the lock below the minimap, landscape puts it between the panels. */
 /* A party picks its cards in the small picker, which needs the place of the standings. */
 @media (max-width: 720px), (max-height: 500px) { #pka-board { width: 176px; } #pka-hud.picking #pka-board { display: none; } }
 @media (max-width: 720px) and (min-height: 501px) {
-  #pka-target { top: calc(env(safe-area-inset-top) + 158px); width: calc(100vw - 36px); }
+  #hud #pka-target { top: calc(env(safe-area-inset-top) + 158px); width: calc(100vw - 36px); }
   #pka-board { top: calc(env(safe-area-inset-top) + 222px); }
   #pka-feed { top: calc(env(safe-area-inset-top) + 264px); }
 }
 @media (max-height: 500px) {
-  #pka-target { top: max(8px, env(safe-area-inset-top)); width: min(280px, 36vw); padding: 5px 8px; }
+  #hud #pka-target { top: max(8px, env(safe-area-inset-top)); width: min(280px, 36vw); padding: 5px 8px; }
   #pka-board { top: calc(env(safe-area-inset-top) + 152px); }
   #pka-feed { top: calc(env(safe-area-inset-top) + 72px); }
   #pka-down { top: 50%; }

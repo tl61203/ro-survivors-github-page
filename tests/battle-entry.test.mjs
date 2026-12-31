@@ -199,10 +199,14 @@ test("The world boss requires a live map seat, supports reconnect and never broa
   assert.equal((await post("shared-boss",damage)).error,"battle_expired");
   assert.equal((await open("shared-boss",hello)).reply.error,"battle_expired");
   hello.entry=access.entry;
-  const {reply,ws}=await open("shared-boss",hello);
+  const first=await open("shared-boss",hello);
+  assert.equal(first.reply.t,"welcome");
+  assert.ok(!JSON.stringify(first.reply).includes(access.entry));
+  // The same ticket may come back, but never as a second live transport.
+  const replaced=once(first.ws,"close"), {reply,ws}=await open("shared-boss",hello);
   assert.equal(reply.t,"welcome");
-  assert.ok(!JSON.stringify(reply).includes(access.entry));
-  assert.equal((await open("shared-boss",hello)).reply.error,"battle_expired");
+  assert.equal(String((await replaced)[1]),"replaced");
+  assert.deepEqual(reply.players,[],"the old fighter is gone from the map");
   assert.equal((await post("shared-boss",damage)).report.accepted,50);
   ws.terminate();await once(ws,"close");
   await new Promise(resolve=>setTimeout(resolve,40));
@@ -229,4 +233,143 @@ test("PK public/private hello and guild pass are enforced independently of guest
   assert.equal((await open("guild-war",{...join,entry:null,token:issue()})).reply.error,"battle_expired");
   assert.equal((await open("guild-war",{...join,token:issue()})).reply.t,"welcome");
   assert.equal((await enter(await device(),"pk","b",valid)).error,"battle_account");
+});
+
+test("a guild player whose old connection died keeps the seat, and leaving frees it at once",async()=>{
+  let time=0;
+  const guard=createBattleEntry({now:()=>time});
+  const device=guard.device(), dead=new EventEmitter();
+  let closed=0;
+  dead.terminate=()=>{closed++;dead.emit("close",1006);};
+  const {entry}=await guard.enter(candidate(device,"guild"),ip,host);
+  assert.equal(guard.attach(dead,entry,"guild",ip,"member"),null);
+  assert.equal(guard.attach(new EventEmitter(),entry,"guild",ip,"member"),"battle_expired","not before joining");
+  guard.joined(entry);
+  // Still one seat for one player: neither another member nor another network.
+  assert.equal(guard.attach(new EventEmitter(),entry,"guild",ip,"other"),"battle_expired");
+  assert.equal(guard.attach(new EventEmitter(),entry,"guild","192.0.2.77","member"),"battle_expired");
+  assert.equal((await guard.enter(candidate(device,"guild"),ip,host)).error,"battle_device");
+  const live=new EventEmitter();
+  live.terminate=dead.terminate;
+  assert.equal(guard.attach(live,entry,"guild",ip,"member"),null);
+  // The old connection may take a minute to close. It no longer owns the seat.
+  time=90000;dead.emit("close",1000);guard.sweep();
+  assert.ok(guard.lookup(entry,"guild",ip));
+  guard.release(entry,"192.0.2.77");
+  assert.equal(closed,0,"only the same network can give the seat back");
+  guard.release(entry,ip);
+  assert.equal(guard.attach(new EventEmitter(),entry,"guild",ip,"member"),"battle_expired","left for good");
+  assert.ok((await guard.enter(candidate(device,"guild"),ip,host)).entry);
+  assert.equal(closed,1,"nobody can fight on without a seat");
+});
+
+test("a second transport cannot take over a PK seat",async()=>{
+  const guard=createBattleEntry({});
+  const {entry}=await guard.enter(candidate(guard.device()),ip,host), ws=new EventEmitter();
+  assert.equal(guard.attach(ws,entry,"pk",ip,"token"),null);
+  guard.joined(entry);
+  assert.equal(guard.attach(new EventEmitter(),entry,"pk",ip,"token"),"battle_expired");
+});
+
+// The server keeps its side of the socket open and hears nothing more.
+async function war(t){
+  const app=await service(t), d=await app.device();
+  const join=(entry,extra={})=>app.open("guild-war",{t:"join",v:WAR_PROTOCOL,entry,start:0,token:app.issue(),
+    profile:{name:"守衛",look:{job:"swordsman",gender:"m"}},
+    build:{...freshBuild("swordsman"),skills:["bash","magnum","sword_dance","shield_bash"]},...extra});
+  const {entry}=await app.enter(d,"guild");
+  const first=await join(entry);
+  assert.equal(first.reply.t,"welcome");
+  return {...app,d,join,entry,first};
+}
+const nextOf=(ws,type)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error("no "+type)),4000);
+  ws.on("message",raw=>{const packet=JSON.parse(raw);if(packet.t===type){clearTimeout(timer);resolve(packet);}});
+});
+
+test("guild war lets the same player back in while the old connection still looks alive",async t=>{
+  const {join,entry,first}=await war(t);
+  const replaced=nextOf(first.ws,"error");
+  const again=await join(entry,{reconnect:true,epoch:first.reply.epoch});
+  assert.equal(again.reply.t,"welcome");
+  assert.equal(again.reply.me,first.reply.me,"the same fighter, not a second one");
+  assert.equal((await replaced).error,"replaced");
+  const frame=await nextOf(again.ws,"frame");
+  assert.equal(frame.entities.filter(row=>row[0]===first.reply.me).length,1);
+  assert.equal(frame.entities.filter(row=>row[0]>0).length,1);
+});
+
+test("a rejected return leaves no fighter behind without a seat",async t=>{
+  const {join,entry,first,enter,d}=await war(t);
+  const closed=once(first.ws,"close");
+  assert.equal((await join(entry,{start:-1,reconnect:true,epoch:first.reply.epoch})).reply.error,"ended");
+  await closed;
+  const fresh=await enter(d,"guild");
+  assert.ok(fresh.entry,"the seat is free again");
+  assert.equal((await join(fresh.entry)).reply.t,"welcome");
+});
+
+test("leaving the guild war over HTTP works while the socket is dead",async t=>{
+  const {post,enter,join,d,entry,first}=await war(t);
+  assert.equal((await enter(d,"guild")).error,"battle_device");
+  const closed=once(first.ws,"close");
+  await post("battle-entry",{action:"leave",entry});
+  const fresh=await enter(d,"guild");
+  assert.ok(fresh.entry);
+  await closed;
+  assert.equal((await join(fresh.entry)).reply.t,"welcome");
+});
+
+test("after a reload the page gives its old guild seat back before asking for a new one",async t=>{
+  const {url,first}=await war(t);
+  first.ws.terminate();
+  const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+  const tab=store(), real=globalThis.fetch;
+  const fakes={localStorage:store(),sessionStorage:tab,screen:{width:1920,height:1080,colorDepth:24},
+    fetch:(input,init)=>real(input,{...init,headers:{...init?.headers,origin:host}})};
+  const before=Object.fromEntries(Object.keys(fakes).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+  for(const [k,value] of Object.entries(fakes))Object.defineProperty(globalThis,k,{value,configurable:true,writable:true});
+  t.after(()=>{for(const [k,old] of Object.entries(before))if(old)Object.defineProperty(globalThis,k,old);else delete globalThis[k];});
+  const {enterBattle,leaveBattle}=await import("../ro-survivors-frontend-2026-12-02/standalone-battle-entry.js");
+  const base=url+"/guild-war", one=await enterBattle(base,"guild",{});
+  const two=await enterBattle(base,"guild",{});
+  assert.notEqual(two.entry,one.entry);
+  tab.removeItem("ro-survivors.battle-seat.v1");
+  await assert.rejects(enterBattle(base,"guild",{}),/battle_device/,"another tab still has to wait");
+  tab.setItem("ro-survivors.battle-seat.v1",two.entry);
+  leaveBattle(base,two.entry);
+  assert.equal(tab.getItem("ro-survivors.battle-seat.v1"),null);
+});
+
+test("the world boss replaces a silent connection and frees the seat of a player who left",async t=>{
+  const {open,post,enter,device}=await service(t);
+  const d=await device(), access=await enter(d,"world");
+  const hello=a=>({t:"hello",v:ARENA_PROTOCOL,kind:"anon",id:a.pid,profile,entry:a.entry});
+  const {path}=BOSS_MODES.world, first=await open(path,hello(access));
+  assert.equal(first.reply.t,"welcome");
+  // Nothing was closed. The player is back on a second connection.
+  const replaced=once(first.ws,"close"), second=await open(path,hello(access));
+  assert.equal(second.reply.t,"welcome");
+  assert.equal(String((await replaced)[1]),"replaced");
+  assert.equal((await enter(d,"world")).error,"battle_device");
+  const gone=once(second.ws,"close");
+  await post("battle-entry",{action:"leave",entry:access.entry});
+  const fresh=await enter(d,"world");
+  assert.ok(fresh.entry);
+  await gone;
+  assert.equal((await open(path,hello(fresh))).reply.t,"welcome");
+});
+
+test("a guild player who left can come back from another device at once",async()=>{
+  const guard=createBattleEntry({pass:async()=>"guest"}), ip="192.0.2.1", host="https://game.example";
+  const [one,two]=[guard.device(),guard.device()];
+  const first=(await guard.enter(candidate(one,"guild"),ip,host)).entry;
+  const old=new EventEmitter();let closed=0;old.terminate=()=>{closed++;};
+  assert.equal(guard.attach(old,first,"guild",ip,"member"),null);
+  guard.joined(first);
+  const second=(await guard.enter(candidate(two,"guild"),"198.51.100.7",host)).entry;
+  assert.equal(guard.attach(new EventEmitter(),second,"guild","198.51.100.7","member"),"battle_account");
+  guard.release(first,ip);
+  assert.equal(guard.attach(new EventEmitter(),second,"guild","198.51.100.7","member"),null);
+  assert.equal(closed,1);
 });

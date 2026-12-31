@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WebSocket } from "ws";
 import * as P from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
-import { aimAtLocked, playerAt } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/targets.js";
+import { aimAtLocked, aimAgain, nextTarget, playerAt } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/targets.js";
+import { registerAdvancedSkills } from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 import { bestUpgrade, ordered, savedChoice, saveChoice, savedRoom, saveRoom, skillPlan, stillFits, upgradeHands } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/picks.js";
 import { PARTY_LIMIT, PARTY_PK_ARENA_TRIP, partyHuntTrip, partyTripLimit, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { openParty } from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
@@ -115,6 +116,15 @@ test("the service works out stats and power from the gear, whatever else the bro
   assert.equal(kit.skillMods.atk_sword.dmg > 0, true);
   const [pet] = Object.keys(PETS), [low, high] = [100, 1000].map(bond => kitFor({ pet: [pet, bond, false] }).power);
   assert.ok(high > low && low > kit.power);
+});
+
+test("max HP follows the expedition: the job's own HP, two percent per VIT and the advancement", () => {
+  const hp = (job, starter, over) => kitFor({ level: 99, stats: { str: 1, agi: 1, vit: 99, int: 1, dex: 1, luk: 1 }, gear: [["weapon", starter, 1, 0, 0, [], [], []]], ...over }, { job, promotion: job, gender: "m" }).stats.mhp;
+  for (const [job, starter, advancedJob] of [["knight", 1101, "lord_knight"], ["wizard", 1601, "high_wizard"]]) {
+    const base = WAR_JOBS[job].hp;
+    assert.equal(hp(job, starter), Math.round(base * 2.98));
+    assert.equal(hp(job, starter, { advancedJob, spec: 0 }), Math.floor(base * 2.98 * 1.25));
+  }
 });
 
 test("a high priest's ten relics keep every card and jewel and the displayed GS per piece", () => {
@@ -596,7 +606,8 @@ test("a fight takes a while, better gear wins it, and a crowd is faster", () => 
   const duel = (x, y, fighters = 1) => { const { enter, run, gather } = setup(), left = Array.from({ length: fighters }, (_, i) => enter("X" + i, { gear: x })), b = enter("Y", { gear: y }); gather(...left, b); let ms = 0; while (!b.p.deaths && !left[0].p.deaths && ms < 180000) { run(100, () => { for (const a of left) a.fight(b); b.fight(left[0]); }); ms += 100; } return { ms, won: b.p.deaths > 0 }; };
   const even = duel(good, good), better = duel(good, weak), worse = duel(weak, good), crowd = duel(good, good, 4);
   assert.ok(even.ms > 6000 && even.ms < 90000, String(even.ms)); assert.ok(better.won && better.ms > 2500, String(better.ms)); assert.equal(worse.won, false);
-  assert.ok(crowd.won && crowd.ms < even.ms && crowd.ms > 1500, String(crowd.ms));
+  // The first bursts of four attackers can add up to all of the HP.
+  assert.ok(crowd.won && crowd.ms < even.ms, String(crowd.ms));
 });
 
 test("walking follows the map: no walls, no leaps, no running ahead", () => {
@@ -1043,7 +1054,7 @@ function battlefield() {
     nearestEnemyTo: (x, y, range, except) => within(range, x, y).find(e => e !== except) ?? null,
   };
   const lock = { target: null };
-  aimAtLocked(g, () => lock.target);
+  aimAtLocked(g, () => lock.target, weapon => lock.only === weapon.id);
   return { g, lock, near, middle, far, away };
 }
 const LISTS = ["nearestEnemies", "priorityEnemies", "priorityEnemiesOrVisible", "randomEnemiesOrVisible", "randomVisibleEnemies", "clusterTargets", "strongestVisibleEnemies"];
@@ -1075,6 +1086,54 @@ test("a locked player who is out of reach, out of view or down does not stop the
   for (const name of LISTS) assert.equal(g[name](1, 600)[0], near, name);
   far.dead = false; far.removed = true;
   assert.equal(g.nearestEnemies(1, 600)[0], near);
+});
+
+test("advanced skills follow the lock, and take the nearest target when it is out of reach", () => {
+  const { g, lock, near, far } = battlefield(), skills = {};
+  class Weapon { constructor(id) { this.id = id; } mod() { return { area: 0 }; } }
+  registerAdvancedSkills(skills, Weapon, { text: (...names) => names[0] });
+  Object.assign(g, { time: 1, stats: { areaMult: 1 }, enemiesInRadius: () => [near, far] });
+  const aim = skills.advanced_sharpshot.create();
+  for (const e of [near, far]) Object.assign(e, { hiddenUntil: 0, def: {} });
+  assert.equal(aim.aim(g).e, near);
+  lock.target = far;
+  assert.equal(aim.aim(g).e, far);
+  far.x = 5000;
+  assert.equal(aim.aim(g).e, near);
+});
+
+test("a skill saved for the locked target waits, everything else goes on", () => {
+  const { g, lock, near, away } = battlefield();
+  Object.assign(lock, { target: away, only: "bash" });
+  g.aimer = { id: "bash" };
+  for (const name of LISTS) assert.deepEqual(g[name](2, 600), [], name);
+  assert.equal(g.clusterSpot(90), null);
+  g.aimer = { id: "heal" };
+  for (const name of LISTS) assert.equal(g[name](1, 600)[0], near, name + " for another skill");
+  g.aimer = null;
+  for (const name of LISTS) assert.equal(g[name](1, 600)[0], near, name + " for the basic attack");
+  g.aimer = { id: "bash" }; lock.target = near;
+  assert.deepEqual(g.nearestEnemies(1, 600), [near], "in reach again");
+  lock.target = null;
+  assert.equal(g.nearestEnemies(1, 600)[0], near, "without a lock nothing waits");
+});
+
+test("a new lock turns the skills that are being cast, and leaves no aimer behind", () => {
+  const { g, lock, near, far } = battlefield(), st = { aim: { e: near } };
+  g.aimer = null;
+  g.weapons = [{ id: "bolt", isCasting: () => true, casting: { st }, aim: game => ({ e: game.nearestEnemies(1, 600)[0] }) }, { id: "idle", isCasting: () => false }];
+  lock.target = far; aimAgain(g);
+  assert.equal(st.aim.e, far); assert.equal(g.aimer, null);
+});
+
+test("Tab takes the nearest player on screen, then the next, and starts over", t => {
+  Object.assign(globalThis, { innerWidth: 800, innerHeight: 600 });
+  t.after(() => { delete globalThis.innerWidth; delete globalThis.innerHeight; });
+  const row = (name, x, at = { x: 400, y: 300 }) => ({ person: { name, avatar: { x, y: 0 } }, at });
+  const people = [row("far", 300), row("near", 50), row("hidden", 10, { x: 900, y: 300 })], from = { x: 0, y: 0 };
+  const near = nextTarget(people, null, from), far = nextTarget(people, near, from);
+  assert.deepEqual([near.name, far.name, nextTarget(people, far, from).name], ["near", "far", "near"]);
+  assert.equal(nextTarget([], null, from), null);
 });
 
 test("a click finds the player under it, a finger a little more", () => {

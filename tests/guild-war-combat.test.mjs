@@ -234,7 +234,7 @@ test("a cooldown card boosts only its own siege attack, without changing PK dama
   assert.deepEqual(war.hits,[Math.round(raw[0]*1.07),Math.round(raw[1]*1.2*1.10)]);
   assert.deepEqual(war.cooldowns,pk.cooldowns);
   assert.equal(war.healed,pk.healed);
-  assert.ok(Math.abs(war.healed-1260*.12*1.08)<1e-9);
+  assert.ok(Math.abs(war.healed-warStats(job,build).mhp*.12*1.08)<1e-9);
 });
 
 test("Spiral Pierce still respects the PvP burst cap after its siege bonuses",t=>{
@@ -310,7 +310,8 @@ test("Martyr pays 5% HP once, keeps the original base and gets the advanced rank
   g.time(2500);
   paladin.cast("advanced_martyr",target);
   const spent=paladin.spawn[3]*.05;
-  assert.equal(paladin.spawn[3]-paladin.hp(),spent);
+  // Shown HP is rounded up.
+  assert.equal(paladin.spawn[3]-paladin.hp(),Math.floor(spent));
   // The standard crusader has 132 ATK and 30 STR. Mastery and card rank are independent.
   const melee=(1+.045*((132+3*30)/15.46)**2)*1.25;
   const raw=Math.round((78+spent*2)*melee*1.08*1.10);
@@ -368,6 +369,38 @@ test("no cross-map, allied, protected, unlearned or stale-life damage and no mul
   g.roll(.99);const far=g.enter("far");
   g.time(5000);far.cast("bash",a);
   assert.equal(a.hp(),a.spawn[3]);
+});
+test("a target out of reach passes the skill to the nearest enemy, a target in reach keeps it",t=>{
+  const g=battle(t),a=g.enter("a"),near=g.enter("b"),far=g.enter("c");
+  g.time(2500);
+  g.place(near.id,1000,1000);g.place(a.id,1040,1000);g.place(far.id,1100,1000);
+  a.cast("bash",far);
+  assert.ok(far.hp()<far.spawn[3]);
+  assert.equal(near.hp(),near.spawn[3]);
+  g.time(9000);
+  g.place(far.id,1700,1000);
+  const hp=far.hp();
+  a.cast("bash",far);
+  assert.equal(far.hp(),hp);
+  assert.ok(near.hp()<near.spawn[3]);
+});
+test("a skill saved for the metal is not cast from too far away, heals and basic attacks still are",t=>{
+  const g=battle(t),a=g.enter("a"),near=g.enter("b"),priest=g.enter("d","priest",freshBuild("priest"),"a");
+  g.time(2500);
+  const metal={target:0,life:g.tick().epoch};
+  g.place(a.id,CENTER.x+400,CENTER.y);g.place(near.id,CENTER.x+430,CENTER.y);g.place(priest.id,CENTER.x+400,CENTER.y+20);
+  const wait=a.cast("bash",null,metal);
+  assert.equal(near.hp(),near.spawn[3]);
+  assert.equal(wait.cooldowns.bash,undefined,"the skill stays ready");
+  assert.ok(wait.reach.bash>0&&wait.reach.bash<400);
+  assert.equal(wait.reach.endure,undefined,"buffs never wait");
+  assert.equal(priest.cast("heal",null,metal).reach.heal,undefined);
+  a.cast("atk_sword",null,metal);
+  assert.ok(near.hp()<near.spawn[3],"the basic attack hits whoever stands close");
+  const before=g.tick().hp;
+  g.place(a.id,CENTER.x+50,CENTER.y);
+  a.cast("bash",null,metal);
+  assert.ok(g.tick().hp<before);
 });
 test("real monster contact uses server range, defense and attack timer without a host victim report",t=>{
   const file=journal(),g=battle(t,{file});
@@ -451,8 +484,8 @@ test("the dragon cards ward and resist magic from players, and raise the two wiz
   const caster=(job,skill,cards=[])=>({...freshBuild(job),...job==="wizard"?wizard:{},skills:[skill],cards});
   // One hit on a target wearing `cards`. Only draw number `lucky` comes out as `low`.
   // The low PvP rate keeps the target alive, so its HP never caps the hit.
-  function duel(cards,{job="mage",skill="firebolt",own,lucky=-1,low=.5,pvpBurst=defaults.pvpBurst}={}){
-    const g=battle(t,{initial:{...defaults,pvp:10,pvpBurst}});
+  function duel(cards,{job="mage",skill="firebolt",own,lucky=-1,low=.5,pvp=10,pvpBurst=defaults.pvpBurst}={}){
+    const g=battle(t,{initial:{...defaults,pvp,pvpBurst}});
     const a=g.enter("a",job,caster(job,skill,own)),c=g.enter("c",job,caster(job,skill,own));
     const b=g.enter("b","swordsman",{...soldier(),cards});
     const hit=(from,at)=>{
@@ -482,9 +515,9 @@ test("the dragon cards ward and resist magic from players, and raise the two wiz
   assert.equal(duel([4386],{lucky:ward,low:.049}).later(4400).miss,true);
   assert.equal(duel([4386],{lucky:ward,low:.049}).later(4600).miss,false);
   assert.equal(duel([4384],{lucky:spell,low:.079}).later(4400).miss,false);
-  // Meteor Storm now hits the default cap. Give the card comparison room to measure its 8% bonus.
+  // Meteor Storm hits the default cap at 10%. Halve the rate so neither the cap nor the target's HP hides its 8% bonus.
   for(const [skill,factor] of [["meteor_storm",1.08],["firebolt",1]]){
-    const fire=own=>duel([],{job:"wizard",skill,own,pvpBurst:1000}).first.hurt;
+    const fire=own=>duel([],{job:"wizard",skill,own,pvp:5,pvpBurst:1000}).first.hurt;
     assert.ok(Math.abs(fire([4380])/fire([])-factor)<.01,skill);
   }
 });

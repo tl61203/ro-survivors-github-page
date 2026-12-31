@@ -79,10 +79,20 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     const seat = seats.get(token);
     return alive(seat) && seat.mode === mode && seat.net === pkNetwork(ip) ? seat : null;
   }
+  // A player who already left does not wait for a dead transport to time out.
+  // Close it with the seat, so nobody can keep fighting without one.
+  function taken(seat) {
+    if (!alive(seat)) return false;
+    if (!seat.released) return true;
+    const {socket} = seat;
+    drop(seat);
+    socket?.terminate();
+    return false;
+  }
   function conflict(id, account, net, fingerprint) {
-    if (alive(devices.get(id))) return "battle_device";
-    if (account && alive(accounts.get(account))) return "battle_account";
-    const others = [...(networks.get(net) ?? [])].filter(alive);
+    if (taken(devices.get(id))) return "battle_device";
+    if (account && taken(accounts.get(account))) return "battle_account";
+    const others = [...(networks.get(net) ?? [])].filter(taken);
     if (others.length >= 2 || others.some(s => s.fingerprint === fingerprint)) return "battle_verify";
     return null;
   }
@@ -149,12 +159,15 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
   }
   // Reusing a ticket cannot spawn a second live transport. Bind the PK
   // reconnect token and the authoritative guild identity on first use.
+  // A player whose network dropped can be back before the old transport is
+  // known to be dead. The guild war and world boss then retire that transport.
   function attach(socket, token, mode, ip, identity) {
     const seat = lookup(token,mode,ip);
-    if (!seat || !identity || seat.socket || seat.waiting && seat.waiting !== socket || seat.identity && seat.identity !== identity) return "battle_expired";
+    const returning = ["guild","world"].includes(mode) && seat?.joined && !seat.released && seat.identity === identity;
+    if (!seat || !identity || seat.socket && !returning || seat.waiting && seat.waiting !== socket || seat.identity && seat.identity !== identity) return "battle_expired";
     if (mode === "guild") {
       const other = accounts.get(identity);
-      if (other !== seat && alive(other)) return "battle_account";
+      if (other !== seat && taken(other)) return "battle_account";
       accounts.set(identity,seat);
       seat.account = identity;
     }
@@ -192,7 +205,7 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     const seat = seats.get(token);
     if (!seat || seat.net !== pkNetwork(ip)) return;
     if (!seat.socket) drop(seat);
-    else if (seat.mode === "world") seat.released = true;
+    else if (seat.mode === "world" || seat.mode === "guild") seat.released = true;
   }
   return {device, enter, waitForGuild, holdReady, attach, joined, release, lookup, report, sweep, accountsEnabled:!!redeem};
 }

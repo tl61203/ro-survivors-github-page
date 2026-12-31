@@ -3,7 +3,7 @@
 import {profiles,modifiers,classes,siegeRankScale,siegeAdvancedScale} from "./guild-war-data.mjs";
 import {applyWeaponCrit,critWithBonus} from "../ro-survivors-frontend-2026-12-02/standalone-stealth.js";
 import {isGuildArtifact,applyGuildAttributes,applyGuildBoots} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
-import {warMaxHp,WAR_ACTIONS,WAR_TALENTS,WAR_JOBS,WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {warMaxHp,expeditionMaxHp,WAR_ACTIONS,WAR_TALENTS,WAR_JOBS,WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {stunMs} from "./pvp-stun.mjs";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 import {battleSpeed} from "./walking.mjs";
@@ -104,7 +104,9 @@ function rebuild(p){
   s.haste=Math.max(0,s.haste-1-.01*(p.stats.agi??0))+agi*(1/.6-1)/99;
   s.doubleChance=(s.doubleChance??0)+dex*.001+luk*.0005;
   s.potion=1+vit*.02+(s.potionMult??0);
-  s.hpScale=(1+(items.hpRatio??0)+(items.flatHp??0)/job.hp)*(1+.02*vit)/(1+.02*(vit-(items.vit??0)));
+  // Chest HP and VIT grow the pool the way they do on an expedition.
+  const start=equipment(p);
+  s.hpScale=(1+(items.hpRatio??0))*expeditionMaxHp({...start,vit:(start.vit??0)+(items.vit??0),maxHp:(start.maxHp??0)+(items.flatHp??0)})/expeditionMaxHp(start);
   stats.set(p,{s,mods,powers,matk,dex,vit,pace});
 }
 // How fast this player really walks, in map pixels per second.
@@ -136,8 +138,24 @@ export function prepareCombat(p,at,changed){
   }
   rebuild(p);
 }
-export function combatProgress(p){
-  return {bonus:p.bonus,personalXP:p.personalXP,training:[...p.training],deity:p.deity,
+// The heals also hit enemies, but nobody casts them for that.
+const HEALS=new Set(["heal","sanctuary","aqua_benedicta","advanced_slim_pitcher"]);
+const attacks=(id,a)=>!a.basic&&(a.type!=="buff"||!!a.stun)&&!HEALS.has(id);
+function skillRange({s},a,m){
+  const radius=Math.min(520,a.radius*(1+(s.areaMult??0)+(m.area??0)));
+  return {radius,range:a.self?radius:Math.min(900,a.reach*(1+(s.reachMult??0)+(m.reach??0))+30)};
+}
+// How far each attack skill reaches now. A skill saved for the metal waits until it is this close.
+export function skillReach(p,level){
+  const out={};
+  for(const id of p.skills){
+    const a=profiles[id];
+    if(attacks(id,a))out[id]=Math.floor(skillRange(stats.get(p),a,skillMods(p,id,level)).range);
+  }
+  return out;
+}
+export function combatProgress(p,level){
+  return {reach:skillReach(p,level),bonus:p.bonus,personalXP:p.personalXP,training:[...p.training],deity:p.deity,
     kit:kit(p),cooldowns:{...p.cooldowns}};
 }
 export function gainPersonal(p,amount,level){
@@ -419,12 +437,15 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
     if(p.cooldowns[key]>at||p.stunnedUntil>at||buff(p,"silence",at))return;
     if(id==="advanced_martyr"&&p.hp<=p.mhp*.35)return;
     const m=skillMods(p,id,level());
-    const radius=Math.min(520,a.radius*(1+(s.areaMult??0)+(m.area??0)));
-    const range=a.self?radius:Math.min(900,a.reach*(1+(s.reachMult??0)+(m.reach??0))+30);
+    const {radius,range}=skillRange(stats.get(p),a,m);
     const enemies=(a.type==="buff"&&!a.stun)||id==="advanced_slim_pitcher"?[]:targets(p,at);
     const eligible=enemies.filter(q=>dist(p,q)<=range).sort((x,y)=>dist(p,x)-dist(p,y));
     if(id==="shadowstep")eligible.sort((x,y)=>(y.hp??0)-(x.hp??0));
-    const primary=preferred==null||a.self?eligible[0]:eligible.find(q=>q.id===preferred);
+    // The chosen target comes first, not alone: out of reach, the skill takes the nearest one.
+    // An attack skill meant for the metal hits the metal or is not cast at all.
+    const chosen=preferred==null?null:eligible.find(q=>q.id===preferred);
+    if(siege&&preferred===0&&!chosen&&attacks(id,a))return;
+    const primary=(a.self?null:chosen)??eligible[0];
     if(!primary&&!a.self&&a.type!=="buff")return;
     if(support(p,id,a,m,at,radius)===false)return;
     const delay=cooldown(p,a,m,at);

@@ -69,6 +69,8 @@ window.__partyTest={
  choose(){const choice=W.hand?.level?.[0];if(choice){rf();W.choose(choice);}},
  end(win){W.events.onGameOver(win);}
 };`;
+// Fewer accounts than visitors: guests at the gate and in battle still count.
+let signedInPlayers=3;
 const feedSource=await readFile(new URL("../ro-survivors-frontend-2026-12-02/standalone-town-chat-feed.js",import.meta.url),"utf8");
 const participants=[];
 const assetCache=new Map();
@@ -87,6 +89,7 @@ async function person(name,job,mobile=false,invitation=null){
   await page.route("**/standalone-party-client.js",r=>r.fulfill({contentType:"text/javascript",body:clientSource.replace('case "error": onError(message.error);break;','case "error": window.__partyErrors.push(message.error);onError(message.error);break;').replace('const ws=new WebSocketImpl(socketURL.href);socket=ws;','const ws=new WebSocketImpl(socketURL.href);socket=ws;window.__partyTestSocket=ws;').replace('function connect(){','function connect(){if(window.__holdPartyReconnect)return;')}));
   await page.route("**/standalone-town-chat-feed.js",r=>r.fulfill({contentType:"text/javascript",body:feedSource.replace("staleMs=30000","staleMs=3000")}));
   await page.route("**/standalone-town-config.json",r=>r.fulfill({json:town}));
+  await page.route("**/rest/v1/rpc/ro_online_count",r=>r.fulfill({json:signedInPlayers}));
   if(townBus)await page.route("**/vendor/supabase-client.js",r=>r.fulfill({contentType:"text/javascript",body:townBus.vendorSource}));
 
   // Routing disables HTTP caching. Reuse exact repository asset bytes across
@@ -737,6 +740,9 @@ try{
   for(const person of people){if(!await person.page.locator('#chat-tabs .general').isVisible())await person.page.locator('#chat-toggle').click();await person.page.locator('#chat-tabs .general').click();await person.page.locator('#chat-log .chat-line.general').filter({hasText:'出團公開發話驗證'}).waitFor();}
   report.publicChatHistoryOnReturn=true;
   await observer.page.locator('#town-count').filter({hasText:'在線 5 / 南門 5 人'}).waitFor();
+  signedInPlayers=53; // Solo expeditions and the plaza are included. Returning to the tab reads it at once.
+  await observer.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await observer.page.locator('#town-count').filter({hasText:'在線 53 / 南門 5 人'}).waitFor();
   report.returnToTown=true;
   // The team survives the battle: same three members back in the lobby, nobody ready,
   // the leader still leads and can take everyone out again.

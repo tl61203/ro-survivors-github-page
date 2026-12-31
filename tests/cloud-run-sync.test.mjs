@@ -121,6 +121,17 @@ test("v1 → run checkpoints → v1 keeps every field, history, revision and lea
     assert.deepEqual(read(), doc);
     apply("cloud-run-sync");
     assert.deepEqual(read(), doc);
+    apply("cloud-full-transport");
+    const priorSaves = snapshot(), priorHistory = history();
+    for (let i=0; i<2; i++) {
+      for (const name of ["game-security","save-rejections","cloud-warehouse","cloud-bag"]) apply(name);
+      assert.equal(snapshot(), priorSaves);
+      assert.equal(history(), priorHistory);
+      assert.equal(claim().lease_id, lease);
+      assert.equal(claim().warehouseParts, true);
+    }
+    for (const name of ["cloud-full-transport","cloud-warehouse","cloud-bag","cloud-bag-run-sync",
+      "cloud-gear-rollout","cloud-capacity","cloud-full-bag"]) file(`tests/${name}.sql`);
   } finally {
     close();
   }

@@ -1,3 +1,4 @@
+import {gearDeltaLimit} from "./save-limits.js";
 const renewMs = 25000;
 // Start the local timeout at request dispatch and pause before the server's 60s limit.
 const playMs = 58000;
@@ -23,7 +24,9 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     device = crypto.randomUUID();
     sessionStorage.setItem(key, device);
   }
-  let runSync = false;
+  let deltaLimit = 0;
+  let warehouse = false, warehouseParts = false, warehouseRemoval = false, bagDelta = false;
+  let runSync = false, retainStorage = false, deferGear = false;
   let player, lease, expires = 0, nextCheck = 0, timer, pending;
   let reason;
   let channel, incoming, outgoing, waitTimer, completed;
@@ -273,7 +276,9 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
       channel = undefined;
     }
     player = owner ? {owner} : null;
-    runSync = false;
+    warehouse = warehouseParts = warehouseRemoval = bagDelta = runSync = retainStorage = false;
+    deferGear = Boolean(owner);
+    deltaLimit = 0;
     pending = lease = undefined;
     nextCheck = expires = 0;
     arriving = Boolean(owner);
@@ -305,7 +310,14 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
         return lose("deviceLocked");
       }
       if (!data.lease_id || Date.now() >= started + playMs) throw new Error("Missing or expired play lease");
+      warehouse = data.warehouse === true;
+      warehouseParts = warehouse && data.warehouseParts === true;
+      warehouseRemoval = warehouse && data.warehouseRemoval === true;
+      bagDelta = data.bagDelta === true;
+      deltaLimit = gearDeltaLimit(data);
       runSync = data.run_sync === 1;
+      retainStorage = warehouse && data.run_storage === 1;
+      deferGear = data.defer_gear === true;
       lease = data.lease_id;
       nextCheck = started + renewMs;
       expires = started + playMs;
@@ -336,12 +348,18 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     return pending;
   }
 
-  async function commit(revision, save, manual = false, restoreRevision = null) {
+  async function commit(revision, save, manual = false, restoreRevision = null, known = {}) {
     if (!valid()) {
       lose("deviceOffline");
       throw new Error("Play lease expired");
     }
     const token = lease;
+    const checkpoint = save?.format === "ro-survivors-run-v1";
+    if (save && warehouse && !checkpoint) {
+      const {warehouseUpload} = await import("./cloud-save-sync.js");
+      save = await warehouseUpload(save, known, warehouseRemoval, deltaLimit);
+    }
+    if (token !== lease || !valid()) throw new Error("Play lease changed");
     const args = {p_lease: token, p_revision: revision ?? null, p_save: save};
     const replace = confirmedImports && manual && revision && !restoreRevision;
     const {data, error} = replace
@@ -355,7 +373,10 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
       throw new Error("Play lease lost");
     }
     if (data.conflict) return null;
-    if (data.full === true && save?.format === "ro-survivors-run-v1") return data;
+    if (checkpoint && data.full === true) {
+      runSync = false;
+      return data;
+    }
     if (!data.revision) throw new Error("Missing save revision");
     return data;
   }
@@ -400,7 +421,14 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
   });
   return {
     reset, claim, commit, release, valid, transferring,
+    separateWarehouse: () => warehouse,
+    warehouseParts: () => warehouseParts,
+    warehouseRemoval: () => warehouseRemoval,
+    gearDeltaLimit: () => deltaLimit,
+    supportsBagDelta: (...lists) => bagDelta && lists.every(list => Array.isArray(list) && list.length <= deltaLimit),
     supportsRunSync: () => valid() && runSync,
+    retainStorage: () => retainStorage,
+    deferGear: () => deferGear,
     saveLease: () => valid() ? lease : null,
     friendLease: () => valid() && !transferring() ? lease : null,
     due: () => Date.now() >= nextCheck,

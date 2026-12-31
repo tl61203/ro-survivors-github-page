@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys, pickSkillDeity, wantsAutoDeity, wantsAutoSell, readAutoSell } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
+import { resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys, pickSkillDeity, wantsAutoDeity, wantsAutoSell, readAutoSell, readDropMode } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
 import { createBattleEffects, renderWithoutEffects } from "../ro-survivors-frontend-2026-12-02/standalone-battle-effects.js";
 
 function battleEffects(options = {}) {
@@ -154,6 +154,25 @@ test("auto choice uses the latest hand and matching item refinements", () => {
     pickChest:(_game,choices)=>{assert.deepEqual(choices,[choice]);return choices[0]},closePicker:()=>closed++,
   }),true);
   assert.equal(picked,choice);assert.equal(closed,1);
+});
+
+test("only the legacy skip switch migrates to compact and new choices persist", () => {
+  const key = "ro-survivors:battle-compact-drops";
+  const saved = new Map([[key, "1"]]);
+  const storage = { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v) };
+  assert.equal(readDropMode(storage), "compact");
+  assert.equal(saved.get(key), "compact");
+  for (const mode of ["compact", "skip", "off"]) {
+    saved.set(key, mode);
+    assert.equal(readDropMode(storage), mode);
+  }
+  for (const value of [null, "", "0", "invalid"]) {
+    saved.set(key, value);
+    assert.equal(readDropMode(storage), "off");
+  }
+  const blocked = () => { throw Error("blocked"); };
+  assert.equal(readDropMode({ getItem: () => "1", setItem: blocked }), "compact");
+  assert.equal(readDropMode({ getItem: blocked }), "off");
 });
 
 test("drop simplification preserves roll decisions and unlock presentations", () => {

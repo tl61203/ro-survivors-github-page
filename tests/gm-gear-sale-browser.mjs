@@ -158,6 +158,40 @@ try {
         await saleStore.flush();
         return {bare:[raw(old),raw(drop)],actual:[score(old),score(newItem)],sold:sale.gear,profit:sale.kafra};
       },
+      async overflow(){
+        // Fill both hands, the bag, and all but one warehouse slot. Only the
+        // spear beats the upgraded outfit. Two lesser drops pay out each run.
+        const h=hero();
+        Object.assign(h,oldHands(h,boosted(greatsword)));
+        const filler=gear("filler",1105,[],1,1);
+        const rows=(tag,n)=>Array.from({length:n},(_,i)=>({...filler,uid:tag+i}));
+        h.inventory.push(...rows("bag",1000));
+        io(h);
+        const [vault,pending]=STORAGE_KEYS.map(key=>xa(key));
+        check(jw(vault,rows("vault",4999)),"Seed vault");
+        const before=Lw(xa(Ir)).kafra, payout=Kd(greatsword)+Kd(filler);
+        const run=()=>Rw(hero(),{trainerExpedition:true,stage:"prontera",time:1,level:1,
+          baseExp:3,jobExp:2,kills:0,skipped:true,win:false,cards:[],jewels:[],balls:[],
+          loot:[filler,greatsword,spear].map(({itemId,quality,tier,ilvl,affixes})=>({id:itemId,quality,tier,ilvl,affixes}))});
+        for(let i=0;i<3;i++){
+          const result=run();
+          check(result.exp===600&&result.jobExp===40,"EXP at capacity");
+          check(result.sale.gear===2&&result.sale.kafra===payout&&!result.overflowSold,"Incorrect full sale "+JSON.stringify({i,payout,result}));
+          check(result.storageMove?.stored===(i?0:1)&&result.storageMove?.reserved===(i?1:0),"Wrong storage");
+          check(Lw(xa(Ir)).kafra===before+(i+1)*payout,"Payout must apply once");
+        }
+        await saleStore.flush();
+        return before+3*payout;
+      },
+      verifyOverflow(balance){
+        const h=hero(), v=Lw(xa(STORAGE_KEYS[0])), p=Lw(xa(STORAGE_KEYS[1]));
+        check(Lw(xa(Ir)).kafra===balance,"Real balance on reload");
+        check(h.inventory.length===1002&&v.length===5000&&p.length===2,"Storage counts");
+        check([v.at(-1),...p].every(x=>x.itemId===spear.itemId&&x.isNew),"Missing upgrades");
+        check(new Set([...h.inventory,...v,...p].map(x=>x.uid)).size===6004,"Duplicate item");
+        check(zo(h).filter(({inst})=>inst.refine===99&&inst.cards.every(Boolean)&&inst.jewels.every(Boolean)).length===2,"Lost upgrades");
+        return [h.inventory.length-2,v.length,p.length];
+      },
       openInventory(){
         const h=hero();
         const strong=gear("ring1",2603,[{stat:"str",value:9}]);
@@ -222,6 +256,11 @@ try {
   await click('#charpanel .equip-slot[data-slot="acc2"]');
   await click('#cp-eq-list [data-uid="new-ring"] .cand-eq');
   assert.deepEqual(await ups(),[]);
+  const balance=await page.evaluate(()=>checkSales.overflow());
+  await open();
+  const storage=await page.evaluate(value=>checkSales.verifyOverflow(value),balance);
+  assert.deepEqual(storage,[1000,5000,2]);
+  console.log("Bag, warehouse and protected upgrades after reload",storage);
   assert.deepEqual(errors,[]);
   console.log("Verified",positions.length,"slots, transfer, settlement, payout and reload",report);
 }finally{await browser?.close();server.kill()}

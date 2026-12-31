@@ -99,27 +99,15 @@
 .cg-row.selected { background: #e4efff; border-color: #7297d9; }
 .cg-row img { width: 33px; height: 44px; border-radius: 4px; }
 .cg-slots button { padding: 0; cursor: pointer; border: none; min-width: 0; }
-.cg-filters, .cg-sort, .cg-exclude, .cg-inspect { display: flex; align-items: center; }
-.cg-filters { justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
-.cg-sort { border: 1px solid #9cafce; border-radius: 7px; overflow: hidden; }
-.cg-sort button, .cg-inspect {
+.cg-inspect {
+  display: flex;
+  align-items: center;
   border: 0;
   font: inherit;
   color: #334c83;
   cursor: pointer;
   background: transparent;
 }
-.cg-sort button {
-  font-size: var(--fs-md);
-  font-weight: 800;
-  padding: 5px 12px;
-  min-height: 32px;
-  background: linear-gradient(white,#e9f0ff);
-}
-.cg-sort button + button { border-left: 1px solid #b8c7e4; }
-.cg-sort button[aria-pressed=true] { color: #fff; background: linear-gradient(#6589d5,#355798); }
-.cg-exclude { gap: 6px; font-size: var(--fs-md); font-weight: 800; cursor: pointer; min-height: 34px; }
-.cg-exclude input { width: 17px; height: 17px; margin: 0; accent-color: #375fae; cursor: pointer; }
 .cg-row { flex-wrap: wrap; }
 .cg-inspect { flex: 1; min-width: 0; text-align: left; gap: 8px; padding: 0; }
 .cg-inspect::after {

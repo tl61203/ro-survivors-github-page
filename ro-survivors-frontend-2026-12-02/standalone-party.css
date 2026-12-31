@@ -319,7 +319,7 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   #town-party-window.collapsed .pw-toggle { width: 22px; }
 }
 
-/* Shared party drops: a passive feed beside the minimap that never pauses play. */
+/* Shared party drops and compact solo drops beside the minimap. */
 #party-loot-feed {
   --loot-right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 8px);
   position: absolute;
@@ -334,6 +334,7 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   pointer-events: none;
 }
 #hud.has-battle-controls #party-loot-feed { --loot-right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 72px); }
+.party-loot[hidden] { display: none; }
 .party-loot {
   --q: #6f8fd8;
   position: relative;
@@ -349,7 +350,7 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   border: 1px solid color-mix(in srgb, var(--q) 55%, #b8c6dd);
   border-radius: 9px;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--q) 25%, transparent), 0 3px 10px #0005;
-  animation: party-loot-life 4.2s ease-out forwards;
+  animation: party-loot-life var(--loot-life) ease-out forwards;
 }
 .party-loot::after {
   content: "";
@@ -383,6 +384,63 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   color: color-mix(in srgb, var(--q) 45%, #1d2a44);
 }
 .party-loot-text small { color: #445878; font-size: 11px; font-weight: 700; }
+.party-loot[data-special] { animation-name: loot-special-life; }
+.party-loot[data-special="mvp"] {
+  background: linear-gradient(110deg, #ffe298, #fff9dc 42%, #ffedb2);
+  border-color: #bb740e;
+  box-shadow: inset 0 0 0 1px #fff9dc, 0 0 0 1px #ffd663, 0 0 14px #ffb122ab, 0 3px 10px #0005;
+}
+.party-loot[data-special]::after {
+  background-image: linear-gradient(110deg, transparent 42%, #fffbe6b3 50%, transparent 58%);
+  animation: party-loot-shine 1.6s .35s ease-out 2 both;
+}
+[data-special="mvp"] .party-loot-art {
+  background: radial-gradient(circle, #ffda5a, #722c0c);
+  box-shadow: 0 0 7px #d5860a, inset 0 0 0 1px #fff9dc;
+  animation: loot-mvp-flip .8s ease-out both;
+}
+.party-loot[data-special] .party-loot-text { z-index: 1; }
+.party-loot small svg { width: 1.3em; height: 1.1em; margin-right: 3px; vertical-align: -.1em; }
+[data-special="mvp"] .party-loot-text b { color: #572807; }
+[data-special="mvp"] .party-loot-text small { color: #8a4604; }
+.party-loot[data-special="egg"] {
+  background: linear-gradient(110deg, #90e8dd, #eefff5 42%, #baf6ef);
+  border-color: #187b82;
+  box-shadow: inset 0 0 0 1px #efffff, 0 0 0 1px #77f3e2, 0 0 14px #45e6d785, 0 3px 10px #0005;
+}
+[data-special="egg"] .party-loot-text b { color: #093948; }
+[data-special="egg"] .party-loot-text small { color: #126367; }
+[data-special="egg"] .party-loot-art {
+  background: radial-gradient(circle, #63d6c8, #123e5b);
+  box-shadow: 0 0 7px #339c9e, inset 0 0 0 1px #efffff;
+  transform-origin: 50% 90%;
+  animation: loot-egg-rock .8s .18s ease-out 2;
+}
+.party-loot-art svg {
+  position: absolute;
+  width: 110%;
+  animation: loot-egg-twinkle .8s .18s ease-out 3;
+}
+@keyframes loot-egg-rock {
+  25% { transform: rotate(-13deg); }
+  50% { transform: translateY(-3px) rotate(11deg); }
+  75% { transform: rotate(-5deg); }
+}
+@keyframes loot-egg-twinkle {
+  0%, 100% { opacity: 1; transform: none; }
+  50% { opacity: .2; transform: scale(.7); }
+}
+@keyframes loot-special-life {
+  0% { opacity: 0; transform: translateY(-10px) scale(.8); }
+  4% { opacity: 1; transform: scale(1.04); }
+  7%, 92% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(12px); }
+}
+@keyframes loot-mvp-flip {
+  0% { transform: perspective(140px) rotateY(-270deg) scale(.45); }
+  65% { transform: perspective(140px) rotateY(20deg) scale(1.18); }
+  100% { transform: none; }
+}
 @keyframes party-loot-life {
   0% { opacity: 0; transform: translateX(24px) scale(.96); }
   8% { opacity: 1; transform: none; }
@@ -411,20 +469,56 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   #party-loot-feed,
   #hud.has-battle-controls #party-loot-feed {
     --loot-right: var(--col-r, 10px);
-    top: calc(var(--col-t, 8px) + var(--mm-height, var(--col-w, 112px)) + 110px);
+    --loot-top: calc(var(--col-t, 8px) + var(--mm-height, var(--col-w, 112px)) + 110px);
+    top: var(--loot-top);
     /* Match the minimap column width exactly. */
     width: var(--col-w, 112px);
   }
   html:not(.phone-ui) #hud.has-battle-controls #party-loot-feed {
     --loot-right: calc(var(--col-r) + 56px + 8px);
   }
-  .phone-ui #hud:has(#minimap-body[hidden]) #party-loot-feed { top: calc(var(--ph-top) + 106px); }
+  .phone-ui #hud:has(#minimap-body[hidden]) #party-loot-feed { --loot-top: calc(var(--ph-top) + 106px); }
+  #hud:has([data-battle-control="compact"]) #party-loot-feed {
+    --loot-start: var(--loot-top);
+    --loot-end: calc(100dvh - 112px);
+    z-index: 5;
+    zoom: 1;
+    top: var(--loot-start);
+    width: min(132px, (100vw - var(--loot-right) - 12px) / 2);
+    /* Continue to the left if four rows cannot fit above the permanent controls. */
+    max-height: max(88px, var(--loot-end) - var(--loot-start));
+    flex-wrap: wrap-reverse;
+    align-content: flex-start;
+  }
+  .phone-ui #hud:has([data-battle-control="compact"]) #party-loot-feed {
+    /* Leave room for the two fixed rows. The auto list opens over the loot. */
+    --loot-end: calc(100dvh - var(--ph-controls-y) - 94px - 8px);
+    --map-end: calc(var(--ph-top) + var(--ph-map) + var(--ph-zoom-row) + 8px);
+    --loot-start: min(var(--loot-top), max(var(--map-end), var(--loot-end) - 180px));
+  }
+  .phone-ui #battle-controls:has([data-battle-control="compact"]) { background-color: white; }
+  #hud:has([data-battle-control="compact"]) .party-loot-text small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   .party-loot-text b { font-size: 11px; }
   .party-loot-text small { font-size: 10px; }
 }
+@media (min-width: 721px) and (max-width: 1180px) and (min-height: 501px) {
+  #hud:has([data-battle-control="compact"]) #party-loot-feed { top: 100px; }
+}
+@media (orientation: landscape) {
+  .phone-ui #hud:has([data-battle-control="compact"]) #party-loot-feed {
+    top: var(--ph-top);
+    right: calc(var(--ph-right) + var(--ph-map) + 60px);
+    width: clamp(136px, calc(100vw - var(--ph-left) - var(--ph-vitals) - var(--ph-map) - var(--ph-right) - 68px), 188px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .party-loot, .party-loot::after, .party-loot-art { animation: none; }
-  .party-loot { animation: party-loot-fade 4.2s linear forwards; }
+  .party-loot::after { display: none; }
+  .party-loot .party-loot-art, .party-loot-art svg { animation: none; }
+  .party-loot, .party-loot[data-special] { animation: party-loot-fade var(--loot-life) linear forwards; }
 }
 @keyframes party-loot-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, runCheckpoint, uploadReceipt} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
+import {measureProgress, createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, runCheckpoint, uploadReceipt} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 
 test("important changes can upload back to back while sustained drops stay below the save limit", () => {
   const budget = createCheckpointBudget();
@@ -148,4 +148,86 @@ test("compact checkpoints require the acknowledged account, lease, revision and 
   }
   const legacy = {...data,[chars]:[{id:"hero",inventory:[]}]};
   assert.equal(runCheckpoint({...id,entries:entries({...legacy,[run]:old[run]})},args(legacy)),null);
+});
+
+test("large uploads share a fixed deadline, even after idle time and during sustained drops", () => {
+  for (const [bytes, interval] of [[128 * 1024 - 1, 0], [128 * 1024, 5000], [256 * 1024, 10000],
+      [512 * 1024, 15000], [1024 * 1024, 30000], [16 * 1024 * 1024, 30000]]) {
+    const budget = createCheckpointBudget();
+    assert.equal(budget.delay(0), 0);
+    budget.sent(0, bytes);
+    assert.equal(budget.delay(0), interval);
+    if (!interval) continue;
+    for (let t = 100; t < interval; t += 100) assert.equal(budget.delay(t), interval - t);
+    assert.equal(budget.delay(interval), 0);
+    budget.sent(90000, bytes);
+    assert.equal(budget.delay(90000), interval);
+    budget.sent(90000 + interval, 512);
+    assert.equal(budget.delay(90000 + interval), 0, "a smaller stash can burst again");
+  }
+});
+
+test("checkpoint size uses the UTF-8 bytes of all progress, including legacy character inventories", async () => {
+  const data = {"ro-survivors.characters.v1": [{inventory: [{name: "大".repeat(45000)}]}]};
+  const {bytes, digest} = await measureProgress(data);
+  assert.equal(bytes, Buffer.byteLength(JSON.stringify(data)));
+  assert.equal(digest, await progressDigest(data));
+  const budget = createCheckpointBudget();
+  budget.sent(0, bytes);
+  assert.equal(budget.delay(0), 5000);
+});
+
+test("drops coalesce after every write without delaying a sale or bypassing the large-upload budget", () => {
+  const budget = createCheckpointBudget();
+  budget.sent(0);
+  const sent = [];
+  for (let ms = 2000; ms <= 60000; ms += 2000) {
+    if (budget.delay(ms) || budget.runDelay(ms)) continue;
+    sent.push(ms);
+    budget.sent(ms);
+  }
+  assert.deepEqual(sent, [10000, 20000, 30000, 40000, 50000, 60000]);
+  assert.equal(budget.delay(61000), 0);
+  budget.sent(61000, 1024 * 1024);
+  assert.equal(budget.runDelay(64000), 7000);
+  assert.equal(budget.delay(71000), 20000);
+});
+
+test("only run changes on the exact acknowledged lease can omit equipment", async () => {
+  const bag = "ro-survivors.account.v1", run = "ro-survivors.run.v1.hero";
+  const warehouse = "ro-survivors.warehouse.v1", reserve = "ro-survivors.reserve.v1";
+  const chars = "ro-survivors.characters.v1";
+  const id = {owner:"player", lease:"session", revision:"r1"};
+  const data = {[chars]:[{id:"hero"}], [bag]:{inventory:[{uid:"one",refine:0}]},
+    [warehouse]:[{uid:"two"},{uid:"three"}], [reserve]:[{uid:"four"}], [run]:{time:1}};
+  const entries = value => new Map(Object.entries(value).map(([k,v]) => [k,JSON.stringify(v)]));
+  const confirmed = {...id, entries:entries(data)};
+  const changed = {...data, [run]:{time:2}};
+  const args = (doc = changed) => ({...id, entries:entries(doc), retainStorage:true,
+    save:{format:"ro-survivors-save", version:1, uploadId:"attempt", data:doc}});
+  const compact = runCheckpoint(confirmed, args());
+  assert.deepEqual(compact.body.data, {[chars]:data[chars], [run]:changed[run]});
+  assert.equal(compact.data, undefined);
+  assert.equal(runCheckpoint(confirmed, {...args(),retainStorage:false}).body.data[warehouse], data[warehouse]);
+  assert.equal(runCheckpoint(null, args()), null);
+  for (const mismatch of [{owner:"other"},{lease:"new"},{revision:"r2"},{lease:null}]) {
+    assert.equal(runCheckpoint(confirmed,{...args(),...mismatch}), null);
+  }
+  // A missed refinement still changes the actual serialized account.
+  for (const doc of [data, {...changed,[bag]:{inventory:[{uid:"one", refine:1}]}},
+      {...changed,[warehouse]:changed[warehouse].toReversed()}, {...changed,[reserve]:[]},
+      {...changed,[chars]:[{id:"other"}]}, {...changed,extra:true}]) {
+    assert.equal(runCheckpoint(confirmed,args(doc)), null);
+  }
+  for (const key of [bag, run, warehouse, reserve]) {
+    const doc = {...changed};
+    delete doc[key];
+    assert.equal(runCheckpoint(confirmed,args(doc)), null);
+  }
+  const merged = {...data,...compact.body.data};
+  const digest = await progressDigest(changed);
+  const receipt = await uploadReceipt({...id,digest,uploadId:"attempt"});
+  const cloud = {revision:"r2",uploadId:compact.body.uploadId,digest:await progressDigest(merged)};
+  assert.deepEqual(await recoverUpload({...id,base:id,receipts:[receipt],cloud,copies:async () => []}),
+    {owner:id.owner,revision:"r2",digest});
 });

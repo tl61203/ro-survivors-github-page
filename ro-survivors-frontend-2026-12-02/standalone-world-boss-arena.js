@@ -38,6 +38,7 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   const people = new Map(), byNid = new Map([[BOSS_NID, boss]]), limit = touch ? ARENA_TOUCH_AVATARS : ARENA_NEAR;
   const url = worldBossArenaUrl(endpoint);
   let ws = null, me = null, destroyed = false, final = "", closedAt = 0, askedAt = -Infinity, failures = 0, retry = 0, placed = false;
+  let heardAt = 0, checkedAt = clock();
   let frame = null, frameAt = -Infinity, points = 0, acts = [], actsAt = -Infinity, sentAt = -Infinity, sentKey = "", pickedAt = -Infinity;
   let burrows = [], phasesDone = 0, helps = [], helpedAt = -Infinity;
   const mates = new Map();
@@ -102,22 +103,37 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
     if (!url) { final = "bad_request"; closedAt = clock(); return; }
     let socket;
     try { socket = new WebSocketImpl(url); } catch { return again(); }
-    ws = socket;
+    ws = socket; heardAt = clock();
     socket.binaryType = "arraybuffer";
     socket.onopen = () => socket.send(JSON.stringify({ t: "hello", v: ARENA_PROTOCOL, kind: "anon", id: run.pid, entry:run.entry, profile: { name: arenaName(run.name), look }, ...party ? { party } : {} }));
     socket.onmessage = event => {
       if (ws !== socket || destroyed) return;
+      heardAt = clock();
       if (typeof event.data !== "string") { const next = decodeArenaFrame(event.data); if (next) receiveFrame(next); return; }
       let message; try { message = JSON.parse(event.data); } catch { return; }
       receive(message);
     };
     socket.onclose = event => {
       if (ws !== socket) return;
-      ws = null; me = null; frame = null; clear();
+      lose();
       if (FINAL.has(event.reason)) { final = event.reason==="battle_expired" ? "replaced" : event.reason; closedAt = clock(); }
       again();
     };
   }
+  function lose() { ws = null; me = null; frame = null; clear(); }
+  // On a dead network the browser can take minutes to report the connection as
+  // closed. The map sends frames all the time, so silence is enough to go back.
+  const watch = setInterval(() => {
+    const at = clock(), late = at - checkedAt > 2500;
+    checkedAt = at;
+    // After sleep or a long stall, let the frames already received in first.
+    if (!ws || late || frame && !frame.active || at - heardAt < (me === null ? 9000 : STALE_MS)) return;
+    const socket = ws;
+    lose();
+    socket.close(4000);
+    again();
+  }, 1000);
+  watch.unref?.();
   function again() {
     if (destroyed || final) return;
     failures++;
@@ -241,7 +257,7 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-    clearTimeout(retry);
+    clearTimeout(retry); clearInterval(watch);
     clear();
     if (team && g.huntTeam === team) delete g.huntTeam;
     native.leave?.();

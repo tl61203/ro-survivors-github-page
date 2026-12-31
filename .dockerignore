@@ -24,6 +24,7 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-*.js
 !ro-survivors-frontend-2026-12-02/standalone-tower-skills.js
 !ro-survivors-frontend-2026-12-02/standalone-glast-heim.js
+!ro-survivors-frontend-2026-12-02/standalone-advanced-progression.js
 !ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js
 !ro-survivors-frontend-2026-12-02/standalone-skill-damage.js
 !ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js

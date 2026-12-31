@@ -1,15 +1,20 @@
+import {BAG, STORAGE_KEYS} from "./kafra-storage.js";
 import {fullSaveFetch} from "./cloud-full-transport.js";
 import {accountMode, accountQuery, officialSite} from "./official-account.js";
 import {createWhispers} from "./standalone-whisper-panel.js";
-import * as sync from "./cloud-save-sync.js";
+import {createCheckpointBudget, sameProgress} from "./cloud-checkpoint.js";
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, selectSaveSlot} from "./save-slots.js";
-import {progressSaved, progressStorage} from "./save-storage.js";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js";
+import {eraseProgress, progressSaved, progressStorage} from "./save-storage.js";
 
-// A cached pre-checkpoint helper still supports full v1 uploads.
-const {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, runCheckpoint, sameProgress, uploadReceipt} = sync;
+// Guests do not need the wire encoder, inventory comparison or recovery logic.
+async function progressDigest(data) {
+  const sync = await import("./cloud-save-sync.js");
+  return sync.progressDigest(data);
+}
+
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
 const domainHints = new Map([
@@ -124,6 +129,39 @@ const copy = {
   reloadPlayerId: ["Volver a cargar el ID de jugador", "Reload player ID", "重新讀取玩家 ID", "Recarregar ID de jogador", "プレイヤーIDを再読み込み"],
   changeEmail: ["Cambiar correo", "Change email", "重新輸入信箱", "Alterar e-mail", "メールアドレスを変更"],
   signOut: ["Cerrar sesión", "Sign out", "登出", "Sair", "ログアウト"],
+  deleteAccount: ["Eliminar cuenta", "Delete account", "刪除帳號", "Excluir conta", "アカウントを削除"],
+  deleteWarning: [
+    "No se puede deshacer. Se borrarán la cuenta, los personajes, la partida en la nube y su historial, el ID de jugador, los amigos, los susurros y la partida guardada en este dispositivo.",
+    "This cannot be undone. It deletes your account, characters, cloud save and its history, player ID, friends, whispers and the save on this device.",
+    "刪除後無法復原。帳號、角色、雲端存檔與歷史備份、玩家 ID、好友、密語，以及這台裝置上的存檔都會永久刪除。",
+    "Não é possível desfazer. Serão excluídos a conta, os personagens, o save na nuvem e seu histórico, o ID de jogador, os amigos, os sussurros e o save deste dispositivo.",
+    "この操作は取り消せません。アカウント、キャラクター、クラウドセーブと履歴、プレイヤーID、フレンド、ささやき、この端末のセーブがすべて削除されます。",
+  ],
+  deleteShared: [
+    "Esta cuenta también se usa en {service}. Se borrarán igualmente tu cuenta y tus datos de {service}.",
+    "This account is also used for {service}. Your {service} account and data will be deleted too.",
+    "這個帳號也用於 {service}。你在 {service} 的帳號和資料會一併永久刪除。",
+    "Esta conta também é usada no {service}. Sua conta e seus dados do {service} também serão excluídos.",
+    "このアカウントは {service} でも使われています。{service} のアカウントとデータも削除されます。",
+  ],
+  deleteGuild: [
+    "Saldrás de tu gremio. Si lo diriges, pasará al miembro de mayor rango, o se disolverá si no queda nadie.",
+    "You will leave your guild. If you lead it, the highest-ranking member takes over, or it closes if nobody is left.",
+    "你會退出公會。如果你是會長，會長會交給職位最高的成員；沒有其他成員時，公會會解散。",
+    "Você sairá do seu clã. Se for o líder, o membro de maior cargo assume, ou o clã é desfeito se não restar ninguém.",
+    "ギルドから脱退します。マスターの場合は最も役職の高いメンバーに引き継がれ、ほかに誰もいなければ解散します。",
+  ],
+  deleteExport: [
+    "Para conservar tus personajes, cancela y exporta antes la partida desde la selección de personajes.",
+    "To keep your characters, cancel and export the save from character select first.",
+    "想保留角色，請先取消，到選角畫面匯出存檔。",
+    "Para manter seus personagens, cancele e exporte antes o save na seleção de personagens.",
+    "キャラクターを残したい場合は、キャンセルして、先にキャラクター選択画面でセーブを書き出してください。",
+  ],
+  deleteCheck: ["Verifica {email} para continuar.", "Verify {email} to continue.", "請先驗證 {email}。", "Verifique {email} para continuar.", "続けるには {email} の確認が必要です。"],
+  deleteConfirm: ["Eliminar para siempre", "Delete permanently", "永久刪除帳號", "Excluir para sempre", "完全に削除"],
+  deleteError: ["No se pudo eliminar la cuenta. Inténtalo de nuevo.", "Could not delete the account. Try again.", "無法刪除帳號，請再試一次。", "Não foi possível excluir a conta. Tente novamente.", "アカウントを削除できませんでした。もう一度お試しください。"],
+  accountDeleted: ["Cuenta eliminada.", "Account deleted.", "帳號已刪除。", "Conta excluída.", "アカウントを削除しました。"],
   sender: ["El correo llegará de {sender}.", "The verification email comes from {sender}.", "驗證信的寄件者會顯示為 {sender}。", "O e-mail chegará de {sender}.", "確認メールの差出人は {sender} です。"],
   emailSubject: ["Busca el mensaje con el asunto «{subject}».", "Look for the email titled “{subject}”.", "請找主旨為「{subject}」的信件。", "Procure o e-mail com o assunto “{subject}”.", "件名「{subject}」のメールを確認してください。"],
   sent: ["Código enviado a {email}.", "Code sent to {email}.", "驗證碼已寄到 {email}。", "Código enviado para {email}.", "{email} に確認コードを送信しました。"],
@@ -230,6 +268,8 @@ async function loadConfig() {
       saveProtection: settings.saveProtection === true,
       confirmedImports: settings.saveProtection === true && settings.confirmedImports === true,
       liveHandoff: settings.liveHandoff === true,
+      accountDeletion: settings.accountDeletion === true && settings.saveProtection === true,
+      sharedAccountService: settings.sharedAccountService,
       turnstileSiteKey: settings.turnstileSiteKey,
       signupEmailSubject: settings.signupEmailSubject || emailSubject,
       resetEmailRedirectTo: settings.resetEmailRedirectTo || emailRedirectTo,
@@ -262,6 +302,7 @@ export let canContinueCloudPlay = () => true;
 export let playerMailbox = () => null;
 // Proof of sign-in for a service of the game. Null for guests. A fork never
 // holds it: its account stays on the official site.
+export let deferGearMigration = () => false;
 export let playerSession = () => null;
 
 export async function installCloudSave({translate, canManage, canRestore, readLocal, readGuest, refresh, snapshot, hasLocal, validate, summarize, restore, setPlayBlocked, checkpointRun, pauseProgressSync = () => false, friendGame, reportSync}) {
@@ -319,9 +360,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const pendingImport = () => config.confirmedImports && (unsavedImports.get(importKey) ?? localStorage.getItem(importKey));
   const syncInterval = 4000;
   const remoteInterval = 20000;
-  let syncPromise, syncState, lastLocal, confirmedProgress, syncedEntries;
+  let syncPromise, syncState, lastLocal, confirmedProgress, syncedEntries, acknowledged;
   let lastSync = 0;
-  let urgentTimer, urgentPending = false;
+  let urgentTimer, urgentPending;
   let checkpointBudget = createCheckpointBudget();
   let runTimer;
   let historyRows;
@@ -374,6 +415,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (!pass || lease !== play.friendLease()) throw Error("battle_login");
     return pass;
   };
+  deferGearMigration = () => Boolean(user && play?.deferGear());
   playerSession = () => {
     if (!user || guestMode) return null;
     if (config.delegated) return {officialSite};
@@ -470,7 +512,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   // Keep the cloud protocol state separate from what we can promise about
   // the latest on-screen changes. An older response can arrive after a sale.
   function renderSync() {
-    let key = user && syncState?.key;
+    let key = user && (syncState?.queued ? "syncBusy" : syncState?.key);
     // A matching cloud copy may be the only durable copy when IDB fails.
     // Keep its acknowledgement alongside the separate local failure warning.
     if (key === "synced" && (!syncedEntries || !sameProgress(syncedEntries, readLocal()))) {
@@ -548,7 +590,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       renderPasswordSettings();
     } else if (accountView === "playerId" && user) {
       renderPlayerIdSettings();
-    } else if (!user || accountView === "verifyPassword") {
+    } else if (accountView === "deleteAccount" && user) {
+      renderDeleteAccount();
+    } else if (!user || accountView === "verifyPassword" || accountView === "verifyDelete") {
       renderLogin();
     } else if (splashTab !== "guest") {
       paragraph("signedInAs", {email: accountName()});
@@ -964,10 +1008,15 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       renderRegistration();
       return;
     }
-    const verifyPassword = accountView === "verifyPassword";
+    const deleting = accountView === "verifyDelete";
+    const verifyPassword = deleting || accountView === "verifyPassword";
     const resetPassword = accountView === "resetPassword";
+    if (deleting) {
+      title.textContent = label("deleteAccount");
+      if (!verifying) deletionWarnings();
+    }
     if (verifying) paragraph(registering ? "registerSent" : "sent", {email: pendingEmail});
-    else if (verifyPassword || resetPassword && address) paragraph("checkEmail", {email: verifyPassword ? user.email : address});
+    else if (verifyPassword || resetPassword && address) paragraph(deleting ? "deleteCheck" : "checkEmail", {email: verifyPassword ? user.email : address});
     if (typeof config.emailSender === "string" && config.emailSender) paragraph("sender", {sender: config.emailSender});
     if (verifying) {
       let subject = config.emailSubject;
@@ -1046,6 +1095,23 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     action("savePassword", null, {primary: true, form});
   }
 
+  function deletionWarnings() {
+    paragraph("deleteWarning");
+    if (config.guildsEnabled) paragraph("deleteGuild");
+    if (config.sharedAccountService) paragraph("deleteShared", {service: config.sharedAccountService});
+    paragraph("deleteExport");
+  }
+
+  function renderDeleteAccount() {
+    title.textContent = label("deleteAccount");
+    const identity = document.createElement("p");
+    identity.textContent = accountName();
+    content.append(identity);
+    deletionWarnings();
+    action("cancel", () => showAccountView("account"));
+    action("deleteConfirm", () => run(deleteAccount, "deleteError")).classList.add("cloud-delete");
+  }
+
   function renderPlayerIdSettings() {
     title.textContent = label("choosePlayerId");
     paragraph("playerIdRule");
@@ -1074,6 +1140,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     action("transferGuest", () => run(previewGuest, "invalidSave"), {
       parent: accountActions, disabled: !canTransferGuest(),
     });
+    // The account belongs to the official site. A fork cannot delete it.
+    if (config.accountDeletion && !config.delegated) {
+      action("deleteAccount", () => showAccountView(hasPasswordProof() ? "deleteAccount" : "verifyDelete"), {parent: accountActions});
+    }
     content.append(accountActions);
     if (remote) paragraph("latest", {date: cloudDate(remote)});
     if (remote === null) paragraph("noBackup");
@@ -1256,13 +1326,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       pendingEntry = undefined;
       gameReady.disconnect();
       play?.reset(next?.id);
-      clearTimeout(urgentTimer);
-      urgentTimer = undefined;
-      urgentPending = false;
-      clearTimeout(runTimer);
-      runTimer = undefined;
+      clearCheckpoint();
       checkpointBudget = createCheckpointBudget();
-      confirmedProgress = undefined;
+      confirmedProgress = acknowledged = undefined;
       retryUploadAt = 0;
       historyRows = undefined;
       whispers.clear();
@@ -1432,7 +1498,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   async function sendCode(resumeOnly = false, password = null) {
     const registering = accountView === "register";
-    const verifyPassword = accountView === "verifyPassword";
+    const verifyPassword = accountView === "verifyPassword" || accountView === "verifyDelete";
     const resetting = accountView === "resetPassword";
     if (!registering && !verifyPassword && !resetting) return;
     const email = (pendingEmail ?? (verifyPassword ? user.email : address)).trim();
@@ -1541,7 +1607,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       }
       return;
     }
-    if (verifiedView !== "register" && !(verifiedView === "verifyPassword" && owner)) return;
+    const nextView = {verifyPassword: "setPassword", verifyDelete: "deleteAccount"}[verifiedView];
+    if (verifiedView !== "register" && !(nextView && owner)) return;
     const type = verifiedView === "register" ? "signup" : "email";
     const signedIn = check(await client.auth.verifyOtp({...credentials, type}));
     const next = signedIn.session?.user;
@@ -1552,8 +1619,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     pendingEmail = undefined;
     address = "";
     passwordProof = {owner: next.id, expiresAt: Date.now() + passwordProofMs};
-    accountView = accountPanel() && accountGeneration === generation
-      && verifiedView === "verifyPassword" ? "setPassword" : "account";
+    accountView = accountPanel() && accountGeneration === generation && nextView || "account";
     await onSignedIn();
     if (accountView === "account") finishSplashSignIn(generation);
   }
@@ -1592,6 +1658,36 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     passwordProof = undefined;
     accountView = "account";
     result("passwordSaved");
+  }
+
+  async function deleteAccount() {
+    const {error} = hasPasswordProof() ? await client.rpc("ro_account_delete") : {error: {code: "PT403"}};
+    // The database accepts only a recent email code, whatever this page thinks.
+    if (error?.code === "PT403") {
+      passwordProof = undefined;
+      accountView = "verifyDelete";
+      result("passwordExpired", true);
+      return;
+    }
+    if (error) throw error;
+    // The account is gone. From here nothing may report that deletion failed.
+    rememberEmail("");
+    setReceipts([]);
+    unsavedImports.delete(importKey);
+    try {
+      localStorage.removeItem(baseKey);
+      localStorage.removeItem(importKey);
+      await eraseProgress(savePrefix());
+      const {eraseHistory} = await import("./save-history.js");
+      await eraseHistory();
+    } catch (failure) {
+      console.error("Erase the deleted account's local save", failure);
+    }
+    // The server already dropped this session, so only the local copy matters.
+    await client.auth.signOut({scope: "local"}).catch(() => {});
+    try { localStorage.removeItem(storageKey); } catch { /* Storage unavailable. */ }
+    setUser(undefined);
+    result("accountDeleted");
   }
 
   async function loadPlayerId() {
@@ -1664,10 +1760,26 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (user?.id === owner) remote = row;
   }
 
+  async function readFullSave(owner, revision) {
+    const row = check(await accountQuery(client, owner, revision ? "revision" : "save", revision));
+    if (!row) return row;
+    const {expandWarehouse} = await import("./cloud-save-sync.js");
+    const save = await expandWarehouse(row.save, async digest => {
+      if (user?.id !== owner) throw new Error("Account changed");
+      if (play?.warehouseParts()) return check(await accountQuery(client, owner, "warehouseParts", digest));
+      return check(await accountQuery(client, owner, "warehouse", digest))?.items;
+    });
+    return {...row, save};
+  }
+
   function readBase() {
     if (unstoredBase) return unstoredBase;
     try {
-      const saved = JSON.parse(localStorage.getItem(baseKey) ?? "null");
+      // Reuse the verified lists only while the stored owner/revision marker
+      // still matches. A different tab may have replaced it in the meantime.
+      const record = localStorage.getItem(baseKey);
+      if (record && acknowledged?.record === record) return acknowledged.base;
+      const saved = JSON.parse(record ?? "null");
       return typeof saved?.owner === "string" && typeof saved.revision === "string"
         && /^[a-f0-9]{64}$/.test(saved.digest) ? saved : null;
     } catch {
@@ -1688,11 +1800,14 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   // After a reload, a stored base marks any other local progress as newer than
   // the cloud. If the disk missed the uploaded progress, that would replace the
   // good cloud copy with the old save. Record the base only once it is stored.
-  function saveBase(base) {
+  function saveBase(base, save) {
+    const record = JSON.stringify(base);
+    // Only acknowledged items can be used as a base for a later delta.
+    const inventory = save?.data[BAG]?.inventory;
+    acknowledged = {record, base, inventory: play?.supportsBagDelta(inventory) ? inventory : undefined};
     const settled = receipts;
     const store = () => {
       unstoredBase = undefined;
-      const record = JSON.stringify(base);
       if (localStorage.getItem(baseKey) !== record) localStorage.setItem(baseKey, record);
     };
     // The next upload may already have its own receipt when the write ends.
@@ -1713,7 +1828,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }).catch(error => console.error("Store sync version", error));
   }
 
-  function remember(owner, row, digest, imported, entries, lease) {
+  function remember(owner, row, digest, imported, entries, lease, save, versions, bagBatch) {
     syncedEntries = entries;
     confirmedProgress = lease && {owner, revision: row.revision, entries, lease};
     // A slower response must not clear the confirmation for a later import.
@@ -1722,9 +1837,19 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       unsavedImports.delete(importKey);
     }
     retryUploadAt = 0;
-    saveBase({owner, revision: row.revision, digest});
+    const hasVersions = play?.separateWarehouse() && versions && Object.keys(versions).length;
+    saveBase({owner, revision: row.revision, digest, ...(hasVersions ? {versions} : {})}, save);
+    if (bagBatch?.edits) progressStorage.acknowledgeBag(bagBatch.key, bagBatch.edits);
     remote = row;
     syncState = {key: "synced"};
+  }
+
+  // Capture before any await. Changes made during a request belong to
+  // the next checkpoint, including another edit of an already dirty item.
+  function captureBag() {
+    const key = saveKey(BAG);
+    if (!progressStorage?.bagChanges) return;
+    return {key, edits:progressStorage.bagChanges(key)};
   }
 
   async function flushForHandoff() {
@@ -1734,11 +1859,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (busy || generation !== authGeneration || !play.valid()) return false;
     if (pauseProgressSync()) return !!lastLocal && sameProgress(lastLocal, readLocal()) && syncState?.key === "synced";
     checkpointRun();
-    clearTimeout(urgentTimer);
-    urgentTimer = undefined;
-    urgentPending = false;
+    clearCheckpoint();
     // Flush pending data immediately, reusing the lease and revision when fresh.
-    await synchronize(false, true);
+    await synchronize(false, "flush");
     return generation === authGeneration && play.valid() && lastLocal &&
       sameProgress(lastLocal, readLocal()) && (!syncState || syncState.key === "synced");
   }
@@ -1786,7 +1909,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
-  function synchronize(force = false, important = false) {
+  function synchronize(force = false, checkpoint = null) {
     if (syncPromise) return syncPromise;
     if (pauseProgressSync()) return;
     if (!user) return;
@@ -1805,14 +1928,24 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     let checked = false;
     const work = async (afterRace = false) => {
       if (!current()) return;
+      if (force && urgentTimer !== undefined) clearCheckpoint();
       const imported = pendingImport();
       const entries = readLocal();
+      const bagBatch = captureBag();
       const unchanged = lastLocal && sameProgress(entries, lastLocal);
+      if (unchanged && syncState?.queued) {
+        syncState = {key: "synced"};
+        render();
+      }
       // A valid lease and conditional write suffice when the page is leaving.
-      const reuseLease = play && !force && (!play.due() || (important && document.hidden && play.valid()));
+      const reuseLease = play && !force && (!play.due() || (checkpoint === "flush" && document.hidden && play.valid()));
       if (reuseLease) {
-        if (!play.valid() || unchanged || (!important && Date.now() - lastSync < 12000)) return;
+        if (!play.valid() || unchanged || (!checkpoint && Date.now() - lastSync < 12000)) return;
       } else if (!play && !force && unchanged && Date.now() - lastSync < remoteInterval) return;
+      // The four-second poll and important events share one deadline. Keep
+      // renewing the lease and resolving changed revisions during that wait.
+      const throttle = !force && !afterRace && !unchanged && checkpoint !== "flush";
+      if (throttle && (!play || reuseLease) && deferCheckpoint(syncState, checkpoint)) return;
       checked = true;
       const previousState = syncState;
       syncState = {key: "syncBusy"};
@@ -1831,6 +1964,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
           syncState = previousState;
           return;
         }
+        if (throttle && !reuseLease && row?.revision === remote?.revision && deferCheckpoint(previousState, checkpoint)) return;
       } else {
         row = check(await readRemote(owner));
       }
@@ -1839,15 +1973,21 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       lastLocal = entries;
       lastSync = Date.now();
       const local = snapshot(entries);
-      const digest = await progressDigest(local.data);
       const base = readBase() ?? legacyBase;
+      const sameBase = base?.owner === owner && base.revision === row?.revision;
+      const known = play?.separateWarehouse() && sameBase ? base.versions ?? {} : {};
+      const {bagDelta, verifiedBagDelta, measureProgress, reconcileProgress, recoverUpload,
+        runCheckpoint, uploadReceipt} = await import("./cloud-save-sync.js");
+      if (!current()) return;
+      const measured = await measureProgress(local.data, known, play?.warehouseRemoval(), play?.gearDeltaLimit());
+      const {digest, bytes, versions} = measured;
       if (!current()) return;
 
-      let cloudSave, cloudDigest;
+      let cloudSave, cloudDigest, cloudVersions;
       if (row && base?.owner === owner && row.revision === base.revision) {
         cloudDigest = base.digest;
       } else if (row) {
-        const full = check(await accountQuery(client, owner, "save"));
+        const full = await readFullSave(owner);
         if (!current()) return;
         if (!full) {
           remote = undefined;
@@ -1858,7 +1998,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         row = info;
         cloudSave = validateForSync(save);
         if (!cloudSave) return;
-        cloudDigest = await progressDigest(cloudSave.data);
+        ({digest: cloudDigest, versions: cloudVersions} = await measureProgress(cloudSave.data));
       }
 
       const cloud = row && {...row, digest: cloudDigest, uploadId: cloudSave?.uploadId};
@@ -1885,7 +2025,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       remote = row;
       // Persist the acknowledged checkpoint before attempting the next write,
       // which may itself time out. Never mark newer local data as synced here.
-      if (recovered) saveBase(recovered);
+      if (recovered) saveBase(recovered, cloudSave);
       if (imported && row && decision !== "adopt") {
         syncState = {key: "importPending", error: true};
         return;
@@ -1894,37 +2034,55 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         setReceipts([]);
         syncState = {key: "syncMissing", error: true};
       } else if (decision === "adopt") {
-        remember(owner, row, digest, imported, entries, lease);
+        remember(owner, row, digest, imported, entries, lease, local, versions, bagBatch);
       } else if (decision === "upload") {
         if (pauseProgressSync() || afterRace || (!force && Date.now() < retryUploadAt)) {
           lastLocal = undefined;
           syncState = previousState;
           return;
         }
-        const valid = validateForSync({...local, uploadId});
+        // Only the exact acknowledged versions may be omitted. Avoid
+        // serializing or walking thousands of unchanged pieces on every drop.
+        const data = {...local.data};
+        for (const key of STORAGE_KEYS) if (versions[key] && known[key]?.digest === versions[key].digest &&
+            known[key].count === versions[key].count) delete data[key];
+        const valid = validateForSync({...local, data, uploadId});
         if (!valid) return;
-        const checkpoint = !imported && !receipts.length && play?.supportsRunSync?.() &&
-          runCheckpoint?.(confirmedProgress, {owner, lease, revision: row?.revision, entries, save: valid});
-        // The receipt always identifies the full logical save, including when
-        // the server explicitly declines a checkpoint without advancing it.
+        for (const key of STORAGE_KEYS) if (versions[key]) valid.data[key] = local.data[key];
+        // Keep validation and lost-response receipts bound to the full save.
+        // Only the automatic wire copy may reference an acknowledged revision.
+        const compact = !imported && !receipts.length && sameBase &&
+          play?.supportsRunSync() && runCheckpoint(confirmedProgress, {
+            owner, lease, revision:row.revision, entries, save:valid, retainStorage:play.retainStorage(),
+          });
+        // A receipt describes the logical snapshot, even on a negotiated fallback.
         setReceipts([...receipts, receipt]);
-        checkpointBudget.sent(Date.now());
-        let written = play ? await play.commit(row?.revision, checkpoint || valid)
-          : await writeBackup(client, owner, row?.revision, valid);
-        if (!current()) return;
-        if (checkpoint && written?.full === true) {
-          if (lease !== play.saveLease() || imported !== pendingImport() || pauseProgressSync() ||
-              !sameProgress(entries, readLocal())) {
+        let written;
+        if (compact) {
+          checkpointBudget.sent(Date.now(), new TextEncoder().encode(JSON.stringify(compact)).byteLength);
+          written = await play.commit(row.revision, compact);
+          if (!current()) return;
+          // Only an explicit refusal guarantees no write. Never resend on a
+          // timeout, conflict or changed lease, or overwrite an in-flight edit.
+          if (written?.full === true && (lease !== play.saveLease() || imported !== pendingImport() ||
+              pauseProgressSync() || !sameProgress(entries, readLocal()))) {
             lastLocal = remote = undefined;
             lastSync = 0;
             queueImportant();
             return;
           }
-          checkpointBudget.sent(Date.now());
-          written = await play.commit(row.revision, valid);
-          if (!current()) return;
         }
-        if (written) remember(owner, written, digest, imported, entries, lease);
+        if (!compact || written?.full === true) {
+          const compareBag = bagBatch ? verifiedBagDelta : bagDelta;
+          const delta = sameBase && base === acknowledged?.base &&
+            play?.supportsBagDelta(acknowledged?.inventory, valid.data[BAG]?.inventory)
+            ? compareBag(acknowledged.inventory, valid.data[BAG]?.inventory, row.revision, bagBatch?.edits) : null;
+          if (delta) valid.data[BAG].inventory = delta.patch;
+          checkpointBudget.sent(Date.now(), bytes - (delta?.saved ?? 0));
+          written = play ? await play.commit(row?.revision, valid, false, null, known) : await writeBackup(client, owner, row?.revision, valid);
+        }
+        if (!current()) return;
+        if (written) remember(owner, written, digest, imported, entries, lease, local, versions, bagBatch);
         else {
           // A newer revision won the conditional write. Re-read once under
           // the same sync lock, without retrying the rejected upload. Keep the
@@ -1950,7 +2108,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
           return;
         }
         if (!cloudSave) {
-          const full = check(await accountQuery(client, owner, "save"));
+          const full = await readFullSave(owner);
           if (!current()) return;
           if (full?.revision !== row.revision || !mayApply()) {
             lastSync = 0;
@@ -1971,7 +2129,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
           }
           return;
         }
-        if (current()) remember(owner, row, cloudDigest, imported, restored);
+        if (current()) remember(owner, row, cloudDigest, imported, restored, undefined, cloudSave, cloudVersions);
       } else {
         syncState = undefined;
       }
@@ -2011,6 +2169,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
+  function clearCheckpoint() {
+    clearTimeout(runTimer);
+    runTimer = undefined;
+    clearTimeout(urgentTimer);
+    urgentTimer = urgentPending = undefined;
+  }
+
   // Any upload in between carries the run too; the timer then finds nothing new.
   function queueRunCheckpoint() {
     if (runTimer !== undefined) return;
@@ -2024,24 +2189,42 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   function queueImportant() {
     if (urgentPending || !user || !navigator.onLine || (play && (!play.valid() || play.transferring()))) return;
-    urgentPending = true;
+    urgentPending = "important";
     // Finish the whole action (e.g. spend ore AND update the gear) before
     // reading the save, without waiting for another timer or animation frame.
     queueMicrotask(flushImportant);
   }
 
-  function flushImportant(leaving = false) {
+  function flushImportant() {
     if (!urgentPending || busy || syncPromise || urgentTimer !== undefined) return;
-    urgentPending = false;
+    const checkpoint = urgentPending;
+    urgentPending = undefined;
     if (!user || !navigator.onLine || preview || historyRows ||
         (play && (!play.valid() || play.transferring()))) return;
-    const delay = leaving || document.hidden ? 0 : checkpointBudget.delay(Date.now());
-    if (!delay) return void synchronize(false, true);
-    urgentPending = true;
-    urgentTimer = setTimeout(() => {
-      urgentTimer = undefined;
-      flushImportant();
-    }, delay);
+    void synchronize(false, checkpoint);
+  }
+
+  function deferCheckpoint(previous, checkpoint) {
+    // Polling may renew the lease midway through a run interval. The existing
+    // run timer owns that upload. Sales, settlement and exit can still flush it.
+    if (!checkpoint && runTimer !== undefined && checkpointBudget.runDelay(Date.now()) > 0) {
+      syncState = previous;
+      return true;
+    }
+    const delay = checkpointBudget.delay(Date.now());
+    if (!delay || urgentPending === "flush") return false;
+    if (urgentTimer === undefined) {
+      urgentPending = "important";
+      urgentTimer = setTimeout(() => {
+        urgentTimer = undefined;
+        flushImportant();
+      }, delay);
+    }
+    if (previous?.key === "synced" && !previous.queued) {
+      syncState = {...previous, queued: true};
+      render();
+    } else syncState = previous;
+    return true;
   }
 
   function scheduleSync(event) {
@@ -2056,10 +2239,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (event?.type === "pagehide" || (event?.type === "visibilitychange" && document.hidden)) {
       // Flush the latest local snapshot even if rapid drops exhausted the
       // burst budget. Never start a second write while one is in flight.
-      clearTimeout(urgentTimer);
-      urgentTimer = undefined;
-      urgentPending = true;
-      flushImportant(true);
+      clearCheckpoint();
+      urgentPending = "flush";
+      flushImportant();
       return;
     }
     if (busy) return;
@@ -2154,7 +2336,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const owner = user.id;
     const generation = accountGeneration;
     const previous = readLocal();
-    const row = check(await accountQuery(client, owner, revision ? "revision" : "save", revision));
+    const row = await readFullSave(owner, revision);
     if (!dialog.open || accountGeneration !== generation || user?.id !== owner) return;
     if (!row) {
       if (revision) await loadHistory();

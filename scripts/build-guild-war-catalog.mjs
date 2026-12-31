@@ -12,7 +12,7 @@ globalThis.localStorage={getItem(){},setItem(){}};
 globalThis.location=new URL("http://localhost/");
 const {c5:stages, cH:tile, bG:cards, bw:monsters, J:first,c:second, g:skills, d:talents, f2:pool, eI:slots,eJ:xpNext,
   bg:items, bS:costumes, bM:cartJobs, bV:itemJobs, bf:twoHanded, eM:basic, ct:starter, cy:caps, talentRowRequirement,
-  equipmentBaseStats,offhandTypes} =
+  equipmentBaseStats,offhandTypes,bK:startStats,bX:finishStats} =
   await import(new URL("build/soul_linker-JI7_ZzFw.js",root));
 
 const jobs={}, actions={}, sockets={}, mobs={}, nodes={};
@@ -112,6 +112,21 @@ if(process.argv.includes("--check")){
   const {warXpNext}=await import(new URL("standalone-guild-war-rules.js",root));
   for(let level=1;level<=200;level++)if(warXpNext(level)!==xpNext(level))throw Error("Update the guild war XP curve");
 }
+// The battle service cannot load the engine, so compare its max HP with the native one.
+if(process.argv.includes("--check")){
+  const {expeditionMaxHp}=await import(new URL("standalone-guild-war-rules.js",root));
+  for(const job of [...first,...second])for(const advanced of glastAdvancement({job:job.id,look:{gender:"m"}})?[false,true]:[false]){
+    for(const vit of [1,30,99,130])for(const flat of [0,260])for(const pct of [0,.25])for(const alarm of [0,.05]){
+      const native=startStats(job);
+      native.vit=vit;native.maxHp+=flat;native.maxHpPct=pct;
+      if(advanced)native.ext.advancedJob=true;
+      if(alarm)native.ext.alarmHp=alarm;
+      finishStats(native,job.rank,job.id);
+      const war=expeditionMaxHp({jobHp:job.hp,advancedHp:advanced,vit:vit-30,maxHp:flat,maxHpPct:pct,alarmHp:alarm});
+      if(Math.abs(war-native.maxHp)>1e-6)throw Error("Update the guild war HP formula: "+job.id);
+    }
+  }
+}
 if(tile!==64)throw Error("Update the throne-room walk grid for the new tile size.");
 for(const job of [...first,...second]) {
   const learned=[...unlock].filter(([,id])=>nodes[id].job===job.id).map(([skill])=>skill);
@@ -119,7 +134,7 @@ for(const job of [...first,...second]) {
   if(!ids.includes(job.start)) throw Error(job.id);
   const weapon=preferred[job.id]??(starter[job.id]??starter[job.base]).find(id=>items[id].slot==="weapon");
   if(!weapons.some(w=>w.id===weapon&&w.jobs.includes(job.id)))throw Error("Missing weapon for "+job.id);
-  jobs[job.id]={base:job.base,points:caps[job.rank??1],weapon,start:job.start,limit:slots(job.rank),skills:ids};
+  jobs[job.id]={base:job.base,hp:job.hp,points:caps[job.rank??1],weapon,start:job.start,limit:slots(job.rank),skills:ids};
   const route=gender=>glastAdvancement({job:job.id,look:{gender}})?.id;
   if(route("m"))Object.assign(jobs[job.id],{advancedPoints:caps[3],advancements:{m:route("m"),f:route("f")}});
   for(const id of ids){

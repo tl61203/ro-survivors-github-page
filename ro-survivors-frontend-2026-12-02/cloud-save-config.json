@@ -19,5 +19,6 @@
   "guildsEnabled": true,
   "saveProtection": true,
   "confirmedImports": true,
-  "liveHandoff": true
+  "liveHandoff": true,
+  "accountDeletion": true
 }

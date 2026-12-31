@@ -2,6 +2,12 @@ import {WebSocket,WebSocketServer} from "ws";
 import {WAR_PROTOCOL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {watchWarCards} from "./guild-war-cards.mjs";
 import {createGuildWar} from "./guild-war.mjs";
+// A fighter's membership is checked once a minute. The account service can be
+// slow or away, so a check without an answer does not end the fight. Only five
+// minutes without a single good one does.
+export const RENEW_AFTER=60000,GRACE=300000;
+// Frames and pongs tell a dead connection apart, whatever the account service does.
+const PING_EVERY=10000,SILENT=35000;
 const tokenPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 export function guildWarFromEnv(env){
@@ -149,7 +155,7 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
     register(ws,user);
     // The round is shared, but the chest history belongs to this seat alone.
     ws.send(JSON.stringify({t:"welcome",me:ws.id,spawn:joined.spawn,profile:joined.profile,
-      progress:joined.progress,rollSeed:joined.rollSeed,rollKit:joined.rollKit,picks:joined.picks,skills:arena.skillInfo(user),...status}));
+      renewAfter:RENEW_AFTER,progress:joined.progress,rollSeed:joined.rollSeed,rollKit:joined.rollKit,picks:joined.picks,skills:arena.skillInfo(user),...status}));
   }
   function release(group){
     waiting.delete(group.room);
@@ -223,9 +229,12 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
   sockets.on("connection",(ws,request)=>{
     const ip=clientAddress(request);
     ws.until=rateNow()+10000;
+    ws.heard=ws.pinged=rateNow();
+    ws.on("pong",()=>{ws.heard=rateNow();});
     ws.on("error",()=>{});
     ws.on("close",()=>detach(ws));
     ws.on("message",async(raw,binary)=>{
+      ws.heard=rateNow();
       if(ws.readyState!==WebSocket.OPEN)return;
       if(ws.id&&(ws.round!==arena.start||ws.epoch!==arena.battleEpoch||connections.get(ws.seat)!==ws))return;
       let msg;
@@ -271,10 +280,16 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
           (ws.group&&(!ws.group.authorizing||msg.start!==ws.group.start))||
           (ws.id && !casting && rateNow()-ws.checked<5000))return dismiss(ws,"invalid");
       ws.pending=true;
+      ws.checked=rateNow();
       const epoch=arena.epoch;
       try{
-        const user=await redeem(msg.token);
+        // No answer, or a pass that ran out on its way here, says nothing about
+        // the membership. A player who left the guild is not issued another one.
+        const user=await (ws.id?Promise.resolve().then(()=>redeem(msg.token)).catch(()=>null):redeem(msg.token));
         if(ws.readyState!==WebSocket.OPEN)return;
+        if(ws.id&&!user)
+          return ws.send(JSON.stringify({t:"skills",ack:true,retry:true,skills:arena.skillInfo(ws.user),
+            ...casting?{result:"unavailable"}:{}}));
         // Renewals for active players remain valid across the final hit.
         if(!ws.id&&epoch!==arena.epoch){
           return dismiss(ws,arena.status().restartAt?"restarting":"restarted");
@@ -283,7 +298,7 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
         if(!user?.guild||!user.seat || (ws.id&&(user.seat!==ws.seat||user.guild!==ws.guild)))
           return dismiss(ws,"membership");
         ws.checked=rateNow();
-        ws.until=ws.checked+35000;
+        ws.until=ws.checked+GRACE;
         if(ws.id){
           if(connections.get(ws.seat)!==ws||ws.round!==arena.start||ws.epoch!==arena.battleEpoch)return;
           ws.user=user;
@@ -302,6 +317,9 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
           const denied=entry.attach(ws,msg.entry,"guild",ip,user.entry_seat??user.seat);
           if(denied)return ws.group?cancel(ws.group,denied):dismiss(ws,denied);
           ws.battleEntry=msg.entry;
+          // The seat has moved here, even if joining fails below.
+          const old=connections.get(user.seat);
+          if(old&&old!==ws){detach(old);dismiss(old,"replaced");}
         }
         if(ws.group){
           ws.entry={user,profile:msg.profile,build:msg.build};
@@ -355,6 +373,8 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
       }
       if(ws.until<=rateNow()){dismiss(ws,"expired");continue;}
       if(!ws.id)continue;
+      if(rateNow()-ws.heard>SILENT){ws.terminate();continue;}
+      if(rateNow()-ws.pinged>=PING_EVERY){ws.pinged=rateNow();ws.ping();}
       if(ws.bufferedAmount>524288){ws.terminate();continue;}
       if(state.restartAt){
         const seconds=Math.ceil((state.restartAt-state.at)/1000);

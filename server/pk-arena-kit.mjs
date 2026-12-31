@@ -156,7 +156,7 @@ export function pkKit(look, value) {
     if (card.critChance) add(total, { critChance: card.critChance });
   }
   add(total, Object.fromEntries(ABILITIES.map(key => [key, stats[key] - ISSUED])));
-  const combat = warTotals(job, total, talents);
+  const combat = warTotals(job, total, talents, advancedJob);
   // The walking speed of the game itself, in map pixels per second.
   const pace = PACE.jobs[job] * (1 + (total.speedMult ?? 0) + Object.entries(talents).reduce((sum, [id, rank]) => sum + (PACE.talents[id] ?? 0) * rank, 0));
   combat.attack = Math.max(0, combat.attack); combat.mhp = Math.max(1, combat.mhp);

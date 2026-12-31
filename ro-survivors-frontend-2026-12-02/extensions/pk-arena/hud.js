@@ -2,6 +2,7 @@
 // defeat feed and the revival countdown. Names are players' text: never HTML.
 import { uiText } from "../../standalone-ui-text.js";
 import { PK_LEVEL_NAMES, PK_PICKS } from "./protocol.js";
+import { createTargetPanel } from "./target-panel.js";
 
 const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
 const FEED = 4, FEED_MS = 6000, ROWS = 8;
@@ -9,10 +10,7 @@ const FEED = 4, FEED_MS = 6000, ROWS = 8;
 export function createHud({ onLock, onUnlock }) {
   const root = el("div"); root.id = "pka-hud"; root.lang = uiText("zh-Hant");
 
-  const target = el("section", "ro-window"), who = el("b"), job = el("small"), bar = el("i"), fill = el("span"), amount = el("em"), release = el("button", "ro-btn", uiText("解除鎖定"));
-  target.id = "pka-target"; target.hidden = true; target.setAttribute("aria-label", uiText("鎖定中的玩家"));
-  bar.append(fill, amount); release.type = "button"; release.onclick = onUnlock;
-  const line = el("div"); line.append(who, job); target.append(line, bar, release);
+  const target = createTargetPanel("pka-target", onUnlock);
 
   const board = el("section", "ro-window"), head = el("button"), title = el("span", "", uiText("PK 場")), present = el("small"), rows = el("ol");
   board.id = "pka-board"; board.setAttribute("aria-label", uiText("PK 場戰績"));
@@ -25,9 +23,9 @@ export function createHud({ onLock, onUnlock }) {
   const down = el("section"); down.id = "pka-down"; down.hidden = true;
   const downText = el("b"), wait = el("p"), avenge = el("button", "ro-btn primary"); avenge.type = "button"; down.append(downText, wait, avenge);
   const notice = el("div"); notice.id = "pka-notice"; notice.hidden = true; notice.setAttribute("role", "status");
-  root.append(target, board, feed, down, notice);
+  root.append(target.node, board, feed, down, notice);
   document.getElementById("hud").append(root);
-  for (const type of ["pointerdown", "pointerup", "dblclick"]) for (const node of [target, board, avenge]) node.addEventListener(type, event => event.stopPropagation());
+  for (const type of ["pointerdown", "pointerup", "dblclick"]) for (const node of [board, avenge]) node.addEventListener(type, event => event.stopPropagation());
 
   const timers = new Set();
   let cap = 0, picking = null;
@@ -37,13 +35,7 @@ export function createHud({ onLock, onUnlock }) {
 
   return {
     room(room, limit) { cap = limit; title.textContent = room.code ? uiText("房號 {0}", room.code) : uiText("戰力 {0}", uiText(PK_LEVEL_NAMES[room.level])); },
-    target(peer) {
-      target.hidden = !peer;
-      if (!peer) return;
-      who.textContent = peer.name; job.textContent = peer.down ? uiText("已倒下") : peer.job;
-      fill.style.width = Math.round(Math.max(0, Math.min(1, peer.hp / peer.mhp)) * 100) + "%";
-      amount.textContent = `${peer.hp} / ${peer.mhp}`;
-    },
+    target: target.show,
     score(list, me, locked) {
       present.textContent = uiText("{0}人", list.length + (cap ? "/" + cap : ""));
       const at = list.findIndex(p => p.id === me), shown = list.slice(0, ROWS);

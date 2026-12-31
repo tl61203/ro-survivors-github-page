@@ -23,13 +23,13 @@
     <title>RO Survivors⁠​​‌​​‌​​​‌​​‌‌‌‌‌​‌​‌​‌‌‌‌​‌‌‌‌‌⁠ · Free Ragnarok Online–inspired survivors game in your browser</title>
     <!-- vista previa al compartir el enlace (Reddit, Discord, X...): URLs absolutas al dominio final -->
     <meta name="description" content="RO Survivors: a free, unofficial Ragnarok Online–inspired survivors game. Play in your browser, no sign-up: pick a job, survive the hordes and meet other players in Prontera." />
-    <link rel="canonical" href="https://ro-survivors.com/" />
+    <link rel="canonical" href="https://ro.philforge.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="RO Survivors" />
-    <meta property="og:url" content="https://ro-survivors.com/" />
+    <meta property="og:url" content="https://ro.philforge.com/" />
     <meta property="og:title" content="RO Survivors" />
     <meta property="og:description" content="A free Ragnarok Online–inspired survivors game in your browser. No sign-up, no ads." />
-    <meta property="og:image" content="https://ro-survivors.com/splash/og.jpg" />
+    <meta property="og:image" content="https://ro.philforge.com/splash/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -150,6 +150,8 @@
     <template data-scene-styles>
       <link rel="stylesheet" href="./standalone-wiki.css">
       <link rel="stylesheet" href="./standalone-inventory-skills.css">
+      <link rel="stylesheet" href="./kafra-warehouse.css">
+      <link rel="stylesheet" href="./standalone-card-album.css">
       <link rel="stylesheet" href="./standalone-skill-seals.css">
       <link rel="stylesheet" href="./standalone-skill-test.css">
       <link rel="stylesheet" href="./standalone-tower-defense.css">
@@ -168,17 +170,19 @@
       <link rel="stylesheet" href="./standalone-party.css">
     </template>
     <template id="phone-styles"><link rel="stylesheet" href="./standalone-phone.css"></template>
+    <link data-startup-module rel="modulepreload" crossorigin href="./bag-changes.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-checkpoint.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-full-transport.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-play.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save-sync.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/builtins.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/gear.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/index.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/registry.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./kafra-storage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./official-account.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-limits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-status.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-storage.js" />
@@ -191,7 +195,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-asset-timeout.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-audio.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-awakening.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-controls.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-effects.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-entry.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-pace.js" />
@@ -234,7 +237,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-combat.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-healing.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-invite.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-loot-feed.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-picker-taps.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-phreeoni.js" />
@@ -745,7 +747,12 @@
           </div>
           <div id="cp-tab-cards" class="tab hidden">
             <div class="browse-layout">
-              <div class="inv-box"><div class="box-title">Cartas</div><div id="cp-card-filters" class="inv-filters"></div><div id="cp-cards" class="item-grid"></div></div>
+              <div class="inv-box">
+                <div id="cp-card-summary"></div>
+                <div id="cp-card-filters" class="inv-filters"></div>
+                <div id="cp-card-tools" class="cg-filters"></div>
+                <div id="cp-cards" class="item-grid"></div>
+              </div>
               <div id="cp-card-detail" class="inv-box browse-detail"></div>
             </div>
           </div>
@@ -929,6 +936,7 @@
       </div>
     </div>
 
+    <dialog id="kafra-warehouse" aria-labelledby="kw-title"></dialog>
     <div id="presets" class="overlay hidden">
       <div class="ro-window chronicle-window">
         <div class="ro-title">Kafra de presets</div>
@@ -938,6 +946,7 @@
         </div>
         <div class="btn-row pad">
           <span class="spacer"></span>
+          <button class="ro-btn primary" id="ps-warehouse" hidden></button>
           <button class="ro-btn" id="ps-close">Cerrar</button>
         </div>
       </div>
@@ -1033,6 +1042,16 @@
     <div id="smith" class="overlay hidden">
       <div class="ro-window smith-window">
         <div class="ro-title">Herrero Hollgrehenn</div>
+        <div id="smith-modes" class="tabs" role="group" hidden>
+          <button type="button" class="tab-btn active" data-mode="refine" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 12-9 9-2-2 9-9m-4-3 5-5 7 7 2-1 2 2-6 6-2-2 1-2-6-6-2 2Z"/></svg>
+            <span></span>
+          </button>
+          <button type="button" class="tab-btn" data-mode="reroll" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5m5 6a9 9 0 0 1-15 5l-3-3m0 5v-5h5"/></svg>
+            <span></span>
+          </button>
+        </div>
         <div class="ro-body smith-body">
           <div class="smith-side">
             <div id="smith-filters" class="inv-filters"></div>
@@ -1132,7 +1151,7 @@
       <div class="sp-logo">
         <div class="sp-logo-name"><span>RO</span><b>Survivors</b></div>
         <small>Un survivors inspirado en Ragnarok Online</small>
-        <div class="sp-tags"><span class="sp-tag">BETA</span><span class="sp-tag light">ro-survivors.com</span></div>
+        <div class="sp-tags"><span class="sp-tag">BETA</span><span class="sp-tag light">ro.philforge.com</span></div>
       </div>
       <div class="ro-window sp-card">
         <div class="ro-title">Geffen te espera</div>
@@ -1569,7 +1588,7 @@
     </div>
     <div class="fixed-rates">
       <strong>遠征結算 · 自動出售</strong>
-      <div data-scope="personal"><b>保留換裝後總 GS 提升的裝備</b><small>只比較本局裝備。按現有精煉、可轉移卡片和寶石試算，主副手、飾品位分開比較。可穿空位、鎖定和未鑑定裝備保留。</small></div>
+      <div data-scope="personal"><b>保留換裝後總 GS 提升的裝備</b><small>只比較本局裝備。按現有精煉、可轉移卡片和寶石試算，主副手、飾品位分開比較。可穿空位、鎖定和未鑑定裝備保留。背包滿時存入倉庫，倉庫也滿時轉到卡普拉「待領」。</small></div>
       <div data-scope="personal"><b>每種卡片留 20 張</b><small>出售背包中可販售卡片超過 20 張的部分，已插卡片不受影響。</small></div>
       <div data-scope="personal" class="sale-note"><b>出售所有未鑲嵌寶石</b><small>包含共用袋內的舊寶石和製作品，每顆換 20～160 卡普拉點數。已鑲嵌的寶石保留。</small></div>
     </div>

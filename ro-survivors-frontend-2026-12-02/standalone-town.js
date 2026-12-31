@@ -1,3 +1,4 @@
+import { watchOnlineCount } from "./standalone-online-count.js";
 import { uiText } from "./standalone-ui-text.js";
 import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {createTownPvpChallenges} from "./standalone-town-pvp.js";
@@ -104,7 +105,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>${uiText("快速組隊")}</button></div>
     <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">${uiText("人物")} <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-friends" type="button">${uiText("好友")}</button><button class="ro-btn" id="town-exit" type="button">${uiText("離開")}<span class="town-long">${uiText("廣場")}</span></button></div>
     <aside class="town-minimap ro-window" aria-label="${uiText("南門活動範圍小地圖")}">
-      <div class="ro-title" id="town-count" title="${uiText("在線包含南門與組隊出團的連線玩家")}"><span>${uiText("在線")} <span id="town-online">—</span></span><span class="town-divider"> / </span><span>${uiText("南門")} <span id="town-local">—</span> ${uiText("人")}</span></div>
+      <div class="ro-title" id="town-count" title="${uiText("在線包含所有登入中的玩家，單人遠征與噴泉廣場也計入")}"><span>${uiText("在線")} <span id="town-online">—</span></span><span class="town-divider"> / </span><span>${uiText("南門")} <span id="town-local">—</span> ${uiText("人")}</span></div>
       <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="${uiText("普隆德拉南門地圖")}" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
       <span id="town-coordinates" class="town-coordinates"></span>
     </aside>`;
@@ -134,11 +135,13 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   };
   layout(); compact.addEventListener("change", layout);
   const releaseChatLayout = fitMobileChat(root, chatUI.chat.root);
-  let local = 0, battles = null;
+  let local = 0, battles = null, signedIn = null;
   const renderCounts = () => {
     const connected = root.dataset.connection === "online" && local > 0;
     $("#town-local").textContent = connected ? local : "—";
-    $("#town-online").textContent = connected && battles !== null ? local + battles : "—";
+    // Visitors who are not signed in only show up at the gate and in party
+    // battles, so the total never drops below the players seen there.
+    $("#town-online").textContent = connected && signedIn !== null ? Math.max(signedIn, local + (battles ?? 0)) : "—";
   };
   Object.assign($(".town-map-bounds").style, {
     left: `${area.bounds.x0 / area.w * 100}%`, top: `${area.bounds.y0 / area.h * 100}%`,
@@ -155,6 +158,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     },
     count(number) { local = number; root.dataset.players = String(number); renderCounts(); },
     battleCount(number) { battles = number; renderCounts(); },
+    onlineCount(number) { signedIn = number; renderCounts(); },
     frame() {
       const x = lobby.player.x, y = lobby.player.y;
       const point = $(".town-map-self");
@@ -325,6 +329,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     const bubble = lobby.bubbles.get(peerId);
     if (bubble) { bubble.el.remove(); lobby.bubbles.delete(peerId); }
   }
+  let stopOnlineCount;
   async function boot() {
     const generation = ++bootGeneration;
     ui.status("connecting");
@@ -339,6 +344,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
       }));
       if (disposed || generation !== bootGeneration) return;
       if (!config.supabaseUrl?.startsWith("https://") || !config.publishableKey?.startsWith("sb_publishable_") || !/^[a-z0-9-]{1,80}$/.test(config.room)) throw new Error("Invalid town configuration");
+      stopOnlineCount ??= watchOnlineCount(config, ui.onlineCount);
       rooms.connect(config);
       chatUI.source(config.room);
       const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => {if(message.data?.type?.startsWith("pvp-"))void pvpChallenges?.receive(message);else partyInvites?.receive(message);}, onInspect: message => inspector?.receive(message), onRelayStatus:chatUI.relayStatus, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
@@ -428,6 +434,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
       townFriends.destroy();
       banners?.destroy();
       warNotices?.destroy();
+      stopOnlineCount?.();
       worldBossTicker?.destroy();
       rooms.dispose();
       whisperIdentity.close?.();

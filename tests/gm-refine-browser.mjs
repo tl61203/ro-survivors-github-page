@@ -69,6 +69,18 @@ try {
         Yo(stash);
         WU("refine",()=>{});
       },
+      rerollSetup(){
+        Gt.hide();
+        const stash=Pt(), item=stash.inventory.find(i=>i.uid==="test-1105");
+        Object.assign(item,{quality:5,tier:4,ilvl:60,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4"),
+          affixes:[{stat:"str",value:3},{stat:"skill",value:.2,skill:"bash"}]});
+        Yo(stash);
+        WU("refine",()=>{});
+      },
+      rerollRead(){
+        const stash=Lw(xa(Ir));
+        return {kafra:stash.kafra,item:stash.inventory.find(i=>i.uid==="test-1105")};
+      },
       stored(){
         const stash=Pt();
         return {equipped:ua.map(({id})=>st("refine").equipped[id]),levels:stash.inventory.filter(i=>i.uid.startsWith("test-")).map(i=>i.refine),
@@ -176,6 +188,33 @@ try {
   await page.reload();
   await ready();
   assert.deepEqual(await saved(),result);
+  await page.setViewportSize({width:1280,height:900});
+  await page.evaluate(()=>refineTest.rerollSetup());
+  const readRoll=()=>page.evaluate(()=>refineTest.rerollRead());
+  const start=await readRoll();
+  assert.ok(start.kafra<100000);
+  await page.locator('#smith-modes [data-mode="reroll"]').click();
+  await page.locator('#smith-modes [data-mode="reroll"][aria-pressed="true"]').waitFor();
+  await select(1105);
+  assert.equal(await max.isVisible(),false);
+  for(const keep of [true,false]){
+    await go.click();
+    await page.locator("#npc-options button.primary").click();
+    await page.getByRole("button",{name:keep?"保留原詞綴":"使用新詞綴",exact:true}).click({timeout:7000});
+    const roll=await readRoll();
+    assert.equal(roll.kafra,start.kafra);
+    assert.equal(roll.item.refine,99);
+    assert.deepEqual(roll.item.cards,start.item.cards);
+    assert.deepEqual(roll.item.jewels,start.item.jewels);
+    assert.deepEqual(roll.item.affixes[0],start.item.affixes[0]);
+    if(keep)assert.deepEqual(roll,start);
+    else assert.ok(roll.item.affixes[1].value>0);
+  }
+  await page.locator('#smith-modes [data-mode="refine"]').click();
+  await select(1105);
+  assert.ok(await max.isVisible());
+  await close();
+  console.log("GM reroll: keep, apply, +99, sockets and real balance passed");
   await page.goto(url);
   await ready();
   const standard=await rules();

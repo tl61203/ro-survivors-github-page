@@ -58,7 +58,7 @@ async function hunter(job, name, viewport, touch = false) {
   await context.addInitScript(() => localStorage.setItem("ro-survivors:settings", JSON.stringify({ lang: "zh-TW", muted: true })));
   const page = await context.newPage(), started = Date.now(), socket = [];
   page.on("websocket", ws => { if (!ws.url().includes("/shared-boss/socket")) return; socket.push(["open", Date.now() - started]); ws.on("close", () => socket.push(["close", Date.now() - started])); });
-  await page.addInitScript(() => { const Native = window.WebSocket; window.__closes = []; window.WebSocket = class extends Native { constructor(...args) { super(...args); if (String(args[0]).includes("/shared-boss/socket")) this.addEventListener("close", event => window.__closes.push([event.code, event.reason])); } }; });
+  await page.addInitScript(() => { const Native = window.WebSocket; window.__closes = []; window.WebSocket = class extends Native { constructor(...args) { super(...args); if (String(args[0]).includes("/shared-boss/")) window.__socket = this; if (String(args[0]).includes("/shared-boss/socket")) this.addEventListener("close", event => window.__closes.push([event.code, event.reason])); } }; });
   page.on("pageerror", error => { errors.push(`${name}: ${error.message}`); console.error("Page error:", name, error.message); });
   page.on("console", message => { if (message.type() === "warning" && /ghost|partida/.test(message.text())) errors.push(`${name}: ${message.text()}`); });
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + hook }));
@@ -71,7 +71,7 @@ async function hunter(job, name, viewport, touch = false) {
     document.querySelector('#sd-list [data-stage="shared_boss"]').click();
   }, [job, name]);
   assert.deepEqual(await page.locator("#sd-list .stg-card b").allInnerTexts(),
-    ["Ms008的挑戰", "世界王：皮里恩", "副本王：皮里恩", "哥布靈營地防衛戰", ...(RAID_OPEN ? ["大型遠征"] : []), "大型遠征"]);
+    ["Ms008的挑戰", "世界王：皮里恩", "副本王：皮里恩", "哥布靈營地防衛戰", ...(RAID_OPEN ? ["大型遠征"] : []), "大型遠征", "大型遠征"]);
   await page.waitForFunction(() => !document.querySelector("#sd-go").disabled, undefined, { timeout: 15000 });
   const panel = await page.locator("#sd-detail").innerText();
   assert.match(panel, /同一張地圖迎戰同一隻皮里恩，每張地圖最多 100 人/);
@@ -255,6 +255,11 @@ try {
   await service.listen(port);
   await Promise.all([a, b].map(p => p.page.waitForFunction(() => window.__arena.state().status === "live", undefined, { timeout: 40000 })));
   await a.page.waitForFunction(time => window.__arena.state().time > time + 1 && document.querySelector("#wb-wait").hidden, held.time, { timeout: 10000 });
+
+  // The network goes silent and nobody is told. The page has to go back itself.
+  await a.page.evaluate(() => { const ws = window.__socket; ws.onmessage = ws.onclose = null; ws.send = ws.close = () => {}; });
+  await a.page.waitForFunction(() => window.__arena.state().status === "lost", undefined, { timeout: 12000 });
+  await a.page.waitForFunction(() => window.__arena.state().status === "live", undefined, { timeout: 15000 });
 
   // Leaving frees the seat.
   await a.page.evaluate(() => { const w = window.__arena.world(); w.god = false; w.revivesUsed = 99; w.perksLeft.revive = 0; w.hp = 1; w.hurtPlayer(1e9); });

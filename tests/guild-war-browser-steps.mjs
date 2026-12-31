@@ -82,38 +82,127 @@ async function checkWarCrests(a,b,war){
 }
 
 // Seed resolved strikes to advance the isolated ledger to specific battle states.
+// Another skill has just picked the metal and a rival stands next to it. Every
+// skill that aims at one target must still take the locked metal.
+async function checkMetalLock(...pages){
+  for(const page of pages){
+    const picks=await page.evaluate(()=>{
+      const g=window.__warGame(),metal=g.enemies.find(e=>e.warId===0),rival=g.enemies.find(e=>e.warId>0);
+      const {claims,aimer}=g,at=[rival.x,rival.y];
+      try{
+        rival.x=(metal.x+g.player.x)/2;rival.y=(metal.y+g.player.y)/2;
+        g.claims=[{w:{},until:g.time+9,e:metal,x:0,y:0,r:0}];
+        const names=["nearestEnemies","priorityEnemies","priorityEnemiesOrVisible","randomEnemiesOrVisible"];
+        g.aimer={};
+        const picks=names.map(name=>[name,g[name](1,600)[0].warId]);
+        for(const name of ["randomVisibleEnemies","strongestVisibleEnemies"])picks.push([name,g[name](1)[0].warId]);
+        picks.push(["clusterTargets",g.clusterTargets(1,90)[0].warId],["clusterSpot",g.clusterSpot(90).e.warId]);
+        for(const w of g.weapons){
+          g.aimer=w;
+          const aim=w.aim(g);
+          if(aim?.kind==="enemy"&&Math.hypot(metal.x-g.player.x,metal.y-g.player.y)<90)picks.push([w.id,aim.e.warId]);
+        }
+        return picks;
+      }finally{g.claims=claims;g.aimer=aimer;[rival.x,rival.y]=at;}
+    });
+    assert.deepEqual(picks.filter(([,id])=>id!==0),[],"a skill ignored the locked metal");
+    console.log("Locked metal kept by",picks.length,"target picks");
+  }
+}
+const lockOf=page=>page.evaluate(()=>window.__warGame().guildWar.locked);
+// Rivals are locked the way they are in the PK arena. Only they and the metal can be.
+async function checkTargetLock(page,rival,label){
+  const panel=page.locator("#war-target"),shot=name=>process.env.GUILD_SCREENSHOTS&&
+    page.screenshot({path:process.env.GUILD_SCREENSHOTS+"/lock-"+name+"-"+label+".png"});
+  assert.equal(await lockOf(page),0,"the button locked the metal");
+  assert.ok(await panel.isHidden(),"the metal has its own bar");
+  if(await page.evaluate(()=>window.__warGame().modScene.pick(-500,-500)))assert.fail("nobody stands there");
+  await shot("metal");
+  // Far from the metal every attack skill waits, and only those.
+  await page.waitForFunction(()=>!window.__warGame().pvp.controlled(),null,{timeout:10000});
+  const waits=await page.evaluate(()=>{
+    const g=window.__warGame(),{x}=g.player,held=[],updates=g.weapons.map(w=>w.update);
+    try{
+      g.player.x=x+2000;
+      for(const w of g.weapons)w.update=()=>{if(g.disabledSkills?.has(w.id))held.push(w.id);};
+      g.updateRunWeapons(0);
+      return {held,basic:g.basicAttack,skills:g.weapons.map(w=>w.id),after:[...g.disabledSkills??[]]};
+    }finally{g.player.x=x;g.weapons.forEach((w,i)=>{w.update=updates[i];});}
+  });
+  assert.ok(waits.held.length>0,JSON.stringify(waits));
+  assert.ok(!waits.held.includes(waits.basic)&&!waits.held.includes("endure"));
+  assert.ok(!waits.after.some(id=>waits.held.includes(id)),"the player's own settings are untouched");
+  // A press on the body, well above the feet.
+  await page.evaluate(()=>{window.__warGame().movePath=null;});
+  const spot=await page.evaluate(id=>{
+    const g=window.__warGame(),e=g.enemies.find(e=>e.warId===id),at=g.world3d.project(e.x,e.y);
+    return {x:at.x,y:at.y-60};
+  },rival);
+  if(label==="mobile")await page.touchscreen.tap(spot.x,spot.y);
+  else await page.mouse.click(spot.x,spot.y);
+  await page.waitForFunction(id=>window.__warGame().guildWar.locked===id,rival,{timeout:5000});
+  assert.ok(!(await page.evaluate(()=>window.__warGame().movePath?.length)),"locking does not walk");
+  const name=await page.evaluate(id=>window.__warPeers.get(id).name,rival);
+  await panel.filter({hasText:name}).waitFor();
+  assert.match(await panel.innerText(),/\d+ \/ \d+/);
+  assert.equal(await page.locator("#run-labels .target-locked").count(),1);
+  await page.locator(".war-focus").filter({hasText:"鎖定金屬"}).waitFor();
+  const aimed=await page.evaluate(()=>{const g=window.__warGame();return [g.nearestEnemies(1,600)[0].warId,g.priorityEnemiesOrVisible(1,600)[0].warId];});
+  assert.deepEqual(aimed,[rival,rival]);
+  await shot("rival");
+  // The panel covers neither the buttons nor the metal's bar.
+  const clear=await page.evaluate(()=>{
+    const box=q=>document.querySelector(q)?.getBoundingClientRect(),panel=box("#war-target");
+    return [".war-focus",".war-ranks",".war-leave",".war-progress","#boss-bar .bar","#minimap"].filter(q=>{
+      const r=box(q);
+      return r?.width&&r.left<panel.right&&r.right>panel.left&&r.top<panel.bottom&&r.bottom>panel.top;
+    });
+  });
+  assert.deepEqual(clear,[],"the panel overlaps "+clear);
+  await panel.getByRole("button",{name:"解除鎖定"}).click();
+  assert.equal(await lockOf(page),null);
+  assert.ok(await panel.isHidden());
+  // Monsters are closer and on screen, but Tab only ever stops at rivals.
+  for(let i=0;i<4;i++){
+    await page.keyboard.press("Tab");
+    assert.equal(await lockOf(page),rival);
+  }
+  await page.locator(".war-focus").click();
+  assert.equal(await lockOf(page),0,"one lock at a time");
+  assert.equal(await page.locator("#run-labels .target-locked").count(),0);
+  console.log("Target lock verified on",label);
+}
+
 // Advance only the disposable arena clock between hits, never the browser's.
 // HP a resolved blow takes from a player at the default ratio, below the cap.
 const PVP_HIT=300;
-// In a live battle the target may already be hurt or regenerate between
-// strikes. Stop on the actual lethal blow so we never skip the revive timer.
-function untilDown(war,target,hit){
-  const initial=war.arena.vitals(target);
-  assert.ok(initial?.ready&&initial.hp>0,JSON.stringify(initial));
-  const maxHits=3*Math.ceil(initial.mhp/PVP_HIT)+4;
-  for(let seq=1;seq<=maxHits;seq++){
-    war.advance(2000);
-    hit(seq,war.arena.vitals(target).life);
-    if(war.arena.vitals(target).respawn)return;
-  }
-  assert.fail("Expected lethal strikes "+JSON.stringify({initial,final:war.arena.vitals(target)}));
+// Endure and healing soften blows. attack() stops as soon as the target falls.
+const lethal=mhp=>2*Math.ceil(mhp/PVP_HIT);
+// Real blows leave this player at least 1 HP. Only staged ones can kill.
+let staged=false;
+function stage(run){
+  staged=true;
+  try{return run();}finally{staged=false;}
 }
-
-function attack(war, target, epoch, hits, guild="other") {
+function cheatDeath(war,id){
+  const player=war.arena.player(id);
+  let {hp}=player;
+  Object.defineProperty(player,"hp",{enumerable:true,configurable:true,get:()=>hp,set:next=>{hp=staged?next:Math.max(1,next);}});
+}
+function attack(war, target, epoch, hits, guild="other", damage=PVP_HIT) {
   const {id} = war.arena.join(
     {seat:"attacker-"+guild, guild, name:guild==="other"?"遠征騎士團":"攻城旅團", emblem:5,pixels:war.pixels},
     {name:"騎士", look:{job:"swordsman", gender:"m"}},
     {...freshBuild("swordsman"), skills:["magnum","sword_dance","shield_bash","endure"]},
     war.arena.start);
   assert.ok(id);
-  const hit=(seq,life)=>war.arena.resolve(id, {t:"native",seq,life:war.arena.vitals(id).life,hits:[[target,target>0?PVP_HIT/PVP_RATIO:3000,life]]});
-  try{
-    if(hits===undefined)return untilDown(war,target,hit);
-    for(let seq=1;seq<=hits;seq++){
-      war.advance(2000);
-      hit(seq,epoch);
-    }
-  }finally{war.arena.leave(id);}
+  for (let seq=1; seq<=hits; seq++) {
+    // The target may already be hurt. Stop on death so the respawn timer does not run out.
+    if(target>0&&!(war.arena.player(target).hp>0))break;
+    war.advance(2000);
+    stage(()=>war.arena.resolve(id, {t:"native", seq, life:1, hits:[[target,target>0?damage/PVP_RATIO:3000,epoch]]}));
+  }
+  war.arena.leave(id);
 }
 
 // Speed up a third player's farming on the isolated test server. Every XP
@@ -330,6 +419,27 @@ async function verifyProgression(a,b,war){
   }
   console.log("Expedition upgrade, paid treasure, simultaneous XP and skill deity passed.");
 
+  // The network goes silent. Neither side is told, so the page has to notice
+  // the missing frames, and the server still holds the old connection.
+  // The first pass request gets no answer either, and must not block the next.
+  let stuck=0;
+  await b.route("**/rpc/ro_guild_war_pass",route=>stuck++?route.fallback():undefined);
+  const [silentAt,self]=await b.evaluate(()=>{
+    const ws=window.__warConnection;
+    ws.onmessage=ws.onclose=null;
+    ws.send=ws.close=()=>{};
+    return [performance.now(),window.__warGame().guildWar.me];
+  });
+  await b.waitForFunction(()=>window.__warGame()?.guildWar.waiting,null,{timeout:12000});
+  const noticed=await b.evaluate(from=>performance.now()-from,silentAt);
+  assert.ok(noticed>=4500,"a short gap must not interrupt the fight: "+noticed);
+  await b.waitForFunction(()=>window.__warGame()?.guildWar.waiting===false,null,{timeout:25000});
+  assert.ok(stuck>=2,"the stuck pass request was given up");
+  await b.unroute("**/rpc/ro_guild_war_pass");
+  assert.equal(await b.evaluate(()=>window.__warGame().guildWar.me),self);
+  assert.equal(war.arena.tick().entities.filter(q=>q[0]===self).length,1);
+  console.log("A silent connection was noticed after "+Math.round(noticed)+" ms and resumed on its own.");
+
   const progress=()=>b.evaluate(()=>{
     const g=window.__warGame();
     return [g.level,g.exp,g.zeny,g.stats.maxHp,g.slots.map(id=>g.skillLevel(id)),[...g.runItems.slots]];
@@ -340,8 +450,14 @@ async function verifyProgression(a,b,war){
   });
   const beforeDeath=await progress();
   const source=await a.evaluate(()=>window.__warGame().guildWar.me);
-  untilDown(war,killer,(_,life)=>war.arena.blow(source,[[killer,PVP_HIT/PVP_RATIO,life]]));
-  assert.equal(war.arena.player(killer).deaths,1,"the server recorded the first death");
+  const victim=war.arena.tick().entities.find(q=>q[0]===killer);
+  // Time advances between hits, so the target may regenerate HP from loot.
+  // Stop on the first death to avoid advancing the respawn timer.
+  const target=war.arena.player(killer);
+  for(let i=0;i<Math.ceil(target.mhp/PVP_HIT)*2 && target.hp>0;i++){
+    war.advance(2000);stage(()=>war.arena.blow(source,[[killer,PVP_HIT/PVP_RATIO,victim[6]]]));
+  }
+  assert.equal(target.deaths,1,"the server recorded the first death");
   await b.waitForFunction(()=>window.__warGame().player.dead,null,{timeout:5000});
   await b.locator("#guild-war-respawn").filter({hasText:"第 1 次陣亡"}).waitFor();
   await b.evaluate(()=>window.__warConnection.close());
@@ -744,7 +860,9 @@ async function verifyGuildPotion(a,b,war,screen){
   war.nextHour();
   const enter=async(page,job,skills)=>{
     const character={id:"fixture-"+job,equipped:{},inventory:[],name:"公會測試",job,look:{gender:"f",hair:1,hairColor:0,cloth:0},
-      talents:job==="alchemist"?{"advanced_slim_pitcher.mastery":1,"alchemist.2.s1":1}:{},spec:job==="alchemist"?2:null};
+      talents:job==="alchemist"?{"advanced_slim_pitcher.mastery":1,"alchemist.2.s1":1}:{},spec:job==="alchemist"?2:null,
+      // The patient must survive 200 damage with room left for the heal.
+      ...job==="archer"?{level:99,stats:{str:1,agi:1,vit:99,int:1,dex:1,luk:1}}:{}};
     await page.evaluate(hero=>{window.__warFixture=hero;},character);
     await page.locator("#guild-war-open").click();
     const dialog=page.locator("#guild-war");
@@ -806,7 +924,7 @@ async function verifyGuildPotion(a,b,war,screen){
   const target=await enter(b,"archer",["arrow_shower","arrow_rain","fire_arrow"]);
   await a.waitForFunction(()=>[...window.__warGame().guildWar.mates.values()].some(m=>m.avatar?.player));
   war.advance(3000);
-  attack(war,target,1,Math.ceil(300/PVP_HIT));
+  attack(war,target,1,1,"other",200);
   war.advance(1000);
   await b.waitForFunction(()=>window.__warGame().hp<window.__warGame().stats.maxHp-150);
   // A raw support claim no longer reaches a teammate, even with the right skill.
@@ -1607,8 +1725,11 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
       }
     };
   });
-  await prepare(a,"desktop");
-  await prepare(b,"mobile");
+  // Monsters and the rival fight for real. Only the deaths staged below may count.
+  for(const [page,size] of [[a,"desktop"],[b,"mobile"]]){
+    await prepare(page,size);
+    cheatDeath(war,await page.evaluate(()=>window.__warGame().guildWar.me));
+  }
   for(const [observer,hat] of [[a,2206],[b,5528]]){
     await observer.waitForFunction(expected=>[...window.__warPeers.values()].some(peer=>
       peer.look.equip.headTop===expected && peer.player?.sprite.sheets.headgear.length===1 &&
@@ -1645,9 +1766,11 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   }
   // Do not interrupt the other player's longer walk from a corner with the
   // keyboard movement test as soon as the first player can damage the metal.
+  // The mage's Napalm Beat can stun the other one on the way, which ends a walk.
   await Promise.all([a,b].map(p=>p.waitForFunction(({x,y})=>{
-    const {player}=window.__warGame();
-    return Math.hypot(player.x-x,player.y-y)<160;
+    const g=window.__warGame(),{player}=g;
+    if(Math.hypot(player.x-x,player.y-y)<160)return true;
+    if(!g.movePath)g.moveTo(x,y+52);
   },CENTER,{timeout:30000})));
   await Promise.all([a,b].map(p=>p.waitForFunction(max=>Number(document.querySelector("#guild-war-hud")?.dataset.hp)<max,METAL_HP,{timeout:20000})));
   assert.ok(war.arena.status().metal<METAL_HP);
@@ -1656,9 +1779,17 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     await page.locator("#run-labels .war-rival").first().waitFor();
     if(process.env.GUILD_SCREENSHOTS)await page.screenshot({path:process.env.GUILD_SCREENSHOTS+"/native-"+label+".png"});
   }
+  await checkMetalLock(a,b);
+  const seats=await Promise.all([a,b].map(p=>p.evaluate(()=>window.__warGame().guildWar.me)));
+  await checkTargetLock(a,seats[1],"desktop");
+  await checkTargetLock(b,seats[0],"mobile");
   await checkWarCrests(a,b,war);
   const me=await a.evaluate(()=>window.__warGame().guildWar.me);
-  attack(war,me);
+  const maxHp=war.arena.roster().find(p=>p.id===me).mhp;
+  attack(war,me,1,lethal(maxHp));
+  assert.equal(war.arena.player(me).deaths,1,"the server has recorded the first death");
+  // The lethal hit starts the server countdown immediately.
+  war.advance(1000);
   const countdown=a.locator("#guild-war-respawn");
   await countdown.waitFor({timeout:5000});
   await a.locator("#guild-war-respawn b").filter({hasText:/[1-5]/}).waitFor({timeout:5000});
@@ -1705,7 +1836,27 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   const peerPose=()=>war.arena.tick().entities.find(row=>row[0]===peer);
   const pose=peerPose();
   assert.equal(pose[8],1,"revived client should be ready");
-  attack(war,peer);
+  const peerHP=war.arena.roster().find(p=>p.id===peer).mhp;
+  // A card revives the locked rival on the spot: the lock holds. A real death ends it.
+  // They walked apart, and Tab only reaches players on screen.
+  await a.waitForFunction(id=>{
+    const g=window.__warGame(),e=g.enemies.find(e=>e.warId===id);
+    if(!e)return false;
+    if(Math.hypot(e.x-g.player.x,e.y-g.player.y)<200)return true;
+    if(!g.movePath)g.moveTo(e.x,e.y);
+  },peer,{timeout:30000});
+  await a.keyboard.press("Tab");
+  assert.equal(await lockOf(a),peer);
+  war.arena.player(peer).revive=1;
+  attack(war,peer,pose[6],lethal(peerHP));
+  await a.waitForFunction(({id,life})=>window.__warGame().guildPeers.get(id)?.life===life,{id:peer,life:pose[6]+1},{timeout:5000});
+  assert.equal(await lockOf(a),peer,"a card revival keeps the lock");
+  assert.ok(peerPose()[3]>0);
+  war.advance(2000);
+  attack(war,peer,pose[6]+1,lethal(peerHP));
+  await a.waitForFunction(()=>window.__warGame().guildWar.locked===null,null,{timeout:5000});
+  console.log("The lock survived a card revival and ended with the death.");
+  war.advance(1000);
   assert.equal(peerPose()[9],2,"server has recorded the second death");
   const secondDeath=b.locator("#guild-war-respawn").filter({hasText:"第 2 次陣亡"});
   await secondDeath.waitFor({timeout:5000});

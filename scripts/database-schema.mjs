@@ -7,8 +7,8 @@ import {GAME_DIRECTORY} from "./game-content.mjs";
 // The site is released by Actions, but these files are applied to the account
 // database by hand. Each records its version there when it is applied, so a
 // release can stop until the database has caught up. Listed in apply order:
-// applying one file clears the versions of the files after it.
-export const DATABASE_FILES=["game-security.sql","save-rejections.sql"];
+// applying game-security.sql clears the versions of the files after it.
+export const DATABASE_FILES=["game-security.sql","save-rejections.sql","account-deletion.sql","cloud-warehouse.sql","cloud-bag.sql"];
 const MARKER=/^  values \('([\w.-]+)',(\d+)\)(;?) -- fingerprint ([a-f0-9]{12})$/gm;
 
 // Comments and blank lines do not change what the database runs.

@@ -173,6 +173,8 @@ export function warDashboard({rpc,denied}){
       part.hidden=!shown;
       for(const input of part.querySelectorAll("input"))input.disabled=!shown;
     }
+    // An older battle service only takes whole percentages.
+    fields.pvp.step=state.pvpStep??1;
     const capped=!boss&&"pvpBurst" in state.rules;
     for(const label of form.querySelectorAll(".war-cap")){
       label.hidden=!capped;

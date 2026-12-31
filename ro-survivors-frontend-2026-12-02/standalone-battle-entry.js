@@ -4,6 +4,18 @@ import { uiText } from "./standalone-ui-text.js";
 // The signed random device code is shared by guest and account tabs of one
 // origin. It is deliberately outside saves, transfers and per-account storage.
 const deviceKey = "ro-survivors.battle-device.v1";
+// The shared-map seat of this tab. After a reload the page no longer holds it,
+// so give it back before asking for a new one.
+const seatModes = ["guild","world"];
+const seatKey = "ro-survivors.battle-seat.v1";
+function heldSeat(entry) {
+  try {
+    if (entry === undefined) return sessionStorage.getItem(seatKey);
+    if (entry) sessionStorage.setItem(seatKey,entry);
+    else sessionStorage.removeItem(seatKey);
+  } catch { /* Without storage the server timeout still frees the seat. */ }
+  return null;
+}
 const messages = {
   battle_device:"此瀏覽器已有角色參戰。請先離場，斷線時最多保留 60 秒。",
   battle_account:"此帳號已有角色參戰。請先離場，斷線時最多保留 60 秒。",
@@ -75,10 +87,18 @@ export async function enterBattle(base, mode, config, eventId) {
   try {
     let code = await device(base), proof;
     const fingerprint = await similarity();
+    const held = seatModes.includes(mode) && heldSeat();
+    if (held) {
+      await request(base,{action:"leave",entry:held}).catch(()=>{});
+      heldSeat(null);
+    }
     for (let i=0; i<3; i++) {
       const pass = mode!=="guild" && config.accounts ? await (await import("./cloud-save.js")).requestEntryPass() : null;
       const result = await request(base,{action:"enter",mode,boss:BOSS_MODES[mode]?.boss,device:code,fingerprint,pass,eventId,proof});
-      if (result.entry) return result;
+      if (result.entry) {
+        if (seatModes.includes(mode)) heldSeat(result.entry);
+        return result;
+      }
       if (result.error==="battle_invalid_device" && !i) code=await device(base,code);
       else if (result.error==="battle_verify" && !proof && result.sitekey) proof=await verify(result.sitekey);
       else throw Error(result.error);
@@ -90,5 +110,6 @@ export async function enterBattle(base, mode, config, eventId) {
 }
 
 export function leaveBattle(base, entry) {
+  if (entry && heldSeat()===entry) heldSeat(null);
   if (entry) void request(base,{action:"leave",entry},true).catch(()=>{}); // server timeout is the fallback
 }

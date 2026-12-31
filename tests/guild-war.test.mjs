@@ -776,7 +776,8 @@ test("native tree constraints, locked talents and HP survive a rejoin",()=>{
   assert.equal(join({...kit,talents:{}}).error,"locked");
   assert.equal(join({...kit,talents:{"hunter.0.blitz_cd":1}}).error,"build");
   const tank={...build(),talents:{"swordsman.2.hard_skin":5}};
-  assert.equal(warStats("swordsman",tank).mhp,Math.round(warStats("swordsman",build()).mhp*1.15));
+  // 1 VIT. As on an expedition, a first job adds HP percentages to the VIT bonus.
+  assert.equal(warStats("swordsman",tank).mhp,Math.round((130+260)*1.02*1.15));
 });
 
 test("a journal from the previous protocol replaces incompatible gear without unlocking skills",t=>{
@@ -1255,7 +1256,9 @@ test("the PvP ratio applies before a player cap that is separate from the metal'
   for(const pvp of [10,3]){
     let at=0;
     const arena=createLedger({now:()=>at,random:()=>.25,initial:{...defaults,pvp,pvpBurst:400,pvpRefill:200}});
-    const a=arena.join(user("a"),hero,build(),0),b=arena.join(user("b"),hero,build(),0);
+    // The target needs more HP than it loses in this test.
+    const tank={...build(),level:99,stats:{...warBaseStats(1),vit:99}};
+    const a=arena.join(user("a"),hero,build(),0),b=arena.join(user("b"),hero,tank,0);
     for(const p of [a,b])arena.control(p.id,{t:"native",life:1,seq:1});
     const hurt=amount=>{
       arena.blow(a.id,[[b.id,amount,1]]);
@@ -2296,6 +2299,75 @@ test("the socket refreshes skill permission at cast time and checks an offline c
   assert.ok(arena.roster().some(m=>m.guardianGuild==="home"));
   cast(issue(commander("someone-else")));
   assert.equal((await read("error")).error,"membership");
+});
+
+test("an account service that does not answer ends no fight, a changed guild or five minutes do",async t=>{
+  const {createPartyServer}=await import("../server/party-server.mjs");
+  const {WebSocket}=await import("ws");
+  const {randomUUID}=await import("node:crypto");
+  const {once}=await import("node:events");
+  let clock=0,answer;
+  const arena=createGuildWar({now:()=>1000+clock,owner:team("home",0)});
+  const server=createPartyServer({rateNow:()=>clock,guildWar:{arena,redeem:()=>answer()}});
+  const url=await server.listen();
+  t.after(()=>server.close());
+  const down=()=>{throw Error("away");}, late=()=>null;
+  async function join(actor){
+    const ws=new WebSocket(url.replace("http:","ws:")+"/guild-war/socket",{origin:"http://localhost:8214"});
+    await once(ws,"open");
+    const read=async type=>{
+      for(;;){
+        const packet=JSON.parse((await once(ws,"message"))[0]);
+        if(packet.t===type||packet.t==="error")return packet;
+      }
+    };
+    const send=packet=>ws.send(JSON.stringify({token:randomUUID(),...packet}));
+    answer=()=>actor;
+    send({t:"join",v:WAR_PROTOCOL,start:0,profile:hero,build:build()});
+    const {renewAfter,me}=await read("welcome");
+    assert.equal(renewAfter,60000);
+    send({t:"native",seq:1,life:1});
+    return {ws,read,send,me};
+  }
+  // Small steps, so that a live connection can answer the pings.
+  async function pass(ms){
+    for(const end=clock+ms;clock<end;){clock+=10000;await new Promise(resolve=>setTimeout(resolve,130));}
+  }
+  const one=await join(commander("one"));
+  for(const broken of [down,late]){
+    await pass(60000);
+    answer=broken;
+    one.send({t:"renew"});
+    assert.deepEqual(await one.read("skills"),{t:"skills",ack:true,retry:true,skills:{recall:true,guardian:true}});
+  }
+  await pass(10000);
+  one.send({t:"skill",skill:"guardian"});
+  assert.equal((await one.read("skills")).result,"unavailable");
+  assert.ok(!arena.roster().some(m=>m.guardianGuild),"never cast without a check");
+  await pass(160000);
+  assert.equal(one.ws.readyState,WebSocket.OPEN);
+  answer=()=>commander("one");
+  one.send({t:"renew"});
+  assert.ok(!(await one.read("skills")).retry);
+  await pass(290000);
+  assert.equal(one.ws.readyState,WebSocket.OPEN,"a good check starts the five minutes again");
+  const ended=one.read("error");
+  clock+=10000;
+  assert.equal((await ended).error,"expired");
+
+  const two=await join(commander("two"));
+  answer=()=>commander("two","away");
+  clock+=10000;
+  two.send({t:"renew"});
+  assert.equal((await two.read("skills")).error,"membership");
+
+  // The network died without a word. Five minutes would keep an idle fighter.
+  const three=await join(commander("three"));
+  three.ws.pause();
+  await pass(50000);
+  const cut=once(three.ws,"close");
+  three.ws.resume();
+  assert.equal((await cut)[0],1006);
 });
 
 test("capturing removes the old guardian, applies the new holder's crystal and preserves each guild's casts",t=>{

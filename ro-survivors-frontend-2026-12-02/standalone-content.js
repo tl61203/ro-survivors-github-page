@@ -1,3 +1,5 @@
+import {addGear} from "./bag-changes.js";
+
 // Audited, fully registered items that had no local acquisition route when the
 // shop opened. The knuckles and katars now also drop (standalone-weapon-drops.js).
 // Starter gear (including Waghnak), retired ores and the in-run Artifact identities stay excluded.
@@ -133,10 +135,9 @@ export function createStandaloneCollectionStore(adapters) {
           ...offer.prototype, uid: generated.uid, affixes: [],
           cards: [...offer.prototype.cards], isNew: true,
         };
-        sync(saveStash, {
-          ...current, kafra: current.kafra - offer.price,
-          inventory: [...current.inventory, item],
-        });
+        const inventory = current.inventory.slice();
+        addGear(inventory, item);
+        sync(saveStash, {...current, kafra: current.kafra - offer.price, inventory});
         return { kind: "gear", id, price: offer.price, item };
       });
     },

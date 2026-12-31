@@ -29,7 +29,7 @@
     "test:costumes": "node --test tests/standalone-costumes.test.mjs && node tests/costumes-browser.mjs && node tests/costumes-online-browser.mjs",
     "costumes": "node scripts/costumes.mjs",
     "test:presets": "node tests/standalone-presets-browser.mjs",
-    "test:saves": "node --test tests/save-transfer.test.mjs tests/save-slots.test.mjs tests/cloud-save-sync.test.mjs && node tests/save-storage-browser.mjs && node tests/save-transfer-browser.mjs && node tests/cloud-save-browser.mjs",
+    "test:saves": "node --test tests/save-transfer.test.mjs tests/save-slots.test.mjs tests/cloud-save-sync.test.mjs tests/kafra-storage.test.mjs && node tests/save-storage-browser.mjs && node tests/save-transfer-browser.mjs && node tests/cloud-save-browser.mjs",
     "test:jeweler": "node --test tests/standalone-jeweler.test.mjs && node tests/jeweler-browser.mjs",
     "test:inventory": "node tests/inventory-browser.mjs && node tests/inventory-skills-browser.mjs",
     "test:gameover-loot": "node tests/gameover-loot-browser.mjs",

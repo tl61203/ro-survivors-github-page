@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {setImmediate as flush} from "node:timers/promises";
 import {warPasses} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war.js";
 
-function fixture(t,skills={recall:true}){
+function fixture(t,skills={recall:true},renewAfter){
   const clock=t.mock.timers;
   clock.enable({apis:["setTimeout","Date"]});
   const requests=[],messages=[],errors=[],busy=[];
@@ -16,6 +16,7 @@ function fixture(t,skills={recall:true}){
     send:message=>messages.push(JSON.parse(JSON.stringify(message))),
     pending:id=>busy.push(id),
     failed:reason=>errors.push(reason),
+    renewAfter,
   },skills);
   t.after(()=>passes.close());
   const ack=skills=>passes.receive({t:"skills",ack:true,skills});
@@ -135,4 +136,46 @@ test("a background failure is harmless, a missing membership still fails closed"
   await flush();
   assert.deepEqual(messages,[]);
   assert.deepEqual(errors,["membership"]);
+});
+
+test("a server that allows it is asked once a minute, and a failed check is only tried again",async t=>{
+  const {clock,requests,messages,errors,ack,passes}=fixture(t,{},60000);
+  clock.tick(59999);
+  assert.equal(requests.length,0);
+  clock.tick(1);await flush();
+  requests[0].reject(new Error("timeout"));await flush();
+  clock.tick(15000);await flush();
+  requests[1].resolve("late");await flush();
+  assert.deepEqual(messages,[{t:"renew",token:"late"}]);
+  // The battle server could not check this one.
+  passes.receive({t:"skills",ack:true,retry:true,skills:{}});
+  clock.tick(15000);await flush();
+  requests[2].resolve("good");await flush();
+  ack({});
+  clock.tick(59999);
+  assert.equal(requests.length,3);
+  clock.tick(1);await flush();
+  assert.deepEqual(errors,[]);
+  requests[3].resolve(null);await flush();
+  assert.deepEqual(errors,["membership"],"no longer in the guild");
+});
+
+test("a guild skill that cannot be checked frees its button and does not end the fight",async t=>{
+  const {clock,requests,messages,errors,busy,passes}=fixture(t,{guardian:true},60000);
+  passes.cast("guardian");await flush();
+  requests[0].reject(new Error("timeout"));await flush();
+  assert.deepEqual(busy,["guardian",null]);
+  assert.deepEqual(errors,["skill"]);
+  passes.cast("guardian");await flush();
+  requests[1].resolve("again");await flush();
+  assert.deepEqual(messages,[{t:"skill",skill:"guardian",token:"again"}]);
+  clock.tick(60000);await flush();
+  assert.equal(requests.length,2,"one timer at a time");
+});
+
+test("an older server still gets its renewal every 20 seconds and a failure reconnects",async t=>{
+  const {clock,requests,errors}=fixture(t,{});
+  clock.tick(20000);await flush();
+  requests[0].reject(new Error("timeout"));await flush();
+  assert.deepEqual(errors,["unavailable"]);
 });

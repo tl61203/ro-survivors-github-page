@@ -199,6 +199,7 @@ try {
   };
   assert.equal(initial.bag,60);
   await click('#charpanel [data-tab="cards"]');
+  await page.locator("#cp-card-filters [data-f]").first().waitFor();
   const filters=await page.locator("#cp-card-filters [data-f]").evaluateAll(a=>a.map(b=>b.dataset.f));
   assert.equal(filters.length,8);
   for(const filter of filters){
@@ -207,6 +208,7 @@ try {
   }
   await click('#cp-cards [data-card="'+key+'"]');
   assert.equal(await color("#cp-card-detail"),jade);
+  assert.match(await page.locator("#cp-card-detail .album-source").innerText(),/GM 卡專賣店/);
   await click('#charpanel [data-tab="equip"]');
   const row='.sock-card[data-id="'+key+'"]';
   let expectedGS=0;

@@ -104,6 +104,8 @@ try {
   const select = page.locator(".practice-option[data-skill=coldbolt]");
   const skills = await page.locator(".practice-option").evaluateAll(rows=>rows.map(row=>row.dataset.skill));
   assert.ok(skills.length>100);
+  assert.equal(skills.shift(),"basic");
+  assert.ok(skills.includes("shadowstep")); // Support skills are listed too.
   await page.locator(".practice-search").fill("冰箭");
   await select.waitFor();
   assert.ok(await page.locator(".practice-option:visible").count() < skills.length);
@@ -251,6 +253,76 @@ try {
   },skills);
   console.log("Checked",skills.length,"skills",failures);
   assert.deepEqual(failures,[]);
+  // Skill and basic attack: targets, split cards, undo and separate damage totals.
+  await page.evaluate(()=>window.practiceTest.world().exitPractice());
+  await town();
+  const toggle = page.locator(".practice-basic");
+  const begin = async (skill,target,basic) => {
+    await page.evaluate(()=>window.practiceTest.setup());
+    await page.locator(`.practice-option[data-skill=${skill}]`).click();
+    await page.locator(`.practice-modes [data-target=${target}]`).click();
+    if(basic) await toggle.click();
+  };
+  const launch = async () => {
+    await page.locator(".practice-actions .primary").click();
+    await card.waitFor();
+    await page.evaluate(()=>window.practiceTest.stop());
+  };
+  await begin("coldbolt","mvp",true);
+  assert.equal(await toggle.getAttribute("aria-pressed"),"true");
+  const edges = await page.evaluate(()=>[...document.querySelectorAll(".practice-modes button:nth-child(even), .practice-basic")]
+    .map(el=>Math.round(el.getBoundingClientRect().right)));
+  assert.equal(new Set(edges).size,1,"The basic attack button lines up with the targets");
+  await launch();
+  const undo = await page.evaluate(()=>{
+    const game = window.practiceTest.world();
+    const build = () => JSON.stringify([game.basicAttack,game.weapons.map(w=>[w.id,w.rank,w.base,w.up])]);
+    const before = build();
+    [...document.querySelectorAll(".practice-card")].at(-1).click();
+    const changed = build();
+    [...document.querySelectorAll(".practice-actions button")].find(el=>el.textContent==="上一步").click();
+    return {basicCard:changed!==before,restored:build()===before};
+  });
+  assert.deepEqual(undo,{basicCard:true,restored:true});
+  await page.evaluate(()=>{
+    for(let i=0;i<15;i++) { const cards=document.querySelectorAll(".practice-card"); cards[i%cards.length].click(); }
+  });
+  const boss = await page.evaluate(()=>{
+    const t = window.practiceTest, game = t.world();
+    t.tick(400);
+    const target = game.enemies.find(e=>!e.dead), split = [game.total-game.basicTotal,game.basicTotal];
+    let hits = 0;
+    while(!target.dead && hits<30) { game.damageEnemy(target,1.5e7,{final:true,src:"coldbolt"}); hits++; if(target.furyUntil>game.time) throw Error("Boss fury"); }
+    return {id:target.def.id,boss:target.def.boss,hp:target.maxHp,damage:target.damage,brain:game.bossBrains.has(target),dead:target.dead,split,kills:game.kills};
+  });
+  assert.ok(boss.split.every(value=>value>0),String(boss.split));
+  assert.deepEqual({...boss,split:null},{id:"mastering",boss:"mvp",hp:50_000_000,damage:0,brain:false,dead:true,split:null,kills:1});
+  await page.evaluate(()=>window.practiceTest.tick(6000));
+  await page.locator(".practice-stats").filter({hasText:"普攻 DPS"}).waitFor();
+  await shot("results-basic");
+  await page.getByRole("button",{name:"返回廣場"}).click();
+  await town();
+  await begin("shadowstep","elite");
+  assert.equal(await toggle.isDisabled(),true);
+  await launch();
+  assert.deepEqual(await page.evaluate(()=>{
+    const game = window.practiceTest.world();
+    game.spawn();
+    return [game.config.basic,game.weapons.length,game.enemies[0].elite,game.enemies[0].def.id];
+  }),["with",2,true,"poring"]);
+  await page.evaluate(()=>window.practiceTest.world().exitPractice());
+  await town();
+  await begin("basic","single");
+  assert.equal(await toggle.isVisible(),false);
+  await launch();
+  const basicOnly = () => page.evaluate(()=>{
+    const game = window.practiceTest.world();
+    return game.weapons.length===1 && game.weapons[0].id===game.basicAttack && game.config.basic==="only";
+  });
+  assert.equal(await basicOnly(),true);
+  await page.evaluate(()=>window.practiceTest.world().exitPractice(true));
+  await card.waitFor();
+  assert.equal(await basicOnly(),true);
   await page.evaluate(()=>window.practiceTest.settle(true));
   await town();
   assert.deepEqual(await snapshot(),before);

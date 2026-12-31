@@ -73,6 +73,10 @@ export async function warDocs({ names, cardLines }) {
       `對華麗金屬與魔物，每名玩家對每個目標一次最多 ${many(maxHit)} 傷害，額度每秒恢復 ${many(refill)}。金屬基礎 HP ${many(defaults.hp)}，單人全力攻擊至少要 ${Math.ceil((defaults.hp - maxHit) / refill)} 秒，人越多越快。`,
       `金屬連續 ${defaults.regenDelay} 秒沒受傷後，每 ${defaults.regenInterval} 秒回復 ${defaults.regenPercent}%。被攻佔後 ${rules.WAR_RESTART_MS / 1000} 秒重開，金屬有 ${defaults.protection} 秒保護。`,
       `陣亡後第一次 ${defaults.respawn} 秒復活，每次多 ${defaults.respawnStep} 秒，最多 ${defaults.respawnMax} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。擊破後再陣亡會計入新一輪。有守方時，守方比攻方早 ${rules.DEFENDER_PRIORITY_MS / 1000} 秒進場。`].join("\n") },
+    { ...base, id: "war:lock", words: ["公會戰:"], title: "公會戰鎖定目標", text: ["點擊敵方玩家或華麗金屬即可鎖定，技能優先攻擊鎖定的目標，一次只能鎖一個。魔物不能鎖定。",
+      "按 Tab 由近到遠切換畫面內的敵方玩家。「鎖定金屬」按鈕會鎖定金屬並走過去。",
+      "鎖定的玩家超出技能射程時，技能改打附近的敵人，鎖定保留。鎖定金屬時，打不到金屬的攻擊技能會先不放，普攻、補血和增益照常。",
+      "對方陣亡或離場就解除鎖定，由卡片或凱易哲當場復活則繼續鎖定。"].join("\n") },
     { ...base, id: "war:scores", words: ["公會戰:"], title: "公會戰的得分與勝負", text: ["目標是擊破中央的華麗金屬並守到結束。以下為預設值。", `每次攻佔 1 分；原城主開場 ${defaults.opening} 分；結束時的守方加 ${defaults.hold} 分。`,
       "總分最高的公會成為城主。同分時依序比原城主、擊殺數、誰先達成。", "守方不能攻擊自己佔領的金屬，要靠擋下攻方拿到守城加分。"].join("\n") },
     { ...base, entry: "戰場等級與補箱", id: "war:growth", words: ["公會戰:"], title: "公會戰場內的魔物、升級與寶箱", text: [

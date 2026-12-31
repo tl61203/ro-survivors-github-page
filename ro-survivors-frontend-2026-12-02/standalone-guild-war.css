@@ -452,3 +452,19 @@ body:has(#guild-war-hud) #picker .pk-head {
     padding:19px 6px 6px;grid-template-columns:auto 1fr;
   }
 }
+
+/* The locked rival sits below the metal's own bar. On phones it goes under the war
+   buttons and pushes the buffs down. */
+#hud #war-target { top:calc(max(10px,env(safe-area-inset-top)) + 152px); }
+html.phone-ui #hud { --war-below:200px; }
+html.phone-ui #hud:has(.war-metal-wait:not([hidden])) { --war-below:228px; }
+html.phone-ui #hud:has(#guild-war-capture) { --war-below:260px; }
+@media (orientation:landscape) {
+  html.phone-ui #hud { --war-below:142px; }
+  html.phone-ui #hud:has(.war-metal-wait:not([hidden])) { --war-below:170px; }
+}
+html.phone-ui #hud #war-target {
+  top:calc(var(--ph-top) + var(--war-below));left:var(--ph-left);transform:none;
+  width:min(260px,62vw);box-sizing:border-box;padding:5px 8px;
+}
+html.phone-ui #hud:has(#war-target:not([hidden])) #buffs { top:calc(var(--ph-top) + var(--war-below) + 62px); }

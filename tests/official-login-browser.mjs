@@ -2,7 +2,7 @@
 // No browser requests, credentials or saves are sent to live services.
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
-import {existsSync} from "node:fs";
+import {existsSync, readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {chromium,webkit} from "playwright";
 import {guildDatabase} from "./fixtures/guild-db.mjs";
@@ -27,7 +27,7 @@ const loginCode = "016824";
 const mobileWebKit = process.argv.includes("--webkit-home");
 const pairing = createPairingServer({verify:(proof,ip,binding) => proof === "fixture-pair_login-"+binding});
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-let browser, saved, renewals = 0;
+let browser, saved, renewals = 0, unworn = 1001;
 const errors = [], requests = [];
 const townRoom = "ro-survivors-south-gate-v1";
 const visitor = await createWhisperIdentity();
@@ -58,7 +58,27 @@ async function chooseLogin(page) {
   await page.locator('#sp-login-tab[aria-selected="true"]').waitFor();
 }
 
-async function verifyHomeScreen(context, usePassword) {
+// Reproduce the pre-warehouse handshake while serving the current official
+// documents. Old sites cannot open their hidden automatic login frame.
+async function useLegacyLogin(page) {
+  const script = readFileSync(new URL("official-login.js", root),"utf8");
+  const old = script.replace(", warehouse:true", "");
+  assert.notEqual(old, script);
+  await page.route("**/official-login.js", route => route.fulfill({contentType:"application/javascript",body:old}));
+}
+async function checkNotice(view) {
+  await view.locator("#warehouse-notice").waitFor();
+  assert.equal(await view.locator("#signin").isVisible(),false);
+  assert.equal(await view.locator("#consent").isVisible(),false);
+  assert.match(await view.locator("#warehouse-title").textContent(),/超過 1,000 件/);
+  assert.match(await view.locator("#warehouse-risk").textContent(),/雲端同步失敗/);
+  assert.match(await view.locator("#warehouse-help").textContent(),/礦石商人.*1,000 件以下/);
+  assert.equal(await view.locator("#warehouse-notice a").count(),0);
+  assert.doesNotMatch(await view.locator("#warehouse-notice").innerText(),/主站|更新分站/);
+  assert.ok(await view.locator("body").evaluate(el=>el.scrollWidth<=innerWidth));
+}
+
+async function verifyHomeScreen(context, usePassword, legacy = false) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   await page.setViewportSize({width:355,height:724});
@@ -67,6 +87,7 @@ async function verifyHomeScreen(context, usePassword) {
     Object.defineProperty(navigator,"standalone",{value:true});
     window.open = () => { throw new Error("No popup in a Home Screen app"); };
   });
+  if (legacy) await useLegacyLogin(page);
   await page.goto(base,{waitUntil:"domcontentloaded"});
   await chooseLogin(page);
   const start = page.getByRole("button",{name:usePassword ? "使用 RO Survivors 官方帳號登入" : "使用 Email 驗證碼登入"});
@@ -150,8 +171,12 @@ async function verifyHomeScreen(context, usePassword) {
     await official.locator('[name="email"]').fill(alice.email);
     await official.locator('[name="password"]').fill(password);
     await official.locator("#next").click();
+    if (legacy) {
+      await checkNotice(official);
+      await activate(official.locator("#warehouse-continue"));
+    }
     await official.locator("#consent").waitFor();
-    assert.deepEqual(requests,["token"]);
+    assert.deepEqual(requests,legacy ? ["token","ro_cloud_bag_over_limit"] : ["token"]);
     remember = await official.locator("#remember").isChecked();
     assert.ok(!await official.locator("#risk").isChecked() && await official.locator("#allow").isDisabled());
     assert.equal(await page.evaluate(() => Boolean(window.gamePort)),false);
@@ -183,6 +208,11 @@ async function verifyHomeScreen(context, usePassword) {
     assert.equal(await page.evaluate(() => Boolean(window.gamePort)),false);
     await code.fill(loginCode);
     await next.click();
+    if (legacy) {
+      await checkNotice(frame);
+      await capture("legacy-phone");
+      await activate(frame.locator("#warehouse-continue"));
+    }
     await frame.locator("#consent").waitFor();
     remember = await frame.locator("#remember").isChecked();
     assert.ok(!await frame.locator("#risk").isChecked() && await frame.locator("#allow").isDisabled());
@@ -216,6 +246,7 @@ async function verifyHomeScreen(context, usePassword) {
   }
   if (await page.locator(".phone-save").isVisible() && !await page.locator("#save-cloud").isVisible())
     await page.locator(".phone-save").click();
+  assert.equal(requests.filter(r=>r==="ro_cloud_bag_over_limit").length,legacy ? 1 : 0);
   await page.locator("#save-cloud").click();
   await page.locator("#cloud-save").getByRole("button",{name:"登出",exact:true}).click();
   await modal.waitFor({state:"detached"});
@@ -320,6 +351,12 @@ async function run() {
       "access-control-allow-origin":officialSite,"access-control-allow-headers":req.headers()["access-control-request-headers"],
       "access-control-allow-methods":"GET,POST,PATCH,PUT,DELETE",
     }});
+    // The public player count is requested by the game itself, even on a fork.
+    if (url.pathname === "/rest/v1/rpc/ro_online_count") {
+      assert.equal(req.method(),"GET");
+      assert.equal(req.headers().authorization,undefined);
+      return route.fulfill({json:2,headers:{"access-control-allow-origin":req.headers().origin}});
+    }
     const body = req.postDataJSON();
     if (url.pathname.includes("/events/")) {
       if (name === "whisper") {
@@ -330,7 +367,7 @@ async function run() {
     }
     requests.push(name);
     const reply = json => route.fulfill({json,headers:{"access-control-allow-origin":officialSite}});
-    assert.equal(req.headers().origin,officialSite);
+    assert.equal(req.headers().origin,officialSite,req.method()+" "+url.pathname);
     if (name === "otp") {
       assert.equal(body.email,alice.email);
       assert.equal(body.create_user,false);
@@ -363,6 +400,11 @@ async function run() {
     }
     assert.equal(req.headers().authorization,"Bearer " + access);
     if (name === "user") return reply(alice);
+    if (name === "ro_cloud_bag_over_limit") {
+      assert.deepEqual(body,{});
+      if (unworn === null) return route.fulfill({status:503,json:{},headers:{"access-control-allow-origin":officialSite}});
+      return reply(unworn > 1000);
+    }
     if (name === "ro_cloud_release") {
       released = true;
       db.setOffline(alice,true);
@@ -401,6 +443,8 @@ async function run() {
   });
   await verifyHomeScreen(context,true);
   await verifyHomeScreen(context,false);
+  await verifyHomeScreen(context,true,true);
+  await verifyHomeScreen(context,false,true);
   assert.deepEqual(errors,[]);
   if (mobileWebKit) return;
   let page = await context.newPage();
@@ -442,6 +486,7 @@ async function run() {
     return popup;
   }
   const cancelled = await start();
+  assert.equal(await cancelled.locator("#warehouse-notice").isVisible(),false);
   // Only the embedded official document can provide the grant. Neither an
   // unsolicited parent message nor a copied popup URL should sign us in.
   await page.evaluate(() => {
@@ -773,19 +818,73 @@ async function run() {
   const storage = await page.evaluate(() => JSON.stringify([localStorage,sessionStorage]));
   for (const secret of [access,refresh,password,alice.email,alice.id]) assert.ok(!storage.includes(secret));
   console.log("A fresh tab renewed the official session. Another site could not use a copy of the approval reference.");
+  // An old approval still resumes for a small or exactly full bag. The
+  // advisory check must not force sign-in when the server is unavailable.
+  await useLegacyLogin(page);
+  for (unworn of [999,1000,null]) {
+    const checks = requests.filter(name=>name==="ro_cloud_bag_over_limit").length;
+    await page.reload({waitUntil:"domcontentloaded"});
+    await chooseLogin(page);
+    await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),marker),approval);
+    assert.equal(requests.filter(name=>name==="ro_cloud_bag_over_limit").length,checks+1);
+  }
+  // Only over the limit does a hidden resume require a visible sign-in.
+  unworn = 1001;
+  const priorCalls = requests.length;
+  await page.reload({waitUntil:"domcontentloaded"});
+  await chooseLogin(page);
+  await login.waitFor();
+  await page.locator("#sp-login-panel .primary:enabled").waitFor();
+  assert.deepEqual(await page.evaluate(()=>responses.map(m=>m.type)),["missing"]);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),marker),null);
+  assert.equal(await page.evaluate(()=>Boolean(window.gamePort)),false);
+  assert.equal(requests.slice(priorCalls).filter(name=>name==="ro_cloud_bag_over_limit").length,1);
+  async function signInForNotice() {
+    const popup = await start();
+    assert.equal(await popup.locator("#warehouse-notice").isVisible(),false);
+    await popup.locator('[name="email"]').fill(alice.email);
+    await popup.locator('[name="password"]').fill(password);
+    await popup.locator("#next").click();
+    await checkNotice(popup);
+    return popup;
+  }
+  const warning = await signInForNotice();
+  if (process.env.RO_HOME_PREVIEW) await warning.screenshot({path:process.env.RO_HOME_PREVIEW+"/legacy-desktop.png",fullPage:true});
+  await warning.locator("#cancel").click();
+  await page.locator("#official-whispers").waitFor({state:"detached"});
+  assert.equal(await page.evaluate(()=>Boolean(window.gamePort)),false);
+  assert.ok(!requests.slice(priorCalls).some(name=>["ro_cloud_claim","ro_cloud_commit","ro_cloud_saves"].includes(name)));
+  const legacy = await signInForNotice();
+  await legacy.locator("#warehouse-continue").click();
+  await legacy.locator("#consent").waitFor();
+  assert.ok(await legacy.locator("#allow").isDisabled());
+  await approve(legacy);
+  await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
+  const renewed = await page.evaluate(key=>localStorage.getItem(key),marker);
+  assert.ok(renewed && renewed !== approval);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await chooseLogin(page);
+  await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),marker),renewed);
+  assert.ok(await page.evaluate(()=>Boolean(window.gamePort)));
+  console.log("Only legacy bags over 1,000 pause automatic login for a cleanup reminder. New approval resumes.");
   await page.locator("#save-cloud").click();
   await page.locator("#cloud-save").getByRole("button",{name:"登出",exact:true}).click();
   await page.locator("iframe[src*='authorize']").waitFor({state:"detached"});
   assert.equal(await page.evaluate(key => localStorage.getItem(key),marker),null);
   // A stale or copied marker is insufficient after the official frame signs out.
-  await page.evaluate(({key,value}) => localStorage.setItem(key,value),{key:marker,value:approval});
+  await page.evaluate(({key,value}) => localStorage.setItem(key,value),{key:marker,value:renewed});
   await page.reload({waitUntil:"domcontentloaded"});
   await chooseLogin(page);
   await login.waitFor();
   await page.locator("#sp-login-panel .primary:enabled").waitFor();
   assert.equal(await page.evaluate(() => Boolean(window.gamePort)),false);
   assert.equal(await page.evaluate(key => localStorage.getItem(key),marker),null);
+  unworn = 1000;
   const temporary = await review();
+  assert.equal(await temporary.locator("#warehouse-notice").isVisible(),false);
+  await page.unroute("**/official-login.js");
   await temporary.locator("#remember").uncheck();
   await approve(temporary);
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor();

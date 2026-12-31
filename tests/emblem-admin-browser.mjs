@@ -230,13 +230,16 @@ try {
   const caps=()=>["pvp","pvpBurst","pvpRefill"].map(k=>war.status().rules[k]);
   const field=name=>page.locator('#war-form [name="'+name+'"]');
   assert.equal(await field("pvpBurst").inputValue(),"400");
-  await field("pvp").fill("5");await field("pvpBurst").fill("450");await field("pvpRefill").fill("250");
+  await field("pvp").fill("1.2345");
+  assert.ok(!await field("pvp").evaluate(n=>n.checkValidity()),"three decimals at most");
+  await field("pvp").fill("1.005");await field("pvpBurst").fill("450");await field("pvpRefill").fill("250");
   await page.locator('[value="now"]').check();
   await click("war-save");
+  await loc("war-changes").getByText("玩家傷害（%）　3 → 1.005").waitFor();
   await loc("war-changes").getByText("玩家單發傷害上限　400 → 450").waitFor();
   await field("pvpBurst").scrollIntoViewIfNeeded();
   await click("war-commit");await applied();
-  assert.deepEqual(caps(),[5,450,250]);
+  assert.deepEqual(caps(),[1.005,450,250]);
   await shot("war-player-cap");
   await loc("war-history").getByText("還原變更前設定").first().click();
   assert.equal(await field("pvpBurst").inputValue(),"400");
