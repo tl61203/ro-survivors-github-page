@@ -6265,7 +6265,7 @@ function saveEquipmentChange(hero, slot, uid, moveCards) {
   if (charactersKey === Cw) notifyCloudCheckpoint();
   return true;
 }
-// Both whole-outfit actions use the actual equipment slots, including the
+// Whole-outfit actions use the actual equipment slots, including the
 // offhand. Resolve each UID once even if two slots refer to the same item.
 function gmWornItems(hero) {
   return [...new Set(zo(hero).map(({inst}) => inst))];
@@ -6283,7 +6283,7 @@ function gmOutfitDraft(hero) {
     if (!item || others.has(item.uid) || !Lo(hero,item) || JSON.stringify(item) !== JSON.stringify(shown)) return null;
     items.push(item);
   }
-  return {stash,items};
+  return {stash,items,saved};
 }
 
 // Group holes by the actual piece, not by its position. A weapon in the
@@ -6325,6 +6325,79 @@ function gmFitOutfit(hero, id, expected) {
   for (const {uid,slot} of holes) if (vb(stash,uid,slot,id)) return null;
   return jw(xa(Ir),stash);
 }
+// Match the actual item's slot (including a weapon in the shield position).
+// Empty sockets stay in equipment order. No existing jewel is replaced.
+function gmOpenGemSlots(items) {
+  const holes = [];
+  for (const item of items) {
+    const def = Ae[item.itemId];
+    if (!def || def.starter || item.unid || item.owner ||
+        (item.jewels != null && !Array.isArray(item.jewels))) continue;
+    const capacity = ub(item.tier,item.quality);
+    for (let i=0; i<capacity; i++) {
+      if (item.jewels?.[i] == null) holes.push({item,slot:def.slot,index:i});
+    }
+  }
+  return holes;
+}
+
+function gmFitWornGems(hero,key,owned,expected) {
+  const gem = na(key);
+  if (!trainerJewelCraft() || !gem || f_(gem) !== key ||
+      !Number.isSafeInteger(owned) || owned <= 0 || !expected) return null;
+  const draft = gmOutfitDraft(hero);
+  if (!draft || draft.stash.jewels?.[key] !== owned || !canUseJewel(draft.saved,gem)) return null;
+  const {stash,items} = draft;
+  const holes = gmOpenGemSlots(items).filter(h => tx(gem.color,h.slot)).slice(0,owned);
+  if (holes.length !== expected) return null;
+  for (const {item,index} of holes) {
+    const changed = editGear(stash.inventory,item,"jewel");
+    (changed.jewels ??= [])[index] = key;
+  }
+  if (owned === expected) delete stash.jewels[key];
+  else stash.jewels[key] = owned - expected;
+  return jw(xa(Ir),stash);
+}
+
+// The equipment panel and jeweler share one picker, even when the jeweler
+// is inspecting an unequipped item that doesn't accept the chosen color.
+function gmBindGemPicker(host,hero,selection,apply) {
+  const pick = host.querySelector("select"), icon = host.querySelector("img");
+  const fit = host.querySelector("[data-fit-gems]");
+  const holes = gmOpenGemSlots(gmWornItems(hero));
+  const space = new Map(bd.map(color=>[color,holes.filter(h=>tx(color,h.slot)).length]));
+  const choices = [];
+  if (holes.length) for (const [key,owned] of Object.entries(Pt().jewels ?? {})) {
+    const gem = na(key);
+    if (!gem || f_(gem)!==key || !Number.isSafeInteger(owned) || owned<=0 ||
+        !space.get(gem.color) || !canUseJewel(hero,gem)) continue;
+    choices.push({key,owned,gem,label:Yn(gem)+" · "+Ue[gem.quality].name+" ×"+Dl(owned)});
+  }
+  choices.sort((a,b)=>b.gem.quality-a.gem.quality ||
+    bd.indexOf(a.gem.color)-bd.indexOf(b.gem.color) || a.label.localeCompare(b.label));
+  const prompt = !holes.length ? "全身沒有空寶石槽" : choices.length ? "選擇要鑲嵌的寶石" : "沒有可鑲嵌的寶石";
+  pick.replaceChildren(new Option(prompt,""),...choices.map(c=>new Option(c.label,c.key)));
+  pick.disabled = !choices.length;
+  if (!selection.key && choices.length===1) selection.key = choices[0].key;
+  pick.value = choices.some(c=>c.key===selection.key) ? selection.key : "";
+  const update = () => {
+    const choice = choices[pick.selectedIndex-1];
+    const count = choice ? Math.min(choice.owned,space.get(choice.gem.color)) : 0;
+    icon.hidden = !choice;
+    if (choice) icon.src = pu(choice.gem.color);
+    pick.title = pick.selectedOptions[0].textContent;
+    fit.textContent = fit.dataset.fitGems + (count ? " ×"+count : "");
+    fit.title = count ? choice.label+" · 只填入身上相容的空槽，保留已鑲嵌的寶石" : prompt;
+    fit.disabled = !count;
+    fit.onclick = () => {
+      if (!count || fit.disabled || !host.isConnected || gi("npc-dialog")) return;
+      apply(choice.key,choice.owned,count);
+    };
+  };
+  pick.onchange = () => { selection.key = pick.value; update(); };
+  update();
+}
+
 function gmCardBatchAvailable(item){
   return !!item && trainerUnlimitedPoints() && gmRelic(item.quality) && !item.unid &&
     guestGearCardSlots(item)===6 && item.cards?.length===6;
@@ -6363,15 +6436,63 @@ function albumSources(id) {
   return [...sources];
 }
 function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandalonePvpBuild(a);
-  let selectedStack = 0, cardNoticeTimer;
-  function renderOutfitCards() {
+  let selectedStack = 0, cardNoticeTimer, showGems = false;
+  const gemSelection = {key:""};
+  function showSocketResult(message) {
+    const notice = Se("cp-card-result");
+    notice.textContent = message;
+    clearTimeout(cardNoticeTimer);
+    cardNoticeTimer = setTimeout(()=>{notice.textContent="";},2200);
+  }
+  function renderOutfitGems(host,hero) {
+    const remove = Se("cp-remove-gems"), fitted = gmFittedGems(hero,hero.inventory);
+    const refresh = (result,message) => {
+      t = st(a);
+      if (!t) return;
+      Ja();
+      if (!result) return equipmentSaveError(result===null);
+      H.ui("ef_coin",.4);
+      showSocketResult(message);
+    };
+    gmBindGemPicker(host,hero,gemSelection,(key,owned,count)=>{
+      if (hero!==t || !showGems || !gi("charpanel")) return;
+      refresh(gmFitWornGems(hero,key,owned,count),"已鑲嵌 "+count+" 顆 · 剩餘 "+Dl(owned-count)+" 顆");
+    });
+    remove.classList.toggle("hidden",!fitted.length);
+    remove.onclick = () => {
+      if (!fitted.length || hero!==t || gi("npc-dialog")) return;
+      ga("卸下全身寶石","將 "+fitted.length+" 顆寶石放回共用袋？未鑲嵌的寶石會在下次遠征結算時自動出售。","卸下",()=>{
+        if (hero!==t || !showGems || !gi("charpanel")) return;
+        if (!gmOutfitDraft(hero)) return refresh(null);
+        let count;
+        try { count = gmReturnGems(a,fitted); } catch { return refresh(false); }
+        refresh(count,"已放回共用袋 "+count+" 顆");
+      });
+    };
+  }
+  function renderOutfitSockets() {
     const label = Se("cp-card-stack"), pick = Se("cp-card-choice"), icon = label.querySelector("img");
     const fit = Se("cp-fit-all"), notice = Se("cp-card-result"), enabled = trainerUnlimitedPoints();
+    const tabs = Se("cp-socket-kinds"), gems = Se("cp-outfit-gems");
+    if (!enabled) showGems = false;
     label.closest(".equip-center").classList.toggle("gm-fit",enabled);
-    label.classList.toggle("hidden",!enabled);
+    label.classList.toggle("hidden",!enabled || showGems);
     fit.classList.toggle("hidden",!enabled);
+    fit.parentElement.classList.toggle("hidden",showGems);
+    gems.classList.toggle("hidden",!showGems);
+    tabs.classList.toggle("hidden",!enabled);
     notice.textContent = "";
     if (!enabled) return;
+    for (const tab of tabs.children) {
+      const jewel = tab.dataset.kind==="gems";
+      tab.setAttribute("aria-pressed",String(jewel===showGems));
+      tab.onclick = () => {
+        if (showGems===jewel || gi("npc-dialog")) return;
+        showGems = jewel;
+        renderOutfitSockets();
+      };
+    }
+    if (showGems) return renderOutfitGems(gems,t);
     const hero = t, space = gmCardSpace(gmWornItems(hero));
     const stacks = Object.keys(hero.cards).map(Number).filter(id =>
       Number.isSafeInteger(hero.cards[id]) && hero.cards[id] > 0 && space.forCard(id).length);
@@ -6401,9 +6522,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
         Ja();
         if (!result) return equipmentSaveError(result === null);
         H.ui("ef_coin",.4);
-        notice.textContent = `已裝入 ${count} 張 · 剩餘 ${t.cards[id] ?? 0} 張`;
-        clearTimeout(cardNoticeTimer);
-        cardNoticeTimer = setTimeout(() => { notice.textContent = ""; },2200);
+        showSocketResult(`已裝入 ${count} 張 · 剩餘 ${t.cards[id] ?? 0} 張`);
       };
     };
     pick.onchange = () => { selectedStack = Number(pick.value); update(); };
@@ -6550,7 +6669,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
       {label: upgrades ? S("Dejar cartas","Leave cards","保留卡片","Manter cartas","カードを残す") : d("Dejarlas"), run: () => equip(false)},
       {label: d("Pasar cartas"), primary: true, run: () => equip(true)}
     ]);
-  },z=()=>{candidates=N();const I=["head_top","head_mid","armor","garment","acc1"],P=["head_low","weapon","shield","shoes","acc2"];Se("cp-slots-left").innerHTML=I.map(Ce=>$(u(Ce))).join(""),Se("cp-slots-right").innerHTML=P.map(Ce=>$(u(Ce))).join(""),document.querySelectorAll("#charpanel .equip-slot").forEach(Ce=>{Ce.onclick=()=>{Da=Ce.dataset.slot,q=j=null,z()}});const X=[...new Set(Object.values(t.equipped))];let Z=0;for(const Ce of X){const wt=h(Ce);if(wt)for(const ha of wt.cards)ha&&Z++}renderOutfitCards();const ae=Se("cp-strip-all");ae.textContent=d("Quitar todas las cartas"),ae.classList.toggle("hidden",!Z),ae.onclick=()=>ga(d("Quitar todas las cartas"),d(Z===1?"Se va a quitar 1 carta del equipo que llevas puesto. Vuelve a tu álbum.":"Se van a quitar {n} cartas de todo el equipo que llevas puesto. Vuelven a tu álbum.",{n:Z}),d("Quitar cartas"),()=>{let Ce=0;for(const wt of X)Ce+=fy(t,wt);Ce&&(H.ui("ef_coin",.4),n(),Ja())});const pe=hl(t);Se("cp-gs").innerHTML=`<span>${d("Gearscore")}</span><b>${pe}</b>`;const de=t.inventory.some(Ce=>Ce.isNew&&Lo(t,Ce));document.querySelectorAll('#charpanel .tab-btn[data-tab="equip"], #charpanel .tab-btn[data-tab="inv"]').forEach(Ce=>Ce.classList.toggle("has-new",de)),Wh(),D(),R();};let Y="",G=0;const O=I=>{const P=h(I);!P||!P.cards.length||(Y=I,G=Math.max(0,P.cards.indexOf(null)),A(!1),gt("cp-sock"))},A=(I=!0)=>{var $t;const P=h(Y),X=P&&Ae[P.itemId];if(!P||!X)return ve("cp-sock");
+  },z=()=>{candidates=N();const I=["head_top","head_mid","armor","garment","acc1"],P=["head_low","weapon","shield","shoes","acc2"];Se("cp-slots-left").innerHTML=I.map(Ce=>$(u(Ce))).join(""),Se("cp-slots-right").innerHTML=P.map(Ce=>$(u(Ce))).join(""),document.querySelectorAll("#charpanel .equip-slot").forEach(Ce=>{Ce.onclick=()=>{Da=Ce.dataset.slot,q=j=null,z()}});const X=[...new Set(Object.values(t.equipped))];let Z=0;for(const Ce of X){const wt=h(Ce);if(wt)for(const ha of wt.cards)ha&&Z++}renderOutfitSockets();const ae=Se("cp-strip-all");ae.textContent=d("Quitar todas las cartas"),ae.classList.toggle("hidden",!Z),ae.onclick=()=>ga(d("Quitar todas las cartas"),d(Z===1?"Se va a quitar 1 carta del equipo que llevas puesto. Vuelve a tu álbum.":"Se van a quitar {n} cartas de todo el equipo que llevas puesto. Vuelven a tu álbum.",{n:Z}),d("Quitar cartas"),()=>{let Ce=0;for(const wt of X)Ce+=fy(t,wt);Ce&&(H.ui("ef_coin",.4),n(),Ja())});const pe=hl(t);Se("cp-gs").innerHTML=`<span>${d("Gearscore")}</span><b>${pe}</b>`;const de=t.inventory.some(Ce=>Ce.isNew&&Lo(t,Ce));document.querySelectorAll('#charpanel .tab-btn[data-tab="equip"], #charpanel .tab-btn[data-tab="inv"]').forEach(Ce=>Ce.classList.toggle("has-new",de)),Wh(),D(),R();};let Y="",G=0;const O=I=>{const P=h(I);!P||!P.cards.length||(Y=I,G=Math.max(0,P.cards.indexOf(null)),A(!1),gt("cp-sock"))},A=(I=!0)=>{var $t;const P=h(Y),X=P&&Ae[P.itemId];if(!P||!X)return ve("cp-sock");
     const batch=gmCardBatchAvailable(P),empty=batch&&P.cards.every(card=>card==null);
     const quantity=(id,count)=>{
       const qty=`<span class="qty-tag">×${count}</span>`;
@@ -8131,6 +8250,7 @@ function saveLocalJewelSocket(characterId,uid,hole,key,count=1){
   if(Yo({...stash,inventory,jewels})===false)throw new Error(Cg());
 }
 function QU(a,e){let t=st(a),s=!0,n="";
+  const outfitGem={key:""};
   let selectedJewelJob;
   let batchValue="1", madeCount=1;
   const batchSizes=[1,6,20,100];
@@ -8293,6 +8413,14 @@ function QU(a,e){let t=st(a),s=!0,n="";
     if(A){const J=Ae[A.itemId].slot,ne=Eh(A.itemId),oe=N(A).map((Me,fe)=>{const De=Me?na(Me):null;return De?`<div class="jw-hole">${Xp(De)}<div class="cand-info">${vr(De)}<small>${Yt(yi(De,ne))}${R(De)}</small></div><button class="ro-btn" data-unset="${fe}">${gmSockets?S("Quitar","Remove","卸下","Retirar","外す"):d("Quitar gema")}</button></div>`:`<div class="jw-hole empty"><div class="jw-cell item-cell"></div><div class="cand-info"><b>${d("Hueco vacío")}</b><small>${d("Elige abajo la gema que quieres poner.")}</small></div></div>`}).join(""),Ie=v().filter(Me=>tx(Me.j.color,J)),rt=bd.filter(Me=>tx(Me,J)).map(Me=>`<b style="color:${_s[Me].css}">${d(py[Me])}</b>`).join(" · "),ht=Ie.map(Me=>`<div class="cand jw-row" data-key="${Yt(Me.key)}">${Xp(Me.j)}<div class="cand-info">${vr(Me.j)}<small>${Yt(yi(Me.j,ne))}${R(Me.j)}</small></div><div class="cand-side"><span class="qty-tag">×${Me.n}</span>${sixButton(Me)}</div></div>`).join("");_=`
         <div class="jw-piece"><div class="item-cell${A.quality?` q${A.quality}`:""}"><img src="${Ee(A.itemId)}"></div><div><b style="color:${A.quality?ia(A.quality):"inherit"}">${Yt(ea(A))}</b><small>${d("Admite")}: ${rt}</small>${ne>1?`<small class="jw-two">${d("Arma a dos manos: sus gemas rinden el doble.")}</small>`:""}</div></div>
         ${gmSockets?`<div class="jw-remove-actions">
+          <div class="jw-fit-outfit">
+            <label class="gm-gem-stack">
+              <img width="22" height="22" alt="" hidden>
+              <select aria-label="選擇全身裝備要鑲嵌的寶石"></select>
+            </label>
+            <button type="button" class="ro-btn small primary" data-fit-gems="一鍵裝滿全身">一鍵裝滿全身</button>
+            <output role="status">只填相容空槽，保留已鑲嵌的寶石。</output>
+          </div>
           <button type="button" class="ro-btn small" data-jw-remove="piece" ${pieceGems.length?"":"disabled"}>${S("Esta pieza","Remove from piece","卸下此件寶石","Esta peça","この装備から外す")} ×${pieceGems.length}</button>
           <button type="button" class="ro-btn small" data-jw-remove="worn" ${wornGems.length?"":"disabled"}>${S("Equipo puesto","Remove all worn","卸下全身寶石","Equipados","全装備から外す")} ×${wornGems.length}</button>
           <small>${S("Se devuelven a la bolsa.","Returned to the shared bag.","卸下後放回共用袋。","Voltam à bolsa.","共有バッグに戻ります。")}${globalThis.roBattleTrainer.autoSellJewels?S("Venta automática activa."," Auto-sale is on.","已開啟自動出售，未鑲嵌的寶石會在下次遠征結算時賣出。"," Venda automática ativa.","自動売却が有効です。"):""}</small>
@@ -8313,6 +8441,24 @@ function QU(a,e){let t=st(a),s=!0,n="";
       n=`<div class="ref-result ok">${S("Devueltas","Returned to bag","已放回共用袋","Devolvidas","バッグに返却")} ×${count}</div>`;
     });
     if(gmSockets){
+      const host=content.querySelector(".jw-fit-outfit"), shown=t;
+      gmBindGemPicker(host,shown,outfitGem,(key,owned,count)=>{
+        if(!s || br || t!==shown || Nl!=="set" || !gi("jeweler"))return;
+        b(async()=>{
+          const result=gmFitWornGems(shown,key,owned,count);
+          outfitGem.notice=result ? "已鑲嵌 "+count+" 顆 · 剩餘 "+Dl(owned-count)+" 顆"
+            : result===null ? "裝備或庫存已變更，請重新選擇。" : "無法儲存鑲嵌結果。";
+          outfitGem.error=!result;
+          if(result) H.ui("ef_coin",.4);
+          n="";
+        });
+      });
+      if(outfitGem.notice) {
+        const status=host.querySelector("output");
+        status.textContent=outfitGem.notice;
+        status.className=outfitGem.error?"fail":"ok";
+        outfitGem.notice="";
+      }
       content.querySelector('[data-jw-remove="piece"]').onclick=()=>remove(pieceGems,A.uid);
       content.querySelector('[data-jw-remove="worn"]').onclick=()=>remove(wornGems);
     }

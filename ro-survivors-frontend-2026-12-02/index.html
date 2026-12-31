@@ -725,6 +725,20 @@
               <div class="equip-col" id="cp-slots-left"></div>
               <div class="equip-center">
                 <canvas id="cp-avatar" width="176" height="220"></canvas>
+                <div id="cp-socket-kinds" class="hidden" role="group" aria-label="全身鑲嵌">
+                  <button type="button" data-kind="cards" aria-pressed="true">卡片</button>
+                  <button type="button" data-kind="gems" aria-pressed="false">寶石</button>
+                </div>
+                <div id="cp-outfit-gems" class="hidden">
+                  <label class="gm-gem-stack">
+                    <img width="22" height="22" alt="" hidden>
+                    <select id="cp-gem-choice" aria-label="選擇全身裝備要鑲嵌的寶石"></select>
+                  </label>
+                  <div class="cp-card-actions">
+                    <button type="button" class="ro-btn small primary" data-fit-gems="一鍵裝滿" id="cp-fit-gems">一鍵裝滿</button>
+                    <button type="button" class="ro-btn small hidden" id="cp-remove-gems">卸下全身寶石</button>
+                  </div>
+                </div>
                 <label id="cp-card-stack" class="hidden">
                   <img width="18" height="24" alt="" hidden>
                   <select id="cp-card-choice" aria-label="選擇全身裝備要插入的卡片"></select>
@@ -1507,18 +1521,47 @@
       right:50%;transform:translateX(50%);width:112px
     }
   }
-  #cp-card-stack, #cp-card-result:not(:empty) {
-    position:absolute;z-index:2;top:6px;left:50%;transform:translateX(-50%);
-    width:min(238px,calc(100% - 12px));box-sizing:border-box;display:flex;align-items:center;gap:6px;
+  #cp-socket-kinds {
+    position:absolute;z-index:2;top:5px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;padding:2px;border-radius:12px;
+    border:1px solid #9cb1dd;background:#dce6fb;box-shadow:inset 0 1px 3px #354c8b1c;
+  }
+  #cp-socket-kinds button {
+    font:inherit;font-weight:800;font-size:13px;line-height:22px;letter-spacing:1px;
+    padding:0 16px;border:0;border-radius:10px;color:#475e8f;cursor:pointer;background:none;
+    white-space:nowrap;
+  }
+  #cp-socket-kinds button:hover {background:#ffffffab}
+  #cp-socket-kinds button[aria-pressed=true] {
+    background:linear-gradient(#7097e2,#3b5eb4);color:#fff;
+    text-shadow:0 1px 1px #203966;box-shadow:0 1px 3px #233b7166,inset 0 1px #ffffff69;
+  }
+  #cp-outfit-gems:not(.hidden) {display:contents}
+  #cp-card-stack, #cp-outfit-gems .gm-gem-stack, #cp-card-result:not(:empty) {
+    position:absolute;z-index:2;top:36px;left:50%;transform:translateX(-50%);
+    width:min(262px,calc(100% - 12px));
+  }
+  #cp-card-stack, .gm-gem-stack, #cp-card-result:not(:empty) {
+    box-sizing:border-box;display:flex;align-items:center;gap:5px;
     padding:3px 7px;border-radius:9px;background:linear-gradient(#fff,#edf3ff);
     border:1px solid #91a9db;box-shadow:0 2px 3px #334f9426;font-size:13px;
   }
-  #cp-card-stack select {
+  #cp-card-stack select, .gm-gem-stack select {
     flex:1;min-width:0;min-height:24px;border:0;background:transparent;cursor:pointer;
     color:#253f81;font:inherit;font-weight:800;text-overflow:ellipsis;
   }
-  #cp-card-stack select:disabled {cursor:default}
-  #cp-card-stack img {border-radius:3px;object-fit:contain}
+  #cp-card-stack select:disabled, .gm-gem-stack select:disabled {cursor:default}
+  #cp-card-stack img, .gm-gem-stack img {border-radius:3px;object-fit:contain}
+  .gm-gem-stack img {image-rendering:pixelated}
+  .jw-fit-outfit {
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%;
+    padding:8px;border:1px solid #b4c7ed;border-radius:11px;background:#edf3ff;min-width:0;
+  }
+  .jw-fit-outfit .gm-gem-stack {flex:1 1 185px;min-width:0;max-width:100%}
+  .jw-fit-outfit button {flex:1 0 auto;max-width:100%}
+  .jw-fit-outfit output {flex-basis:100%;color:#536389;font-size:13px;line-height:1.3}
+  .jw-fit-outfit output.ok {font-weight:800;color:#075944}
+  .jw-fit-outfit output.fail {font-weight:800;color:#9e3536}
   #cp-card-result:not(:empty) {
     justify-content:center;min-height:32px;font-weight:800;color:#075944;
     border-color:#80bfa9;background:#eefff9;pointer-events:none;
@@ -1530,9 +1573,10 @@
   #charpanel .gm-fit .cp-card-actions .ro-btn {
     position:static;transform:none;font-size:13px;margin:0;padding:5px 7px;min-height:30px;
   }
-  #charpanel .gm-fit #cp-avatar {box-sizing:border-box;padding-block:10px}
+  #charpanel .gm-fit #cp-avatar {box-sizing:border-box;padding-block:43px 12px}
   @media(max-width:700px) {
-    #charpanel .gm-fit #cp-avatar {padding-block:16px}
+    #charpanel .equip-center.gm-fit {height:210px}
+    #charpanel .gm-fit #cp-avatar {padding-block:47px 16px}
   }
   #charpanel .equip-slot .ico {position:relative}
   #charpanel .equip-slot .gm-gs-up {
@@ -1655,7 +1699,7 @@
       <div data-scope="town"><b>聖物裝備 6 卡槽</b><small>依聖物品質開放 6 個插卡位置。</small></div>
       <div data-scope="town"><b>聖物裝備 6 寶石槽</b><small>依聖物品質開放 6 個鑲嵌位置。</small></div>
       <div data-scope="town"><b>全身一鍵裝卡</b><small>在裝備頁選卡，依持有量補滿相容空槽，保留已插的卡片。單件聖物仍可一次插 6 張。</small></div>
-      <div data-scope="town"><b>一鍵鑲嵌與移除寶石</b><small>選定寶石且數量足夠時，可裝滿 6 顆。也可一次移除。</small></div>
+      <div data-scope="town"><b>全身一鍵裝滿寶石</b><small>在裝備頁切到寶石，或在珠寶商的鑲嵌頁選一種寶石。依持有量補滿全身相容空槽，保留已鑲嵌的寶石。也可全身卸下或單件裝 6 顆。</small></div>
       <div data-scope="town"><b>批量製作傳說寶石</b><small>製作不耗寶石粉，品質固定為傳說，範圍可選綠色或橘色。</small></div>
       <div data-scope="town"><b>王卡商店</b><small>武器商人依持有量由少到多排列，預設購買 20 張。</small></div>
       <div data-scope="town"><b>GM 卡專賣店</b><small>武器商人獨家販售「無法辨識」。全裝備部位可用，每張全素質 +2、爆擊傷害 +5%。爆擊、雙重詠唱、傷害、貫穿機率、對菁英怪與頭目傷害、對頭目與不死族傷害各 +2%。</small></div>
