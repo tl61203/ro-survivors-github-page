@@ -11,6 +11,7 @@ import {chromium} from "playwright";
 import {createPartyServer} from "../server/party-server.mjs";
 import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 
+const testHunt=process.argv.includes("--gm-hunt");
 const root=new URL("../",import.meta.url), game=new URL("ro-survivors-frontend-2026-12-02/",root);
 const main=(await readFile(new URL("build/main-B5fPZH1M.js",game),"utf8"))
   .replace("ge() < h.fixedEggChance","(window.eggRoll??ge()) < h.fixedEggChance")
@@ -31,19 +32,27 @@ const url=await new Promise((resolve,reject)=>{
   server.once("error",reject);
 });
 const hook=`
+const testingHunt=${testHunt};
 Be.fpsCap=true;Be.fpsLimit=20;
 // A slow second client can finish loading after the opening wave is already
 // active. Hold ambient spawns from the first tick, then have the host invoke
 // the real spawn method for Alice and check exactly seven credited kills.
 const spawnHall=Is.prototype.spawn;
 Is.prototype.spawn=function(dt){
-  if(this.stageId==="gl_knt01"&&this.coop)return;
+  if((testingHunt||this.stageId==="gl_knt01")&&this.coop)return;
   return spawnHall.call(this,dt);
 };
 const score=hl;
 hl=c=>c.id===window.fixtureId?window.fixtureGS:score(c);
 window.expedition={
   spawnHall,
+  checkAuto:()=>[trainerCanHunt(W),trainerSolo(W),trainerLocalWeapons(W),!!W.gmHunt?.active],
+  castHere(){
+    const {x,y}=W.player;
+    this.origin={x,y};
+    ke(W,{def:{},tierFury:0},{kind:"circle",x,y,r:45,fixedWarning:true},1150,
+      ()=>this.hits.push("circle"),()=>this.finished=true);
+  },
   // Run one long frame after the party countdown, including the real tick budget.
   slowFrame(){
     const ticker=Es.ticker, before=W.time, limit=ticker.maxFPS;
@@ -63,6 +72,11 @@ window.expedition={
     io({...OI("knight"),id:window.fixtureId,name,slot:0,job:"knight",promotion:"knight",
       look:{gender:"m",hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),
       level:56,jobLevel:50,mvpsDefeated:["baphomet"]});
+    if(testingHunt){
+      const hero=this.saved();
+      hero.inventory.push({...Lh(1105),uid:"hunt-sword"});
+      hero.equipped={weapon:"hunt-sword"};io(hero);
+    }
     window.dispatchEvent(new Event("ro-local-save-imported"));
   },
   rescue(){io({...this.saved(),glastRescued:true,advancedJob:"lord_knight"});},
@@ -96,12 +110,13 @@ async function player(name) {
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
   await page.route("**/standalone-town-config.json",r=>r.fulfill({json:town}));
   await page.route("**/vendor/supabase-client.js",r=>r.fulfill({contentType:"text/javascript",body:bus.vendorSource}));
-  await page.route(url,async route=>{
+  const entry=url+(testHunt?"?trainer=1":"");
+  await page.route(entry,async route=>{
     const response=await route.fetch(), headers={...response.headers()};
     headers["content-security-policy"]=headers["content-security-policy"].replace("connect-src 'self'",`connect-src 'self' ${bus.address}`);
     await route.fulfill({response,headers});
   });
-  await page.goto(url,{waitUntil:"domcontentloaded"});
+  await page.goto(entry,{waitUntil:"domcontentloaded"});
   await page.locator("#sp-play").click({timeout:120000});
   await page.locator("#charselect:not(.hidden)").waitFor();
   await page.evaluate(name=>window.expedition.make(name),name);
@@ -201,6 +216,69 @@ async function checkHallWaves(host,mate){
   }
   console.log("Chivalry mob levels, scaled stats, kill EXP, shared loot and rare egg passed");
 }
+async function checkAutoHunt(host,mate,mvp){
+  const players=[host,mate];
+  for(const page of players){
+    await page.waitForFunction(()=>window.expedition.world().gmHunt?.active,null,{timeout:7000});
+    assert.deepEqual(await page.evaluate(()=>expedition.checkAuto()),[true,false,false,true]);
+    await page.locator("#gm-ai-auto").waitFor({state:"visible",timeout:5000});
+  }
+  // First isolate each player's input. The other client should see the move
+  // without making its own hero respond to the private warning.
+  for(const [page,peer] of [[host,mate],[mate,host]]){
+    const read=()=>{const {x,y}=expedition.world().player;return {x,y}};
+    const before=await peer.evaluate(read);
+    await page.evaluate(()=>expedition.castHere());
+    await page.waitForFunction(()=>expedition.finished);
+    const end=await page.evaluate(read);
+    const shift=await page.evaluate(()=>{const {origin:o,world}=expedition,p=world().player;return Math.hypot(p.x-o.x,p.y-o.y)});
+    assert.ok(shift>55,"Player did not dodge "+shift);
+    assert.deepEqual(await page.evaluate(()=>expedition.hits),[]);
+    await peer.waitForFunction(({x,y})=>{
+      const p=[...expedition.world().coop.mates.values()][0].avatar;
+      return Math.hypot(p.x-x,p.y-y)<10;
+    },end,{timeout:10000});
+    assert.deepEqual(await peer.evaluate(read),before);
+    console.log("Independent dodge and synchronized movement",shift);
+  }
+  await host.evaluate(id=>{
+    const t=window.expedition,w=t.world(),p=w.player;
+    const b=w.spawnBoss(id,p.x+360,p.y);
+    t.brain=w.bossBrains.get(b);w.bossBrains.delete(b);b.speedMult=0;
+    w.nextBoss=w.script.bosses.length;
+  },mvp);
+  for(const page of players)await page.waitForFunction(id=>{
+    const {gmHunt:h,player:p}=expedition.world(),b=h?.target;
+    return b?.def.id===id&&Math.hypot(p.x-b.x,p.y-b.y)<=h.stop+6;
+  },mvp,{timeout:12000});
+  console.log("Both pursued Dark Lord");
+  // The host broadcasts just the cast. Each client constructs and reacts
+  // to its own set of six warnings, including the one aimed at the mate.
+  for(const page of players)await page.evaluate(()=>{
+    const t=expedition,w=t.world(),dodge=w.gmHunt.dodge,register=dodge.warn;
+    t.warnings=0;
+    dodge.warn=function(...args){
+      if(args[0].purple&&args[1]>w.time)t.warnings++;
+      return register.apply(this,args);
+    };
+  });
+  await host.evaluate(()=>expedition.cast("Juicio oscuro"));
+  await Promise.all(players.map(page=>page.waitForFunction(()=>{
+    const t=expedition;
+    return t.warnings===6&&!t.world().gmHunt.dodge.pending.some(z=>z.purple);
+  },null,{timeout:15000})));
+  for(const page of players){
+    assert.deepEqual(await page.evaluate(()=>expedition.checkAuto()),[true,false,false,true]);
+    console.log("Dark Lord cast",await page.evaluate(()=>({warnings:expedition.warnings,hits:expedition.hits.length})));
+  }
+  await mate.evaluate(()=>expedition.world().keys.add("a"));
+  await mate.waitForFunction(()=>!expedition.world().gmHunt.active);
+  assert.equal(await host.evaluate(()=>expedition.world().gmHunt.active),true);
+  await mate.evaluate(()=>expedition.world().keys.clear());
+  await mate.waitForFunction(()=>expedition.world().gmHunt.active);
+  console.log("Party manual takeover and resume passed");
+}
+
 async function expedition(players,stage,map,mvp){
   const [leader]=players;
   const hall=stage==="gl_knt01",prison=stage==="gl_prison1",sphinx=stage==="in_sphinx5",turtle=stage==="tur_dun01",ice=stage==="ice_dun03";
@@ -256,6 +334,7 @@ async function expedition(players,stage,map,mvp){
   }
   const [host,mate]=await leader.evaluate(()=>window.expedition.world().coop.isHost)?players:[...players].reverse();
   console.log(stage,"both clients entered",map);
+  if(testHunt)return checkAutoHunt(host,mate,mvp);
   if(hall)await checkHallWaves(host,mate);
   const stats=await host.evaluate(id=>{
     const t=window.expedition,w=t.world(),boss=w.spawnBoss(id,w.player.x,w.player.y);
@@ -394,12 +473,14 @@ try{
   await mate.locator("#party-room-code").fill(code);await action(mate,"join").click();
   await mate.locator(".party-members").waitFor();
   await expedition([leader,mate],"glast_heim","gl_chyard","dark_lord");
-  await expedition([leader,mate],"geffen_dungeon","gef_dun01","doppelganger");
-  await expedition([leader,mate],"gl_knt01","gl_knt01","dark_illusion");
-  await expedition([leader,mate],"gl_prison1","gl_prison1","zealotus");
-  await expedition([leader,mate],"in_sphinx5","in_sphinx5","pharaoh");
-  await expedition([leader,mate],"tur_dun01","tur_dun01","turtle_general");
-  await expedition([leader,mate],"ice_dun03","ice_dun03","ktullanux");
+  if(!testHunt){
+    await expedition([leader,mate],"geffen_dungeon","gef_dun01","doppelganger");
+    await expedition([leader,mate],"gl_knt01","gl_knt01","dark_illusion");
+    await expedition([leader,mate],"gl_prison1","gl_prison1","zealotus");
+    await expedition([leader,mate],"in_sphinx5","in_sphinx5","pharaoh");
+    await expedition([leader,mate],"tur_dun01","tur_dun01","turtle_general");
+    await expedition([leader,mate],"ice_dun03","ice_dun03","ktullanux");
+  }
   assert.deepEqual(errors,[]);
 }finally{
   server.kill();

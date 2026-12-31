@@ -1,3 +1,5 @@
+import { GmDodge } from "./gm-dodge.js";
+
 // Local movement only. The normal movement integrator handles collision,
 // speed, camera-independent world coordinates and recording for tower saves.
 const SCAN = 0.2;
@@ -23,6 +25,7 @@ function basicDistance(run) {
 }
 
 export class GmHunt {
+  dodge = new GmDodge();
   active = false;
   target = null;
   path = null;
@@ -134,15 +137,34 @@ export class GmHunt {
     return null;
   }
 
-  step(run, manual) {
-    const {player, walk, time} = run;
+  step(run, manual, speed) {
+    const {time} = run;
     this.active = !manual && time >= this.resume;
     if (manual) {
+      this.dodge.release(time);
       this.reset();
       this.resume = time + MANUAL_HOLD;
       return null;
     }
     if (!this.active) return null;
+    const goal = this.pursue(run);
+    const move = this.dodge.steer(run,goal,speed);
+    if (move !== goal) {
+      // Delay the stuck check while evading. Rebuild a detour once on
+      // handoff, not every frame of a long cast.
+      this.checkAt = 0;
+      if (this.route) this.route.check = time+.65;
+      if (move.x || move.y) this.evading = true;
+    } else if (this.evading) {
+      this.evading = false;
+      this.path = null;
+      if (this.route) this.route.points = null;
+    }
+    return move;
+  }
+
+  pursue(run) {
+    const {player, walk, time} = run;
     const story = run.story ?? run.glastStory;
     if (story?.target) return this.follow(run,story);
     // The Abbey clears all monsters while the 90-second exit timer runs.

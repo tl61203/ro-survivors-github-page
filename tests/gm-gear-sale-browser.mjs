@@ -88,11 +88,15 @@ try {
         const one=gear("one",1138,[{stat:"int",value:3},{stat:"vit",value:3},
           {stat:"cd",value:.03},{stat:"flee",value:.03},{stat:"skill",value:.19,skill:"sword_dance"}],3);
         const two=gear("two",1117,[{stat:"agi",value:1},{stat:"str",value:1},
-          {stat:"crit",value:.01},{stat:"armor",value:.4},{stat:"skill",value:.19,skill:"magnum"}],1);
+          {stat:"crit",value:.01},{stat:"armor",value:.3},{stat:"skill",value:.19,skill:"magnum"}],1);
         check(raw(one)>raw(two)&&score({...one,refine:99})>score({...two,refine:99})&&
           score(boosted(one))<score(boosted(two)),"Socket fixture");
         expect(oldHands(h,boosted(one)),two,true,"Card and gem reversal");
         expect(oldHands(h,{...one,refine:99}),two,false,"Do not invent socket bonuses");
+        // One more point of armor in tenths now reverses this even without sockets.
+        const stronger={...two,affixes:two.affixes.map(a=>a.stat==="armor"?{...a,value:.4}:a)};
+        check(raw(one)>raw(stronger)&&score({...stronger,refine:99})-score({...one,refine:99})===3,"Refine fixture");
+        expect(oldHands(h,{...one,refine:99}),stronger,true,"Retain +99 upgrade before sockets");
         // A second copy becomes active on the other ring when the first
         // is removed. The item alone loses GS, but the character gains GS.
         const ring1=gear("ring-a",2603),ring2=gear("ring-b",2603,[{stat:"str",value:12}]);
@@ -182,9 +186,9 @@ try {
   assert.equal(positions.length,10);
   const report=await page.evaluate(()=>checkSales.settle());
   assert.deepEqual(report.bare,[254,253]);
-  assert.deepEqual(report.actual,[2831,2842]);
+  assert.deepEqual(report.actual,[5074,5094]);
   await open();
-  assert.deepEqual(await page.evaluate(()=>checkSales.verify()),[1477,1163,2842,2831]);
+  assert.deepEqual(await page.evaluate(()=>checkSales.verify()),[1477,1163,5094,5074]);
   await page.evaluate(()=>checkSales.openInventory());
   page.setDefaultTimeout(8000);
   const click=sel=>page.locator(sel).click();
@@ -200,20 +204,20 @@ try {
   await click('#charpanel .equip-slot[data-slot="weapon"]');
   const newPole='#cp-eq-list [data-uid="new-pole"]';
   await page.locator(newPole).hover();
-  assert.match(await page.locator('#cp-eq-cmp [data-other-slot]').innerText(),/▲11 GS/);
+  assert.match(await page.locator('#cp-eq-cmp [data-other-slot]').innerText(),/▲20 GS/);
   assert.equal(await page.locator(newPole+" .gs i").count(),0);
   await click('#charpanel .equip-slot[data-slot="shield"]');
   await click(newPole);
   assert.deepEqual(await ups(),["acc2","shield"],"Viewing the new item must not clear UP");
   assert.equal(await page.locator(newPole+" .new-tag").count(),0);
-  assert.equal(await page.locator(newPole+" .gs .up").innerText(),"▲11");
+  assert.equal(await page.locator(newPole+" .gs .up").innerText(),"▲20");
   await page.locator(newPole).hover();
   assert.match(await page.locator("#cp-eq-cmp [data-preview-cards]").innerText(),/6/);
   const gs=async()=>Number(await page.locator("#cp-gs b").innerText());
   const before=await gs();
   await click(newPole+" .cand-eq");
   await click("#npc-options .primary");
-  assert.equal(await gs()-before,11);
+  assert.equal(await gs()-before,20);
   assert.deepEqual(await ups(),["acc2"],"Equipping the upgrade must clear UP");
   await click('#charpanel .equip-slot[data-slot="acc2"]');
   await click('#cp-eq-list [data-uid="new-ring"] .cand-eq');

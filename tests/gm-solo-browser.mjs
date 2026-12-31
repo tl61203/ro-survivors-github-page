@@ -361,7 +361,7 @@ try {
     item.textContent,item.parentElement.querySelector(".scope-tag")?.textContent
   ]));
   assert.ok(scopeLabels.length>0&&scopeLabels.every(([,label])=>["單人","個人","塔內","塔防"].includes(label)));
-  for(const [text,scope] of [["拾取範圍","單人"],["副本自動尋怪","單人"],["自動破盾","單人"],["雙持武器","單人"],["未鑲嵌寶石","單人"],
+  for(const [text,scope] of [["拾取範圍","單人"],["副本自動尋怪","個人"],["自動破盾","單人"],["雙持武器","單人"],["未鑲嵌寶石","單人"],
     ["精煉成功率","個人"],["塔強化","塔內"],["免費部署","塔防"]]){
     assert.equal(scopeLabels.find(([name])=>name.includes(text))?.[1],scope,text);
   }

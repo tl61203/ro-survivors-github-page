@@ -48,6 +48,10 @@ try {
         const all=Object.values(Ae),player=st("refine");
         return {cap:refineLimit(),safe:j_(),rates:[4,5,10,11,99,100].map(ic),
           multipliers:Array.from({length:100},(_,i)=>ed(i)),
+          stats:[10,11,12,99].map(refine=>{
+            const item={itemId:1105,refine,tier:1,quality:0,affixes:[],cards:[]};
+            return {base:B_(item).atk,attack:kn(item).atk,gs:Xo(item,player.job,player)};
+          }),
           missing:all.filter(item=>!au(item)).map(i=>i.id),
           unchanged:refineLimit()===99?all.filter(item=>{
             const gear={itemId:item.id,quality:0,tier:1,refine:99,affixes:[],cards:[]};
@@ -113,8 +117,16 @@ try {
   assert.deepEqual(gm.rates,[100,90,20,20,20,0]);
   assert.deepEqual(gm.missing,[]);
   assert.deepEqual(gm.unchanged,[]);
+  for(const [i,level] of [10,11,12,99].entries()){
+    const factor=[1.70,1.94,2.18,23.06][i],stat=gm.stats[i];
+    assert.equal(gm.multipliers[level],factor);
+    assert.ok(stat.base>0);
+    assert.equal(stat.attack,Math.round(stat.base*factor));
+    if(i)assert.ok(stat.gs>gm.stats[i-1].gs);
+  }
+  console.log("GM refine levels 10, 11, 12, 99",gm.stats);
   for(let n=0;n<=99;n++){
-    const percent=100+4*Math.min(n,4)+6*Math.min(3,Math.max(0,n-4))+12*Math.max(0,n-7);
+    const percent=100+4*Math.min(n,4)+6*Math.min(3,Math.max(0,n-4))+12*Math.min(3,Math.max(0,n-7))+24*Math.max(0,n-10);
     assert.ok(Math.abs(gm.multipliers[n]-percent/100)<1e-8,"level "+n);
   }
   await select(1105);
@@ -168,6 +180,8 @@ try {
   await ready();
   const standard=await rules();
   assert.equal(standard.cap,10);
+  assert.equal(standard.multipliers[99],1.70);
+  assert.deepEqual(standard.stats[3],standard.stats[0]);
   assert.equal(standard.safe,4);
   assert.deepEqual(standard.rates,[100,90,20,0,0,0]);
   assert.ok([1101,2201,2262,2603].every(id=>standard.missing.includes(id)));
