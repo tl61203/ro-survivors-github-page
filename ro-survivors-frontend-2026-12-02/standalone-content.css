@@ -144,6 +144,91 @@
   #sc-boss-stock .sc-sort { flex-wrap: wrap; }
 }
 
+/* GM merchant and card names, including names in socket, sale and equipment views. */
+.gm-card-name, .sock .gm-card-name {
+  color: #00756b;
+  font-weight: 900;
+}
+.gm-card-merchant { display: grid; gap: 10px; }
+.gm-catalog {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 18px;
+  text-align: left;
+  font: inherit;
+  font-size: var(--fs-lg);
+  color: #284782;
+  background: linear-gradient(110deg,#e6eeff,#fff);
+  border: 1px solid #a9bfea;
+  border-radius: 14px;
+  box-shadow: 0 2px 0 #20376b22;
+  cursor: pointer;
+}
+.gm-catalog.gm-exclusive {
+  color: #006e65;
+  background: linear-gradient(110deg,#dbf6ef,#fff);
+  border-color: #91ccc3;
+}
+.gm-catalog img { width: 46px; height: 62px; object-fit: contain; }
+.gm-catalog span { font-size: 1.65em; line-height: 1; }
+.gm-catalog:is(:hover,:focus-visible) { outline: 2px solid currentColor; outline-offset: -2px; }
+.gm-catalog:active { box-shadow: none; transform: translateY(2px); }
+#sc-boss-stock .gm-card-stock {
+  display: grid;
+  grid-template-columns: minmax(100px, 32%) minmax(0,1fr);
+  align-items: center;
+  gap: 15px 22px;
+  padding: 20px;
+  background: linear-gradient(135deg,#e1f6f1,#fff 58%,#eff5ff);
+  border: 1px solid #a8cec9;
+  border-radius: 16px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+#sc-boss-stock .gm-card-stock .sc-card-preview { grid-row: auto; gap: 10px; }
+#sc-boss-stock .gm-card-stock img { width: min(116px,100%); height: auto; }
+.gm-card-description { display: grid; justify-items: start; gap: 8px; color: #283e69; }
+.gm-card-description .gm-card-name { font-size: 1.6em; letter-spacing: .06em; }
+.gm-card-description small { font-size: .87em; font-weight: 700; color: #51678b; }
+.gm-card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gm-card-meta > * {
+  font-size: .9em;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 15px;
+  color: #245396;
+  background: #e4eeff;
+}
+.gm-card-meta b { color: #805010; background: #ffefc6; }
+.gm-card-order {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #c8d8ec;
+  padding-top: 14px;
+}
+.gm-card-order p { margin: 0; flex: 1 0 auto; }
+.gm-card-order label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
+.gm-card-order input { border-radius: 9px; border: 1px solid #98b0dc; min-height: 38px; font-weight: 800; }
+.gm-card-order button { flex: 1 1 auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.gm-card-stock [role="status"] { grid-column: 1/-1; font-weight: 700; }
+.gm-card-stock [role="status"]:empty { display: none; }
+@media (max-width: 530px) {
+  #sc-boss-stock .gm-card-stock { padding: 10px; gap: 12px; }
+  .gm-card-order { display: grid; }
+  .gm-card-description .gm-card-name { font-size: 1.3em; }
+  .gm-card-description { gap: 5px; }
+}
+@media (max-width: 365px) {
+  #sc-boss-stock .gm-card-stock { grid-template-columns: 1fr; }
+  .gm-card-description { justify-items: center; text-align: center; }
+  .gm-card-meta { justify-content: center; }
+}
+
 .standalone-collection .sc-item-row .cand-info {
   min-width: 0;
 }

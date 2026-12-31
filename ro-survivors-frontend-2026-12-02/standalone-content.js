@@ -84,7 +84,9 @@ export function createStandaloneCollectionStore(adapters) {
     };
     return { id, prototype, price: price(sync(gearSellPrice, prototype), 5) };
   };
-  const availableCardIds = () => adapters.bossCardIds ? new Set(sync(adapters.bossCardIds)) : cardIds;
+  const gmStock = adapters.gmCard ? new Set([adapters.gmCard.id]) : null;
+  const cardsOnly = !!gmStock || typeof adapters.bossCardIds === "function";
+  const availableCardIds = () => gmStock ?? (cardsOnly ? new Set(sync(adapters.bossCardIds)) : cardIds);
   const cardOffer = (id, allowed) => {
     if (!allowed.has(id)) fail("invalid");
     const definition = sync(getCard, id);
@@ -110,17 +112,17 @@ export function createStandaloneCollectionStore(adapters) {
       const currentStash = stash();
       return {
         balance: currentStash.kafra,
-        gear: adapters.bossCardIds ? [] : offers(STANDALONE_GEAR_IDS, (id) => gearOffer(current, id)),
+        gear: cardsOnly ? [] : offers(STANDALONE_GEAR_IDS, (id) => gearOffer(current, id)),
         cards: offers([...allowed], (id) => {
           const offer = cardOffer(id, allowed);
-          return adapters.bossCardIds ? { ...offer, owned: currentStash.cards[id] ?? 0 } : offer;
+          return cardsOnly ? { ...offer, owned: currentStash.cards[id] ?? 0 } : offer;
         }),
       };
     },
     buyGear(characterId, id) {
       return transaction(() => {
         const currentCharacter = character(characterId);
-        if (adapters.bossCardIds) fail("invalid");
+        if (cardsOnly) fail("invalid");
         const offer = gearOffer(currentCharacter, id);
         const current = stash();
         if (current.kafra < offer.price) fail("funds");
@@ -144,7 +146,7 @@ export function createStandaloneCollectionStore(adapters) {
         const offer = cardOffer(id, availableCardIds());
         const current = stash();
         const count = current.cards[id] ?? 0;
-        if (!Number.isSafeInteger(quantity) || quantity < 1 || (!adapters.bossCardIds && quantity !== 1)) fail("invalid");
+        if (!Number.isSafeInteger(quantity) || quantity < 1 || (!cardsOnly && quantity !== 1)) fail("invalid");
         if (!isAmount(count) || quantity > Number.MAX_SAFE_INTEGER - count) fail("overflow");
         if (quantity > Math.floor(current.kafra / offer.price)) fail("funds");
         const total = offer.price * quantity;
@@ -172,8 +174,9 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     gear: () => tr("Equipo", "Gear", "裝備", "Equipamento", "装備"),
     card: () => tr("Cartas", "Cards", "卡片", "Cartas", "カード"),
   };
-  const bossOnly = typeof adapters.bossCardIds === "function";
-  const title = () => bossOnly ? tr("Cartas de jefes", "Boss cards", "王卡商店", "Cartas de chefes", "ボスカード商店") : tr("Colección", "Collection", "收藏商店", "Coleção", "コレクション");
+  const gm = adapters.gmCard;
+  const cardsOnly = !!gm || typeof adapters.bossCardIds === "function";
+  const title = () => gm ? adapters.gmTitle : cardsOnly ? tr("Cartas de jefes", "Boss cards", "王卡商店", "Cartas de chefes", "ボスカード商店") : tr("Colección", "Collection", "收藏商店", "Coleção", "コレクション");
   const errors = {
     standalone: () => tr("Solo disponible en modo individual.", "Available in standalone mode only.", "僅限單機模式使用。", "Disponível apenas no modo individual.", "ソロモード専用です。"),
     character: () => tr("El personaje ya no está disponible.", "This character is no longer available.", "此角色已無法使用。", "Este personagem não está mais disponível.", "このキャラクターは利用できません。"),
@@ -183,7 +186,7 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     failed: () => tr("No se pudo completar la operación.", "The transaction could not be completed.", "無法完成這筆交易。", "Não foi possível concluir a operação.", "処理を完了できませんでした。"),
   };
   const errorText = (error) => (errors[error?.code] ?? errors.failed)();
-  let category = bossOnly ? "card" : "gear", query = "", quantity = bossOnly ? "20" : "1", active = true;
+  let category = cardsOnly ? "card" : "gear", query = "", quantity = gm ? "6" : cardsOnly ? "20" : "1", active = true;
   const label = (kind, id) => kind === "gear" ? (adapters.itemName?.(id) ?? String(id))
     : kind === "card" ? (adapters.cardName?.(id) ?? String(id))
       : id;
@@ -195,9 +198,9 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     const positions = scrollTargets().map(element => element?.scrollTop ?? 0);
     try {
       if (kind === "gear") store.buyGear(characterId, id);
-      else if (kind === "card") store.buyCard(characterId, id, bossOnly ? Number(quantity) : 1);
+      else if (kind === "card") store.buyCard(characterId, id, cardsOnly ? Number(quantity) : 1);
       else return;
-      if (bossOnly) return render("", false, id);
+      if (cardsOnly) return render("", false, id);
       render(tr("Añadido a tu colección.", "Added to your collection.", "已加入收藏。", "Adicionado à sua coleção.", "コレクションに追加しました。"));
     } catch (error) { render(errorText(error), true); }
     finally {
@@ -216,14 +219,14 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     const entries = (category === "gear" ? catalog.gear : catalog.cards).filter((entry) =>
       `${label(category, entry.id)} ${entry.id}`.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()));
     // Preserve the catalogue's name order for ties. Sort the numbers before formatting.
-    if (bossOnly) entries.sort((a, b) => a.owned - b.owned);
-    const tabs = bossOnly ? "" : Object.entries(names).map(([id, name]) =>
+    if (cardsOnly) entries.sort((a, b) => a.owned - b.owned);
+    const tabs = cardsOnly ? "" : Object.entries(names).map(([id, name]) =>
       `<button class="inv-chip${category === id ? " active" : ""}" data-sc-category="${id}">${escapeHTML(name())}</button>`).join("");
-    const searchLabel = bossOnly ? tr("Buscar cartas de jefes", "Search boss cards", "搜尋王卡", "Buscar cartas de chefes", "ボスカードを検索") : tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索");
-    const search = category === "gear" || bossOnly ? `<p><input type="search" data-sc-search value="${escapeHTML(query)}" placeholder="${escapeHTML(searchLabel)}" aria-label="${escapeHTML(searchLabel)}"></p>` : "";
+    const searchLabel = cardsOnly ? tr("Buscar cartas de jefes", "Search boss cards", "搜尋王卡", "Buscar cartas de chefes", "ボスカードを検索") : tr("Buscar equipo", "Search gear", "搜尋裝備", "Buscar equipamento", "装備を検索");
+    const search = category === "gear" || cardsOnly ? `<p><input type="search" data-sc-search value="${escapeHTML(query)}" placeholder="${escapeHTML(searchLabel)}" aria-label="${escapeHTML(searchLabel)}"></p>` : "";
     const note = category === "gear" ? tr("Equipo común de tier 1 para este personaje.", "Common tier 1 gear this character can use.", "此角色可使用的普通品質、第 1 階裝備。", "Equipamento comum do tier 1 para este personagem.", "このキャラクターが使えるTier 1のコモン装備です。") : "";
     const quantityLabel = tr("Cantidad por compra", "Quantity per purchase", "每次購買張數", "Quantidade por compra", "購入枚数");
-    const quantityInput = bossOnly ? `<p><label>${escapeHTML(quantityLabel)} <input type="number" inputmode="numeric" min="1" step="1" data-sc-quantity value="${escapeHTML(quantity)}"></label></p>` : "";
+    const quantityInput = cardsOnly ? `<p><label>${escapeHTML(quantityLabel)} <input type="number" inputmode="numeric" min="1" step="1" data-sc-quantity value="${escapeHTML(quantity)}"></label></p>` : "";
     const ownedText = (count) => tr(
       `Tienes ${amount(count)}`, `Owned: ${amount(count)}`,
       `持有 ${amount(count)} 張`, `Você tem ${amount(count)}`, `所持 ${amount(count)} 枚`,
@@ -231,22 +234,39 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
     const bought = purchasedId == null ? null : entries.find(entry => entry.id === purchasedId);
     const sortLabel = tr("Menor cantidad primero", "Fewest owned first", "持有數由少到多", "Menor quantidade primeiro", "所持数が少ない順");
     const stockStatus = bought ? `${label("card", bought.id)} · ${ownedText(bought.owned)}` : message;
-    const controls = bossOnly ? `<div class="sc-boss-tools">
+    const controls = gm ? "" : cardsOnly ? `<div class="sc-boss-tools">
       ${search}${quantityInput}
       <div class="sc-sort"><span>↑ ${escapeHTML(sortLabel)}</span><span role="status"${error?' class="error"':""}>${escapeHTML(stockStatus)}</span></div>
     </div>` : `<div class="inv-filters">${tabs}</div>${search}`;
     const rows = entries.map((entry) => {
       const picture = icon(category, entry.id);
-      const image = picture ? `<img src="${escapeHTML(picture)}" alt=""${bossOnly ? ' loading="lazy"' : ""}>` : "";
-      const preview = bossOnly ? `<div class="sc-card-preview" data-owned="${entry.owned}">${image}<small class="sc-owned">${escapeHTML(ownedText(entry.owned))}</small></div>` : image;
+      const image = picture ? `<img src="${escapeHTML(picture)}" alt=""${cardsOnly ? ' loading="lazy"' : ""}>` : "";
+      const preview = cardsOnly ? `<div class="sc-card-preview" data-owned="${entry.owned}">${image}<small class="sc-owned">${escapeHTML(ownedText(entry.owned))}</small></div>` : image;
       const disabled = catalog.balance < entry.price;
+      if (gm) {
+        const details = gm.bonuses.map(bonus => escapeHTML(bonus.text(1))).join(" · ");
+        return `<section class="gm-card-stock">
+          ${preview}
+          <div class="gm-card-description">
+            <strong class="gm-card-name">${escapeHTML(label(category, entry.id))}</strong>
+            <div class="gm-card-meta"><b>GS ${gm.fixedGS}</b><span>${escapeHTML(adapters.gmSlot)}</span></div>
+            <b>${details}</b>
+            <small>STR · AGI · VIT · INT · DEX · LUK</small>
+          </div>
+          <div class="gm-card-order">
+            ${quantityInput}
+            <button type="button" class="ro-btn primary" data-sc-buy="${entry.id}">${escapeHTML(tr("Comprar","Buy","購買","Comprar","購入"))}</button>
+          </div>
+          <div role="status"${error?' class="error"':""}>${escapeHTML(stockStatus)}</div>
+        </section>`;
+      }
       const text = `${tr("Comprar", "Buy", "購買", "Comprar", "購入")} · ${amount(entry.price)}`;
-      return `<div class="ore-row sc-item-row${bossOnly ? " sc-item-row--boss" : picture ? "" : " sc-item-row--text"}">${preview}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}${bossOnly ? ` #${escapeHTML(entry.id)}` : ""}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
+      return `<div class="ore-row sc-item-row${cardsOnly ? " sc-item-row--boss" : picture ? "" : " sc-item-row--text"}">${preview}<div class="cand-info"><b>${escapeHTML(label(category, entry.id))}</b><small>${escapeHTML(category === "gear" ? "Tier 1" : names.card())}${cardsOnly ? ` #${escapeHTML(entry.id)}` : ""}</small></div><div class="ore-buy"><button class="ro-btn small" data-sc-buy="${escapeHTML(entry.id)}"${disabled ? " disabled" : ""}>${escapeHTML(text)}</button></div></div>`;
     }).join("");
     const empty = tr("Nada para este filtro.", "No matching items.", "沒有符合條件的物品。", "Nenhum item correspondente.", "該当するアイテムがありません。");
-    adapters.showDialog(title(), `<div class="standalone-collection"${bossOnly ? ' id="sc-boss-stock"' : ""}>${controls}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${!bossOnly && message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());
+    adapters.showDialog(title(), `<div class="standalone-collection"${cardsOnly ? ' id="sc-boss-stock"' : ""}>${controls}${note ? `<p class="muted">${escapeHTML(note)}</p>` : ""}<div class="ore-list">${rows || `<p>${escapeHTML(empty)}</p>`}</div><p>${escapeHTML(tr("Puntos Kafra", "Kafra Points", "卡普拉點數", "Pontos Kafra", "カプラポイント"))}: <b>${escapeHTML(amount(catalog.balance))}</b></p>${!cardsOnly && message ? `<p${error ? ' class="error"' : ""}>${escapeHTML(message)}</p>` : ""}</div>`, backOptions());
     const dialog = root();
-    if (bossOnly) {
+    if (cardsOnly) {
       const wrapper = dialog?.querySelector("#sc-boss-stock");
       wrapper?.addEventListener?.("boss-stock-change", ({detail}) => {
         if (!active || !catalog.cards.some(card => (detail[card.id] ?? 0) !== card.owned)) return;

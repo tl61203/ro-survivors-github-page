@@ -7,7 +7,7 @@ const formatPoints = value => value.toLocaleString("en-US");
 const arenaPrizes = [94147, 94148];
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const balance = stash => positive(stash.kafra) ? stash.kafra : 0;
-const eligible = (id, definitions) => positive(id) && definitions[id]?.id === id && !arenaPrizes.includes(id);
+const eligible = (id, definitions) => positive(id) && definitions[id]?.id === id && !definitions[id].shopOnly && !arenaPrizes.includes(id);
 
 export function cardGachaPool(definitions) {
   // One slot per card ID, regardless of the number or type of drop sources.
