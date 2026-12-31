@@ -20,19 +20,26 @@ try {
     server.once("error",reject);
   });
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
-  const page=await browser.newPage({serviceWorkers:"block",locale:"zh-TW"});
-  const errors=[];
-  page.on("pageerror",error=>errors.push(error.message));
-  await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:source+`
-
-    window.testAbbey=async()=>{
+  const exercise=source+`
+    window.testAbbey=async(high)=>{
       Gt.hide();Es.ticker.stop();
       const job="knight",id="abbey-gm";
       io({...OI(job),id,job,promotion:job,name:"Abbey",level:99,jobLevel:50,slot:0,record:II(),
         look:{gender:"m",hair:1,hairColor:0,cloth:0},createdAt:Date.now()});
       const hero=st(id);
-      hero.inventory.push({...Lh(1117),uid:"main"},{...Lh(1105),uid:"second"});
-      hero.equipped={weapon:"main",shield:"second"};
+      if(high){
+        // Ten relics with six GM cards each make a real Bash exceed 10^12.
+        const gear=[2207,2201,2262,2303,1117,1105,2502,2402,2603,2604];
+        hero.equipped={};
+        ua.forEach(({id:slot},i)=>{
+          hero.inventory.push({...Lh(gear[i],6),tier:4,quality:5,refine:99,ilvl:60,affixes:[],
+            uid:slot,cards:Array(6).fill(gmMerchantCard.id)});
+          hero.equipped[slot]=slot;
+        });
+      }else{
+        hero.inventory.push({...Lh(1117),uid:"main"},{...Lh(1105),uid:"second"});
+        hero.equipped={weapon:"main",shield:"second"};
+      }
       io(hero);
       await Zi(st(id),undefined,raidTrip(ABBEY_RAID,{raid:3}).diff,ABBEY_RAID);
       const w=W, raid=w.raid, s=raid.state, results=[];
@@ -43,7 +50,41 @@ try {
       check(w.endlessUps==null&&w.maxSkills===8&&w.difficulty.raid===3,"build or difficulty");
       w.state="playing";w.difficulty.bank=1;
       w.walk.updateFlow(w.player.x,w.player.y);
-      // Skip only the long wave timers. Use real portal movement with no external clicks.
+      // Advance the wave and shield clocks, but use real hits, HP, gates and loot.
+      if(high){w.weapons=[];w.slots=[]}
+      const heavyStrike=(boss,floor)=>{
+        const hud=document.querySelector("#dark-lord-raid header progress");
+        const strike=()=>{
+          boss.x=w.player.x+35;boss.y=w.player.y;w.rebuildGrid();
+          w.addWeapon("bash");w.weapons[0].timer=0;
+          w.updateRunWeapons(.016);
+          w.weapons=[];w.slots=[];
+        };
+        const half=Math.floor(boss.maxHp/2);
+        strike();
+        raid.render();
+        check(boss.hp===half&&boss.tierFury&&hud.value===half/boss.maxHp,"half HP lock");
+        strike();
+        check(boss.hp===half,"invulnerability bypassed");
+        w.time+=.7;raid.tick(.7);
+        if(floor!==2){
+          raid.tick(s.barrier-s.time+.01);
+          check(s.shield===raid.shieldHp&&s.shield>0,"missing shield");
+          if(floor===0){
+            raid.tick(s.expires-s.time-.9);
+            check(!s.shield&&s.stun>s.time&&boss.hp===half&&s.hit===0,"automatic break");
+            w.damageEnemy(boss,10,{src:w.basicAttack,final:true,bossTaken:true});
+            raid.render();
+            check(boss.hp>0&&boss.hp<half&&hud.value<.5,"HP bar stuck after break");
+          }
+        }
+        // 1F: immediately after an assisted break. B1: through the shield.
+        // B2: right after fury, before the first shield opens.
+        strike();
+        raid.render();
+        check(!s.shield&&boss.dead&&boss.hp<=0&&hud.hidden,"overkill lost "+[boss.hp,s.shield,hud.value]);
+        if(floor===1)check(s.stun>s.time,"lethal strike missed the shield");
+      };
       const drops=[],drop=w.dropPickup;
       w.dropPickup=function(...args){
         if(args[0]==="card"||args[0]==="loot")drops.push(args);
@@ -57,7 +98,8 @@ try {
         const boss=raid.boss;
         check(boss?.def.id===mob,"boss "+boss?.def.id);
         drops.length=0;
-        for(let i=0;i<6&&!boss.dead;i++){
+        if(high)heavyStrike(boss,floor);
+        else for(let i=0;i<6&&!boss.dead;i++){
           w.damageEnemy(boss,boss.maxHp*2,{src:"bash",final:true,bossTaken:true});
           for(let j=0;j<20&&!boss.dead;j++)tick();
         }
@@ -87,19 +129,27 @@ try {
         check(s.moveAt&&raid.inGate(w.player)&&result.seconds<90,"missed gate "+JSON.stringify(result));
         for(let i=0;i<200&&s.floor===floor;i++)tick();
       }
+      if(high)check(w.dmgMax.get("bash|Golpe")>1e12,"fixture no longer hits the validation limit");
       check(w.closeAt>0,"no loot countdown");
       // Press Finish immediately, while the last card stack is still in flight.
       w.finishLoot();tick();
       check(st(id).stagesCleared.includes(ABBEY_ID),"clear not saved");
-      return {results,cards:results.map(({card})=>Pt().cards[card])};
+      return {high,results,cards:results.map(({card})=>Pt().cards[card])};
     };
-  `}));
-  await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded",timeout:60000});
-  await page.locator("#sp-play:enabled").waitFor({state:"attached",timeout:90000});
-  const report=await page.evaluate(()=>window.testAbbey());
-  console.log(JSON.stringify(report));
-  assert.deepEqual(report.cards,[20,20,20]);
-  assert.deepEqual(errors,[]);
+  `;
+  for(const high of [true,false]){
+    const page=await browser.newPage({serviceWorkers:"block",locale:"zh-TW"});
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:exercise}));
+    await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded",timeout:60000});
+    await page.locator("#sp-play:enabled").waitFor({state:"attached",timeout:90000});
+    const report=await page.evaluate(value=>window.testAbbey(value),high);
+    console.log(JSON.stringify(report));
+    assert.deepEqual(report.cards,[20,20,20]);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
 } finally {
   await browser?.close();
   server.kill();

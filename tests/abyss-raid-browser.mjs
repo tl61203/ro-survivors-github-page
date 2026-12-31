@@ -244,8 +244,10 @@ try {
   const finish = async () => {
     await host.evaluate(() => Object.assign(window.raidTest.world().raid.state, { barrier: Infinity, shield: 0 }));
     await all(() => !window.raidTest.world().raid.state.shield);
+    // GM overkill after a successful shield break must still reach HP after
+    // the half-health lock. Leave ordinary parties on their original input.
     for (let i = 0; i < 12 && await host.evaluate(() => !!window.raidTest.world().raid.boss); i++) {
-      await hit(host, 1e9);
+      await hit(host, gm ? 1e14 : 1e9);
       await host.waitForTimeout(400);
     }
     assert.equal(await host.evaluate(() => !!window.raidTest.world().raid.boss), false);
@@ -326,6 +328,20 @@ try {
     }
   }
   await finish();
+  if (gm) {
+    const owner = await host.evaluate(() => {
+      const c = window.raidTest.world().coop;
+      if (!(c.myDamage() > 1e12)) throw Error("Expected untruncated local damage");
+      return c.me;
+    });
+    // Oversized totals used to invalidate the entire movement packet, leaving
+    // the host stuck on floor 1 on teammates' screens despite the kill.
+    await all(id => {
+      const c = window.raidTest.world().coop;
+      return c.me === id || (c.dmgOf.get(id)?.total === 1e12 &&
+        c.skillsOf.get(id)?.some(([src, , total]) => src === "bash" && total === 1e12));
+    }, owner);
+  }
   await all(() => !document.querySelector(".raid-threat"));
   await leave();
   await all(() => window.raidTest.world().raid.floor === 1);
