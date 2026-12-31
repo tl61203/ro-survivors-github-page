@@ -1435,6 +1435,8 @@
   #trainer-settings .ro-body {grid-auto-rows:max-content;align-content:start}
   #trainer-settings .ro-title,#trainer-settings .scope-tools {flex:none}
   #trainer-settings [data-scope="shared"] .scope-tag {background:#ffecd2;color:#8b4305}
+  #trainer-settings [data-scope="leader"] .scope-tag {background:#e5e7ff;color:#3e439a}
+  #trainer-settings [data-scope="member"] .scope-tag {background:#dff4fb;color:#155f7d}
   #trainer-settings [data-scope="town"] .scope-tag {background:#eef1f7;color:#495a78}
   @media(max-width:370px) {
     #trainer-settings .scope-filters button {font-size:12px;padding:3px}
@@ -1511,7 +1513,7 @@
     </div>
   </div>
   <div class="ro-body">
-    <p class="scope-note">「個人」在單人和組隊副本都對自己生效。「主機共享」單人也有效，組隊時由戰鬥主機決定，影響全隊。主機可能和隊長不同。組隊規則不含對戰、公會戰和南門世界王。</p>
+    <p class="scope-note">「個人」在單人和組隊副本都對自己生效。「主機共享」單人也有效，組隊時由戰鬥主機決定，影響全隊。隊長負責選關，戰鬥主機可能是另一名隊員。組隊規則不含對戰、公會戰和南門世界王。</p>
     <div class="fixed-rates">
       <strong>雙持與裝備</strong>
       <div data-scope="personal"><b>主副手屬性</b><small>兩件裝備的數值各計一次。組隊時副手留在身上，主手拿雙手武器只會隱藏副手外觀。</small></div>
@@ -1572,6 +1574,15 @@
       <div data-scope="personal" class="sale-note"><b>出售所有未鑲嵌寶石</b><small>包含共用袋內的舊寶石和製作品，每顆換 20～160 卡普拉點數。已鑲嵌的寶石保留。</small></div>
     </div>
     <div class="fixed-rates">
+      <strong>遠征 · 出發設定</strong>
+      <div data-scope="personal"><b>記住遠征地圖</b><small>出發後記住這個角色上次進入的一般遠征。選關時優先顯示仍可進入的地圖。</small></div>
+      <div data-scope="leader"><b>組隊遠征難度</b><small>隊長在這版選關時套用組隊難度上限。依全隊最低 GS 開啟可用的挑戰。</small></div>
+      <div data-scope="leader"><b>組隊大型遠征難度</b><small>隊長在這版選擇深淵湖或無名島時，難度固定為噩夢。</small></div>
+      <div data-scope="leader"><b>組隊速度 ×1</b><small>隊長在這版設定的一般及大型遠征都以正常速度進行。加入其他隊伍時跟隨該隊設定。</small></div>
+      <div data-scope="leader"><b>組隊立即升級</b><small>隊長在這版出發時，升級就會發牌。是否自動選卡由每位玩家的遊戲決定。</small></div>
+      <div data-scope="member"><b>組隊坦克姿態</b><small>大型遠征出發前，每人可在組隊視窗自行勾選。單人記住的坦克姿態不會帶進隊伍。</small></div>
+    </div>
+    <div class="fixed-rates">
       <strong>畫面與操作</strong>
       <div data-scope="personal"><b>技能特效不透明度 20%</b><small>隕石術、暴風雪、天使之光、聖母之祈福、盾牌衝擊、亡命之徒。只改自己的畫面。</small></div>
       <div data-scope="personal"><b>十字驅魔攻擊不透明度 5%</b><small>只調整特效顯示，傷害不變。</small></div>
@@ -1613,9 +1624,11 @@
     <div class="fixed-rates">
       <strong>單人副本</strong>
       <div data-scope="solo"><b>單人特殊副本</b><small>可單人挑戰螞蟻地獄，依副本進度遭遇蟻后。</small></div>
-      <div data-scope="solo"><b>固定最高難度</b><small>一般遠征依 GS 開啟可用的最高挑戰，深淵湖與無名島選用噩夢。</small></div>
-      <div data-scope="solo"><b>記憶副本選擇</b><small>保留上次選取的特殊副本，坦克姿態依角色與副本記憶。</small></div>
-      <div data-scope="solo"><b>固定速度與升級</b><small>單人遠征及特殊副本固定 ×1，升級立即選卡。</small></div>
+      <div data-scope="solo"><b>單人最高難度</b><small>一般遠征依 GS 開啟可用的最高挑戰，深淵湖與無名島選用噩夢。</small></div>
+      <div data-scope="solo"><b>記住特殊副本</b><small>下次開啟時優先顯示上次選取的單人特殊副本。</small></div>
+      <div data-scope="solo"><b>記住單人坦克姿態</b><small>依角色和副本分別記住勾選狀態。</small></div>
+      <div data-scope="solo"><b>單人速度 ×1</b><small>單人遠征及特殊副本固定使用正常速度。</small></div>
+      <div data-scope="solo"><b>單人立即升級</b><small>升級時立即選卡，不累積待選次數。</small></div>
     </div>
     <div class="fixed-rates">
       <strong>魔物終結塔 · 僅單人</strong>
@@ -1641,7 +1654,7 @@
     </div>
   </div></section>`;
   const panel = root.querySelector('#trainer-settings');
-  const scopes = {solo:'僅單人',personal:'個人',shared:'主機共享',town:'城鎮',tower:'塔內',defense:'塔防'};
+  const scopes = {solo:'僅單人',personal:'個人',shared:'主機共享',leader:'隊長選關',member:'自行勾選',town:'城鎮',tower:'塔內',defense:'塔防'};
   for (const row of panel.querySelectorAll('[data-scope]')) {
     const tag = document.createElement('span');
     tag.className = 'scope-tag';
@@ -1653,7 +1666,7 @@
   const note = panel.querySelector('.scope-note');
   const views = {
     all: [Object.keys(scopes),note.textContent],
-    party: [['personal','shared'],note.textContent],
+    party: [['personal','shared','leader','member'],note.textContent],
     solo: [['solo','tower','defense'],'只列單人限定項目。單人也適用「個人」與「主機共享」功能。'],
     town: [['town'],'城鎮功能使用自己的角色與背包。已穿裝備的效果請看「組隊」。']
   };

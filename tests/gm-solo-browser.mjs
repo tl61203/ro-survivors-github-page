@@ -360,13 +360,15 @@ try {
   const scopeLabels=await panel.locator(".fixed-rates b").evaluateAll(items=>items.map(item=>[
     item.textContent,item.parentElement.querySelector(".scope-tag")?.textContent
   ]));
-  const views={party:["個人","主機共享"],solo:["僅單人","塔內","塔防"],town:["城鎮"]};
+  const views={party:["個人","主機共享","隊長選關","自行勾選"],solo:["僅單人","塔內","塔防"],town:["城鎮"]};
   const tags=Object.values(views).flat();
   assert.ok(scopeLabels.length>0&&scopeLabels.every(([,label])=>tags.includes(label)));
   assert.equal(new Set(scopeLabels.map(([name])=>name)).size,scopeLabels.length);
   for(const [text,scope] of [["拾取範圍","個人"],["副本自動尋怪","個人"],["自動破盾","主機共享"],
     ["主副手屬性","個人"],["雙持武器普攻","個人"],["雙持攻擊技能","個人"],["副手解鎖技能","個人"],
     ["副手解鎖天賦","個人"],["拾取金幣","主機共享"],["副本內 EXP","主機共享"],["結算職業","個人"],
+    ["組隊遠征難度","隊長選關"],["組隊大型遠征難度","隊長選關"],["組隊速度","隊長選關"],["組隊立即升級","隊長選關"],
+    ["記住遠征地圖","個人"],["組隊坦克姿態","自行勾選"],["記住單人坦克姿態","僅單人"],
     ["未鑲嵌寶石","個人"],["劇情自動移動","僅單人"],["全身裝備","城鎮"],["塔強化","塔內"],["免費部署","塔防"]]){
     assert.equal(scopeLabels.find(([name])=>name.includes(text))?.[1],scope,text);
   }

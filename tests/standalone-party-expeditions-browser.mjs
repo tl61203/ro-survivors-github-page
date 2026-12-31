@@ -53,6 +53,8 @@ window.expedition={
     const w=W, hero=this.saved();
     const check=(ok,msg)=>{if(!ok)throw Error(msg)};
     check(trainerParty(w)&&!trainerSolo(w)&&trainerBackground(w),"GM party");
+    check(hero.lastExpeditionStage===w.stageId,"party stage bookmark");
+    check(w.difficulty.pace===1&&!w.banking,"party pace and level-up");
     check(trainerShared(w)===w.coop.isHost,"authority");
     check(trainerBonusLoot(w)===w.coop.isHost,"drop authority");
     for(const flag of ["pvp","guildWar","modScene","wbRun","serverDrops","serverLoot","replayMoves","isSkillTest"]){
