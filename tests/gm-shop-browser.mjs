@@ -50,7 +50,7 @@ try {
             c.equipped={};
             const gear=[2207,2201,2262,2303,1117,2102,2502,2402,2603,2604];
             ua.forEach(({id:slot},i)=>{
-              c.inventory.push({...Lh(gear[i],6),tier:4,quality:5,refine:99,ilvl:60,affixes:[],
+              c.inventory.push({...Lh(gear[i],6),tier:4,quality:5,refine:10,ilvl:60,affixes:[],
                 uid:slot,cards:Array(6).fill(null)});
               c.equipped[slot]=slot;
             });
@@ -66,12 +66,10 @@ try {
           Gt.hide();
           const c=hero();
           c.job="archer";
-          const bow={...Lh(1701,0),uid:"bow",affixes:[],cards:[]};
-          const ring=c.inventory.find(item=>item.uid==="acc1");
-          ring.cards=[key,null,null,null,null,null];
-          ring.refine=0;
-          c.inventory=[bow,ring];
-          c.equipped={weapon:"bow",acc1:ring.uid};
+          // At +2% per copy the deterministic 100% test needs a full loadout.
+          const bow={...Lh(1701,6),tier:4,quality:5,ilvl:60,uid:"bow",affixes:[],cards:Array(6).fill(key)};
+          c.inventory.push(bow);
+          c.equipped.weapon=bow.uid;
           await Zi(c,undefined,{...An},"prontera");
           const run=W;
           await run.world3d.whenReady();
@@ -134,12 +132,12 @@ try {
   assert.equal(inOtherPools,false);
   assert.equal(slots.length,10);
   assert.ok(twoHanded);
-  assert.deepEqual(scores,[1800,1840,1720]); // melee, ranged, magic with standard card weights
+  assert.deepEqual(scores,[39,40,38]); // melee, ranged, magic with standard card weights
   const melee=scores[0];
-  assert.match(tip,/\+50% 爆擊/);
-  assert.match(tip,/\+100% 爆擊傷害/);
+  assert.match(tip,/\+2% 爆擊/);
+  assert.match(tip,/\+5% 爆擊傷害/);
   assert.match(tip,/全裝備部位/);
-  assert.match(tip,/全素質 \+100/);
+  assert.match(tip,/全素質 \+2/);
   assert.equal(await page.locator("#npc-text button").count(),2);
   assert.equal(await page.locator("[data-standalone-collection],[data-weapon]").count(),0);
   await click("[data-trainer-boss-cards]");
@@ -155,8 +153,8 @@ try {
   assert.equal(await page.locator(".gm-card-meta b").textContent(),"GS "+melee);
   const effects=await page.locator(".gm-card-effects b").allTextContents();
   assert.equal(effects.length,7);
-  for(const effect of ["+50% 爆擊","+100% 爆擊傷害","+100% 雙重詠唱","+100% 傷害","+100% 貫穿機率",
-      "對菁英怪與頭目傷害 +100%","+100% 對頭目與不死族傷害"]){
+  for(const effect of ["+2% 爆擊","+5% 爆擊傷害","+2% 雙重詠唱","+2% 傷害","+2% 貫穿機率",
+      "對菁英怪與頭目傷害 +2%","+2% 對頭目與不死族傷害"]){
     assert.ok(effects.includes(effect),effects.join(", "));
     assert.ok(tip.includes(effect),tip);
   }
@@ -191,11 +189,11 @@ try {
   assert.equal(initial.cap,.75);
   const verifyEffects=(x,n)=>{
     assert.equal(x.cap,1);
-    assert.equal(x.td.double,1);
-    assert.equal(x.td.pierce,1);
-    // Double cast also receives 10% from DEX and 5% from LUK per card.
-    assert.ok(Math.abs(x.double-initial.double-1.15*n)<1e-8);
-    for(const k of ["damage","pierce","elite","undead"])assert.ok(Math.abs(x[k]-initial[k]-n)<1e-8,k);
+    assert.equal(x.td.double,Math.min(1,x.double));
+    assert.equal(x.td.pierce,Math.min(1,x.pierce));
+    // Double cast also receives 0.2% from DEX and 0.1% from LUK per card.
+    assert.ok(Math.abs(x.double-initial.double-.023*n)<1e-8);
+    for(const k of ["damage","pierce","elite","undead"])assert.ok(Math.abs(x[k]-initial[k]-.02*n)<1e-8,k);
   };
   assert.equal(initial.bag,60);
   await click('#charpanel [data-tab="cards"]');
@@ -220,10 +218,10 @@ try {
       await click(row+" .gm-card-name");
       const one=await read();
       assert.equal(one.gs-initial.gs,melee);
-      // One card gives 50 percentage points directly, plus 30 from LUK.
-      assert.ok(Math.abs(one.crit-initial.crit-.8)<1e-8);
-      assert.ok(Math.abs(one.mult-initial.mult-1)<1e-8);
-      assert.deepEqual(one.values,initial.values.map(n=>n+100));
+      // One card gives 2 percentage points directly, plus 0.6 from LUK.
+      assert.ok(Math.abs(one.crit-initial.crit-.026)<1e-8);
+      assert.ok(Math.abs(one.mult-initial.mult-.05)<1e-8);
+      assert.deepEqual(one.values,initial.values.map(n=>n+2));
       assert.ok(one.hp>initial.hp);
       verifyEffects(one,1);
       await click('#cp-sock [data-i="0"]');
@@ -232,16 +230,16 @@ try {
     }
     await click(row+" [data-card-six]");
     const current=await read(),n=6*(i+1);
-    expectedGS+=6*melee*(slot==="weapon"?1.6:1);
+    expectedGS+=Math.round(6*melee*(slot==="weapon"?1.6:1));
     assert.equal(current.gs-initial.gs,expectedGS,slot);
-    assert.ok(Math.abs(current.crit-initial.crit-.8*n)<1e-8);
-    assert.ok(Math.abs(current.mult-initial.mult-n)<1e-8);
+    assert.ok(Math.abs(current.crit-initial.crit-.026*n)<1e-8);
+    assert.ok(Math.abs(current.mult-initial.mult-.05*n)<1e-8);
     verifyEffects(current,n);
     assert.equal(current.bag,60-n);
     const total=page.locator("#cp-sock .gm-card-total");
     assert.equal(await total.count(),1);
-    assert.ok((await total.innerText()).includes("×6") && (await total.innerText()).includes("+600%"));
-    assert.deepEqual(current.values,initial.values.map(v=>v+100*n));
+    assert.ok((await total.innerText()).includes("×6") && (await total.innerText()).includes("+30%") && (await total.innerText()).includes("+12%"));
+    assert.deepEqual(current.values,initial.values.map(v=>v+2*n));
     assert.equal(await page.locator("#cp-sock .sock.filled").count(),6);
     assert.equal(await color("#cp-sock .sock.filled"),jade);
     await click("#cp-sock-done");

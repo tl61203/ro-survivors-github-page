@@ -39,7 +39,7 @@ try {
             const c=hero();
             c.equipped={};
             for(const [uid,item] of [["weapon",1117],["head_top",2207],["armor",2303],["acc1",2603],["spare",1105]]){
-              c.inventory.push({...Lh(item,6),uid,refine:99,quality:5,tier:4,ilvl:60,affixes:[],
+              c.inventory.push({...Lh(item,6),uid,refine:10,quality:5,tier:4,ilvl:60,affixes:[],
                 cards:[4115],jewels:uid==="spare"?["g.dex.4"]:[]});
               if(uid!=="spare")c.equipped[uid]=uid;
             }
@@ -74,7 +74,7 @@ try {
             spare:Array(6).fill("r.area.4")
           };
           for(const item of stash.inventory)if(sockets[item.uid])item.jewels=sockets[item.uid];
-          stash.inventory.push({...Lh(2103,6),uid:"shield",quality:5,tier:4,ilvl:60,refine:99,
+          stash.inventory.push({...Lh(2103,6),uid:"shield",quality:5,tier:4,ilvl:60,refine:10,
             affixes:[],cards:Array(6).fill(null),jewels:["g.area.4"]});
           for(let q=0;q<5;q++){
             stash.jewels["r.area."+q]=10+q;
@@ -114,7 +114,7 @@ try {
         read(){
           const stash=Pt();
           return {writes,loose:stash.jewels??{},gear:Object.fromEntries(stash.inventory
-            .filter(i=>i.refine===99).map(i=>[i.uid,[i.jewels.filter(Boolean),i.cards[0]]]))};
+            .filter(i=>i.refine===10).map(i=>[i.uid,[i.jewels.filter(Boolean),i.cards[0]]]))};
         }
       };
     }

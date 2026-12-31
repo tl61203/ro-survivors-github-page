@@ -1536,7 +1536,8 @@
     <div class="fixed-rates">
       <strong>雙持與裝備</strong>
       <div data-scope="personal"><b>主副手屬性</b><small>兩件裝備的數值各計一次。組隊時副手留在身上，主手拿雙手武器只會隱藏副手外觀。</small></div>
-      <div data-scope="personal"><b>精煉加成</b><small>+10 為基礎屬性的 1.70 倍。從 +11 起每級增加 24% 基礎屬性，+99 達 23.06 倍。</small></div>
+      <div data-scope="personal"><b>本職全詞綴</b><small>同時加成普攻及本職符合裝備和階級的所有可抽技能。轉職或換裝後自動重算。</small></div>
+      <div data-scope="personal"><b>精煉加成</b><small>精煉上限 +10，基礎屬性提升至 1.70 倍。</small></div>
       <div data-scope="personal"><b>卡片屬性</b><small>已插入裝備的卡片依各自效果作用於角色。</small></div>
       <div data-scope="personal"><b>寶石屬性</b><small>已鑲嵌的寶石提供相應屬性，背包中的寶石不計。</small></div>
       <div data-scope="personal"><b>雙持武器普攻</b><small>兩手各裝一把可用武器，普攻每輪各打一次，兩手分別判斷射程。盾牌或空副手不追加。</small></div>
@@ -1588,7 +1589,7 @@
     </div>
     <div class="fixed-rates">
       <strong>遠征結算 · 自動出售</strong>
-      <div data-scope="personal"><b>保留換裝後總 GS 提升的裝備</b><small>只比較本局裝備。按現有精煉、可轉移卡片和寶石試算，主副手、飾品位分開比較。可穿空位、鎖定和未鑑定裝備保留。背包滿時存入倉庫，倉庫也滿時轉到卡普拉「待領」。</small></div>
+      <div data-scope="personal"><b>保留換裝後總 GS 提升的裝備</b><small>只比較本局裝備。按現有精煉、可轉移卡片、寶石與本職全詞綴試算，主副手、飾品位分開比較。可穿空位、鎖定和未鑑定裝備保留。背包滿時存入倉庫，倉庫也滿時轉到卡普拉「待領」。</small></div>
       <div data-scope="personal"><b>每種卡片留 20 張</b><small>出售背包中可販售卡片超過 20 張的部分，已插卡片不受影響。</small></div>
       <div data-scope="personal" class="sale-note"><b>出售所有未鑲嵌寶石</b><small>包含共用袋內的舊寶石和製作品，每顆換 20～160 卡普拉點數。已鑲嵌的寶石保留。</small></div>
     </div>
@@ -1612,15 +1613,16 @@
     <div class="fixed-rates">
       <strong>城鎮 · 裝備與背包</strong>
       <div data-scope="town"><b>全身裝備可精煉</b><small>各部位精煉成功率 100%，不耗礦石。</small></div>
-      <div data-scope="town"><b>一鍵精煉 +99</b><small>選定一件裝備後，可直接升到上限。</small></div>
-      <div data-scope="town"><b>換裝轉移</b><small>按裝備部位轉移可相容的精煉、卡片與寶石。</small></div>
+      <div data-scope="town"><b>一鍵精煉 +10</b><small>選定一件裝備後，可直接升到上限。</small></div>
+      <div data-scope="town"><b>技能洗鍊 · 免費</b><small>傳說、聖物裝備的技能或普攻詞綴，100% 洗出「本職全詞綴」。</small></div>
+      <div data-scope="town"><b>換裝轉移</b><small>同部位轉移相容的精煉、卡片與寶石。本職全詞綴與新裝的技能或普攻詞綴互換。</small></div>
       <div data-scope="town"><b>聖物裝備 6 卡槽</b><small>依聖物品質開放 6 個插卡位置。</small></div>
       <div data-scope="town"><b>聖物裝備 6 寶石槽</b><small>依聖物品質開放 6 個鑲嵌位置。</small></div>
       <div data-scope="town"><b>一鍵插卡</b><small>選定卡片且數量足夠時，可一次裝滿 6 張。</small></div>
       <div data-scope="town"><b>一鍵鑲嵌與移除寶石</b><small>選定寶石且數量足夠時，可裝滿 6 顆。也可一次移除。</small></div>
       <div data-scope="town"><b>批量製作傳說寶石</b><small>製作不耗寶石粉，品質固定為傳說，範圍可選綠色或橘色。</small></div>
       <div data-scope="town"><b>王卡商店</b><small>武器商人依持有量由少到多排列，預設購買 20 張。</small></div>
-      <div data-scope="town"><b>GM 卡專賣店</b><small>武器商人獨家販售「無法辨識」。全裝備部位可用，每張全素質 +100、爆擊 +50%、爆擊傷害、雙重詠唱、傷害、貫穿機率、對菁英怪與頭目傷害、對頭目與不死族傷害各 +100%。</small></div>
+      <div data-scope="town"><b>GM 卡專賣店</b><small>武器商人獨家販售「無法辨識」。全裝備部位可用，每張全素質 +2、爆擊傷害 +5%。爆擊、雙重詠唱、傷害、貫穿機率、對菁英怪與頭目傷害、對頭目與不死族傷害各 +2%。</small></div>
       <div data-scope="town"><b>卡片批量販售</b><small>可調整出售數量，批量清理時每種保留 20 張。</small></div>
       <div data-scope="town"><b>裝備升級提示</b><small>綠色 UP 表示換裝後有提升，「新」只表示還沒查看。</small></div>
     </div>

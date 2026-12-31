@@ -5758,7 +5758,7 @@ export function projectilePierceLimit(stats) {
 }
 export const gmMerchantCard = Object.freeze({
   id:65001, name:"無法辨識", image:"build/gm-card.svg", shopOnly:true, compound:"all",
-  tier:4, bonuses:[gmAllStats(100), Me(.5), Ca(1), Lt(1), X(1), gmPierce(1), ps(1), Dt(1)],
+  tier:4, bonuses:[gmAllStats(2), Me(.02), Ca(.05), Lt(.02), X(.02), gmPierce(.02), ps(.02), Dt(.02)],
 });
 Object.defineProperty(Df, gmMerchantCard.id, {value:gmMerchantCard, enumerable:false});
 
@@ -6060,6 +6060,32 @@ export function smithSkillPool(itemId, tier) {
   return ty(itemId, undefined, tier);
 }
 
+// The slot of the one skill or basic attack affix, or -1 if the piece cannot be rerolled.
+export function smithAffixIndex(item) {
+  const def = Lo[item?.itemId];
+  if (!def || def.starter || item.unid || ![4, 5].includes(item.quality) || !Array.isArray(item.affixes)) return -1;
+  let index = -1;
+  for (const [slot, affix] of item.affixes.entries()) {
+    if (affix?.stat !== "skill" && affix?.stat !== Gu) continue;
+    if (index !== -1 || !Number.isFinite(affix.value) || (affix.stat === "skill" && !affix.skill)) return -1;
+    index = slot;
+  }
+  return index;
+}
+
+// A single saved skill slot is evaluated against the current wearer, not the
+// job that rolled it. Do not store an ever-growing copy of the skill table.
+const gmClassSkill = "gm_class_all";
+export const isClassAffix = affix => affix?.stat === "skill" && affix.skill === gmClassSkill;
+export function smithClassRoll(itemId, job, tier) {
+  const own = new Set(UJ(job));
+  const skills = smithSkillPool(itemId, tier).filter(id => own.has(id) && id !== Gu);
+  return {
+    skills, basic:E8(tier),
+    drawn:{stat:"skill", skill:gmClassSkill, value:z0[1]}
+  };
+}
+
 // A basic attack occupies one slot alongside the distinct eligible skills.
 export function rollEquipmentSkillAffix(skills, tier) {
   const index = Math.floor(Math.random() * (skills.length + 1));
@@ -6067,7 +6093,9 @@ export function rollEquipmentSkillAffix(skills, tier) {
   const value = Math.round((z0[0] + (z0[1] - z0[0]) * Math.random()) * 100) / 100;
   return {stat: "skill", value, skill: skills[index]};
 }
-function WJ(t,e=1,a=0,o){const s=Math.max(0,Math.min(cm.length-1,t)),n=m1(e).mult,r=[],i=Object.keys(Nu);for(const l of ey[s])if(l===1||l===2){const d=i.splice(Math.floor(Math.random()*i.length),1)[0];r.push({stat:d,value:S8*n})}else{const d=k8(l===3?w8(a):M8);r.push({stat:d,value:Number((k1[d].base*n).toFixed(3))})}if(s>=ml)r.push(rollEquipmentSkillAffix(ty(a,o,e),e));return r}function F8(t,e){const a=(Xo==null?void 0:Xo.name(t.skill??""))??t.skill??"";return _a("+{p}% de daño de {skill}",{p:_n(t.value*e*100,1),skill:a})}function B8(t){if(t.stat==="skill")return t.skill?{apply:()=>{},text:s=>F8(t,s)}:null;if(t.stat===Gu)return{apply:()=>{},text:s=>_a("+{p}% de daño de los ataques básicos",{p:_n(t.value*s*100,1)})};const e=Nu[t.stat];if(e)return e.bonus(t.value);const a=k1[t.stat];if(a)return a.bonus(t.value);const o=C8[t.stat];return o?o(t.value):null}function KJ(t){return(t??[]).map(B8).filter(e=>!!e)}function $J(t,e=1){const a=[];for(const o of t??[])o.stat==="skill"&&o.skill?a.push({skill:o.skill,dmg:o.value*e}):o.stat===Gu&&a.push({skill:Gu,dmg:o.value*e});return a}function YJ(t){return(t??[]).every(e=>e.stat==="skill"||e.stat===Gu||e.stat in Nu||e.stat in k1)}function XJ(t){let e=null;for(const a of t??[])a.stat in Nu&&(!e||a.value>e.value)&&(e=a);return e?Nu[e.stat].suffix:""}const dk=`
+function WJ(t,e=1,a=0,o){const s=Math.max(0,Math.min(cm.length-1,t)),n=m1(e).mult,r=[],i=Object.keys(Nu);for(const l of ey[s])if(l===1||l===2){const d=i.splice(Math.floor(Math.random()*i.length),1)[0];r.push({stat:d,value:S8*n})}else{const d=k8(l===3?w8(a):M8);r.push({stat:d,value:Number((k1[d].base*n).toFixed(3))})}if(s>=ml)r.push(rollEquipmentSkillAffix(ty(a,o,e),e));return r}function F8(t,e){
+  if (isClassAffix(t)) return "本職全詞綴 · 適用技能 +" + _n(t.value*e*100,1) + "% · 普攻依階級加成";
+  const a=(Xo==null?void 0:Xo.name(t.skill??""))??t.skill??"";return _a("+{p}% de daño de {skill}",{p:_n(t.value*e*100,1),skill:a})}function B8(t){if(t.stat==="skill")return t.skill?{apply:()=>{},text:s=>F8(t,s)}:null;if(t.stat===Gu)return{apply:()=>{},text:s=>_a("+{p}% de daño de los ataques básicos",{p:_n(t.value*s*100,1)})};const e=Nu[t.stat];if(e)return e.bonus(t.value);const a=k1[t.stat];if(a)return a.bonus(t.value);const o=C8[t.stat];return o?o(t.value):null}function KJ(t){return(t??[]).map(B8).filter(e=>!!e)}function $J(t,e=1){const a=[];for(const o of t??[])o.stat==="skill"&&o.skill?a.push({skill:o.skill,dmg:o.value*e}):o.stat===Gu&&a.push({skill:Gu,dmg:o.value*e});return a}function YJ(t){return(t??[]).every(e=>e.stat==="skill"||e.stat===Gu||e.stat in Nu||e.stat in k1)}function XJ(t){let e=null;for(const a of t??[])a.stat in Nu&&(!e||a.value>e.value)&&(e=a);return e?Nu[e.stat].suffix:""}const dk=`
   uniform float time;
   varying vec2 vUv;
   varying vec3 vN;

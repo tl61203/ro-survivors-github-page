@@ -32,7 +32,7 @@ try {
         const gear=[2207,2201,2262,2303,1117,1105,2502,2402,2603,2604];
         hero.equipped={};
         ua.forEach(({id:slot},i)=>{
-          hero.inventory.push({...Lh(gear[i],6),tier:4,quality:5,refine:99,ilvl:60,affixes:[],
+          hero.inventory.push({...Lh(gear[i],6),tier:4,quality:5,refine:10,ilvl:60,affixes:[],
             uid:slot,cards:Array(6).fill(gmMerchantCard.id)});
           hero.equipped[slot]=slot;
         });
@@ -57,7 +57,10 @@ try {
         const strike=()=>{
           boss.x=w.player.x+35;boss.y=w.player.y;w.rebuildGrid();
           w.addWeapon("bash");w.weapons[0].timer=0;
-          w.updateRunWeapons(.016);
+          // Keep exercising extreme overkill even as the GM equipment bonuses change.
+          const mult=w.damageMultiplier;
+          w.damageMultiplier=()=>1e14;
+          try{w.updateRunWeapons(.016)}finally{w.damageMultiplier=mult}
           w.weapons=[];w.slots=[];
         };
         const half=Math.floor(boss.maxHp/2);

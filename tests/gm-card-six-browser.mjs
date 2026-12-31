@@ -41,7 +41,7 @@ try {
             const c=hero();
             c.equipped={};
             for(const [slot,itemId] of [["weapon",1105],["shield",1117]]){
-              c.inventory.push({...Lh(itemId,6),tier:4,refine:99,quality:5,ilvl:60,affixes:[],
+              c.inventory.push({...Lh(itemId,6),tier:4,refine:10,quality:5,ilvl:60,affixes:[],
                 uid:slot,cards:Array(6).fill(null),jewels:["g.dex.4"]});
               c.equipped[slot]=slot;
             }
@@ -66,7 +66,7 @@ try {
         read(){
           const c=hero(),item=c.inventory.find(i=>i.uid==="weapon");
           return {writes,stock:c.cards,score:Xo(item,c.job,c),gear:Object.fromEntries(c.inventory
-            .filter(i=>i.refine===99).map(i=>[i.uid,{cards:i.cards,jewels:i.jewels}]))};
+            .filter(i=>i.refine===10).map(i=>[i.uid,{cards:i.cards,jewels:i.jewels}]))};
         },
         fail(value){fail=value},
         flush(){return bag.flush()}

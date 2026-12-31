@@ -36,8 +36,8 @@ try {
         const stash=Pt();
         const piece=(uid,quality,tier)=>({...Lh(1105,ig(1105,quality)),uid,quality,tier,ilvl:50,affixes:[]});
         stash.inventory.push(
-          {...piece("legacy",4,4),cards:Array(6).fill(4115),refine:99,jewels:["r.bash.4"]},
-          {...piece("relic",5,4),cards:Array(6).fill(4115),refine:99,jewels:["g.str.4","r.bash.4"]},
+          {...piece("legacy",4,4),cards:Array(6).fill(4115),refine:10,jewels:["r.bash.4"]},
+          {...piece("relic",5,4),cards:Array(6).fill(4115),refine:10,jewels:["g.str.4","r.bash.4"]},
           piece("low",5,2)
         );
         stash.cards[4115]=3;
@@ -82,7 +82,7 @@ try {
   assert.equal(original.album,5);
   assert.equal(original.legacy.cards.length,4);
   assert.deepEqual(original.legacy.jewels,["r.bash.4"]);
-  assert.equal(original.legacy.refine,99);
+  assert.equal(original.legacy.refine,10);
   assert.equal(original.gear.cards.length,6);
   assert.equal(original.low,6);
   assert.deepEqual(await read(),original);

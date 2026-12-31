@@ -43,7 +43,7 @@ try {
           }
           if(uid==="guard"){
             item.cards[0]=4322;
-            item.refine=99;
+            item.refine=10;
             item.jewels=["g.str.4"];
           }
           hero.inventory.push(item);
@@ -70,7 +70,7 @@ try {
         };
         const cases=[];
         for(const [main,off] of [[1105,1105],[1105,1117],[1117,1117],[1117,2103],[1117,1105],[1105,2103]]){
-          const hero={...base,inventory:[{...Lh(main,0),uid:"m",tier:4,quality:5,refine:12},
+          const hero={...base,inventory:[{...Lh(main,0),uid:"m",tier:4,quality:5,refine:10},
             {...Lh(off,0),uid:"s",tier:4,quality:5,refine:7,jewels:["g.str.4"]}],equipped:{weapon:"m",shield:"s"}};
           const original=JSON.stringify(hero.inventory);
           const both=read(hero,hero.equipped),single=read(hero,{weapon:"m"}),left=read(hero,{shield:"s"}),empty=read(hero,{});
@@ -92,7 +92,7 @@ try {
         const hero=handsHero();
         const item=(h,uid)=>h.inventory.find(i=>i.uid===uid);
         const main=item(hero,"other");
-        main.refine=18;
+        main.refine=9;
         main.jewels=["g.str.4"];
         main.cards[0]=4115;
         hero.equipped={weapon:"other",shield:"left"};
@@ -116,8 +116,8 @@ try {
       },
       sales(){
         const piece=(uid,itemId,tier=4,refine=0)=>({...Lh(itemId,6),uid,itemId,tier,refine,ilvl:60,quality:5,affixes:[]});
-        const hero={...handsHero(),cards:{},inventory:[piece("main",1117,4,99),piece("guard",2103),
-          piece("alt",1117,4,25),piece("low",2103,2,99)]};
+        const hero={...handsHero(),cards:{},inventory:[piece("main",1117,4,10),piece("guard",2103),
+          piece("alt",1117,4,7),piece("low",2103,2,10)]};
         const options=globalThis.roBattleTrainer, auto=options.autoSellGear;
         const check=(equipped,loot,kept)=>{
           const expected=loot.filter(x=>!kept.includes(x.uid)).reduce((n,x)=>n+Kd(x),0);
@@ -133,7 +133,7 @@ try {
           check({shield:"guard"},[sword,shield],["sword"]);
           const guard=hero.inventory.find(i=>i.uid==="guard");
           const boost=(gear,id)=>{
-            gear.refine=99;
+            gear.refine=10;
             gear.cards.fill(id);
             gear.jewels=Array(6).fill("g.str.4");
             return gear;
@@ -170,13 +170,14 @@ try {
             if(raw(worn)>=raw(drop)||displayed(worn)<=displayed(drop))throw Error("Bad fixture "+id);
             check(slots,[drop,{...drop,uid:"same-"+id,quality:2}],[drop.uid]);
           }
-          const unusable={...bow,tier:4,refine:99};
+          const unusable={...bow,tier:4,refine:10};
           check(both,[unusable],[]);
           check({...one,shield:"low"},[unusable],[]);
-          check(dual,[piece("same",1117,4,99),piece("shield",2103,4,99)],["same"]);
+          check(dual,[piece("same",1117,4,10),piece("shield",2103,4,10)],["same"]);
           alt.quality=5;
           check(dual,[sword,shield],[]);
-          check({...one,shield:"low"},[sword,shield],["shield"]);
+          // At +10 the bare sword now also beats the low tier shield.
+          check({...one,shield:"low"},[sword,shield],["sword","shield"]);
           check(dual,[{...sword,safe:true},{...shield,unid:true}],["sword","shield"]);
           options.autoSellGear=false;
           check(both,[sword,shield],["sword","shield"]);
@@ -188,7 +189,7 @@ try {
         const hero=handsHero();
         for(const slot of ["weapon","shield"]){
           const item=hero.inventory.find(it=>it.uid===hero.equipped[slot]);
-          Object.assign(item,{refine:99,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4")});
+          Object.assign(item,{refine:10,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4")});
         }
         const initial=new Set(hero.inventory.map(v=>v.uid));
         const stock=()=>handsHero().inventory.filter(it=>initial.has(it.uid));
@@ -291,7 +292,7 @@ try {
         for(const itemId of [...ids,1207,2104]){
           const item={...Lh(itemId,6),uid:uid(itemId),tier:4,quality:5,affixes:[]};
           if(ids.includes(itemId)){
-            item.refine=99;
+            item.refine=10;
             item.cards=Array(6).fill(itemId===1253?4324:4115);
             item.jewels=Array(6).fill("g.str.4");
           }
@@ -306,7 +307,7 @@ try {
           for(const k of ids){
             const items=saved.inventory.filter(i=>i.uid===uid(k));
             const [item]=items;
-            if(items.length!==1 || item.refine!==99 || item.cards.filter(n=>n===(k===1253?4324:4115)).length!==6 ||
+            if(items.length!==1 || item.refine!==10 || item.cards.filter(n=>n===(k===1253?4324:4115)).length!==6 ||
                item.jewels.filter(n=>n==="g.str.4").length!==6)throw Error("Katar contents changed: "+job+"/"+k);
           }
           return [Y5(saved,"weapon")?.id,Y5(saved,"shield")?.id,load.trainerOffhand?.itemId,load.shield,load.hasCard(4324)];
@@ -618,7 +619,7 @@ try {
   assert.deepEqual(shieldRun.slice(0,4),["ready",false,true,1117]);
   await load();
   const [swapped,flipped,equipped]=await page.evaluate(()=>hands.transferSameSlot());
-  assert.deepEqual(swapped,[[18,["g.str.4"],[4115]],[0,[],[]],[7,["g.dex.4"],[4115]]]);
+  assert.deepEqual(swapped,[[9,["g.str.4"],[4115]],[0,[],[]],[7,["g.dex.4"],[4115]]]);
   assert.deepEqual(flipped,swapped);
   assert.deepEqual(equipped,{weapon:"new",shield:"other"});
   const kept=await page.evaluate(()=>hands.settle());

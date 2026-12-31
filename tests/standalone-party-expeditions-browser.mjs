@@ -135,10 +135,10 @@ window.expedition={
       level:56,jobLevel:50,mvpsDefeated:["baphomet"]});
     if(testingHunt){
       const hero=this.saved();
-      hero.inventory.push({...Lh(1105),uid:"hunt-sword",refine:testingMod?99:0,quality:0,tier:1,ilvl:1,affixes:[]});
+      hero.inventory.push({...Lh(1105),uid:"hunt-sword",refine:testingMod?10:0,quality:0,tier:1,ilvl:1,affixes:[]});
       hero.equipped={weapon:"hunt-sword"};
       if(testingMod && name==="遠征隊員"){
-        hero.inventory.push({...Lh(1117),uid:"hunt-left",refine:99,quality:0,tier:1,ilvl:1,affixes:[]});
+        hero.inventory.push({...Lh(1117),uid:"hunt-left",refine:10,quality:0,tier:1,ilvl:1,affixes:[]});
         hero.equipped.shield="hunt-left";
       }
       io(hero);

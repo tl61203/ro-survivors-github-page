@@ -12,44 +12,42 @@ export function createSmithReroll(smith) {
   const go = byId("smith-go");
   const title = uiText("技能洗鍊");
   const fee = COST.toLocaleString(text("es-ES"));
+  const freeLabel = "免費洗鍊";
   const action = uiText("重抽");
   const skillIcon = affix => {
     const icon = catalogue.get(affix.skill)?.icon;
     return icon ? `<img src="${escape(icon)}" alt="">` : "";
   };
 
-  // The slot of the one skill or basic attack affix, or -1 if the piece cannot be rerolled.
-  function affixIndex(item) {
-    const def = smith.items[item?.itemId];
-    if (!def || def.starter || item.unid || ![4, 5].includes(item.quality) || !Array.isArray(item.affixes)) return -1;
-    let index = -1;
-    for (const [slot, affix] of item.affixes.entries()) {
-      if (affix?.stat !== "skill" && affix?.stat !== smith.basic) continue;
-      if (index !== -1 || !Number.isFinite(affix.value) || (affix.stat === "skill" && !affix.skill)) return -1;
-      index = slot;
-    }
-    return index;
-  }
+  const affixIndex = smith.affixIndex;
 
   function render() {
     const detail = byId("smith-detail");
     const item = smith.selected();
     const balance = smith.balance();
-    const enough = Number.isSafeInteger(balance) && balance >= COST;
+    const free = smith.freeClassRoll();
+    const bundle = free && item && smith.classRoll(item);
+    const enough = !!bundle || (Number.isSafeInteger(balance) && balance >= COST);
     const {message, failed} = smith.result();
     const wallet = `<div class="smith-wallet"><span>${text("Puntos Kafra")}</span><b>${money(balance)}</b></div>`;
     const status = message ? `<div class="ref-result ${failed ? "fail" : "ok"}" role="status">${message}</div>` : "";
-    go.textContent = action + " · " + fee;
+    go.textContent = free ? freeLabel : action + " · " + fee;
     go.disabled = byId("smith-auto").disabled = byId("smith-target").disabled = true;
     if (!item) {
       detail.innerHTML = `<div class="empty-note">${uiText("請選擇帶有技能或普通攻擊詞綴的傳說或聖物裝備。")}</div>${wallet}${status}`;
       return;
     }
-    const tier = smith.tier(item), skills = smith.pool(item.itemId, tier);
-    const rules = uiText("從所有可使用此裝備的職業中抽選。符合階級和裝備限制的技能與普通攻擊機率相同。");
+    const tier = smith.tier(item), skills = bundle?.skills ?? smith.pool(item.itemId, tier);
+    const rules = bundle ? "不消耗卡普拉點數。隨穿戴者的職業、裝備與階級重新計算，精煉加成另計。" :
+      uiText("從所有可使用此裝備的職業中抽選。符合階級和裝備限制的技能與普通攻擊機率相同。");
     const all = [...skills, smith.basic];
-    const pool = all.map(id => `<span>${escape(catalogue.get(id)?.name ?? smith.skillName(id))}</span>`).join("");
-    const warning = !skills.length ? uiText("此階級與裝備只能抽到普通攻擊，無法洗鍊。") :
+    const pool = all.map(id => {
+      const name = catalogue.get(id)?.name ?? smith.skillName(id);
+      const value = bundle && (id === smith.basic ? bundle.basic : bundle.drawn.value);
+      return `<span>${escape(name)}${bundle ? " +" + Math.round(value * 1000) / 10 + "%" : ""}</span>`;
+    }).join("");
+    const summary = bundle ? "可抽詞綴 · 本職全詞綴（100%）" : uiText("可抽詞綴") + " (" + all.length + ")";
+    const warning = !bundle && !skills.length ? uiText("此階級與裝備只能抽到普通攻擊，無法洗鍊。") :
       !enough ? text("Necesitas {n} Puntos Kafra y tienes {have}.", {n:fee, have:money(balance)}) : "";
     detail.innerHTML = `<div class="eq-item"><img class="big" src="${smith.icon(item.itemId)}" alt=""><div class="eq-info">
       <div class="eq-name"><b style="color:${smith.color(item)}">${escape(smith.name(item))}</b>${smith.gems(item)}<span class="gs">GS <b>${smith.score(item)}</b></span></div>
@@ -58,22 +56,24 @@ export function createSmithReroll(smith) {
         <b>${skillIcon(item.affixes[affixIndex(item)])}${smith.bonus(item)}</b></div>
       ${status}
       <div class="smith-rule">${rules}</div>
-      <details class="smith-pool"><summary>${uiText("可抽詞綴")} (${all.length})</summary>
+      <details class="smith-pool"><summary>${summary}</summary>
         <div>${pool}</div></details>
       ${wallet}
       ${warning ? `<div class="ref-warn">${warning}</div>` : ""}`;
-    go.disabled = !enough || !skills.length || smith.busy();
+    go.disabled = !enough || (!bundle && !skills.length) || smith.busy();
   }
 
   function confirm() {
     const expected = smith.selected();
     if (!smith.active() || !expected || go.disabled || smith.busy() || dialog.visible("npc-dialog")) return;
     const key = smith.saveKey();
+    const bundle = smith.freeClassRoll() ? smith.classRoll(expected) : null;
     const price = `${fee} ${text("Puntos Kafra")}`;
     const piece = `<div class="confirm-piece"><div class="item-cell q${expected.quality}"><img src="${smith.icon(expected.itemId)}" alt=""></div>
       <b style="color:${smith.color(expected)}">${escape(smith.name(expected))}</b></div>`;
     const prompt = piece + `<b>${smith.bonus(expected)}</b><br>` +
-      uiText("花費 {0} 重抽？抽完可保留原詞綴或使用新詞綴，費用相同。", price);
+      (bundle ? "免費洗鍊為「本職全詞綴」？可保留原詞綴。" :
+        uiText("花費 {0} 重抽？抽完可保留原詞綴或使用新詞綴，費用相同。", price));
     const stale = uiText("裝備資料已變更，請重新選擇。");
     const saveError = uiText("無法儲存洗鍊結果。");
     const syncError = uiText("請確認雲端同步狀態。");
@@ -90,11 +90,11 @@ export function createSmithReroll(smith) {
       const stash = smith.read(key);
       const item = stash?.inventory?.find(piece => piece.uid === expected.uid);
       const index = affixIndex(item);
-      if (index < 0 || !smith.owns(item) || JSON.stringify(item) !== JSON.stringify(expected)) return fail(stale);
+      if (index < 0 || !smith.owns(item) || smith.freeClassRoll() !== !!bundle || JSON.stringify(item) !== JSON.stringify(expected)) return fail(stale);
       return {stash, item, index};
     }
 
-    dialog.confirm(title, prompt, action, () => {
+    dialog.confirm(title, prompt, bundle ? freeLabel : action, () => {
       // The old confirmation button must not close the next dialog on a second click.
       payButton.disabled = true;
       if (go.disabled) return;
@@ -102,21 +102,23 @@ export function createSmithReroll(smith) {
       if (!target) return;
       if (!smith.writable()) return fail(syncError);
       const {stash, item, index} = target;
-      if (!Number.isSafeInteger(stash.kafra) || stash.kafra < COST) {
+      if (!bundle && (!Number.isSafeInteger(stash.kafra) || stash.kafra < COST)) {
         return fail(text("No tienes Puntos Kafra suficientes."));
       }
-      const tier = smith.tier(item), skills = smith.pool(item.itemId, tier);
-      if (!skills.length) return fail(stale);
+      const tier = smith.tier(item), skills = bundle?.skills ?? smith.pool(item.itemId, tier);
+      if (!bundle && !skills.length) return fail(stale);
 
       // Pay once before revealing the draw. Keeping, dismissing, or reloading
       // needs no further write. The draft is never part of the saved gear.
-      const drawn = smith.roll(skills, tier);
-      stash.kafra -= COST;
-      if (!smith.write(key, stash)) return fail(saveError);
+      const drawn = bundle?.drawn ?? smith.roll(skills, tier);
+      if (!bundle) {
+        stash.kafra -= COST;
+        if (!smith.write(key, stash)) return fail(saveError);
+      }
       const preview = {...item, affixes:[drawn]};
       const keep = uiText("保留原詞綴");
       const apply = uiText("使用新詞綴");
-      const paid = uiText("已扣除 {0}。", price);
+      const paid = bundle ? "本職全詞綴 · 100% · 不消耗卡普拉點數" : uiText("已扣除 {0}。", price);
       const choice = (label, gear, affix) =>
         `<div><small>${label}</small><b>${skillIcon(affix)}${smith.bonus(gear)}</b></div>`;
       const comparison = `<div class="smith-choice">

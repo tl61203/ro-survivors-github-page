@@ -31,17 +31,17 @@ try {
       const item={itemId,uid,affixes,tier,ilvl:60,quality,refine:0};
       return {...Lh(itemId,guestGearCardSlots(item)),...item};
     };
-    const boosted=item=>({...item,refine:99,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4")});
+    const boosted=item=>({...item,refine:10,cards:Array(6).fill(4115),jewels:Array(6).fill("g.str.4")});
     const hero=()=>st(testId);
     const check=(ok,msg)=>{if(!ok)throw Error(msg)};
     const raw=item=>Xo({...item,refine:0,cards:[],jewels:[]},job);
     const score=item=>Xo(item,job);
     const greatsword=gear("blade",1163,[
       {stat:"str",value:4},{stat:"int",value:4},{stat:"crit",value:.04},
-      {stat:"discovery",value:.12},{stat:"basic",value:.2}]);
+      {stat:"discovery",value:.12},{stat:"basic",value:.10}]);
     const spear=gear("spear",1477,[
-      {stat:"str",value:4},{stat:"vit",value:4},{stat:"crit",value:.04},
-      {stat:"spd",value:.04},{stat:"skill",value:.15,skill:"magnum"}]);
+      {stat:"str",value:6},{stat:"vit",value:4},{stat:"crit",value:.04},
+      {stat:"spd",value:.04},{stat:"skill",value:.19,skill:"magnum"}],3);
     const fill=(h,items,slots)=>({...h,inventory:items,equipped:slots,cards:{}});
     const oldHands=(h,item)=>fill(h,[{...item,uid:"main"},{...item,uid:"off"}],{weapon:"main",shield:"off"});
     window.checkSales={
@@ -59,7 +59,18 @@ try {
           check(JSON.stringify([who.inventory,who.equipped,item])===before,"Mutation "+label);
           check(sold.gear===(keep?0:1)&&loot.length===(keep?1:0)&&sold.kafra===(keep?0:Kd(item)),label);
         };
-        expect(oldHands(h,greatsword),spear,false,"Future +99 alone cannot protect a downgrade");
+        expect(oldHands(h,greatsword),spear,false,"Future +10 alone cannot protect a downgrade");
+        // The same-class roll replaces one slot before comparing GS. Do not
+        // count both it and the new item's original roll, or mutate the drops.
+        const set=smithClassRoll(1105,job,4).drawn;
+        const trained=oldHands(h,{...gear("roll",1105,[set]),refine:10});
+        const fresh=gear("fresh",1105,[{stat:"skill",value:.1,skill:"bash"}]);
+        const better={...fresh,affixes:[...fresh.affixes,{stat:"str",value:1}]};
+        const view=trainerGearPreview(trained);
+        check(raw(better)<raw(trained.inventory[0])&&view("weapon",fresh).delta===0&&
+          view("weapon",better).delta>0,"Rolled skill transfer fixture");
+        expect(trained,fresh,false,"Equivalent after class affix transfer");
+        expect(trained,better,true,"Improves only with class affix transfer");
         const blade=boosted(greatsword),pole=boosted(spear);
         const strong=oldHands(h,pole);
         check(raw(greatsword)>raw(pole)&&score(blade)<score(pole),"Bare score must reverse");
@@ -83,20 +94,20 @@ try {
         }
         expect(oldHands(h,pole),spear,false,"Equivalent after transfer");
         expect(oldHands(h,swap),spear,false,"Weaker after transfer");
-        // At +99 alone the one-handed item still wins. A two-handed weapon
+        // At +10 alone the one-handed item still wins. A two-handed weapon
         // gets different weights for the very same six cards and six jewels.
         const one=gear("one",1138,[{stat:"int",value:3},{stat:"vit",value:3},
-          {stat:"cd",value:.03},{stat:"flee",value:.03},{stat:"skill",value:.19,skill:"sword_dance"}],3);
+          {stat:"cd",value:.03},{stat:"flee",value:.03},{stat:"skill",value:.10,skill:"sword_dance"}],3);
         const two=gear("two",1117,[{stat:"agi",value:1},{stat:"str",value:1},
-          {stat:"crit",value:.01},{stat:"armor",value:.3},{stat:"skill",value:.19,skill:"magnum"}],1);
-        check(raw(one)>raw(two)&&score({...one,refine:99})>score({...two,refine:99})&&
+          {stat:"crit",value:.01},{stat:"armor",value:.2},{stat:"skill",value:.19,skill:"magnum"}],1);
+        check(raw(one)>raw(two)&&score({...one,refine:10})>score({...two,refine:10})&&
           score(boosted(one))<score(boosted(two)),"Socket fixture");
         expect(oldHands(h,boosted(one)),two,true,"Card and gem reversal");
-        expect(oldHands(h,{...one,refine:99}),two,false,"Do not invent socket bonuses");
-        // One more point of armor in tenths now reverses this even without sockets.
-        const stronger={...two,affixes:two.affixes.map(a=>a.stat==="armor"?{...a,value:.4}:a)};
-        check(raw(one)>raw(stronger)&&score({...stronger,refine:99})-score({...one,refine:99})===3,"Refine fixture");
-        expect(oldHands(h,{...one,refine:99}),stronger,true,"Retain +99 upgrade before sockets");
+        expect(oldHands(h,{...one,refine:10}),two,false,"Do not invent socket bonuses");
+        // Three more tenths of armor now reverses this even without sockets.
+        const stronger={...two,affixes:two.affixes.map(a=>a.stat==="armor"?{...a,value:.5}:a)};
+        check(raw(one)>raw(stronger)&&score({...stronger,refine:10})-score({...one,refine:10})===2,"Refine fixture");
+        expect(oldHands(h,{...one,refine:10}),stronger,true,"Retain +10 upgrade before sockets");
         // A second copy becomes active on the other ring when the first
         // is removed. The item alone loses GS, but the character gains GS.
         const ring1=gear("ring-a",2603),ring2=gear("ring-b",2603,[{stat:"str",value:12}]);
@@ -119,15 +130,15 @@ try {
           let k=10;
           for(;k<25;k++){
             old.affixes=skill(k);drop.affixes=skill(k+1);
-            if(raw(old)===raw(drop)&&score({...old,refine:99})<score({...drop,refine:99}))break;
+            if(raw(old)===raw(drop)&&score({...old,refine:10})<score({...drop,refine:10}))break;
           }
           check(k<25,"No rounded GS tie for "+id);
-          old.refine=other.refine=99;other.affixes=skill(30);
+          old.refine=other.refine=10;other.affixes=skill(30);
           const who=fill(h,[old,other],slots);
           expect(who,drop,true,"Same bare GS, better after transfer "+id);
           expect(who,{...drop,affixes:old.affixes},false,"True tie "+id);
           const higher={...drop,affixes:[],tier:5};
-          expect(who,higher,score({...higher,refine:99})>score(old),"Tier alone is not decisive "+id);
+          expect(who,higher,score({...higher,refine:10})>score(old),"Tier alone is not decisive "+id);
           positions.push(id);
         }
         return positions;
@@ -152,7 +163,7 @@ try {
         const scoreBefore=hl(after);
         check(saveEquipmentChange(after,"weapon",drop.uid,true),"Real equip failed");
         const current=hero(),newItem=zo(current).find(x=>x.slot==="weapon").inst;
-        check(newItem.refine===99&&newItem.cards.filter(Boolean).length===6&&
+        check(newItem.refine===10&&newItem.cards.filter(Boolean).length===6&&
           newItem.jewels.filter(Boolean).length===6,"Incomplete transfer");
         check(hl(current)-scoreBefore===score(newItem)-score(old),"Total GS mismatch");
         await saleStore.flush();
@@ -189,7 +200,7 @@ try {
         check(h.inventory.length===1002&&v.length===5000&&p.length===2,"Storage counts");
         check([v.at(-1),...p].every(x=>x.itemId===spear.itemId&&x.isNew),"Missing upgrades");
         check(new Set([...h.inventory,...v,...p].map(x=>x.uid)).size===6004,"Duplicate item");
-        check(zo(h).filter(({inst})=>inst.refine===99&&inst.cards.every(Boolean)&&inst.jewels.every(Boolean)).length===2,"Lost upgrades");
+        check(zo(h).filter(({inst})=>inst.refine===10&&inst.cards.every(Boolean)&&inst.jewels.every(Boolean)).length===2,"Lost upgrades");
         return [h.inventory.length-2,v.length,p.length];
       },
       openInventory(){
@@ -219,10 +230,10 @@ try {
   const positions=await page.evaluate(()=>checkSales.cases());
   assert.equal(positions.length,10);
   const report=await page.evaluate(()=>checkSales.settle());
-  assert.deepEqual(report.bare,[254,253]);
-  assert.deepEqual(report.actual,[5074,5094]);
+  assert.deepEqual(report.bare,[245,242]);
+  assert.deepEqual(report.actual,[574,577]);
   await open();
-  assert.deepEqual(await page.evaluate(()=>checkSales.verify()),[1477,1163,5094,5074]);
+  assert.deepEqual(await page.evaluate(()=>checkSales.verify()),[1477,1163,577,574]);
   await page.evaluate(()=>checkSales.openInventory());
   page.setDefaultTimeout(8000);
   const click=sel=>page.locator(sel).click();
@@ -238,20 +249,20 @@ try {
   await click('#charpanel .equip-slot[data-slot="weapon"]');
   const newPole='#cp-eq-list [data-uid="new-pole"]';
   await page.locator(newPole).hover();
-  assert.match(await page.locator('#cp-eq-cmp [data-other-slot]').innerText(),/▲20 GS/);
+  assert.match(await page.locator('#cp-eq-cmp [data-other-slot]').innerText(),/▲3 GS/);
   assert.equal(await page.locator(newPole+" .gs i").count(),0);
   await click('#charpanel .equip-slot[data-slot="shield"]');
   await click(newPole);
   assert.deepEqual(await ups(),["acc2","shield"],"Viewing the new item must not clear UP");
   assert.equal(await page.locator(newPole+" .new-tag").count(),0);
-  assert.equal(await page.locator(newPole+" .gs .up").innerText(),"▲20");
+  assert.equal(await page.locator(newPole+" .gs .up").innerText(),"▲3");
   await page.locator(newPole).hover();
   assert.match(await page.locator("#cp-eq-cmp [data-preview-cards]").innerText(),/6/);
   const gs=async()=>Number(await page.locator("#cp-gs b").innerText());
   const before=await gs();
   await click(newPole+" .cand-eq");
   await click("#npc-options .primary");
-  assert.equal(await gs()-before,20);
+  assert.equal(await gs()-before,3);
   assert.deepEqual(await ups(),["acc2"],"Equipping the upgrade must clear UP");
   await click('#charpanel .equip-slot[data-slot="acc2"]');
   await click('#cp-eq-list [data-uid="new-ring"] .cand-eq');

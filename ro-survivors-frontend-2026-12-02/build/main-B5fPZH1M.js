@@ -8,7 +8,7 @@ function loadGmBattleModules(){
 }
 import { guildService, guildArtifactRules, requestBattlePass } from "../standalone-guilds.js";
 import { poisonDamageFactor } from "../standalone-skill-damage.js";
-import { smithSkillPool, rollEquipmentSkillAffix, skillFX, characterBodyJob, InstancedBufferGeometry, InstancedBufferAttribute } from "./soul_linker-JI7_ZzFw.js";
+import { smithSkillPool, rollEquipmentSkillAffix, smithAffixIndex, smithClassRoll, isClassAffix, skillFX, characterBodyJob, InstancedBufferGeometry, InstancedBufferAttribute } from "./soul_linker-JI7_ZzFw.js";
 import { createMvpBadge } from "../standalone-battle-effects.js";
 import { uiText, uiLabel, loadUiText } from "../standalone-ui-text.js";
 import { BOSSES } from "../standalone-world-boss-protocol.js";
@@ -90,6 +90,16 @@ import { createIdlePause } from "../standalone-idle-ticker.js";
 import { STANDALONE_CARD_IDS, createStandaloneCollectionStore, showStandaloneCollection, createStandaloneWikiSection } from "../standalone-content.js";
 import { mountSkillToggles, skillToggleNote } from "../standalone-skill-toggle.js";
 installPartyPickerTaps();
+// One projection for combat, GS, skill filters and the blacksmith. Ordinary
+// gear continues through the native path. Basic attacks use the item's tier.
+function gearSkillDamage(item, job) {
+  const scale = ed(item.refine);
+  if (!item.affixes?.some(isClassAffix)) return ME(item.affixes, scale);
+  const slot = smithAffixIndex(item);
+  if (slot < 0 || !job) return [];
+  const {skills, basic, drawn} = smithClassRoll(item.itemId, job, En(item));
+  return [{skill:CL, dmg:basic * scale}, ...skills.map(skill => ({skill, dmg:drawn.value * scale}))];
+}
 function gearSkillOptions(character) {
   return {
     translate: S,
@@ -100,7 +110,7 @@ function gearSkillOptions(character) {
       d("Ataque básico")
     ),
     rules: {
-      affixes: item => ME(item.affixes, ed(item.refine)),
+      affixes: item => gearSkillDamage(item, character?.promotion ?? character?.job),
       socketCount: ub, parseJewel: na,
       jewelValue: (gem, item) => pg(gem, Eh(item.itemId)),
     },
@@ -320,13 +330,10 @@ const T_={normal:150,mini:3400,mvp:9e3};function A_(a,e){return Math.round(T_[a?
   return item.slot==="weapon"?"weapon":"armor";
 }function pb(a,e){return e<=4?Ut.phracon:e<=7?Ut.emveretarcon:a==="weapon"?Ut.oridecon:Ut.elunium}function trainerGuaranteedRefine(){return globalThis.roBattleTrainer?.refine===true&&!en()&&xa(Ir)===Ir&&isGuestSlot()}
 function trainerFreeRefine(){return globalThis.roBattleTrainer?.freeRefine===true&&!en()&&xa(Ir)===Ir&&isGuestSlot()}
-const GM_REFINE_LIMIT=99;
-function refineLimit(){return trainerUnlimitedPoints()?GM_REFINE_LIMIT:zs}
+function refineLimit(){return zs}
 function refineLevel(level){
-  if(!Number.isFinite(level)||level<=0)return 0;
-  return Math.trunc(level>zs?Math.min(level,refineLimit()):level);
+  return Number.isFinite(level) ? Math.min(zs,Math.max(0,Math.trunc(level))) : 0;
 }
-// Above +10 keep the same ore and chance. Only the stat increment doubles.
 function oreCosts(kind,from,to){
   const early=Math.min(4,to)-Math.min(4,from);
   const middle=Math.min(7,to)-Math.min(7,from)-early;
@@ -334,13 +341,12 @@ function oreCosts(kind,from,to){
   return [[pb(kind,1),early],[pb(kind,5),middle],[pb(kind,8),late]].filter(([,count])=>count>0);
 }
 function ic(level){
-  if(!Number.isInteger(level)||level<1||level>zs&&level>refineLimit())return 0;
-  return trainerGuaranteedRefine()?100:I5[Math.min(level,zs)-1];
+  if(!Number.isInteger(level)||level<1||level>zs)return 0;
+  return trainerGuaranteedRefine()?100:I5[level-1];
 }
 function j_(){return trainerGuaranteedRefine()?refineLimit():I5.lastIndexOf(100)+1}
 function refineOreText(ore){
-  const text=d(mb[ore]??"");
-  return ore===Ut.oridecon||ore===Ut.elunium?text.replace("+10","+"+refineLimit()):text;
+  return d(mb[ore]??"");
 }
 const mb={[Ut.phracon]:"Refina cualquier pieza de +1 a +4",[Ut.emveretarcon]:"Refina cualquier pieza de +5 a +7",[Ut.oridecon]:"Refina armas de +8 a +10",[Ut.elunium]:"Refina armaduras, escudos, capas, calzado y cascos de +8 a +10",[Ut.enrichedOridecon]:"El herrero ya no lo usa",[Ut.enrichedElunium]:"El herrero ya no lo usa"},P_=[.04,.04,.04,.04,.06,.06,.06,.12,.12,.12];
 function B_(a){
@@ -365,15 +371,13 @@ function kn(a,e=a.refine??0){
   return {atk:Math.round(t.atk*s),matk:Math.round(t.matk*s),def:Math.round(t.def*s*10)/10};
 }function au(a){return R5(a)}
 // Accumulate integer percentage points once, never rounded individual items.
-// Saved gear only stores its level, so existing +99 items use the same table.
 const refineMultipliers=[1];
-for(let level=1,percent=100;level<=GM_REFINE_LIMIT;level++){
-  const step=Math.round(100*P_[Math.min(level,zs)-1]);
-  percent+=level<=zs?step:2*step;
+for(let level=1,percent=100;level<=zs;level++){
+  percent+=Math.round(100*P_[level-1]);
   refineMultipliers.push(percent/100);
 }
 function ed(level){return refineMultipliers[refineLevel(level)]}
-function Ri(a){var t;const e=ed(a.refine);return[...((t=Ae[a.itemId])==null?void 0:t.bonuses)??[],...ng(a.itemId,En(a)),...Vv(a.affixes)].map(s=>vL(s,e))}function ea(a){const e=to(a.itemId,vh(a.affixes));return a.refine?`+${a.refine} ${e}`:e}function D_(a){const e=a.refine??0;if(!au(Ae[a.itemId])||!Number.isInteger(e)||e<0||e>=refineLimit())return!1;const t=Math.random()*100<ic(e+1);return t&&(a.refine=e+1),t}const bw="ro-survivors.pets.v1",Fo=[];function Ft(a,e,t,s,n,o){Fo.push({id:a,egg:e,acc:t,bonuses:s,from:n,...o})}Ft("poring",9001,10013,[eg(3),ar(.01)]);Ft("lunatic",9004,10007,[ar(.02),wh(.02)]);Ft("drops",9002,10013,[wh(.04)]);Ft("picky",9005,10012,[sg(2),wh(.02)]);Ft("savage_babe",9009,10015,[ag(2),Zf(40)]);Ft("baby_desert_wolf",9010,10003,[dl(2),Uv(.02)]);Ft("rocker",9011,10014,[Gv(.5),Zf(25)]);Ft("familiar",9138,10031,[dl(3)]);Ft("mastering",9069,void 0,[eg(4),ar(.02),Wv(.02)],"poring");Ft("whisper",9045,10027,[Wv(.05)]);Ft("spore",9012,10017,[tg(3)]);Ft("poison_spore",9013,10017,[sg(2),dl(2)]);Ft("poporing",9003,10013,[eg(2),Hv(.03)]);Ft("smokie",9015,10019,[Kv(2),Wv(.02)]);Ft("dokebi",9019,10005,[dl(2),kL(.03)]);Ft("nine_tail",9095,10040,[ar(.02),tg(2)]);Ft("willow",9103,10023,[dl(3)]);Ft("angeling",9088,void 0,[xL(.05),SL(.15)],"mastering");Ft("munak",9018,10008,[ML(2),dl(2)]);Ft("bon_gun",9025,10020,[ag(3),Zf(20)]);Ft("sohee",9020,10016,[sg(2),tg(2)]);Ft("hyegun",9093,void 0,[ag(4),Hv(.04)],"bon_gun");Ft("cat_o_nine_tail",9096,void 0,[ar(.04),Gv(.6)],"nine_tail");Ft("moonlight",9112,void 0,[ar(.04),$L(.6),SE(.03)]);Ft("petite",9022,10011,[Kv(2),Uv(.02)]);Ft("goblin_leader",9046,10028,[wh(.05)]);Ft("dark_snake_lord",9148,void 0,[wh(.04),ar(.03),SE(.03)],void 0,{secret:!0,scale:.55});
+function Ri(a){var t;const e=ed(a.refine);return[...((t=Ae[a.itemId])==null?void 0:t.bonuses)??[],...ng(a.itemId,En(a)),...Vv(a.affixes)].map(s=>vL(s,e))}function ea(a){const e=to(a.itemId,vh(a.affixes));const level=refineLevel(a.refine);return level?`+${level} ${e}`:e}function D_(a){const e=a.refine??0;if(!au(Ae[a.itemId])||!Number.isInteger(e)||e<0||e>=refineLimit())return!1;const t=Math.random()*100<ic(e+1);return t&&(a.refine=e+1),t}const bw="ro-survivors.pets.v1",Fo=[];function Ft(a,e,t,s,n,o){Fo.push({id:a,egg:e,acc:t,bonuses:s,from:n,...o})}Ft("poring",9001,10013,[eg(3),ar(.01)]);Ft("lunatic",9004,10007,[ar(.02),wh(.02)]);Ft("drops",9002,10013,[wh(.04)]);Ft("picky",9005,10012,[sg(2),wh(.02)]);Ft("savage_babe",9009,10015,[ag(2),Zf(40)]);Ft("baby_desert_wolf",9010,10003,[dl(2),Uv(.02)]);Ft("rocker",9011,10014,[Gv(.5),Zf(25)]);Ft("familiar",9138,10031,[dl(3)]);Ft("mastering",9069,void 0,[eg(4),ar(.02),Wv(.02)],"poring");Ft("whisper",9045,10027,[Wv(.05)]);Ft("spore",9012,10017,[tg(3)]);Ft("poison_spore",9013,10017,[sg(2),dl(2)]);Ft("poporing",9003,10013,[eg(2),Hv(.03)]);Ft("smokie",9015,10019,[Kv(2),Wv(.02)]);Ft("dokebi",9019,10005,[dl(2),kL(.03)]);Ft("nine_tail",9095,10040,[ar(.02),tg(2)]);Ft("willow",9103,10023,[dl(3)]);Ft("angeling",9088,void 0,[xL(.05),SL(.15)],"mastering");Ft("munak",9018,10008,[ML(2),dl(2)]);Ft("bon_gun",9025,10020,[ag(3),Zf(20)]);Ft("sohee",9020,10016,[sg(2),tg(2)]);Ft("hyegun",9093,void 0,[ag(4),Hv(.04)],"bon_gun");Ft("cat_o_nine_tail",9096,void 0,[ar(.04),Gv(.6)],"nine_tail");Ft("moonlight",9112,void 0,[ar(.04),$L(.6),SE(.03)]);Ft("petite",9022,10011,[Kv(2),Uv(.02)]);Ft("goblin_leader",9046,10028,[wh(.05)]);Ft("dark_snake_lord",9148,void 0,[wh(.04),ar(.03),SE(.03)],void 0,{secret:!0,scale:.55});
 if(isStandaloneGame())Ft("maya",9149,void 0,[ML(3),xL(.08),Gv(8)],void 0,MAYA_PET);
 if(isStandaloneGame())Ft("phreeoni",BOSSES.phreeoni.egg,void 0,[wh(.03),ar(.04),eg(4)],void 0,PHREEONI_PET);
 if(isStandaloneGame()){
@@ -482,12 +486,12 @@ function gg(source, job, kind = "bonus", scale = 1) {
   scores.set(key, score);
   return score;
 }
-function Y_(a,e){const t=kn(a),s=G5(e);return(s.atk??0)*t.atk+(s.matk??0)*t.matk+W_*t.def}const xw=60;function J_(a,e){const t=EL(e);return ME(a.affixes,ed(a.refine)).reduce((s,n)=>s+(n.skill===CL||t.includes(n.skill)?n.dmg*xw:0),0)}const Wu=a=>Math.max(0,Math.round(a));
+function Y_(a,e){const t=kn(a),s=G5(e);return(s.atk??0)*t.atk+(s.matk??0)*t.matk+W_*t.def}const xw=60;function J_(a,e){const t=EL(e);return gearSkillDamage(a,e).reduce((s,n)=>s+(n.skill===CL||t.includes(n.skill)?n.dmg*xw:0),0)}const Wu=a=>Math.max(0,Math.round(a));
 function Wl(cardOrId, job) {
   const card = typeof cardOrId === "number" ? Zt[cardOrId] : cardOrId;
   return card ? Wu(gg(card, job, "card")) : 0;
 }
-const Q_=3,Z_=.25;function eI(a){const e=Ae[a.itemId];return!e||e.starter?0:Q_*En(a)*(1+Z_*(a.quality??0))}function tI(a,e){const t=Ae[a.itemId];if(!t)return 0;const s=[...t.bonuses,...ng(a.itemId,En(a)),...Vv(a.affixes)].reduce((n,o)=>n+gg(o,e),0)*ed(a.refine);return Wu(Y_(a,e)+s+J_(a,e)+eI(a))}function aI(a,e){const t=Zn(a);return t?U5(t,e):0}
+const Q_=3,Z_=.25;function eI(a){const e=Ae[a.itemId];return!e||e.starter?0:Q_*En(a)*(1+Z_*(a.quality??0))}function tI(a,e,skillJob=e){const t=Ae[a.itemId];if(!t)return 0;const s=[...t.bonuses,...ng(a.itemId,En(a)),...Vv(a.affixes)].reduce((n,o)=>n+gg(o,e),0)*ed(a.refine);return Wu(Y_(a,e)+s+J_(a,a.affixes?.some(isClassAffix)?skillJob:e)+eI(a))}function aI(a,e){const t=Zn(a);return t?U5(t,e):0}
 function U5(id, job) {
   const pet = mg(id);
   return pet ? Wu(gg($n[id], job, "pet", O5(pet))) : 0;
@@ -527,7 +531,7 @@ function Xo(item, job, character) {
   let jewels = 0;
   for (const id of item.jewels ?? []) if (id) jewels += nI(id, job, Eh(item.itemId), character);
   const cards = activeCardSlots(item, character);
-  const score = tI(item, job) + cards.reduce((sum, id) => sum + (id ? Wl(id, job) : 0), 0);
+  const score = tI(item, job, character?.promotion ?? job) + cards.reduce((sum, id) => sum + (id ? Wl(id, job) : 0), 0);
   return (Vo(Ae[item.itemId]) ? Math.round(score * oI) : score) + jewels;
 }
 function finalizeStats(stats, job, loadout) {
@@ -624,7 +628,7 @@ function yg(a,allowDual=true){var y,p,b;const e={},t={},s=[],n=[],o=[],i=ao(a.jo
       const x = v === paired?.main ? paired.total : kn(v);
       if (x.atk || x.matk || x.def) o.push(k=>{ k.atk+=x.atk; k.matk+=x.matk; k.def+=x.def; });
     }
-    for(const k of Ri(v))o.push(M=>k.apply(M,1));for(const{skill:k,dmg:M}of ME(v.affixes,ed(v.refine)))(e[k]??(e[k]=sc())).dmg+=M,(t[k]??(t[k]=[])).push({name:ea(v),text:d("+{p}% de daño",{p:Math.round(M*100)})});for(const k of activeCardSlots(v,a)){const M=k?Zt[k]:void 0;if(M)for(const E of M.bonuses)o.push($=>E.apply($,1))}if(v.jewels){const k=[];applyEquippedJewels(v.jewels,Eh(v.itemId),a,e,k,t);for(const M of k)o.push(E=>M.apply(E,1))}}const m=Zn(a);if(m)for(const v of F5(m,a.pvpPets??Ln()))o.push(x=>v.apply(x,1));const f=gear.find(v=>v.slot==="weapon"),g=a.pvpWeapon?(a.pvpWeapon.id?{itemId:a.pvpWeapon.id,wtype:a.pvpWeapon.wtype}:null):f?{itemId:f.inst.itemId,wtype:f.def.wtype}:null;
+    for(const k of Ri(v))o.push(M=>k.apply(M,1));for(const{skill:k,dmg:M}of gearSkillDamage(v,a.promotion??a.job))(e[k]??(e[k]=sc())).dmg+=M,(t[k]??(t[k]=[])).push({name:ea(v),text:d("+{p}% de daño",{p:Math.round(M*100)})});for(const k of activeCardSlots(v,a)){const M=k?Zt[k]:void 0;if(M)for(const E of M.bonuses)o.push($=>E.apply($,1))}if(v.jewels){const k=[];applyEquippedJewels(v.jewels,Eh(v.itemId),a,e,k,t);for(const M of k)o.push(E=>M.apply(E,1))}}const m=Zn(a);if(m)for(const v of F5(m,a.pvpPets??Ln()))o.push(x=>v.apply(x,1));const f=gear.find(v=>v.slot==="weapon"),g=a.pvpWeapon?(a.pvpWeapon.id?{itemId:a.pvpWeapon.id,wtype:a.pvpWeapon.wtype}:null):f?{itemId:f.inst.itemId,wtype:f.def.wtype}:null;
   if (i.includes("acolyte")) o.push(stats=>applyRidewordBonus(stats,i));
   o.push(stats => applyKnightsCardStats(stats, a.stats));
   const advancedCatalog = isStandaloneGame() ? advancedSkillsFor(a).map(skill=>skill.id) : [];
@@ -984,17 +988,56 @@ function migrateShieldVisibility(characters) {
   }
   if (changed) sd(characters);
 }
+// Only legacy GM gear can be above the smith limit. Keep every UID, socket,
+// affix and binding intact, and track bag edits in the normal save journal.
+function capLegacyRefines(items, bag=false) {
+  let changed=false;
+  for(const item of items) {
+    if(!Number.isInteger(item?.refine) || item.refine<=zs) continue;
+    if(bag) editGear(items,item,"normalize");
+    item.refine=zs;
+    changed=true;
+  }
+  return changed;
+}
+// Avoid parsing thousands of stored pieces every time the roster is read.
+// A new save, a restored backup or a vault transfer changes the raw string.
+const checkedRefineLists=new Map();
+function capStoredRefines() {
+  for(const name of STORAGE_KEYS) {
+    const key=saveKey(name), raw=kafraStorage.getItem(key);
+    if(!raw || checkedRefineLists.get(name)===raw)continue;
+    try {
+      const items=JSON.parse(raw);
+      if(Array.isArray(items)&&capLegacyRefines(items)) {
+        kafraStorage.setItem(key,JSON.stringify(items));
+        notifyCloudCheckpoint();
+      }
+      checkedRefineLists.set(name,kafraStorage.getItem(key));
+    } catch(error) {
+      console.warn("Could not update stored refine levels",error);
+    }
+  }
+}
 function js(){
   const a = Pt(), characters = Tn();
+  const gm=trainerUnlimitedPoints();
+  const capped=gm && capLegacyRefines(a.inventory,true);
+  if(gm)capStoredRefines();
   // Split old accounts before normalizing the active bag. The vault keeps
   // the original gear objects, including all sockets, flags and affixes.
-  if (autoStoreGear(a, characters, undefined, true)) Qm = null;
+  const moved=autoStoreGear(a, characters, undefined, true);
+  if (moved) Qm = null;
   migrateShieldVisibility(characters);
   const e = characters.map(BI), t = new Set(a.inventory.map(n => n.uid));
   for (const hero of e) if (hero.mvpsDefeated) hero.mvpsDefeated = hallClearIds(hero.mvpsDefeated);
   let s = VI(e)||characters.some(n=>n.level>kh);
   // Older versions left a copy of the whole bag in each character's tower run.
-  for (const hero of e) if (compactTowerSession(hero.standaloneTower?.session)) s = true;
+  for (const hero of e) {
+    const session=hero.standaloneTower?.session;
+    if (compactTowerSession(session)) s = true;
+    if (gm && Array.isArray(session?.char?.inventory) && capLegacyRefines(session.char.inventory)) s = true;
+  }
   for(const n of e){if(n.inventory=a.inventory,n.cards=a.cards,Jm.set(n,Qr()),!n.starterGiven){rC(n);for(const r of n.inventory)t.add(r.uid);s=!0}const o=Object.keys(pt).find(r=>{var l;return pt[r].jobWeapon&&((l=n.stagesCleared)==null?void 0:l.includes(r))});for(const r of o?NI(n,o):[])addGear(n.inventory,{...Lh(r.id,ig(r.id,r.quality)),quality:r.quality,affixes:r.affixes,ilvl:r.ilvl,tier:r.tier,isNew:!0}),s=!0;for(const[r,l]of Object.entries(n.equipped))l&&!t.has(l)&&(delete n.equipped[r],s=!0);if(replaceIncompatibleWeapon(n))s=!0;
     if (n.equipped.shield && !fitsOffhand(n, n.equipped.shield)) {
       delete n.equipped.shield;
@@ -1004,7 +1047,7 @@ function js(){
   if (WI(a.inventory,e)) s=true;
   if (XI(a)) s=true;
   const migratedJewels=migrateAreaJewelsToGreen(a);
-  if (s || migratedJewels) Yo(a,e);
+  if (s || migratedJewels || (capped && !moved)) Yo(a,e);
   if (s) sd(e);
   return e;
 }
@@ -5331,7 +5374,7 @@ clusterTarget(e=!1,t=90){var s;return((s=this.clusterSpot(t,e))==null?void 0:s.e
       e.push(`<li class="bon-card gm-card-total"><img src="${menuCard(s)}" alt="">${cardNameHTML(s)} ×${count} · ${effects}</li>`);
       continue;
     }
-    const o=Tc(jt(s));e.push(`<li class="bon-card" title="${o}"><img src="${menuCard(s)}" alt="">${cardEffectTexts(n).join(" · ")}${cardSetNote(n,"span")}</li>`)}for(let s=0;s<ub(a.tier,a.quality);s++){const n=(t=a.jewels)!=null&&t[s]?na(a.jewels[s]):null;e.push(n?`<li class="bon-card bon-jewel" title="${Tc(Yn(n))}"><img src="${re.icons.get(_s[n.color].icon)??""}" alt="">${Tc(yi(n,Eh(a.itemId)))}</li>`:`<li class="bon-card bon-jewel empty">${d("Hueco de gema vacío")}</li>`)}return e.length?`<ul class="bon-list">${e.join("")}</ul>`:""}function LM(a){var n;const e=new Map;if(!a)return e;const t=kn(a);t.atk&&e.set("atk",{v:t.atk,text:o=>`+${o} ATK`}),t.matk&&e.set("matk",{v:t.matk,text:o=>`+${o} MATK`}),t.def&&e.set("def",{v:t.def,text:o=>`DEF ${Qe(o,1)}`});const s=o=>{const i=o.group,r=i?i.id:"t:"+o.text(1),l=e.get(r);l?l.v=i?i.add(l.v,i.value):l.v+1:e.set(r,i?{v:i.value,text:i.text}:{v:1,text:()=>o.text(1),count:!0})};for(const o of Ri(a))s(o);for(const o of activeCardSlots(a))if(o)for(const i of((n=Zt[o])==null?void 0:n.bonuses)??[])s(i);for(const o of a.jewels??[]){const i=o?na(o):null,r=i&&i.color!=="r"&&i.color!=="y"?bc[i.what]:void 0;i&&r&&s(r(pg(i,Eh(a.itemId))))}return e}function B7(a,e){var r;const t=LM(a),s=LM(e),n=[],o=[],i=(l,c)=>{if(Math.abs(c)<1e-6)return;const u=c>0?n:o;if(l.count)for(let h=Math.abs(c);h>0;h--)u.push(l.text(1));else u.push(l.text(Math.abs(c)))};for(const[l,c]of s)i(c,c.v-(((r=t.get(l))==null?void 0:r.v)??0));for(const[l,c]of t)s.has(l)||i(c,-c.v);return{gain:n,lose:o}}const D7={weapon:"Arma",armor:"Armadura",shield:"Escudo",garment:"Capa",shoes:"Calzado",headgear:"Casco",accessory:"Accesorio"},AA='<span class="safe-tag" aria-hidden="true">🔒</span>',kv=a=>Vo(a)&&trainerUnlimitedPoints()? `<span class="two-hand-tag">${S("Dos manos · Admite escudo o arma","Two-handed · Shield or weapon","雙手・可配盾或雙持","Duas mãos · Escudo ou arma","両手・盾と二刀流可")}</span>` : Vo(a)?`<span class="two-hand-tag" title="${d("No se puede llevar escudo con esta arma")}">${d("Dos manos")}</span>`:"";function gl(a,e="",character){const t=Ae[a.itemId];if(!t)return"";const s=kn(a),n=[s.atk?`+${s.atk} ATK`:"",s.matk?`+${s.matk} MATK`:"",s.def?`DEF ${Qe(s.def,1)}`:""].filter(Boolean),o=[a.refine?d("Refinado +{n}: ×{m}",{n:a.refine,m:Qe(ed(a.refine),2)}):""].filter(Boolean),i=ua.find(l=>l.gear===t.slot).name,r=a.cards.filter(l=>!!l);return`<div class="tip-item"><img class="tip-icon" src="${Ee(a.itemId)}" alt=""><div>
+    const o=Tc(jt(s));e.push(`<li class="bon-card" title="${o}"><img src="${menuCard(s)}" alt="">${cardEffectTexts(n).join(" · ")}${cardSetNote(n,"span")}</li>`)}for(let s=0;s<ub(a.tier,a.quality);s++){const n=(t=a.jewels)!=null&&t[s]?na(a.jewels[s]):null;e.push(n?`<li class="bon-card bon-jewel" title="${Tc(Yn(n))}"><img src="${re.icons.get(_s[n.color].icon)??""}" alt="">${Tc(yi(n,Eh(a.itemId)))}</li>`:`<li class="bon-card bon-jewel empty">${d("Hueco de gema vacío")}</li>`)}return e.length?`<ul class="bon-list">${e.join("")}</ul>`:""}function LM(a){var n;const e=new Map;if(!a)return e;const t=kn(a);t.atk&&e.set("atk",{v:t.atk,text:o=>`+${o} ATK`}),t.matk&&e.set("matk",{v:t.matk,text:o=>`+${o} MATK`}),t.def&&e.set("def",{v:t.def,text:o=>`DEF ${Qe(o,1)}`});const s=o=>{const i=o.group,r=i?i.id:"t:"+o.text(1),l=e.get(r);l?l.v=i?i.add(l.v,i.value):l.v+1:e.set(r,i?{v:i.value,text:i.text}:{v:1,text:()=>o.text(1),count:!0})};for(const o of Ri(a))s(o);for(const o of activeCardSlots(a))if(o)for(const i of((n=Zt[o])==null?void 0:n.bonuses)??[])s(i);for(const o of a.jewels??[]){const i=o?na(o):null,r=i&&i.color!=="r"&&i.color!=="y"?bc[i.what]:void 0;i&&r&&s(r(pg(i,Eh(a.itemId))))}return e}function B7(a,e){var r;const t=LM(a),s=LM(e),n=[],o=[],i=(l,c)=>{if(Math.abs(c)<1e-6)return;const u=c>0?n:o;if(l.count)for(let h=Math.abs(c);h>0;h--)u.push(l.text(1));else u.push(l.text(Math.abs(c)))};for(const[l,c]of s)i(c,c.v-(((r=t.get(l))==null?void 0:r.v)??0));for(const[l,c]of t)s.has(l)||i(c,-c.v);return{gain:n,lose:o}}const D7={weapon:"Arma",armor:"Armadura",shield:"Escudo",garment:"Capa",shoes:"Calzado",headgear:"Casco",accessory:"Accesorio"},AA='<span class="safe-tag" aria-hidden="true">🔒</span>',kv=a=>Vo(a)&&trainerUnlimitedPoints()? `<span class="two-hand-tag">${S("Dos manos · Admite escudo o arma","Two-handed · Shield or weapon","雙手・可配盾或雙持","Duas mãos · Escudo ou arma","両手・盾と二刀流可")}</span>` : Vo(a)?`<span class="two-hand-tag" title="${d("No se puede llevar escudo con esta arma")}">${d("Dos manos")}</span>`:"";function gl(a,e="",character){const t=Ae[a.itemId];if(!t)return"";const s=kn(a),n=[s.atk?`+${s.atk} ATK`:"",s.matk?`+${s.matk} MATK`:"",s.def?`DEF ${Qe(s.def,1)}`:""].filter(Boolean),o=[a.refine?d("Refinado +{n}: ×{m}",{n:refineLevel(a.refine),m:Qe(ed(a.refine),2)}):""].filter(Boolean),i=ua.find(l=>l.gear===t.slot).name,r=a.cards.filter(l=>!!l);return`<div class="tip-item"><img class="tip-icon" src="${Ee(a.itemId)}" alt=""><div>
     <b style="color:${a.quality?ia(a.quality):"inherit"}">${Tc(ea(a))}</b>
     <div class="muted">${a.quality?`${Ue[a.quality].name} · `:""}${t.starter?"":`Tier ${En(a)} · `}${i}${t.rare?` · ★ ${d("raro")}`:""}${t.starter?` · ${d("equipo inicial")}`:""}${t.season?` · ${d("Festival")}`:""}</div>${kv(t)}${wv(a)}${a.safe?`<span class="safe-chip">${d("Protegido")}</span>`:""}
   </div></div>
@@ -6087,9 +6130,8 @@ function planGearTransfer(from, to) {
   if (!from || !to || from.uid === to.uid || from.unid || to.unid) return null;
   if (!sameGearType(from, to)) return null;
   const target = Ae[to.itemId];
-  const oldLevel = from.refine ?? 0, newLevel = to.refine ?? 0;
-  const swap = Number.isInteger(oldLevel) && Number.isInteger(newLevel) &&
-    oldLevel <= GM_REFINE_LIMIT && oldLevel > newLevel && newLevel >= 0;
+  const oldLevel = refineLevel(from.refine), newLevel = refineLevel(to.refine);
+  const swap = oldLevel > newLevel;
   const holes = !to.owner && !target.starter && ub(to.tier, to.quality);
   let moved = 0, remaining, fitted;
   if (holes && Array.isArray(from.jewels) && (to.jewels == null || Array.isArray(to.jewels))) {
@@ -6107,10 +6149,21 @@ function planGearTransfer(from, to) {
       moved++;
     }
   }
-  if (!swap && !moved) return null;
+  // Exchange just the single skill slot so neither piece loses an affix.
+  // Plan from copies: sale scoring and hovering an item must not mutate it.
+  let sourceAffixes, targetAffixes;
+  if (from.affixes?.some(isClassAffix) && !to.affixes?.some(isClassAffix)) {
+    const src = smithAffixIndex(from), dest = smithAffixIndex(to);
+    if (src >= 0 && dest >= 0) {
+      sourceAffixes = from.affixes.slice();
+      targetAffixes = to.affixes.slice();
+      [sourceAffixes[src], targetAffixes[dest]] = [targetAffixes[dest], sourceAffixes[src]];
+    }
+  }
+  if (!swap && !moved && !sourceAffixes) return null;
   return {
-    outgoing: {...(swap ? {refine:newLevel} : {}), ...(moved ? {jewels:remaining} : {})},
-    incoming: {...(swap ? {refine:oldLevel} : {}), ...(moved ? {jewels:fitted} : {})},
+    outgoing: {...(sourceAffixes ? {affixes:sourceAffixes} : {}), ...(swap ? {refine:newLevel} : {}), ...(moved ? {jewels:remaining} : {})},
+    incoming: {...(targetAffixes ? {affixes:targetAffixes} : {}), ...(swap ? {refine:oldLevel} : {}), ...(moved ? {jewels:fitted} : {})},
     moved
   };
 }
@@ -6126,6 +6179,7 @@ function sameGearUpgrades(current, shown) {
     current.tier === shown.tier && current.quality === shown.quality &&
     current.owner === shown.owner && current.unid === shown.unid &&
     (current.refine ?? 0) === (shown.refine ?? 0) &&
+    JSON.stringify(current.affixes ?? []) === JSON.stringify(shown.affixes ?? []) &&
     JSON.stringify(current.jewels ?? []) === JSON.stringify(shown.jewels ?? []);
 }
 function transferPresetUpgrades(hero, before, after, worn) {
@@ -6383,7 +6437,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
     if (!fittedCards || !freeSockets || !sameGearType(current, item)) return equip(false);
     const movedCards = Math.min(fittedCards, freeSockets);
     const upgrades = trainerUnlimitedPoints() && planGearTransfer(current,item);
-    const hint = upgrades ? `<p class="muted">${S("Al equipar se conserva el mejor refinado y se pasan las gemas que quepan.","Equipping keeps the higher refine level and transfers gems into compatible empty sockets.","換裝會保留較高精煉度，並自動轉移能放入空槽的寶石。以下選項只決定卡片去留。","Ao equipar, mantém o maior refino e transfere as gemas compatíveis para espaços vazios.","高い精錬値を引き継ぎ、対応する空きスロットへ宝石を移します。")}</p>` : "";
+    const hint = upgrades ? `<p class="muted">${S("Al equipar se conserva el mejor refinado y se pasan las gemas que quepan.","Equipping keeps the higher refine level and transfers gems into compatible empty sockets.","換裝會保留較高精煉度，轉移相容的寶石，並將本職全詞綴與新裝的技能詞綴交換。以下選項只決定卡片去留。","Ao equipar, mantém o maior refino e transfere as gemas compatíveis para espaços vazios.","高い精錬値を引き継ぎ、対応する空きスロットへ宝石を移します。")}</p>` : "";
     const names = {old: `<b>${ot(l(current))}</b>`, new: `<b>${ot(l(item))}</b>`};
     qe(d("Cambiar equipo"), `${d(fittedCards === 1 ? "{old} lleva 1 carta encajada." : "{old} lleva {n} cartas encajadas.", {...names, n: fittedCards})} ${d(movedCards === fittedCards ? "¿Las pasas a {new}?" : "¿Pasas {n} a {new}? Las demás se quedan en la pieza que quitas.", {...names, n: movedCards})}${hint}`, [
       {label: d("Cancelar")},
@@ -7467,6 +7521,13 @@ function WU(a,e){
     },
   });
   function skillLines(item) {
+    if (item.affixes?.some(isClassAffix) && smithAffixIndex(item) >= 0) {
+      const {basic, drawn} = smithClassRoll(item.itemId, t.promotion ?? t.job, En(item));
+      const percent = value => Qe(value * ed(item.refine) * 100, 1) + "%";
+      const summary = "本職全詞綴 · 適用技能 +" + percent(drawn.value) + " · 普攻 +" + percent(basic);
+      // Include any socketed skill gems separately without listing every class skill.
+      return [summary, ...skillLines({...item, affixes:[]})];
+    }
     return [...itemBonuses(item, skillOptions.rules)].map(([skill, dmg]) => {
       const name = skillOptions.catalogue.get(skill)?.name ?? bL(skill);
       return name + (dmg > 0 ? ` +${Qe(dmg * 100, 1)}%` : "");
@@ -7838,7 +7899,9 @@ function WU(a,e){
     text:d, money:Dl, escape:Ns, catalogue:skillOptions.catalogue,
     items:Ae, qualities:Ue, basic:CL, skillName:bL, icon:Ee, name:ea, tier:En,
     color:l, gems:u, score:c, bonus:skillBonus,
-    pool:smithSkillPool, roll:rollEquipmentSkillAffix, balance:Ho,
+    pool:smithSkillPool, roll:rollEquipmentSkillAffix, balance:Ho, affixIndex:smithAffixIndex,
+    freeClassRoll:trainerUnlimitedPoints,
+    classRoll:item => smithClassRoll(item.itemId, t.promotion ?? t.job, En(item)),
     dialog:{confirm:ga, show:qe, hide:ve, visible:gi},
     active:() => i && !!reroll,
     busy:() => Bl || !!batch,
@@ -8639,11 +8702,11 @@ function O$(a){return a.scaling==="melee"?S("Cuerpo a cuerpo · STR","Melee · S
       ${Le(S("Tiers y poder base","Tiers and base power","階級與基礎強度","Categorias e poder base","Tierと基本性能"),Oe(S(`El poder de una pieza no depende de su nombre de RO, sino del <b>tier</b> del stage donde cayó. Un arma de tier 1 tiene entre ${dn[0]} y ${dn[1]} de ATK (o MATK, si es vara o libro), y cada tier sube un 10%. Dentro de eso, el tipo de arma la coloca como en RO: dagas, nudillos y látigos abajo; espadas y mazas en medio; hachas y lanzas algo más; las de dos manos arriba. La DEF de las armaduras y el valor de los affixes se multiplican por el tier (tier 2 = ×2).`,`A piece’s power doesn’t depend on its RO name but on the <b>tier</b> of the stage where it dropped. A tier 1 weapon has ${dn[0]}–${dn[1]} ATK (or MATK for rods and books), and each tier adds 10%. Within that, the weapon type places it like RO: daggers, knuckles and whips at the bottom; swords and maces in the middle; axes and spears a bit higher; two-handers at the top. Armor DEF and affix values are multiplied by the tier (tier 2 = ×2).`,`一件裝備的威力不取決於它在 RO 中的名稱，而是取決於掉落關卡的<b>階級</b>。第 1 階級的武器有 ${dn[0]}–${dn[1]} ATK（法杖與書為 MATK），每一階級多 10%。在這個範圍內，武器類型的定位和 RO 一樣：短劍、拳套與鞭子在最下面；劍與鈍器在中間；斧與矛稍高；雙手武器在最上面。防具 DEF 與詞綴數值會乘以階級（第 2 階級 = ×2）。`,`O poder de uma peça não depende do nome dela no RO, mas da <b>categoria</b> da fase onde caiu. Uma arma de categoria 1 tem entre ${dn[0]} e ${dn[1]} de ATQ (ou ATQM, se for cajado ou livro), e cada categoria soma 10%. Dentro disso, o tipo de arma a coloca como no RO: adagas, soqueiras e chicotes embaixo; espadas e maças no meio; machados e lanças um pouco acima; as de duas mãos no topo. A DEF das armaduras e o valor dos afixos são multiplicados pela categoria (categoria 2 = ×2).`,`装備の強さはROの名前ではなく、ドロップしたステージの<b>Tier</b>で決まります。Tier 1の武器はATK ${dn[0]}〜${dn[1]}（ロッドと本はMATK）で、Tierごとに10%上がります。その中で武器の種類によってROと同じように位置が決まります。短剣、ナックル、鞭が下、剣と鈍器が中間、斧と槍がやや上、両手武器が最上位です。鎧のDEFと付与効果の値はTier倍になります（Tier 2 = ×2）。`)))}
       ${Le(S("Affixes según la calidad","Affixes by quality","依品質的詞綴","Afixos conforme a qualidade","品質ごとの付与効果"),Wa([S("Calidad","Quality","品質","Qualidade","品質"),S("Affixes","Affixes","詞綴","Afixos","付与効果")],i)+Oe(S("La pieza toma el nombre de su stat principal más alta: «Knife of Strength».","The piece is named after its highest primary stat: “Knife of Strength”.","裝備以其最高的主要素質命名：「力量之短劍」。","A peça leva o nome do atributo principal mais alto dela: «Faca da Força».","装備名は一番高い基本ステータスから付きます：「力のナイフ」。")))}
       ${Le(S("Refine (Herrero Hollgrehenn)","Refine (Hollgrehenn the Blacksmith)","精煉（鐵匠忽克連）","Refino (Ferreiro Hollgrehenn)","精錬（鍛冶屋ホルグレン）"),Wa([S("Nivel","Level","等級","Nível","レベル"),S("Mineral","Ore","礦石","Minério","鉱石"),S("Éxito","Success","成功率","Sucesso","成功率"),S("Poder total","Total power","總強度","Poder total","合計性能")],n)+Sa(trainerUnlimitedPoints()?S(
-        "Todas las piezas se pueden refinar a +99. Después de +10, cada nivel suma un 12% del valor base. El botón de máximo garantiza el resultado.",
-        "All gear can reach +99. After +10 each level adds 12% of the base value. Refine to max always succeeds.",
-        "所有部位都能精煉至 +99。超過 +10 後，每級增加原始數值的 12%。一鍵衝滿必定成功。單次與連續精煉依成功率判定，失敗會損毀裝備、卡片與寶石。",
-        "Todo equipamento pode chegar a +99. Após +10, cada nível soma 12% do valor base. Refinar ao máximo sempre funciona.",
-        "全部位を+99まで精錬可能。+10以降は1段階につき基礎値の12%を加算。一括精錬は必ず成功します。"
+        "Puedes refinar cualquier pieza hasta +10. Al máximo, sus estadísticas básicas se multiplican por 1,70.",
+        "All gear slots can be refined to +10. At +10, base stats are multiplied by 1.70.",
+        "所有部位都能精煉至 +10，基礎屬性提升至 1.70 倍。按「一鍵衝滿」可直接升至 +10。",
+        "Todas as peças podem ser refinadas até +10. No máximo, os atributos básicos são multiplicados por 1,70.",
+        "全部位を+10まで精錬できます。+10で基礎能力値が1.70倍になります。"
       ):S("Si un refine falla, la pieza se rompe y se pierde con sus cartas. Hasta +4 es seguro. Los minerales se compran al Vendedor de minerales con Puntos Kafra. Accesorios, cabeza media o baja y el equipo inicial no se refinan. Al venderla, cada nivel de refine suma la mitad de lo que costó su mineral.","If a refine fails, the piece breaks and is lost with its cards. Up to +4 is safe. Ores are bought from the Ore Merchant with Kafra Points. Accessories, middle/lower headgear and starter gear can’t be refined. When you sell it, each refine level adds half of what its ore cost.","精煉失敗時，裝備會連同卡片一起損毀消失。+4 以內安全。礦石可用卡普拉點數向礦石商人購買。飾品、中／下頭飾與初始裝備無法精煉。賣出時，每個精煉等級會加上該等級礦石價格的一半。","Se um refino falhar, a peça quebra e se perde com as cartas. Até +4 é seguro. Os minérios são comprados com o Mercador de Minérios usando Pontos Kafra. Acessórios, cabeça do meio ou de baixo e o equipamento inicial não são refinados. Ao vender, cada nível de refino soma metade do que custou o seu minério.","精錬に失敗すると装備は壊れ、刺さっていたカードごと失われます。+4までは安全です。鉱石は鉱石商人からカプラポイントで買えます。アクセサリー、中段・下段の頭装備、初期装備は精錬できません。売却時は精錬レベルごとに鉱石の値段の半分が加算されます。"),"warn"))}
       ${Le(S("Cartas","Cards","卡片","Cartas","カード"),Oe(S("Cada monstruo puede soltar su carta de RO (muy rara; más probable en los jefes). Se encajan en los huecos de las piezas desde el panel del personaje y dan sus bonus mientras lleves la pieza puesta.","Every monster can drop its RO card (very rare; more likely from bosses). Socket them into gear slots from the character panel; they grant their bonuses while you wear the piece.","每種怪物都可能掉落其 RO 卡片（非常稀有；頭目機率較高）。在角色面板將卡片插入裝備的插槽；穿著該裝備時即可獲得卡片加成。","Cada monstro pode deixar sua carta de RO (muito raro; mais provável nos chefes). Insira as cartas nos espaços dos equipamentos pelo painel do personagem; elas concedem seus bônus enquanto você usa a peça.","すべてのモンスターがROのカードをドロップすることがあります（ごくまれ。ボスは出やすい）。キャラクターパネルから装備のスロットに挿すと、その装備を着けている間ボーナスを得ます。")))}
       ${Le("Gearscore",Oe(S("Un número para comparar de un vistazo lo que vale una pieza o una carta <b>para tu job</b>: +STR vale mucho para un Swordsman y poco para un Mage. Cada pieza suma además por su tier y su calidad. Un arma a dos manos cuenta ×1,6 (con sus cartas), porque no deja llevar escudo. Los stages piden un gearscore mínimo con lo que llevas puesto (tu pet también cuenta).","A number to compare at a glance what a piece or card is worth <b>for your job</b>: +STR is great for a Swordsman and poor for a Mage. Each piece also adds by tier and quality. A two-handed weapon counts ×1.6 (with its cards), since it leaves no room for a shield. Stages require a minimum gearscore from what you wear (your pet counts too).","一個數字，讓你一眼比較裝備或卡片<b>對你的職業</b>的價值：+STR 對劍士很棒，對魔法師則很差。每件裝備也會依階級與品質加分。雙手武器（連同卡片）算 ×1.6，因為無法裝備盾牌。關卡要求你身上裝備的最低裝備分數（寵物也算）。","Um número para comparar de relance o que uma peça ou carta vale <b>para a sua classe</b>: +FOR vale muito para um Swordsman e pouco para um Mage. Cada peça também soma pela categoria e pela qualidade. Uma arma de duas mãos conta ×1,6 (com suas cartas), porque não deixa usar escudo. As fases pedem um gearscore mínimo com o que você está usando (seu mascote também conta).","装備やカードが<b>自分の職業にとって</b>どれだけ価値があるかをひと目で比べる数値です。STR+はソードマンには有用ですがマジシャンにはあまり役立ちません。装備ごとにTierと品質の分も加算されます。両手武器は盾を装備できないため、カード込みで×1.6として数えます。ステージには、装備中のもの（ペットも含む）による最低ギアスコアが必要です。")))}

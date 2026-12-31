@@ -36,7 +36,7 @@ try {
             io({...OI("swordsman"),id,name:"Craft",slot:0,job:"swordsman",level:65,jobLevel:45,
               record:II(),look:{gender:"m",hair:1,hairColor:0,cloth:0},createdAt:Date.now()});
             const player=st(id);
-            const item={...Lh(1105,6),uid:"legend",refine:99,tier:4,quality:5,affixes:[],
+            const item={...Lh(1105,6),uid:"legend",refine:10,tier:4,quality:5,affixes:[],
               jewels:Array(6).fill("r.bash.4")};
             player.inventory.push(item,{...Lh(1105,6),uid:"spare",tier:4,quality:5,affixes:[],jewels:["g.str.4"]});
             player.equipped.weapon=item.uid;

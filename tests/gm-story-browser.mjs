@@ -35,7 +35,7 @@ try {
           record:II(),createdAt:Date.now(),level:65,jobLevel:50,mvpsDefeated:["baphomet","timeholder"]};
         if(job==="knight")hero.promotion=job;
         if(stage===BIOLAB_STORY_ID)Object.assign(hero,{glastRescued:true,advancedJob:"lord_knight"});
-        hero.inventory.push({...Lh(1105),uid:"main",refine:99});
+        hero.inventory.push({...Lh(1105),uid:"main",refine:10});
         hero.equipped={weapon:"main"};
         io(hero);
         await Zi(st(id),undefined,{...An},stage);

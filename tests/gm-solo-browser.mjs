@@ -464,7 +464,7 @@ try {
   await page.locator("#smith-go").click({timeout:5000});
   const piece=await page.evaluate(()=>gmTest.smith());
   assert.equal(piece.level,1);
-  assert.equal(piece.cap,99);
+  assert.equal(piece.cap,10);
   assert.equal(piece.ore,0);
   assert.ok(await page.locator("#smith-max").isEnabled());
   await page.locator("#smith-max").click({timeout:5000});

@@ -53,8 +53,8 @@ try {
             return {base:B_(item).atk,attack:kn(item).atk,gs:Xo(item,player.job,player)};
           }),
           missing:all.filter(item=>!au(item)).map(i=>i.id),
-          unchanged:refineLimit()===99?all.filter(item=>{
-            const gear={itemId:item.id,quality:0,tier:1,refine:99,affixes:[],cards:[]};
+          unchanged:trainerUnlimitedPoints()?all.filter(item=>{
+            const gear={itemId:item.id,quality:0,tier:1,refine:10,affixes:[],cards:[]};
             const base={...gear,refine:0};
             return (JSON.stringify(kn(gear))===JSON.stringify(kn(base)) &&
               JSON.stringify(wn(Ri(gear)))===JSON.stringify(wn(Ri(base)))) ||
@@ -80,6 +80,49 @@ try {
       rerollRead(){
         const stash=Lw(xa(Ir));
         return {kafra:stash.kafra,item:stash.inventory.find(i=>i.uid==="test-1105")};
+      },
+      classEffects(){
+        const player=st("refine"), weapon=player.inventory.find(i=>i.uid==="test-1105");
+        const affix=weapon.affixes.find(isClassAffix);
+        if(!affix || weapon.affixes.length!==2)throw Error("Skill affix duplicated or lost");
+        const check=(job,itemId,slot,tier,refine)=>{
+          const gear={...weapon,itemId,refine,tier,affixes:[affix],cards:[],jewels:[]};
+          const normal={...gear,affixes:[]};
+          const build=item=>({...player,job,promotion:undefined,inventory:[item],equipped:{[slot]:item.uid}});
+          const mods=yg(build(gear)).mods, base=yg(build(normal)).mods;
+          const changes={};
+          for(const k of Object.keys(mods)){
+            const delta=mods[k].dmg-(base[k]?.dmg??0);
+            if(Math.abs(delta)>1e-8)changes[k]=Number(delta.toFixed(4));
+          }
+          const filter=Object.fromEntries(gearSkillOptions(build(gear)).rules.affixes(gear).map(
+            ({skill,dmg})=>[skill,Number(dmg.toFixed(4))]));
+          return {changes,filter,gs:hl(build(gear))-hl(build(normal))};
+        };
+        return {
+          sword:check("swordsman",1105,"weapon",4,10), knight:check("knight",1105,"weapon",4,10),
+          ring:check("knight",2603,"acc1",4,0), wizard:check("wizard",2603,"acc1",4,0),
+          earlier:check("wizard",2603,"acc1",2,0)
+        };
+      },
+      legacy(){
+        const stash=Lw(xa(Ir)), item=stash.inventory.find(i=>i.uid==="test-1105");
+        item.refine=99;
+        item.cards=Array(6).fill(gmMerchantCard.id);
+        const bag={...item,uid:"legacy-spare",refine:65};
+        stash.inventory.push(bag);
+        const vault=[{...item,uid:"legacy-vault",refine:54},{...item,uid:"legacy-7",refine:7}];
+        const pending=[{...item,uid:"legacy-pending",refine:11}];
+        jw(xa(Ir),stash);
+        jw(xa(STORAGE_KEYS[0]),vault);
+        jw(xa(STORAGE_KEYS[1]),pending);
+        return [item,bag,...vault,...pending].map(x=>({...x,refine:Math.min(x.refine,10)}));
+      },
+      legacyRead(){
+        const hero=st("refine"), stash=Lw(xa(Ir));
+        if(hero.equipped.weapon!=="test-1105")throw Error("Lost weapon");
+        return [stash.inventory.find(i=>i.uid==="test-1105"),stash.inventory.find(i=>i.uid==="legacy-spare"),
+          ...STORAGE_KEYS.flatMap(k=>Lw(xa(k)))];
       },
       stored(){
         const stash=Pt();
@@ -120,25 +163,25 @@ try {
     times.push(duration);
     assert.ok(await go.isDisabled()&&await target.isDisabled());
     assert.equal(await page.locator("#smith-detail .ref-ladder span").count(),10);
-    assert.match(await page.locator("#smith-detail .ref-ladder span:last-child").textContent(),/^\+99/);
+    assert.match(await page.locator("#smith-detail .ref-ladder span:last-child").textContent(),/^\+10/);
     assert.equal(await page.locator("#smith-list .sel .gs b").textContent(),await page.locator("#smith-detail .gs b").textContent());
   }
-  await open({free:false,guarantee:false,materials:[4,3,91,92]});
+  await open({free:false,guarantee:false,materials:[4,3,2,3]});
   const gm=await rules();
-  assert.equal(gm.cap,99);
-  assert.deepEqual(gm.rates,[100,90,20,20,20,0]);
+  assert.equal(gm.cap,10);
+  assert.deepEqual(gm.rates,[100,90,20,0,0,0]);
   assert.deepEqual(gm.missing,[]);
   assert.deepEqual(gm.unchanged,[]);
   for(const [i,level] of [10,11,12,99].entries()){
-    const factor=[1.70,1.94,2.18,23.06][i],stat=gm.stats[i];
+    const factor=1.70,stat=gm.stats[i];
     assert.equal(gm.multipliers[level],factor);
     assert.ok(stat.base>0);
     assert.equal(stat.attack,Math.round(stat.base*factor));
-    if(i)assert.ok(stat.gs>gm.stats[i-1].gs);
+    if(i)assert.deepEqual(stat,gm.stats[0]);
   }
   console.log("GM refine levels 10, 11, 12, 99",gm.stats);
   for(let n=0;n<=99;n++){
-    const percent=100+4*Math.min(n,4)+6*Math.min(3,Math.max(0,n-4))+12*Math.min(3,Math.max(0,n-7))+24*Math.max(0,n-10);
+    const percent=100+4*Math.min(n,4)+6*Math.min(3,Math.max(0,n-4))+12*Math.min(3,Math.max(0,n-7));
     assert.ok(Math.abs(gm.multipliers[n]-percent/100)<1e-8,"level "+n);
   }
   await select(1105);
@@ -148,24 +191,24 @@ try {
   await max.evaluate(b=>b.click());
   assert.deepEqual(await saved(),before);
   await close();
-  await open({free:false,materials:[4,3,92,92]});
+  await open({free:false,materials:[4,3,3,3]});
   await select(1105);
-  assert.equal(await target.inputValue(),"99");
-  assert.match(await max.textContent(),/\+99/);
-  await refine();
-  assert.deepEqual((await saved()).ores,[0,0,0,92]);
-  await close();
-  await open({free:false,levels:{2303:10}});
-  await select(2303);
+  assert.equal(await target.inputValue(),"10");
+  assert.match(await max.textContent(),/\+10/);
   await refine();
   assert.deepEqual((await saved()).ores,[0,0,0,3]);
   await close();
-  await open({free:true,levels:{2201:10,2262:98}});
+  await open({free:false,levels:{2303:7}});
+  await select(2303);
+  await refine();
+  assert.deepEqual((await saved()).ores,[0,0,0,0]);
+  await close();
+  await open({free:true,levels:{2201:8,2262:9}});
   for(const id of [2201,2262]){
     await select(id);
     await go.click();
     const index=ids.indexOf(id);
-    assert.equal((await saved()).levels[index],id===2201?11:99);
+    assert.equal((await saved()).levels[index],id===2201?9:10);
   }
   await page.setViewportSize({width:390,height:844});
   await select(2603);
@@ -181,9 +224,9 @@ try {
   }
   await close();
   const result=await saved();
-  assert.deepEqual(result.levels,ids.map(()=>99));
+  assert.deepEqual(result.levels,ids.map(()=>10));
   assert.deepEqual(result.equipped,ids.slice(0,10).map(id=>"test-"+id));
-  assert.deepEqual(result.ores,[0,0,0,3]);
+  assert.deepEqual(result.ores,[0,0,0,0]);
   await page.evaluate(async()=>{await (await import("./save-storage.js")).progressStorage.flush()});
   await page.reload();
   await ready();
@@ -197,24 +240,53 @@ try {
   await page.locator('#smith-modes [data-mode="reroll"][aria-pressed="true"]').waitFor();
   await select(1105);
   assert.equal(await max.isVisible(),false);
-  for(const keep of [true,false]){
+  assert.equal(await go.textContent(),"免費洗鍊");
+  assert.equal(await page.locator("#smith-detail .smith-pool span").count(),5);
+  assert.ok(!(await page.locator("#smith-detail").innerText()).includes("100,000"));
+  assert.match(await page.locator("#smith-detail .smith-pool summary").textContent(),/本職全詞綴（100%）/);
+  for(const keep of [true,false,false]){
     await go.click();
     await page.locator("#npc-options button.primary").click();
+    assert.match(await page.locator("#npc-text .smith-paid").textContent(),/100% · 不消耗/);
     await page.getByRole("button",{name:keep?"保留原詞綴":"使用新詞綴",exact:true}).click({timeout:7000});
     const roll=await readRoll();
     assert.equal(roll.kafra,start.kafra);
-    assert.equal(roll.item.refine,99);
+    assert.equal(roll.item.refine,10);
     assert.deepEqual(roll.item.cards,start.item.cards);
     assert.deepEqual(roll.item.jewels,start.item.jewels);
     assert.deepEqual(roll.item.affixes[0],start.item.affixes[0]);
     if(keep)assert.deepEqual(roll,start);
-    else assert.ok(roll.item.affixes[1].value>0);
+    else assert.deepEqual(roll.item.affixes[1],{stat:"skill",value:.2,skill:"gm_class_all"});
   }
   await page.locator('#smith-modes [data-mode="refine"]').click();
   await select(1105);
   assert.ok(await max.isVisible());
   await close();
-  console.log("GM reroll: keep, apply, +99, sockets and real balance passed");
+  console.log("GM reroll: keep, apply, +10, sockets and real balance passed");
+  const effects=await page.evaluate(()=>refineTest.classEffects());
+  for(const {changes,filter,gs} of Object.values(effects)){
+    assert.deepEqual(changes,filter);
+    assert.ok(gs>0);
+  }
+  const {sword,knight,ring,wizard,earlier}=effects;
+  assert.deepEqual(sword.changes,{basic:.34,bash:.34,magnum:.34,sword_dance:.34,shield_bash:.34});
+  assert.equal(sword.gs,102);
+  assert.equal(knight.changes.bowling_bash,.34);
+  assert.ok(!knight.changes.pierce);
+  assert.equal(ring.changes.pierce,.2);
+  assert.equal(wizard.changes.meteor_storm,.2);
+  assert.ok(!wizard.changes.bash&&!earlier.changes.meteor_storm);
+  assert.equal(earlier.changes.firebolt,.2);
+  assert.equal(earlier.changes.basic,.1);
+  console.log("Class roll combat/GS counts:",Object.values(effects).map(e=>[Object.keys(e.changes).length,e.gs]));
+  const legacy=await page.evaluate(()=>refineTest.legacy());
+  for(let i=0;i<2;i++){
+    await page.evaluate(async()=>{await (await import("./save-storage.js")).progressStorage.flush()});
+    await page.reload();await ready();
+    assert.deepEqual(await page.evaluate(()=>refineTest.legacyRead()),legacy);
+    assert.deepEqual(await page.evaluate(()=>refineTest.classEffects()),effects);
+  }
+  console.log("Legacy +99 weapon, bag, warehouse and pending gear capped with affixes and sockets intact");
   await page.goto(url);
   await ready();
   const standard=await rules();
@@ -226,6 +298,6 @@ try {
   assert.ok([1101,2201,2262,2603].every(id=>standard.missing.includes(id)));
   assert.deepEqual(await saved(),result);
   assert.deepEqual(errors,[]);
-  console.log("GM refine +99",JSON.stringify({items:gm.total,samples:ids.length,clicks:times.length,
+  console.log("GM refine +10",JSON.stringify({items:gm.total,samples:ids.length,clicks:times.length,
     writesPerClick:1,intermediateSteps:0,detailUpdates:1,minMs:Math.min(...times),maxMs:Math.max(...times)}));
 } finally { await browser?.close();server.kill(); }
