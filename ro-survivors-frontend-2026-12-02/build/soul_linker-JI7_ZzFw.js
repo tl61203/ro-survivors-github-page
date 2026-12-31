@@ -5757,8 +5757,8 @@ export function projectilePierceLimit(stats) {
   return stats?.ext?.gmMerchantCard ? 1 : tk;
 }
 export const gmMerchantCard = Object.freeze({
-  id:65001, name:"無法辨識", image:"build/gm-card.svg", shopOnly:true, compound:"all",
-  tier:4, bonuses:[gmAllStats(2), Me(.02), Ca(.05), Lt(.02), X(.02), gmPierce(.02), ps(.02), Dt(.02)],
+  id:65001, name:"無法辨識的卡", image:"build/gm-card.svg", shopOnly:true, compound:"all",
+  tier:4, bonuses:[gmAllStats(6), Me(.04), Ca(.15), Lt(.03), X(.04), gmPierce(.03), ps(.05), Dt(.05)],
 });
 Object.defineProperty(Df, gmMerchantCard.id, {value:gmMerchantCard, enumerable:false});
 
