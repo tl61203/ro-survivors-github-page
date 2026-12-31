@@ -20,12 +20,49 @@ export function createSmithReroll(smith) {
   };
 
   const affixIndex = smith.affixIndex;
+  const rollButton = byId("smith-roll-all");
+  function pending(item) {
+    const index = affixIndex(item);
+    return index >= 0 && !smith.isClassAffix(item.affixes[index]);
+  }
+
+  // Resolve the outfit independently of the list filter and the selected row.
+  // The one-click action never opens a confirmation or pays a per-piece fee.
+  function rollAll() {
+    if (rollButton.disabled || !smith.active() || !smith.freeClassRoll() || smith.busy() ||
+        !dialog.visible("smith") || dialog.visible("npc-dialog")) return;
+    if (smith.slotChanged()) return smith.close();
+    const fail = message => {
+      smith.say(escape(message),true);
+      smith.reload();
+    };
+    if (!smith.writable()) return fail(uiText("請確認雲端同步狀態。"));
+    const draft = smith.outfitDraft();
+    if (!draft) return fail(uiText("裝備資料已變更，請重新選擇。"));
+    const {stash,items} = draft;
+    const targets = items.filter(pending);
+    if (!targets.length) return smith.reload();
+    rollButton.disabled = true;
+    for (const item of targets) {
+      const index = affixIndex(item);
+      editGear(stash.inventory,item,"skill-reroll").affixes[index] = smith.classRoll(item).drawn;
+    }
+    if (!smith.write(smith.saveKey(),stash)) return fail(uiText("無法儲存洗鍊結果。"));
+    smith.say(`全身洗鍊完成 · ${targets.length} 件 · 跳過 ${items.length-targets.length} 件`);
+    smith.sound();
+    smith.reload();
+  }
 
   function render() {
     const detail = byId("smith-detail");
     const item = smith.selected();
     const balance = smith.balance();
     const free = smith.freeClassRoll();
+    const count = free ? smith.worn().filter(pending).length : 0;
+    rollButton.classList.toggle("hidden",!free);
+    rollButton.disabled = !count || smith.busy();
+    rollButton.textContent = "一鍵洗鍊全身" + (count ? " ×"+count : "");
+    rollButton.title = count ? "免費套用本職全詞綴，跳過已洗好的裝備" : "身上沒有需要洗鍊的裝備";
     const bundle = free && item && smith.classRoll(item);
     const enough = !!bundle || (Number.isSafeInteger(balance) && balance >= COST);
     const {message, failed} = smith.result();
@@ -167,5 +204,5 @@ export function createSmithReroll(smith) {
     const payButton = byId("npc-options").querySelector("button.primary");
   }
 
-  return {affixIndex, render, confirm};
+  return {affixIndex, render, confirm, rollAll};
 }

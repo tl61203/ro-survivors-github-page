@@ -725,7 +725,15 @@
               <div class="equip-col" id="cp-slots-left"></div>
               <div class="equip-center">
                 <canvas id="cp-avatar" width="176" height="220"></canvas>
-                <button class="ro-btn small hidden" id="cp-strip-all"></button>
+                <label id="cp-card-stack" class="hidden">
+                  <img width="18" height="24" alt="" hidden>
+                  <select id="cp-card-choice" aria-label="選擇全身裝備要插入的卡片"></select>
+                </label>
+                <div class="cp-card-actions">
+                  <button type="button" class="ro-btn small primary hidden" id="cp-fit-all">一鍵裝卡</button>
+                  <button class="ro-btn small hidden" id="cp-strip-all"></button>
+                </div>
+                <output id="cp-card-result" role="status"></output>
               </div>
               <div class="equip-col" id="cp-slots-right"></div>
             </div>
@@ -1069,6 +1077,7 @@
             <select id="smith-target" disabled></select>
             <button class="ro-btn" type="button" id="smith-auto" disabled></button>
           </div>
+          <button class="ro-btn small hidden" id="smith-roll-all" type="button" disabled>一鍵洗鍊全身</button>
           <button class="ro-btn primary" id="smith-go">Refinar</button>
         </div>
       </div>
@@ -1498,6 +1507,33 @@
       right:50%;transform:translateX(50%);width:112px
     }
   }
+  #cp-card-stack, #cp-card-result:not(:empty) {
+    position:absolute;z-index:2;top:6px;left:50%;transform:translateX(-50%);
+    width:min(238px,calc(100% - 12px));box-sizing:border-box;display:flex;align-items:center;gap:6px;
+    padding:3px 7px;border-radius:9px;background:linear-gradient(#fff,#edf3ff);
+    border:1px solid #91a9db;box-shadow:0 2px 3px #334f9426;font-size:13px;
+  }
+  #cp-card-stack select {
+    flex:1;min-width:0;min-height:24px;border:0;background:transparent;cursor:pointer;
+    color:#253f81;font:inherit;font-weight:800;text-overflow:ellipsis;
+  }
+  #cp-card-stack select:disabled {cursor:default}
+  #cp-card-stack img {border-radius:3px;object-fit:contain}
+  #cp-card-result:not(:empty) {
+    justify-content:center;min-height:32px;font-weight:800;color:#075944;
+    border-color:#80bfa9;background:#eefff9;pointer-events:none;
+  }
+  #charpanel .cp-card-actions {display:contents}
+  #charpanel .equip-center.gm-fit .cp-card-actions {
+    display:flex;justify-content:center;gap:5px;position:absolute;inset:auto 3px 6px;z-index:1;
+  }
+  #charpanel .gm-fit .cp-card-actions .ro-btn {
+    position:static;transform:none;font-size:13px;margin:0;padding:5px 7px;min-height:30px;
+  }
+  #charpanel .gm-fit #cp-avatar {box-sizing:border-box;padding-block:10px}
+  @media(max-width:700px) {
+    #charpanel .gm-fit #cp-avatar {padding-block:16px}
+  }
   #charpanel .equip-slot .ico {position:relative}
   #charpanel .equip-slot .gm-gs-up {
     position:absolute;z-index:2;right:-5px;top:-5px;padding:0 3px;pointer-events:none;
@@ -1614,11 +1650,11 @@
       <strong>城鎮 · 裝備與背包</strong>
       <div data-scope="town"><b>全身裝備可精煉</b><small>各部位精煉成功率 100%，不耗礦石。</small></div>
       <div data-scope="town"><b>一鍵精煉 +10</b><small>選定一件裝備後，可直接升到上限。</small></div>
-      <div data-scope="town"><b>技能洗鍊 · 免費</b><small>傳說、聖物裝備的技能或普攻詞綴，100% 洗出「本職全詞綴」。</small></div>
+      <div data-scope="town"><b>技能洗鍊 · 免費</b><small>傳說、聖物裝備的技能或普攻詞綴，100% 洗出「本職全詞綴」。可一鍵洗鍊全身，已洗好的會跳過。</small></div>
       <div data-scope="town"><b>換裝轉移</b><small>同部位轉移相容的精煉、卡片與寶石。本職全詞綴與新裝的技能或普攻詞綴互換。</small></div>
       <div data-scope="town"><b>聖物裝備 6 卡槽</b><small>依聖物品質開放 6 個插卡位置。</small></div>
       <div data-scope="town"><b>聖物裝備 6 寶石槽</b><small>依聖物品質開放 6 個鑲嵌位置。</small></div>
-      <div data-scope="town"><b>一鍵插卡</b><small>選定卡片且數量足夠時，可一次裝滿 6 張。</small></div>
+      <div data-scope="town"><b>全身一鍵裝卡</b><small>在裝備頁選卡，依持有量補滿相容空槽，保留已插的卡片。單件聖物仍可一次插 6 張。</small></div>
       <div data-scope="town"><b>一鍵鑲嵌與移除寶石</b><small>選定寶石且數量足夠時，可裝滿 6 顆。也可一次移除。</small></div>
       <div data-scope="town"><b>批量製作傳說寶石</b><small>製作不耗寶石粉，品質固定為傳說，範圍可選綠色或橘色。</small></div>
       <div data-scope="town"><b>王卡商店</b><small>武器商人依持有量由少到多排列，預設購買 20 張。</small></div>

@@ -6265,6 +6265,66 @@ function saveEquipmentChange(hero, slot, uid, moveCards) {
   if (charactersKey === Cw) notifyCloudCheckpoint();
   return true;
 }
+// Both whole-outfit actions use the actual equipment slots, including the
+// offhand. Resolve each UID once even if two slots refer to the same item.
+function gmWornItems(hero) {
+  return [...new Set(zo(hero).map(({inst}) => inst))];
+}
+function gmOutfitDraft(hero) {
+  if (!trainerUnlimitedPoints() || Jm.get(hero) !== Qr() || cloudPlayBlocked || !canContinueCloudPlay()) return null;
+  const roster = Tn(), saved = roster.find(c => c.id === hero.id);
+  if (!saved || ua.some(({id}) => saved.equipped?.[id] !== hero.equipped[id])) return null;
+  const stash = Lw(xa(Ir));
+  if (!Array.isArray(stash?.inventory)) return null;
+  const others = new Set(roster.filter(c => c.id !== hero.id).flatMap(c => Object.values(c.equipped ?? {})));
+  const items = [];
+  for (const shown of gmWornItems(hero)) {
+    const item = stash.inventory.find(i => i.uid === shown.uid);
+    if (!item || others.has(item.uid) || !Lo(hero,item) || JSON.stringify(item) !== JSON.stringify(shown)) return null;
+    items.push(item);
+  }
+  return {stash,items};
+}
+
+// Group holes by the actual piece, not by its position. A weapon in the
+// offhand takes weapon cards. A per-character card can only fill one hole.
+function gmCardSpace(items) {
+  const used = new Set(), holes = [], byType = new Map();
+  for (const item of items) {
+    const def = Ae[item.itemId];
+    if (!def || !Array.isArray(item.cards)) continue;
+    for (const id of item.cards) if (id) used.add(id);
+    if (item.unid || def.starter || item.cards.length !== guestGearCardSlots(item)) continue;
+    const type = LE(def.slot);
+    if (!byType.has(type)) byType.set(type,[]);
+    item.cards.forEach((id,slot) => {
+      if (id != null) return;
+      const hole = {uid:item.uid,slot};
+      holes.push(hole);
+      byType.get(type).push(hole);
+    });
+  }
+  return {
+    empty:holes.length,
+    forCard(id) {
+      const card = Zt[id];
+      if (!card || (card.uniquePerCharacter && used.has(id))) return [];
+      const matches = card.compound === "all" ? holes : byType.get(card.compound) ?? [];
+      return card.uniquePerCharacter ? matches.slice(0,1) : matches;
+    }
+  };
+}
+function gmFitOutfit(hero, id, expected) {
+  const draft = gmOutfitDraft(hero);
+  if (!draft || !Zt[id]) return null;
+  const {stash,items} = draft, owned = stash.cards?.[id];
+  if (!Number.isSafeInteger(owned) || owned !== hero.cards[id]) return null;
+  const holes = gmCardSpace(items).forCard(id).slice(0,owned);
+  if (!holes.length || holes.length !== expected) return null;
+  // vb records each edit and debits the real shared stack. No partial save.
+  for (const {uid,slot} of holes) if (vb(stash,uid,slot,id)) return null;
+  return jw(xa(Ir),stash);
+}
 function gmCardBatchAvailable(item){
   return !!item && trainerUnlimitedPoints() && gmRelic(item.quality) && !item.unid &&
     guestGearCardSlots(item)===6 && item.cards?.length===6;
@@ -6303,6 +6363,52 @@ function albumSources(id) {
   return [...sources];
 }
 function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandalonePvpBuild(a);
+  let selectedStack = 0, cardNoticeTimer;
+  function renderOutfitCards() {
+    const label = Se("cp-card-stack"), pick = Se("cp-card-choice"), icon = label.querySelector("img");
+    const fit = Se("cp-fit-all"), notice = Se("cp-card-result"), enabled = trainerUnlimitedPoints();
+    label.closest(".equip-center").classList.toggle("gm-fit",enabled);
+    label.classList.toggle("hidden",!enabled);
+    fit.classList.toggle("hidden",!enabled);
+    notice.textContent = "";
+    if (!enabled) return;
+    const hero = t, space = gmCardSpace(gmWornItems(hero));
+    const stacks = Object.keys(hero.cards).map(Number).filter(id =>
+      Number.isSafeInteger(hero.cards[id]) && hero.cards[id] > 0 && space.forCard(id).length);
+    const gm = gmMerchantCard.id;
+    if (!selectedStack) selectedStack = stacks.includes(gm) ? gm : stacks.length === 1 ? stacks[0] : 0;
+    const prompt = !space.empty ? "裝備沒有空卡槽" : stacks.length ? "請選擇要裝的卡片" : "沒有相容的卡片";
+    const options = [new Option(prompt,"")];
+    for (const id of stacks) options.push(new Option(jt(id)+" ×"+hero.cards[id],String(id)));
+    pick.replaceChildren(...options);
+    pick.disabled = !stacks.length;
+    pick.value = stacks.includes(selectedStack) ? String(selectedStack) : "";
+    const update = () => {
+      notice.textContent = "";
+      const id = Number(pick.value), count = id ? Math.min(hero.cards[id],space.forCard(id).length) : 0;
+      icon.hidden = !id;
+      if (id) icon.src = menuCard(id);
+      pick.title = pick.selectedOptions[0].textContent;
+      fit.textContent = count ? "一鍵裝卡 ×"+count : "一鍵裝卡";
+      fit.title = count ? `${jt(id)} · 只填入全身相容的空槽，保留已插入的卡片` : prompt;
+      fit.disabled = !count;
+      fit.onclick = () => {
+        if (fit.disabled || !count || t !== hero || gi("npc-dialog") || !gi("charpanel")) return;
+        fit.disabled = true;
+        const result = gmFitOutfit(hero,id,count);
+        t = st(a);
+        if (!t) return;
+        Ja();
+        if (!result) return equipmentSaveError(result === null);
+        H.ui("ef_coin",.4);
+        notice.textContent = `已裝入 ${count} 張 · 剩餘 ${t.cards[id] ?? 0} 張`;
+        clearTimeout(cardNoticeTimer);
+        cardNoticeTimer = setTimeout(() => { notice.textContent = ""; },2200);
+      };
+    };
+    pick.onchange = () => { selectedStack = Number(pick.value); update(); };
+    update();
+  }
   const inventoryPages = createItemPages(Se("cp-inventory"), S);
   const equipmentPages = createItemPages(Se("cp-eq-list"), S, 24);
   const Ie = new Set, rt = (tab, render) => () => {
@@ -6444,7 +6550,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
       {label: upgrades ? S("Dejar cartas","Leave cards","保留卡片","Manter cartas","カードを残す") : d("Dejarlas"), run: () => equip(false)},
       {label: d("Pasar cartas"), primary: true, run: () => equip(true)}
     ]);
-  },z=()=>{candidates=N();const I=["head_top","head_mid","armor","garment","acc1"],P=["head_low","weapon","shield","shoes","acc2"];Se("cp-slots-left").innerHTML=I.map(Ce=>$(u(Ce))).join(""),Se("cp-slots-right").innerHTML=P.map(Ce=>$(u(Ce))).join(""),document.querySelectorAll("#charpanel .equip-slot").forEach(Ce=>{Ce.onclick=()=>{Da=Ce.dataset.slot,q=j=null,z()}});const X=[...new Set(Object.values(t.equipped))];let Z=0;for(const Ce of X){const wt=h(Ce);if(wt)for(const ha of wt.cards)ha&&Z++}const ae=Se("cp-strip-all");ae.textContent=d("Quitar todas las cartas"),ae.classList.toggle("hidden",!Z),ae.onclick=()=>ga(d("Quitar todas las cartas"),d(Z===1?"Se va a quitar 1 carta del equipo que llevas puesto. Vuelve a tu álbum.":"Se van a quitar {n} cartas de todo el equipo que llevas puesto. Vuelven a tu álbum.",{n:Z}),d("Quitar cartas"),()=>{let Ce=0;for(const wt of X)Ce+=fy(t,wt);Ce&&(H.ui("ef_coin",.4),n(),Ja())});const pe=hl(t);Se("cp-gs").innerHTML=`<span>${d("Gearscore")}</span><b>${pe}</b>`;const de=t.inventory.some(Ce=>Ce.isNew&&Lo(t,Ce));document.querySelectorAll('#charpanel .tab-btn[data-tab="equip"], #charpanel .tab-btn[data-tab="inv"]').forEach(Ce=>Ce.classList.toggle("has-new",de)),Wh(),D(),R();};let Y="",G=0;const O=I=>{const P=h(I);!P||!P.cards.length||(Y=I,G=Math.max(0,P.cards.indexOf(null)),A(!1),gt("cp-sock"))},A=(I=!0)=>{var $t;const P=h(Y),X=P&&Ae[P.itemId];if(!P||!X)return ve("cp-sock");
+  },z=()=>{candidates=N();const I=["head_top","head_mid","armor","garment","acc1"],P=["head_low","weapon","shield","shoes","acc2"];Se("cp-slots-left").innerHTML=I.map(Ce=>$(u(Ce))).join(""),Se("cp-slots-right").innerHTML=P.map(Ce=>$(u(Ce))).join(""),document.querySelectorAll("#charpanel .equip-slot").forEach(Ce=>{Ce.onclick=()=>{Da=Ce.dataset.slot,q=j=null,z()}});const X=[...new Set(Object.values(t.equipped))];let Z=0;for(const Ce of X){const wt=h(Ce);if(wt)for(const ha of wt.cards)ha&&Z++}renderOutfitCards();const ae=Se("cp-strip-all");ae.textContent=d("Quitar todas las cartas"),ae.classList.toggle("hidden",!Z),ae.onclick=()=>ga(d("Quitar todas las cartas"),d(Z===1?"Se va a quitar 1 carta del equipo que llevas puesto. Vuelve a tu álbum.":"Se van a quitar {n} cartas de todo el equipo que llevas puesto. Vuelven a tu álbum.",{n:Z}),d("Quitar cartas"),()=>{let Ce=0;for(const wt of X)Ce+=fy(t,wt);Ce&&(H.ui("ef_coin",.4),n(),Ja())});const pe=hl(t);Se("cp-gs").innerHTML=`<span>${d("Gearscore")}</span><b>${pe}</b>`;const de=t.inventory.some(Ce=>Ce.isNew&&Lo(t,Ce));document.querySelectorAll('#charpanel .tab-btn[data-tab="equip"], #charpanel .tab-btn[data-tab="inv"]').forEach(Ce=>Ce.classList.toggle("has-new",de)),Wh(),D(),R();};let Y="",G=0;const O=I=>{const P=h(I);!P||!P.cards.length||(Y=I,G=Math.max(0,P.cards.indexOf(null)),A(!1),gt("cp-sock"))},A=(I=!0)=>{var $t;const P=h(Y),X=P&&Ae[P.itemId];if(!P||!X)return ve("cp-sock");
     const batch=gmCardBatchAvailable(P),empty=batch&&P.cards.every(card=>card==null);
     const quantity=(id,count)=>{
       const qty=`<span class="qty-tag">×${count}</span>`;
@@ -7637,7 +7743,7 @@ function WU(a,e){
     const taken=nu(t);
     candidates=t.inventory.filter(item=>Lo(t,item)&&(reroll ? reroll.affixIndex(item) >= 0 : au(Ae[item.itemId]))&&!taken.has(item.uid)&&(!mine||Ao(t,Ae[item.itemId])))
       .map((item,order)=>({item,order,score:c(item),equipped:Jn(t,item.uid),weapon:Ae[item.itemId].slot==="weapon"}));
-    if(!candidates.some(entry=>entry.item.uid===s)){
+    if(s && !candidates.some(entry=>entry.item.uid===s)){
       s=null;
       j$.delete(selectionKey);
       if (!o) n="";
@@ -7697,6 +7803,7 @@ function WU(a,e){
   modes.hidden = !isStandaloneGame();
   function showMode() {
     batchControls.hidden = reroll || modes.hidden;
+    xo("smith-roll-all").classList.toggle("hidden",!reroll || !trainerUnlimitedPoints());
     if (reroll) {
       maxRefineButton.disabled = true;
       maxRefineButton.classList.add("hidden");
@@ -7900,7 +8007,8 @@ function WU(a,e){
     items:Ae, qualities:Ue, basic:CL, skillName:bL, icon:Ee, name:ea, tier:En,
     color:l, gems:u, score:c, bonus:skillBonus,
     pool:smithSkillPool, roll:rollEquipmentSkillAffix, balance:Ho, affixIndex:smithAffixIndex,
-    freeClassRoll:trainerUnlimitedPoints,
+    freeClassRoll:trainerUnlimitedPoints, isClassAffix,
+    worn:() => gmWornItems(t), outfitDraft:() => gmOutfitDraft(t),
     classRoll:item => smithClassRoll(item.itemId, t.promotion ?? t.job, En(item)),
     dialog:{confirm:ga, show:qe, hide:ve, visible:gi},
     active:() => i && !!reroll,
@@ -7923,6 +8031,7 @@ function WU(a,e){
     },
   };
   if (!modes.hidden) loadSmithReroll().catch(() => {});
+  xo("smith-roll-all").onclick = () => reroll?.rollAll();
   single.onclick = () => reroll ? reroll.confirm() : confirmRefine(false);
   auto.onclick = () => batch ? stopBatch() : confirmRefine(true);
 
