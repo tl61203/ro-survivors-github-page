@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { createPartyServer } from "../server/party-server.mjs";
 import { townRealtimeFixture } from "./fixtures/town-realtime.mjs";
 
+const gm = process.argv.includes("--gm-mod");
 const stageId = process.argv[2] ?? "abyss_03";
 const raid = {
   abyss_03: { title: "大型遠征・深淵湖地下洞穴", bosses: ["acidus", "hydrolancer", "detale"], arrival: [385.5, 265.5], final: { skill: "Terror del dragón", factor: 2, pushes: true } },
@@ -48,12 +49,12 @@ async function player(url, name, job, phone) {
   // Four independent software-rendered maps share the same CI runner.
   await page.addInitScript(() => localStorage.setItem("ro-survivors:settings",
     JSON.stringify({ lang: "zh-TW", muted: true, resolution: "low" })));
-  pages.push(page);
   await page.context().grantPermissions(["local-network-access"]);
   page.on("pageerror", error => { errors.push(error.message); console.error(name, error); });
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + hook }));
   await page.route("**/standalone-town-config.json", route => route.fulfill({ json: town }));
   await page.route("**/vendor/supabase-client.js", route => route.fulfill({ contentType: "text/javascript", body: bus.vendorSource }));
+  if (gm) url+="?trainer=1";
   await page.route(url, async route => {
     const response = await route.fetch(), headers = { ...response.headers() };
     headers["content-security-policy"] = headers["content-security-policy"].replace("connect-src 'self'", `connect-src 'self' ${bus.address}`);
@@ -86,9 +87,10 @@ try {
   browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), args: ["--enable-unsafe-swiftshader",
     "--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets", "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"] });
-  await player(url, "深淵隊長", "swordsman");
-  await Promise.all([["深淵補師", "acolyte"], ["深淵法師", "mage", { width: 390, height: 844 }],
-    ["深淵弓手", "archer", { width: 844, height: 390 }]].map(args => player(url, ...args)));
+  // Use the requested identities, not the order the contexts finish loading.
+  pages.push(await player(url, "深淵隊長", "swordsman"));
+  pages.push(...await Promise.all([["深淵補師", "acolyte"], ["深淵法師", "mage", { width: 390, height: 844 }],
+    ["深淵弓手", "archer", { width: 844, height: 390 }]].map(args => player(url, ...args))));
   const [leader, healer, mage] = pages;
   await open(leader);
   await act(leader, "create").click();
@@ -160,7 +162,12 @@ try {
 
   await each(() => {
     const g = window.raidTest.world();
-    g.god = true;
+    g.god = !window.roBattleTrainer;
+    if (window.roBattleTrainer) {
+      if (!g.trainerPartyCombat) throw new Error("GM unavailable in raid");
+      // During shield checks only the scripted attacks should remove HP.
+      g.updateRunWeapons = () => {};
+    }
     g.stats.lifesteal = 0;
   });
   const hosts = await each(() => window.raidTest.world().coop.isHost);
@@ -188,20 +195,28 @@ try {
     g.zeny = g.chestCost();
     g.tryOpenChest({});
   });
-  await all(() => window.raidTest.world().hand?.chest && !window.raidTest.world().bankOpen);
+  if (gm) await all(() => {
+    const g=window.raidTest.world();
+    return g.state==="playing" && g.runItems.slots.size>0 && !g.bankOpen;
+  });
+  else await all(() => window.raidTest.world().hand?.chest && !window.raidTest.world().bankOpen);
   for (const page of pages) assert.equal(await page.locator("#bank-btn").isVisible(), false);
   const choose = async () => {
     await host.waitForTimeout(1100); // Allow all four pickers to finish their entrance animation.
     await Promise.all(pages.map(page => page.keyboard.press("1")));
   };
-  await choose();
+  if (!gm) await choose();
   await all(() => window.raidTest.world().state === "playing");
   await host.evaluate(() => {
     const g = window.raidTest.world();
     g.gainExp((g.expNext - g.exp + .1) / g.coop.expMult(g.stats.expMult));
   });
-  await all(() => window.raidTest.world().hand?.level);
-  await choose();
+  if (gm) await all(() => {
+    const g=window.raidTest.world();
+    return g.state==="playing" && g.level>1 && g.slots.length>0 && !g.pendingLevelUps;
+  });
+  else await all(() => window.raidTest.world().hand?.level);
+  if (!gm) await choose();
   await all(() => {
     const g = window.raidTest.world();
     return g.state === "playing" && !g.bankOpen && !g.bankCount;
@@ -248,39 +263,67 @@ try {
     await all(() => window.raidTest.world().raid.state.moveAt > 0);
   };
 
+  const gmShield = async () => {
+    await host.evaluate(() => {
+      const { state:s } = window.raidTest.world().raid;
+      s.barrier=s.time; s.stun=0;
+    });
+    await all(() => {
+      const r=window.raidTest.world().raid;
+      return r.state.shield>0 && r.assistedTarget===r.boss;
+    });
+    const hp=await host.evaluate(() => window.raidTest.world().raid.boss.hp);
+    await host.evaluate(() => {
+      const s=window.raidTest.world().raid.state;
+      s.time=s.expires-1.12;
+    });
+    await all(() => {
+      const s=window.raidTest.world().raid.state;
+      return !s.shield && s.stun>s.time;
+    });
+    const observed=await each(() => {
+      const r=window.raidTest.world().raid;
+      return [r.boss.def.id,r.boss.hp,!!r.assistedTarget];
+    });
+    for(const row of observed)assert.deepEqual(row,[observed[0][0],hp,false]);
+    console.log("All four clients saw the same assisted break",observed[0][0]);
+  };
   const first = await boss(0);
-  // The shield belongs to everyone, whoever hosts.
-  await host.evaluate(() => { const s = window.raidTest.world().raid.state; s.barrier = s.time; s.stun = 0; });
-  await all(() => window.raidTest.world().raid.state.shield > 0);
-  const shield = await host.evaluate(() => window.raidTest.world().raid.state.shield);
-  assert.ok(shield <= Math.round(first[1] * .04));
-  const hp = await host.evaluate(() => window.raidTest.world().raid.boss.hp);
-  await hit(guest, shield / 4);
-  await all(left => { const s = window.raidTest.world().raid.state; return s.shield > 0 && s.shield < left; }, shield * .85);
-  assert.equal(await host.evaluate(() => window.raidTest.world().raid.boss.hp), hp, "the shield takes the hit first");
-  await Promise.all([hit(guest, shield), hit(host, shield)]);
-  await all(() => { const s = window.raidTest.world().raid.state; return s.stun > s.time && !s.shield; });
-  // Threat: the tank stance and a taunt win the boss over.
-  const tank = await leader.evaluate(() => window.raidTest.world().coop.me);
-  await leader.evaluate(() => window.raidTest.world().raid.provoke());
-  await all(id => window.raidTest.world().raid.state.target === id, tank);
-  // A ring around each name shows the threat: all four on every screen, red on the tank.
-  await all(() => document.querySelectorAll(".raid-threat").length === 4 && document.querySelector('.raid-threat[data-threat="target"]'));
-  for (const [i, page] of pages.entries()) {
-    // The mage nearly catches up with the tank.
-    await host.evaluate(([from, to]) => { const { threat } = window.raidTest.world().raid; threat.set(to, threat.get(from) * .9); },
-      [tank, await mage.evaluate(() => window.raidTest.world().coop.me)]);
-    await page.locator('.raid-threat[data-threat="near"]').waitFor();
-    await page.waitForTimeout(300);
-    const seen = await page.evaluate(() => [...document.querySelectorAll(".raid-threat")].map(ring => {
-      const own = !!ring.closest("#basic-info"), box = ring.getBoundingClientRect();
-      return [own ? "" : ring.closest(".rp-row").querySelector("b").textContent, ring.dataset.threat, box.width > 20 && box.height > 15];
-    }));
-    const name = member => member === page ? "" : ["深淵隊長", "深淵補師", "深淵法師", "深淵弓手"][pages.indexOf(member)];
-    const ring = member => seen.find(row => row[0] === name(member));
-    assert.deepEqual([seen.length, ring(leader)[1], ring(mage)[1]], [4, "target", "near"], JSON.stringify(seen));
-    assert.ok(seen.every(row => row[2]));
-    await page.screenshot({ path: output + `party-threat-${i}.png` });
+  if (gm) await gmShield();
+  else {
+    // The shield belongs to everyone, whoever hosts.
+    await host.evaluate(() => { const s = window.raidTest.world().raid.state; s.barrier = s.time; s.stun = 0; });
+    await all(() => window.raidTest.world().raid.state.shield > 0);
+    const shield = await host.evaluate(() => window.raidTest.world().raid.state.shield);
+    assert.ok(shield <= Math.round(first[1] * .04));
+    const hp = await host.evaluate(() => window.raidTest.world().raid.boss.hp);
+    await hit(guest, shield / 4);
+    await all(left => { const s = window.raidTest.world().raid.state; return s.shield > 0 && s.shield < left; }, shield * .85);
+    assert.equal(await host.evaluate(() => window.raidTest.world().raid.boss.hp), hp, "the shield takes the hit first");
+    await Promise.all([hit(guest, shield), hit(host, shield)]);
+    await all(() => { const s = window.raidTest.world().raid.state; return s.stun > s.time && !s.shield; });
+    // Threat: the tank stance and a taunt win the boss over.
+    const tank = await leader.evaluate(() => window.raidTest.world().coop.me);
+    await leader.evaluate(() => window.raidTest.world().raid.provoke());
+    await all(id => window.raidTest.world().raid.state.target === id, tank);
+    // A ring around each name shows the threat: all four on every screen, red on the tank.
+    await all(() => document.querySelectorAll(".raid-threat").length === 4 && document.querySelector('.raid-threat[data-threat="target"]'));
+    for (const [i, page] of pages.entries()) {
+      // The mage nearly catches up with the tank.
+      await host.evaluate(([from, to]) => { const { threat } = window.raidTest.world().raid; threat.set(to, threat.get(from) * .9); },
+        [tank, await mage.evaluate(() => window.raidTest.world().coop.me)]);
+      await page.locator('.raid-threat[data-threat="near"]').waitFor();
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate(() => [...document.querySelectorAll(".raid-threat")].map(ring => {
+        const own = !!ring.closest("#basic-info"), box = ring.getBoundingClientRect();
+        return [own ? "" : ring.closest(".rp-row").querySelector("b").textContent, ring.dataset.threat, box.width > 20 && box.height > 15];
+      }));
+      const name = member => member === page ? "" : ["深淵隊長", "深淵補師", "深淵法師", "深淵弓手"][pages.indexOf(member)];
+      const ring = member => seen.find(row => row[0] === name(member));
+      assert.deepEqual([seen.length, ring(leader)[1], ring(mage)[1]], [4, "target", "near"], JSON.stringify(seen));
+      assert.ok(seen.every(row => row[2]));
+      await page.screenshot({ path: output + `party-threat-${i}.png` });
+    }
   }
   await finish();
   await all(() => !document.querySelector(".raid-threat"));
@@ -299,56 +342,60 @@ try {
   console.log("Shared shield, taunt and the walk to floor 2 agree on every screen");
 
   await boss(1);
+  if (gm) await gmShield();
   await finish();
   await leave();
   await all(() => window.raidTest.world().raid.floor === 2);
   await boss(2);
-  // The nightmare teleport: one landing spot and one circle for the whole party.
-  await host.evaluate(() => {
-    const g = window.raidTest.world(), { boss } = g.raid, brain = g.bossBrains.get(boss);
-    Object.assign(g.raid.state, { barrier: Infinity, shield: 0, stun: 0 });
-    brain.gcd = 1e9;
-    boss.busyUntil = 0;
-    brain.cast(g, brain.skills.length - 1, g.bossTarget(boss));
-  });
-  const circles = await Promise.all((await all(() => {
-    const g = window.raidTest.world(), zone = g.world3d.groundSprites.find(z => z.w === 440 && z.progress > .1 && z.progress < 1);
-    return zone && [zone.x, zone.y, Math.hypot(g.raid.boss.x - zone.x, g.raid.boss.y - zone.y)];
-  })).map(handle => handle.jsonValue()));
-  console.log("Teleport circles", circles);
-  for (const [x, y, gap] of circles) {
-    assert.ok(Math.hypot(x - circles[0][0], y - circles[0][1]) < 60, "the same circle on every screen");
-    assert.ok(gap < 120, "the boss stands in its circle");
+  if (gm) await gmShield();
+  else {
+    // The nightmare teleport: one landing spot and one circle for the whole party.
+    await host.evaluate(() => {
+      const g = window.raidTest.world(), { boss } = g.raid, brain = g.bossBrains.get(boss);
+      Object.assign(g.raid.state, { barrier: Infinity, shield: 0, stun: 0 });
+      brain.gcd = 1e9;
+      boss.busyUntil = 0;
+      brain.cast(g, brain.skills.length - 1, g.bossTarget(boss));
+    });
+    const circles = await Promise.all((await all(() => {
+      const g = window.raidTest.world(), zone = g.world3d.groundSprites.find(z => z.w === 440 && z.progress > .1 && z.progress < 1);
+      return zone && [zone.x, zone.y, Math.hypot(g.raid.boss.x - zone.x, g.raid.boss.y - zone.y)];
+    })).map(handle => handle.jsonValue()));
+    console.log("Teleport circles", circles);
+    for (const [x, y, gap] of circles) {
+      assert.ok(Math.hypot(x - circles[0][0], y - circles[0][1]) < 60, "the same circle on every screen");
+      assert.ok(gap < 120, "the boss stands in its circle");
+    }
+    await host.waitForTimeout(1500);
+    // The last boss hits, and Dragon Fear throws, every player on their own screen, wherever the host runs.
+    const guestId = await guest.evaluate(() => window.raidTest.world().coop.me);
+    await host.evaluate(() => Object.assign(window.raidTest.world().raid.state, { barrier: Infinity, shield: 0, stun: 0 }));
+    await guest.evaluate(() => {
+      const g = window.raidTest.world(), hurt = g.hurtPlayer.bind(g);
+      g.hits = [];
+      g.hurtPlayer = (amount, enemy, ...rest) => { if (enemy?.def.boss === "mvp") g.hits.push(amount / enemy.damage); hurt(amount, enemy, ...rest); };
+    });
+    const from = await guest.evaluate(() => { const { x, y } = window.raidTest.world().player; return { x, y }; });
+    await host.evaluate(({ x, y }) => {
+      const g = window.raidTest.world(), b = g.raid.boss;
+      b.speedMult = 0;
+      g.bossBrains.get(b).gcd = 1e9;
+      Object.assign(b, { x: x - 90, y });
+    }, from);
+    await guest.waitForFunction(({ x, y }) => {
+      const b = window.raidTest.world().raid.boss;
+      return Math.hypot(b.x - x + 90, b.y - y) < 12;
+    }, from);
+    await host.evaluate(([id, name]) => {
+      const g = window.raidTest.world(), brain = g.bossBrains.get(g.raid.boss);
+      brain.cast(g, brain.skills.findIndex(skill => skill.name === name), { mid: id, pos: g.coop.posOf(id) });
+    }, [guestId, raid.final.skill]);
+    if (raid.final.pushes) await guest.waitForFunction(({ x, y }) => {
+      const { player } = window.raidTest.world();
+      return Math.hypot(player.x - x, player.y - y) > 120;
+    }, from);
+    await guest.waitForFunction(factor => window.raidTest.world().hits.some(hit => Math.abs(hit - factor) < .02), raid.final.factor);
   }
-  await host.waitForTimeout(1500);
-  // The last boss hits, and Dragon Fear throws, every player on their own screen, wherever the host runs.
-  const guestId = await guest.evaluate(() => window.raidTest.world().coop.me);
-  await host.evaluate(() => Object.assign(window.raidTest.world().raid.state, { barrier: Infinity, shield: 0, stun: 0 }));
-  await guest.evaluate(() => {
-    const g = window.raidTest.world(), hurt = g.hurtPlayer.bind(g);
-    g.hits = [];
-    g.hurtPlayer = (amount, enemy, ...rest) => { if (enemy?.def.boss === "mvp") g.hits.push(amount / enemy.damage); hurt(amount, enemy, ...rest); };
-  });
-  const from = await guest.evaluate(() => { const { x, y } = window.raidTest.world().player; return { x, y }; });
-  await host.evaluate(({ x, y }) => {
-    const g = window.raidTest.world(), b = g.raid.boss;
-    b.speedMult = 0;
-    g.bossBrains.get(b).gcd = 1e9;
-    Object.assign(b, { x: x - 90, y });
-  }, from);
-  await guest.waitForFunction(({ x, y }) => {
-    const b = window.raidTest.world().raid.boss;
-    return Math.hypot(b.x - x + 90, b.y - y) < 12;
-  }, from);
-  await host.evaluate(([id, name]) => {
-    const g = window.raidTest.world(), brain = g.bossBrains.get(g.raid.boss);
-    brain.cast(g, brain.skills.findIndex(skill => skill.name === name), { mid: id, pos: g.coop.posOf(id) });
-  }, [guestId, raid.final.skill]);
-  if (raid.final.pushes) await guest.waitForFunction(({ x, y }) => {
-    const { player } = window.raidTest.world();
-    return Math.hypot(player.x - x, player.y - y) > 120;
-  }, from);
-  await guest.waitForFunction(factor => window.raidTest.world().hits.some(hit => Math.abs(hit - factor) < .02), raid.final.factor);
   await finish();
   await Promise.all(pages.map(page => page.locator("#gameover:not(.hidden)").waitFor({ timeout: 45000 })));
   const results = await each(([stage, mvp]) => {

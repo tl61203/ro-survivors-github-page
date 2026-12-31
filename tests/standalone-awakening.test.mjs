@@ -50,7 +50,7 @@ test("the game reads the awakening for job caps, stats, skill slots and the cast
   assert.ok(main.includes("W.look={look:characterSpriteLook(a),equip:Qs(a),promotion:a.promotion,awakened:awakened$(a)}"));
   assert.ok(main.includes("awakenBody$(t,this.look)") && main.includes("awakenBody$(e,this.look)"));
   assert.ok(main.includes("i=awakenRank$(o.rank,this.look)") && main.includes("Nm(e,awakenRank$(s.rank,this.look),s.id)"));
-  assert.ok(main.includes("get maxSkills(){return trainerSkillSlotLimit(awakenRank$(this.classDef.rank,this.look),trainerSolo(this))}"));
+  assert.ok(main.includes("get maxSkills(){return trainerSkillSlotLimit(awakenRank$(this.classDef.rank,this.look),trainerPlayer(this))}"));
   assert.match(main, /if\(h&&awakeningJob\$\(t\.classDef\.id\)\)\{[^}]*h\.awakened=!0,t\.recomputeStats\(\)/);
   assert.ok(linker.includes("function VQ(t,character){const e=xC*awakenExpLevel$(t,character);"));
   // Back on a first-job stage an awakened character loses Job EXP tenfold per level, as a 2nd job does.

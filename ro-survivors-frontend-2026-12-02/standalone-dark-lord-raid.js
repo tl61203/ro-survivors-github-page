@@ -211,15 +211,21 @@ export class DarkLordRaid {
   // Both raid clocks use the encounter's live shield owner. No monster
   // or floor list: the same rule covers mini-bosses and other shield bearers.
   get assistedTarget() {
-    if (!(this.state.shield > 0) || this.remote || this.replica || this.game.coop ||
-        this.game.standaloneParty || !this.effects.assistEnemyShield?.()) return null;
+    if (!(this.state.shield > 0) || this.remote) return null;
+    if (this.game.coop || this.game.standaloneParty || this.replica) {
+      if (!this.effects.assistPartyShield?.()) return null;
+    } else if (!this.effects.assistEnemyShield?.()) return null;
     return this.boss ?? null;
   }
   updateShield() {
     const s = this.state;
     // Give real damage priority. Resolve the remainder through the encounter's
     // own stun and cooldown, without a damage event, even across a long frame.
-    if (s.time >= s.expires - 1 && this.assistedTarget) this.finishShield(true);
+    // Both clients may target the shield. Only the encounter host can
+    // resolve it. A replica always waits for the host's shield snapshot.
+    if (this.replica || this.remote) return;
+    if (s.time >= s.expires - 1 && this.assistedTarget &&
+        (!this.game.coop || this.game.coop.isHost)) this.finishShield(true);
     else if (s.time >= s.expires) this.finishShield(false);
   }
   finishShield(success) {

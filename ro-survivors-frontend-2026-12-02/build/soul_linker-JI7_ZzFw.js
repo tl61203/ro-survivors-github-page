@@ -6004,7 +6004,7 @@ function addAttackEffectToEntityLayer(run,view){
   run.entityLayer.addChild(view);
 }
 function trainerFixedAttackCooldown(skill,run){
-  return !!globalThis.roBattleTrainer&&!run.coop&&!run.standaloneParty&&!run.script?.guildWar&&!run.guildWar&&!run.script?.modScene&&!run.modScene&&
+  return !!globalThis.roBattleTrainer&&!run.pvp&&(run.trainerPartyCombat===true||(!run.coop&&!run.standaloneParty&&!run.script?.worldRun&&!run.wbRun))&&!run.script?.guildWar&&!run.guildWar&&!run.script?.modScene&&!run.modScene&&
     (!run.replayMoves||run.trainerTowerRestore===true)&&
     globalThis.roBattleTrainerGuest?.()===true&&(On(skill)||skill.isTrainerAttack());
 }

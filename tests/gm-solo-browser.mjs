@@ -360,11 +360,42 @@ try {
   const scopeLabels=await panel.locator(".fixed-rates b").evaluateAll(items=>items.map(item=>[
     item.textContent,item.parentElement.querySelector(".scope-tag")?.textContent
   ]));
-  assert.ok(scopeLabels.length>0&&scopeLabels.every(([,label])=>["單人","個人","塔內","塔防"].includes(label)));
-  for(const [text,scope] of [["拾取範圍","單人"],["副本自動尋怪","個人"],["自動破盾","單人"],["雙持武器","單人"],["未鑲嵌寶石","單人"],
-    ["精煉成功率","個人"],["塔強化","塔內"],["免費部署","塔防"]]){
+  const views={party:["個人","主機共享"],solo:["僅單人","塔內","塔防"],town:["城鎮"]};
+  const tags=Object.values(views).flat();
+  assert.ok(scopeLabels.length>0&&scopeLabels.every(([,label])=>tags.includes(label)));
+  assert.equal(new Set(scopeLabels.map(([name])=>name)).size,scopeLabels.length);
+  for(const [text,scope] of [["拾取範圍","個人"],["副本自動尋怪","個人"],["自動破盾","主機共享"],
+    ["主副手屬性","個人"],["雙持武器普攻","個人"],["雙持攻擊技能","個人"],["副手解鎖技能","個人"],
+    ["副手解鎖天賦","個人"],["拾取金幣","主機共享"],["副本內 EXP","主機共享"],["結算職業","個人"],
+    ["未鑲嵌寶石","個人"],["劇情自動移動","僅單人"],["全身裝備","城鎮"],["塔強化","塔內"],["免費部署","塔防"]]){
     assert.equal(scopeLabels.find(([name])=>name.includes(text))?.[1],scope,text);
   }
+  const normalSize=page.viewportSize();
+  for(const size of [{width:340,height:590},normalSize]){
+    await page.setViewportSize(size);
+    for (const [view,included] of Object.entries({...views,all:tags})) {
+      await panel.locator('[data-view="'+view+'"]').click();
+      assert.deepEqual(await panel.locator("[data-scope]:visible b").allTextContents(),
+        scopeLabels.filter(([,tag])=>included.includes(tag)).map(([name])=>name));
+      assert.ok(await panel.evaluate(el=>{
+        const body=el.querySelector(".ro-body");
+        return body.clientHeight>0&&body.scrollWidth<=body.clientWidth+1&&body.scrollTop===0&&
+          el.getBoundingClientRect().bottom<=innerHeight+1&&
+          [...body.querySelectorAll("[data-scope]")].every(row=>row.querySelector("small")?.textContent);
+      }),view+" menu overflow");
+    }
+  }
+  await panel.locator('[data-view="party"]').click();
+  const search=panel.getByRole("searchbox");
+  await search.fill("雙持");
+  const filtered=await panel.locator("[data-scope]:visible b").allTextContents();
+  assert.ok(filtered.includes("雙持武器普攻")&&filtered.includes("雙持攻擊技能")&&!filtered.includes("絕對迴避"));
+  await search.fill("xyz-no-match");
+  assert.equal(await panel.locator("[data-scope]:visible").count(),0);
+  await search.press("Escape");
+  assert.equal(await search.inputValue(),"");
+  await panel.locator('[data-view="all"]').click();
+  await alwaysOn(1);
   await page.evaluate(flags=>localStorage.setItem("ro-survivors.battle-trainer.settings.v1",
     JSON.stringify({...Object.fromEntries(flags.map(key=>[key,false])),autoHydroShield:false,pickup:10})),flags);
   await page.reload();

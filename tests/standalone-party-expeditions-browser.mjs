@@ -11,7 +11,9 @@ import {chromium} from "playwright";
 import {createPartyServer} from "../server/party-server.mjs";
 import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 
-const testHunt=process.argv.includes("--gm-hunt");
+// --gm-mod runs real co-op combat and local settlement with isolated saves.
+const testMod=process.argv.includes("--gm-mod");
+const testHunt=testMod || process.argv.includes("--gm-hunt");
 const root=new URL("../",import.meta.url), game=new URL("ro-survivors-frontend-2026-12-02/",root);
 const main=(await readFile(new URL("build/main-B5fPZH1M.js",game),"utf8"))
   .replace("ge() < h.fixedEggChance","(window.eggRoll??ge()) < h.fixedEggChance")
@@ -33,6 +35,7 @@ const url=await new Promise((resolve,reject)=>{
 });
 const hook=`
 const testingHunt=${testHunt};
+const testingMod=${testMod};
 Be.fpsCap=true;Be.fpsLimit=20;
 // A slow second client can finish loading after the opening wave is already
 // active. Hold ambient spawns from the first tick, then have the host invoke
@@ -46,6 +49,62 @@ const score=hl;
 hl=c=>c.id===window.fixtureId?window.fixtureGS:score(c);
 window.expedition={
   spawnHall,
+  modChecks(){
+    const w=W, hero=this.saved();
+    const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+    check(trainerParty(w)&&!trainerSolo(w)&&trainerBackground(w),"GM party");
+    check(trainerShared(w)===w.coop.isHost,"authority");
+    check(trainerBonusLoot(w)===w.coop.isHost,"drop authority");
+    for(const flag of ["pvp","guildWar","modScene","wbRun","serverDrops","serverLoot","replayMoves","isSkillTest"]){
+      const copy=Object.create(w);
+      Object.defineProperty(copy,flag,{value:true});
+      check(!trainerPlayer(copy)&&!trainerDualWield(copy)&&!trainerShared(copy)&&!trainerAbsoluteEvade(copy),flag);
+    }
+    for(const room of [{mode:"pvp"},{mode:"coop",trip:{stage:"endless"}},{mode:"coop",trip:{stage:"prontera",diff:{world:1}}}])
+      check(!trainerPartyRoom({room},w.script),"Invalid trip");
+    check(w.maxSkills===8&&trainerUnlimitedCardPerks.every(k=>w.perksLeft[k]===Infinity),"skill slots / card perks");
+    check(w.weapons.find(z=>z.id===w.basicAttack).finalCooldown(w)===1,"basic attack timer");
+    for(const [id,time] of [["magnum",.5],["charge_attack",10],["call_homunculus",10],["summon_flora",10]])
+      check(we[id].create().finalCooldown(w)===time,id);
+    check(trainerAbsoluteEvade(w)&&!w.god,"evasion");
+    w.pickShieldUntil=0;
+    const max=w.hp=w.stats.maxHp;
+    for(const magic of [true,false]) w.hurtPlayer(2*max,null,true,magic);
+    w.applyDarkLordSilence(5);w.addBuff("slow",.8,10,"enemy");w.trapAt=w.time;
+    w.step(1/60);
+    check(w.hp===max&&!w.player.dead&&w.trapAt<0&&!w.buffValue("slow")&&!w.buffValue("silence"),"defense");
+    w.hp=1;
+    for(let i=0;i<60;i++)w.step(1/60);
+    check(w.hp===max,"regen");
+    w.addBuff("blessing",1,.02,"blessing");w.step(.05);
+    check(w.buffValue("blessing")>0,"permanent buff");
+    w.clearBuff("blessing");
+    for(const [id,opacity] of [["meteor_storm",.2],["storm_gust",.2],["desperado",.2],["shield_bash",.2],
+      ["signum_crucis",.2],["benedictio",.2],["magnus_exorcismus",.05],["firebolt",0]])
+      w.renderSkillEffects({id},()=>check((w.trainerAttackFx??0)===opacity,id));
+    const left=hero.inventory.find(item=>item.uid===hero.equipped.shield);
+    check(!!left===trainerDualWield(w),"dual state");
+    const current=w.loadout.trainerOffhand;
+    try {
+      w.loadout.trainerOffhand=null;
+      check(!trainerDualWield(w),"empty off hand");
+    } finally { w.loadout.trainerOffhand=current; }
+    for(const id of [mz,oA]){
+      const enemy={def:{id},x:0,y:0};
+      check(trainerPullShaman(w,enemy)===w.coop.isHost,"pull authority");
+      if(w.coop.isHost)check(Math.hypot(enemy.x-w.player.x,enemy.y-w.player.y)<=49,"pull destination");
+    }
+    return {atk:w.stats.atk,left:left?kn(left).atk:0,dual:!!left,status:roBattleTrainerStatus()};
+  },
+  prepareSettlement(){
+    const save=Rw;
+    Rw=(hero,award)=>{
+      const result=save(hero,award);
+      this.settlement={gm:award.trainerExpedition,base:award.baseExp,job:award.jobExp,result};
+      return result;
+    };
+    return dg.dark_lord;
+  },
   checkAuto:()=>[trainerCanHunt(W),trainerSolo(W),trainerLocalWeapons(W),!!W.gmHunt?.active],
   castHere(){
     const {x,y}=W.player;
@@ -74,8 +133,13 @@ window.expedition={
       level:56,jobLevel:50,mvpsDefeated:["baphomet"]});
     if(testingHunt){
       const hero=this.saved();
-      hero.inventory.push({...Lh(1105),uid:"hunt-sword"});
-      hero.equipped={weapon:"hunt-sword"};io(hero);
+      hero.inventory.push({...Lh(1105),uid:"hunt-sword",refine:testingMod?99:0,quality:0,tier:1,ilvl:1,affixes:[]});
+      hero.equipped={weapon:"hunt-sword"};
+      if(testingMod && name==="遠征隊員"){
+        hero.inventory.push({...Lh(1117),uid:"hunt-left",refine:99,quality:0,tier:1,ilvl:1,affixes:[]});
+        hero.equipped.shield="hunt-left";
+      }
+      io(hero);
     }
     window.dispatchEvent(new Event("ro-local-save-imported"));
   },
@@ -279,6 +343,119 @@ async function checkAutoHunt(host,mate,mvp){
   console.log("Party manual takeover and resume passed");
 }
 
+async function checkPartyMods(host,mate,mvp){
+  const pages=[host,mate];
+  const states=await Promise.all(pages.map(page=>page.evaluate(()=>expedition.modChecks())));
+  console.log("GM party combat",states);
+  const dual=states.find(s=>s.dual),single=states.find(s=>!s.dual);
+  assert.ok(dual&&single&&dual.left>0&&Math.abs(dual.atk-single.atk-dual.left)<.001);
+  for(const [i,page] of pages.entries()){
+    await page.keyboard.press("F8");
+    const panel=page.locator("#trainer-settings");
+    await panel.locator('[data-view="party"]').click();
+    const label=await panel.locator(".scope-readout").innerText();
+    assert.equal(label,states[i].status);
+    assert.ok(label.includes(i?"隊員":"主機"));
+    assert.equal(label.includes("追加攻擊生效"),states[i].dual);
+    await panel.locator("[name=pickup]").selectOption("0");
+    await page.keyboard.press("F8");
+  }
+  await host.evaluate(id=>{
+    const t=expedition,w=t.world(),p=w.player;
+    const b=w.spawnBoss(id,p.x+45,p.y);
+    t.brain=w.bossBrains.get(b);w.bossBrains.delete(b);b.speedMult=0;
+    w.nextBoss=w.script.bosses.length;
+  },mvp);
+  for(const page of pages)await page.waitForFunction(id=>{
+    const b=expedition.boss(),w=expedition.world(),p=w.player;
+    return b?.def.id===id&&Math.hypot(p.x-b.x,p.y-b.y)<=w.gmHunt.stop+6;
+  },mvp,{timeout:15000});
+  for(const [i,page] of pages.entries()){
+    for(const spell of [false,true]){
+      const hp=await host.evaluate(()=>expedition.boss().hp);
+      await page.evaluate(spell=>{
+        const w=expedition.world(),t=expedition;
+        if(spell)w.addWeapon("magnum");
+        t.record=[];
+        const log=w.logDamage;
+        w.logDamage=function(id,part,d,...rest){t.record.push([id,part,d]);return log.call(this,id,part,d,...rest)};
+        const a=w.weapons.find(z=>z.id===(spell?"magnum":w.basicAttack));
+        w.rebuildGrid();a.timer=0;w.updateRunWeapons(.016);a.timer=99999;
+        t.restoreLog=()=>{w.logDamage=log};
+      },spell);
+      await page.waitForFunction(count=>expedition.record.length>=count,states[i].dual?2:1,{timeout:6000});
+      const rows=await page.evaluate(()=>{expedition.restoreLog();return expedition.record});
+      assert.equal(rows.length,states[i].dual?2:1);
+      assert.equal(rows.some(r=>r[1]==="副手"),states[i].dual&&spell);
+      if(spell&&states[i].dual)assert.equal(rows[0][2],rows[1][2]);
+      const damage=rows.reduce((a,b)=>a+b[2],0);
+      await host.waitForFunction(after=>expedition.boss().hp<=after,hp-damage,{timeout:5000});
+      assert.equal(await host.evaluate(()=>expedition.boss().hp),hp-damage);
+      console.log(i?"member":"host",rows);
+    }
+  }
+  const card=await host.evaluate(()=>expedition.prepareSettlement());
+  assert.ok(card);
+  assert.equal(await mate.evaluate(()=>expedition.prepareSettlement()),card);
+  // Room currency and level EXP are authoritative on the battle host.
+  const econ=await host.evaluate(()=>{
+    const w=expedition.world(),gold=w.zeny,exp=w.exp;
+    const multiplier=w.coop.expMult(w.stats.expMult);
+    w.collect({kind:"zeny",value:3});w.gainExp(1);
+    return [gold,exp,multiplier,w.zeny,w.exp];
+  });
+  assert.equal(econ[3],econ[0]+60);
+  assert.ok(Math.abs(econ[4]-econ[1]-2*econ[2])<.001);
+  await mate.waitForFunction(([gold,exp])=>{
+    const w=expedition.world();return w.zeny===gold&&Math.abs(w.exp-exp)<.06;
+  },econ.slice(3));
+  // Only a real loot receipt may add the party card. Verify no extra copy
+  // on the host and no stalled reveal on either side.
+  await host.evaluate(card=>{
+    const w=expedition.world();
+    w.dropPickup("card",w.player.x+560,w.player.y,0,card,4);
+    w.dropPickup("loot",w.player.x+560,w.player.y,0,1105,0);
+  },card);
+  for(const page of pages) {
+    await page.waitForFunction(card=>{
+      const w=expedition.world();return w.runCards.includes(card)&&w.runLoot.length>0;
+    },card,{timeout:12000});
+    assert.deepEqual(await page.evaluate(card=>{
+      const w=expedition.world();return [w.state,w.runCards.filter(v=>v===card).length];
+    },card),["playing",20]);
+    await page.evaluate(async()=>{
+      const w=expedition.world();
+      const start=w.time;
+      Object.defineProperty(document,"hidden",{configurable:true,value:true});
+      try{
+        document.dispatchEvent(new Event("visibilitychange"));
+        for(let i=0;i<90&&w.time<start+.3;i++)await new Promise(resolve=>setTimeout(resolve,40));
+        if(w.time<start+.3||!w.coop.started||w.coop.over)throw Error("party background timer");
+      }finally{
+        delete document.hidden;document.dispatchEvent(new Event("visibilitychange"));
+      }
+    });
+  }
+  await host.evaluate(()=>{
+    const w=expedition.world();
+    w.gainExp(Math.ceil(w.expNext/w.coop.expMult(w.stats.expMult)));
+  });
+  for(const page of pages)await page.waitForFunction(()=>{
+    const w=expedition.world();return w.level>1&&w.state==="playing"&&!w.pendingLevelUps&&w.slots.length>=2;
+  },null,{timeout:14000});
+  console.log("Shared EXP, money, loot, background and auto-pick passed");
+  await host.evaluate(()=>expedition.strike());
+  for(const page of pages){
+    await page.locator("#gameover:not(.hidden)").waitFor({timeout:90000});
+    const result=await page.evaluate(card=>({sale:expedition.settlement,held:expedition.saved().cards[card]}),card);
+    console.log("Party settlement",result);
+    assert.equal(result.held,20);
+    assert.ok(result.sale.gm&&result.sale.base>0&&result.sale.job>0&&result.sale.result.sale.cards>=20);
+    assert.equal(result.sale.result.exp,Math.round(result.sale.base*20));
+    assert.equal(result.sale.result.jobExp,Math.round(result.sale.job*20));
+  }
+}
+
 async function expedition(players,stage,map,mvp){
   const [leader]=players;
   const hall=stage==="gl_knt01",prison=stage==="gl_prison1",sphinx=stage==="in_sphinx5",turtle=stage==="tur_dun01",ice=stage==="ice_dun03";
@@ -315,16 +492,16 @@ async function expedition(players,stage,map,mvp){
   await action(leader,"start").click();
   for(const p of players){
     await p.waitForFunction(id=>{const w=window.expedition.world();return w?.coop?.started&&w.stageId===id;},stage,{timeout:90000});
-    const result=await p.evaluate(async()=>{
+    const result=await p.evaluate(async testModFlag=>{
       const t=window.expedition,w=t.world();
       await w.world3d.whenReady();
-      w.autoPick=w.autoChest=true;
+      if(!testModFlag)w.autoPick=w.autoChest=true;
       t.spawn=(w.stageId==="gl_knt01"?t.spawnHall:w.spawn).bind(w);w.spawn=()=>{};
       for(const weapon of w.weapons)weapon.timer=99999;
       t.hits=[];
-      w.hurtPlayer=(amount,enemy,share,magic)=>{if(enemy?.def.boss)t.hits.push({amount,share,magic});};
+      if(!testModFlag)w.hurtPlayer=(amount,enemy,share,magic)=>{if(enemy?.def.boss)t.hits.push({amount,share,magic});};
       return [w.map.name,!!w.glastStory,!!w.isStory,w.charExp.jobCap,w.t3Boss,w.difficulty.pace];
-    });
+    },testMod);
     assert.deepEqual(result,[map,false,false,100,true,pace]);
     assert.equal(await p.locator("#speed-btn").isVisible(),false);
     assert.equal(await p.locator("#speed-label").textContent(),"x"+pace);
@@ -334,6 +511,7 @@ async function expedition(players,stage,map,mvp){
   }
   const [host,mate]=await leader.evaluate(()=>window.expedition.world().coop.isHost)?players:[...players].reverse();
   console.log(stage,"both clients entered",map);
+  if(testMod)return checkPartyMods(host,mate,mvp);
   if(testHunt)return checkAutoHunt(host,mate,mvp);
   if(hall)await checkHallWaves(host,mate);
   const stats=await host.evaluate(id=>{

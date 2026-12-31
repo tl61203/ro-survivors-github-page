@@ -1,4 +1,4 @@
-// Exercise all timed enemy shields, including solo focus, co-op isolation and normal mode.
+// Exercise all timed enemy shields, including solo focus, invalid rooms and normal mode.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -76,17 +76,17 @@ try {
         return {live,boss:boss.def.id,level,tank,remaining,breakAt,stun:s.stun-breakAt};
       }
       check(trainerDualWield(w) && w.loadout.trainerOffhand?.itemId===1105,"Missing solo offhand");
-      // Zi uses the same equipped items when a local character joins a party,
-      // but omits the extra strike. Compare the actual character stat builders.
-      const equipped=st(id),party=yg(equipped,false);
+      // A mode with extra attacks disabled still retains both item stats.
+      // Real co-op rooms are exercised in the --gm-mod two-client test.
+      const equipped=st(id),statsOnly=yg(equipped,false);
       const atk=loadout=>{
         const stats=Ia(Oc(equipped));
         loadout.applyStats(stats);
         return stats.atk;
       };
-      check(!party.trainerOffhand && atk(party)===atk(yg(equipped,true)) &&
-        atk(party)>atk(yg({...equipped,equipped:{weapon:"main"}},false)),
-        "Party should keep equipped stats without double hits");
+      check(!statsOnly.trainerOffhand && atk(statsOnly)===atk(yg(equipped,true)) &&
+        atk(statsOnly)>atk(yg({...equipped,equipped:{weapon:"main"}},false)),
+        "Disabling extra attacks must preserve equipment stats");
       const context={loadout:w.loadout,stageId:ABYSS_ID,raid};
       for(const flag of ["coop","standaloneParty","guildWar","replayMoves"]){
         check(!trainerDualWield({...context,[flag]:true}),"Dual enabled in "+flag);
@@ -186,7 +186,7 @@ try {
       }
       const prior=w.coop;w.coop={me:1,mates:new Map()};
       check(!trainerAbsoluteEvade(w)&&!trainerDualWield(w)&&!trainerBackground(w)&&
-        !trainerBonusLoot(w)&&!trainerLoot(w,"loot"),"Solo settings leaked into party");
+        !trainerBonusLoot(w)&&!trainerLoot(w,"loot"),"Invalid room enabled MOD features");
       w.coop=prior;
       boss.x=w.player.x+75;boss.y=w.player.y;
       check(w.nearestEnemy(120)===boss&&w.nearestEnemy(50)!==boss,"Dark Lord focus");
