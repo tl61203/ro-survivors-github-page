@@ -278,7 +278,15 @@ function f_(a){return a.util?`${a.color}.${a.what}.${a.util}.${a.quality}`:`${a.
 function canUseJewel(character,jewel){
   return !skillSpecificJewel(jewel) || skillJewels.canUse(character,jewel);
 }
-function pg(a,e=1){const t=a.what==="area"?hy.area:a.color==="r"?hy.dmg:a.color==="y"?hy[`u:${a.util}`]:hy[a.what];return((t==null?void 0:t[a.quality])??0)*e}function tx(a,e){const t=h_[a];return!t||t.includes(e)}const g_=5;
+const trainerLegendaryJewelQuality=4;
+const legendaryGreenArea="g.area."+trainerLegendaryJewelQuality;
+const lowerGreenArea=new Set(["g.area.0","g.area.1","g.area.2","g.area.3"]);
+function pg(a,e=1){
+  // Green area uses a flat base across qualities. Keep the equipment multiplier
+  // shared by the tooltip, gear score, and battle loadout.
+  if(a.color==="g" && a.what==="area")return .02*e;
+  const t=a.what==="area"?hy.area:a.color==="r"?hy.dmg:a.color==="y"?hy[`u:${a.util}`]:hy[a.what];return((t==null?void 0:t[a.quality])??0)*e
+}function tx(a,e){const t=h_[a];return!t||t.includes(e)}const g_=5;
 // Socket capacity belongs to the local GM save, including when reopened without the overlay.
 function localGMGear(){
   return isStandaloneGame() && !en() && xa(Ir)===Ir && isGuestSlot();
@@ -1075,42 +1083,47 @@ function migrateShieldVisibility(characters) {
   }
   if (changed) sd(characters);
 }
-// Only legacy GM gear can be above the smith limit. Keep every UID, socket,
-// affix and binding intact, and track bag edits in the normal save journal.
-function capLegacyRefines(items, bag=false) {
+// Normalize older GM saves in one pass over each gear list. Keep socket
+// indices (including holes), item ownership and auto-sale tracking intact.
+function normalizeGmGear(items, bag=false) {
   let changed=false;
   for(const item of items) {
-    if(!Number.isInteger(item?.refine) || item.refine<=zs) continue;
-    if(bag) editGear(items,item,"normalize");
-    item.refine=zs;
+    const cap=Number.isInteger(item?.refine) && item.refine>zs;
+    const sockets=item?.jewels;
+    const promote=Array.isArray(sockets) && sockets.some(isLowerGreenArea);
+    if(!cap && !promote)continue;
+    if(bag)editGear(items,item,"normalize");
+    if(cap)item.refine=zs;
+    if(promote)item.jewels=sockets.map(key=>lowerGreenArea.has(key)?legendaryGreenArea:key);
     changed=true;
   }
   return changed;
 }
+function isLowerGreenArea(key){return lowerGreenArea.has(key)}
 // Avoid parsing thousands of stored pieces every time the roster is read.
 // A new save, a restored backup or a vault transfer changes the raw string.
-const checkedRefineLists=new Map();
-function capStoredRefines() {
+const checkedGmGearLists=new Map();
+function normalizeStoredGmGear() {
   for(const name of STORAGE_KEYS) {
     const key=saveKey(name), raw=kafraStorage.getItem(key);
-    if(!raw || checkedRefineLists.get(name)===raw)continue;
+    if(!raw || checkedGmGearLists.get(name)===raw)continue;
     try {
       const items=JSON.parse(raw);
-      if(Array.isArray(items)&&capLegacyRefines(items)) {
+      if(Array.isArray(items)&&normalizeGmGear(items)) {
         kafraStorage.setItem(key,JSON.stringify(items));
         notifyCloudCheckpoint();
       }
-      checkedRefineLists.set(name,kafraStorage.getItem(key));
+      checkedGmGearLists.set(name,kafraStorage.getItem(key));
     } catch(error) {
-      console.warn("Could not update stored refine levels",error);
+      console.warn("Could not update stored gear",error);
     }
   }
 }
 function js(){
   const a = Pt(), characters = Tn();
   const gm=trainerUnlimitedPoints();
-  const capped=gm && capLegacyRefines(a.inventory,true);
-  if(gm)capStoredRefines();
+  const gearChanged=gm && normalizeGmGear(a.inventory,true);
+  if(gm)normalizeStoredGmGear();
   // Split old accounts before normalizing the active bag. The vault keeps
   // the original gear objects, including all sockets, flags and affixes.
   const moved=autoStoreGear(a, characters, undefined, true);
@@ -1123,7 +1136,7 @@ function js(){
   for (const hero of e) {
     const session=hero.standaloneTower?.session;
     if (compactTowerSession(session)) s = true;
-    if (gm && Array.isArray(session?.char?.inventory) && capLegacyRefines(session.char.inventory)) s = true;
+    if (gm && Array.isArray(session?.char?.inventory) && normalizeGmGear(session.char.inventory)) s = true;
   }
   for(const n of e){if(n.inventory=a.inventory,n.cards=a.cards,Jm.set(n,Qr()),!n.starterGiven){rC(n);for(const r of n.inventory)t.add(r.uid);s=!0}const o=Object.keys(pt).find(r=>{var l;return pt[r].jobWeapon&&((l=n.stagesCleared)==null?void 0:l.includes(r))});for(const r of o?NI(n,o):[])addGear(n.inventory,{...Lh(r.id,ig(r.id,r.quality)),quality:r.quality,affixes:r.affixes,ilvl:r.ilvl,tier:r.tier,isNew:!0}),s=!0;for(const[r,l]of Object.entries(n.equipped))l&&!t.has(l)&&(delete n.equipped[r],s=!0);if(replaceIncompatibleWeapon(n))s=!0;
     if (n.equipped.shield && !fitsOffhand(n, n.equipped.shield)) {
@@ -1134,37 +1147,43 @@ function js(){
   if (WI(a.inventory,e)) s=true;
   if (XI(a)) s=true;
   const migratedJewels=migrateAreaJewelsToGreen(a);
-  if (s || migratedJewels || (capped && !moved)) Yo(a,e);
+  if (s || migratedJewels || (gearChanged && !moved)) Yo(a,e);
   if (s) sd(e);
   return e;
 }
-// Convert the shared bag once, including other characters and spare gear.
-// The flag and sockets commit together so a failed write can be retried.
-// Topaz remains craftable: only convert topazes already fitted at upgrade.
+// The older color migration also converted previously fitted orange gems.
+// Never repeat it for accounts that have since crafted new orange ones.
 function migrateAreaJewelsToGreen(stash) {
-  if (!trainerJewelCraft() || stash.gmGreenAreaV2) return false;
-  for (const item of stash.inventory) {
-    if (!Array.isArray(item.jewels)) continue;
-    for (const [index,key] of item.jewels.entries()) {
-      // Four-part keys such as y.magnum.area.4 are skill-specific.
-      if (typeof key==="string" && /^[rybo][.]area[.][0-4]$/.test(key))
-        item.jewels[index]="g"+key.slice(1);
+  if (!trainerJewelCraft()) return false;
+  const legacy=!stash.gmGreenAreaV2;
+  if (legacy) {
+    for (const item of stash.inventory) {
+      if (!Array.isArray(item.jewels)) continue;
+      for (const [index,key] of item.jewels.entries()) {
+        if (typeof key!=="string" || !/^[rybo][.]area[.][0-4]$/.test(key)) continue;
+        editGear(stash.inventory,item,"normalize");
+        item.jewels[index]=legendaryGreenArea;
+      }
     }
+    stash.gmGreenAreaV2=true;
   }
+  // Recheck the four retired green stacks on import too. Quantities belong
+  // to the same save as the sockets, so a failed save can be retried as-is.
   const loose=stash.jewels;
-  if (loose) for (const color of ["r","y","b"]) {
+  let changed=legacy;
+  if (loose) for (const color of legacy ? ["r","y","b","g"] : ["g"]) {
     for (let q=0;q<A5.length;q++) {
-      const from=color+".area."+q, to="g.area."+q;
-      if (!Object.hasOwn(loose,from)) continue;
-      const count=loose[from], existing=loose[to]??0;
+      const from=color+".area."+q;
+      if (from===legendaryGreenArea || !Object.hasOwn(loose,from)) continue;
+      const count=loose[from], existing=loose[legendaryGreenArea]??0;
       if (!Number.isSafeInteger(count) || count<0 || !Number.isSafeInteger(existing) ||
           existing<0 || !Number.isSafeInteger(existing+count)) continue;
-      if (count) loose[to]=existing+count;
+      if (count) loose[legendaryGreenArea]=existing+count;
       delete loose[from];
+      changed=true;
     }
   }
-  stash.gmGreenAreaV2=true;
-  return true;
+  return changed;
 }
 function uC(a){for(let e=0;e<bg;e++)if(!(a&1<<e))return e;return-1}function VI(a){let e=0,t=!1;for(const o of a){const i=1<<o.slot;e&i&&(t=!0),e|=i}if(!t)return!1;let s=!1,n=0;for(const o of[...a].sort((i,r)=>(i.createdAt??0)-(r.createdAt??0))){if(n&1<<o.slot){const i=uC(e);if(i<0)continue;o.slot=i,e|=1<<i,s=!0}n|=1<<o.slot}return s}function WI(a,e){let t=!1;for(const s of a){const n=Ae[s.itemId];if(!n||n.starter||s.tier&&BL(s.affixes))continue;const o=En(s),i=e.find(r=>Object.values(r.equipped).includes(s.uid))??e[0];editGear(a,s,"normalize").tier=o,s.affixes=Sh(s.quality??0,o,s.itemId,i==null?void 0:i.job),t=!0}return t}function guestGearCardSlots(item){
   const definition=Ae[item.itemId];
@@ -1880,7 +1899,6 @@ function unsavedNotice(){
 function trainerJewelCraft(){
   return !!globalThis.roBattleTrainer && localGMGear();
 }
-const trainerLegendaryJewelQuality=4;
 async function PB(a,characterId,count=1){
   const batch=trainerJewelCraft();
   if(count!==1&&!batch)throw new Error(Cg());
@@ -8455,7 +8473,11 @@ function QU(a,e){let t=st(a),s=!0,n="";
       r="";
       _=`<div class="empty-note">${d("Tu job no tiene gemas de skill.")}</div>`;
     }
-    const F=T(),V=F?na(`${F}.0`):null,J=A5.map((fe,De)=>{if(trainerJewelCraft())fe=De===trainerLegendaryJewelQuality?100:0;const he=V?{...V,quality:De}:null;return`<div class="jw-odd"><span style="color:${JA(De)}">${Yt(Ue[De].name)}</span><b>${Qe(fe,1)}%</b><small>${he?Yt(yi(he)):""}</small></div>`}).join(""),oe=trainerJewelCraft()||(Pt().dust??0)>=Tr,Ie=Ho()>=Ar,rt=c?na(c):null;Dt("jw-content").innerHTML=`
+    const F=T(),onlyLegendary=greenArea && F==="g.area";
+    const V=F?na(onlyLegendary?legendaryGreenArea:F+".0"):null;
+    const J=A5.map((fe,De)=>{
+      if(onlyLegendary && De!==trainerLegendaryJewelQuality)return "";
+      if(trainerJewelCraft())fe=De===trainerLegendaryJewelQuality?100:0;const he=V?{...V,quality:De}:null;return`<div class="jw-odd"><span style="color:${JA(De)}">${Yt(Ue[De].name)}</span><b>${Qe(fe,1)}%</b><small>${he?Yt(yi(he)):""}</small></div>`}).join(""),oe=trainerJewelCraft()||(Pt().dust??0)>=Tr,Ie=Ho()>=Ar,rt=c?na(c):null;Dt("jw-content").innerHTML=`
       <div class="jw-step">${d("Tipo de gema")}</div>
       <div class="jw-colors">${A}</div>
       ${_}

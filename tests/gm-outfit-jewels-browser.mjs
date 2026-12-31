@@ -51,7 +51,7 @@ try {
             });
             c.inventory.push({...make("spare",1105),jewels:["g.str.4"]});
             io(c);
-            this.stock({"g.area.4":64,"g.area.2":3,"r.firebolt.4":5,"r.bash.4":12});
+            this.stock({"g.area.4":64,"g.area.2":3,"r.firebolt.4":5,"r.bash.4":10,"r.bash.2":2});
           }
           bag.setItem=function(key,value){
             if(key===Ir){
@@ -115,8 +115,8 @@ try {
   assert.ok(await page.locator("#cp-strip-all").isHidden());
   assert.ok(await fit.isDisabled());
   const options=await select.locator("option").evaluateAll(nodes=>nodes.map(n=>[n.value,n.textContent]));
-  assert.deepEqual(options.map(o=>o[0]).sort(),["",area,"g.area.2","r.bash.4"].sort());
-  assert.notEqual(...options.filter(([key])=>key.startsWith("g.area.")).map(([,text])=>text.split(" ×")[0]));
+  assert.deepEqual(options.map(o=>o[0]).sort(),["",area,"r.bash.2","r.bash.4"].sort());
+  assert.notEqual(...options.filter(([key])=>key.startsWith("r.bash.")).map(([,text])=>text.split(" ×")[0]));
   await select.selectOption(area);
   assert.match(await fit.innerText(),/×59$/);
   await click('#cp-socket-kinds [data-kind="cards"]');
@@ -133,7 +133,8 @@ try {
   }
   await page.setViewportSize({width:1280,height:900});
   const initial=await read();
-  await stock({...initial.loose,[area]:65});
+  assert.equal(initial.loose[area],67);
+  await stock({...initial.loose,[area]:68});
   const updated=await read();
   await fit.click();await click("#npc-options .primary");
   assert.deepEqual(await read(),updated,"even a larger stale stack must require a refresh");
@@ -143,7 +144,7 @@ try {
   await page.evaluate(()=>socketTest.fail(false));
   await fit.evaluate(b=>{b.click();b.click()});
   const filled=await read();
-  assert.deepEqual(filled.loose,{...updated.loose,[area]:6});
+  assert.deepEqual(filled.loose,{...updated.loose,[area]:9});
   assert.equal(filled.writes,updated.writes+1);
   assert.ok(filled.gs>updated.gs);
   assert.equal(filled.kafra,updated.kafra);

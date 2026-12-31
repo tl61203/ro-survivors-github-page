@@ -108,6 +108,7 @@ try {
       legacy(){
         const stash=Lw(xa(Ir)), item=stash.inventory.find(i=>i.uid==="test-1105");
         item.refine=99;
+        item.jewels=["g.area.0",null,"o.area.2","g.area.3","g.dex.4","y.magnum.area.4"];
         item.cards=Array(6).fill(gmMerchantCard.id);
         const bag={...item,uid:"legacy-spare",refine:65};
         stash.inventory.push(bag);
@@ -116,7 +117,8 @@ try {
         jw(xa(Ir),stash);
         jw(xa(STORAGE_KEYS[0]),vault);
         jw(xa(STORAGE_KEYS[1]),pending);
-        return [item,bag,...vault,...pending].map(x=>({...x,refine:Math.min(x.refine,10)}));
+        return [item,bag,...vault,...pending].map(x=>({...x,refine:Math.min(x.refine,10),
+          jewels:["g.area.4",null,"o.area.2","g.area.4","g.dex.4","y.magnum.area.4"]}));
       },
       legacyRead(){
         const hero=st("refine"), stash=Lw(xa(Ir));

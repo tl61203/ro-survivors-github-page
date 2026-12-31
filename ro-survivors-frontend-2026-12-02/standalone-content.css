@@ -1188,6 +1188,13 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
   text-shadow: none;
 }
 
+#jw-content .jw-odd:only-child {
+  grid-column: 1 / -1;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 7px 10px;
+}
 #jw-content .jw-odd small {
   color: var(--ro-text);
   overflow-wrap: anywhere;
