@@ -119,6 +119,24 @@ try {
         check(score(replacement)<score(ring1)&&diff>0,"Unique card reactivation fixture");
         check(trainerGearPreview(rings)("acc1",replacement).delta===diff,"Wrong unique card priority");
         expect(rings,replacement,true,"Reactivated unique in the other slot");
+        // A single pass can see identical affixes on different tiers, one-
+        // and two-handed weapons and multiple jobs. Compare with a complete
+        // recomputation of each outfit, including unique-card priority.
+        for (const who of [oldHands(h,blade),oldHands(h,boosted({...greatsword,affixes:[set]})),
+                           {...oldHands(h,pole),job:"knight",promotion:"knight"}]){
+          const compare=trainerGearPreview(who);
+          const initial=hl(who);
+          for(let i=0;i<96;i++){
+            const id=[1105,1117,1163,1477][i%4];
+            const candidate=gear("roll-"+i,id,[{stat:"str",value:1+i%11},
+              {stat:"crit",value:.01*(i%9)},{stat:"skill",value:.04,skill:i%3?"bash":"magnum"}],1+Math.floor(i/4)%4);
+            for(const slot of ["weapon","shield"]){
+              const plan=compare(slot,candidate);
+              const after={...who,inventory:[...who.inventory,plan.preview],equipped:{...who.equipped,[slot]:candidate.uid}};
+              check(hl(after)-initial===plan.delta,"Cached GS mismatch "+who.job+" "+id+" "+slot);
+            }
+          }
+        }
         const positions=[];
         for(const {id,gear:kind} of ua){
           const def=Object.values(Ae).find(d=>d.slot===kind&&!d.starter&&Ao(h,d));
@@ -170,7 +188,7 @@ try {
         return {bare:[raw(old),raw(drop)],actual:[score(old),score(newItem)],sold:sale.gear,profit:sale.kafra};
       },
       async overflow(){
-        // Fill both hands, the bag, and all but one warehouse slot. Only the
+        // Fill both hands, the old bag cap, warehouse and reserve. Only the
         // spear beats the upgraded outfit. Two lesser drops pay out each run.
         const h=hero();
         Object.assign(h,oldHands(h,boosted(greatsword)));
@@ -179,7 +197,8 @@ try {
         h.inventory.push(...rows("bag",1000));
         io(h);
         const [vault,pending]=STORAGE_KEYS.map(key=>xa(key));
-        check(jw(vault,rows("vault",4999)),"Seed vault");
+        check(jw(vault,rows("vault",5000))&&jw(pending,rows("pending",2)),"Seed storage");
+        check(remainingGearSlots(hero())===Infinity,"Local GM capacity");
         const before=Lw(xa(Ir)).kafra, payout=Kd(greatsword)+Kd(filler);
         const run=()=>Rw(hero(),{trainerExpedition:true,stage:"prontera",time:1,level:1,
           baseExp:3,jobExp:2,kills:0,skipped:true,win:false,cards:[],jewels:[],balls:[],
@@ -188,7 +207,8 @@ try {
           const result=run();
           check(result.exp===600&&result.jobExp===40,"EXP at capacity");
           check(result.sale.gear===2&&result.sale.kafra===payout&&!result.overflowSold,"Incorrect full sale "+JSON.stringify({i,payout,result}));
-          check(result.storageMove?.stored===(i?0:1)&&result.storageMove?.reserved===(i?1:0),"Wrong storage");
+          check(!result.storageMove&&!result.sale.rechecked,"Unwanted move or previous sale");
+          check(hero().inventory.length===1003+i,"Missing retained upgrade");
           check(Lw(xa(Ir)).kafra===before+(i+1)*payout,"Payout must apply once");
         }
         await saleStore.flush();
@@ -197,11 +217,78 @@ try {
       verifyOverflow(balance){
         const h=hero(), v=Lw(xa(STORAGE_KEYS[0])), p=Lw(xa(STORAGE_KEYS[1]));
         check(Lw(xa(Ir)).kafra===balance,"Real balance on reload");
-        check(h.inventory.length===1002&&v.length===5000&&p.length===2,"Storage counts");
-        check([v.at(-1),...p].every(x=>x.itemId===spear.itemId&&x.isNew),"Missing upgrades");
-        check(new Set([...h.inventory,...v,...p].map(x=>x.uid)).size===6004,"Duplicate item");
+        check(h.inventory.length===1005&&v.length===5000&&p.length===2,"Storage counts");
+        const held=h.inventory.filter(x=>x.gmReviewFor);
+        check(held.length===3&&held.every(x=>x.gmReviewFor===testId&&x.itemId===spear.itemId&&x.isNew),"Missing upgrades");
+        check(v.every((x,i)=>x.uid==="vault"+i)&&p.every((x,i)=>x.uid==="pending"+i),"Previous storage moved");
+        check(new Set([...h.inventory,...v,...p].map(x=>x.uid)).size===6007,"Duplicate item");
         check(zo(h).filter(({inst})=>inst.refine===10&&inst.cards.every(Boolean)&&inst.jewels.every(Boolean)).length===2,"Lost upgrades");
         return [h.inventory.length-2,v.length,p.length];
+      },
+      panel(){Es.ticker.stop();Gt.hide();LG(testId,{onBack(){}})},
+      warehouse(){Es.ticker.stop();Gt.hide();k9(testId,()=>{})},
+      async recheck(){
+        const held=hero().inventory.filter(x=>x.gmReviewFor===testId);
+        const run=(loot=[])=>Rw(hero(),{trainerExpedition:true,stage:"prontera",time:1,level:1,
+          baseExp:0,jobExp:0,kills:0,skipped:true,win:false,loot,cards:[],jewels:[],balls:[]});
+        const balance=()=>Lw(xa(Ir)).kafra;
+        const start=balance();
+        check(held.length===3,"Retention lost on reload");
+        check(saveEquipmentChange(hero(),"weapon",held[0].uid,true),"Equip main");
+        check(!run().sale.gear&&balance()===start,"One offhand upgrade remains possible");
+        check(saveEquipmentChange(hero(),"shield",held[1].uid,true),"Equip offhand");
+        const h=hero();
+        check(zo(h).every(({inst})=>!inst.gmReviewFor),"Worn item still tracked");
+        const guards=[{safe:true},{unid:true},{refine:1},{cards:[4115]},{jewels:["g.str.4"]},
+          {gmReviewFor:"another"},{gmReviewFor:undefined,isNew:true}];
+        guards.forEach((extra,i)=>h.inventory.push({...greatsword,uid:"protected"+i,gmReviewFor:testId,...extra}));
+        io(h);
+        const old=saleStore.setItem;
+        try{
+          saleStore.setItem=function(key,...args){
+            if(key===Ir)throw new DOMException("full","QuotaExceededError");
+            return old.call(this,key,...args);
+          };
+          check(run().sale.failed,"Save failure not detected");
+        }finally{saleStore.setItem=old}
+        check(balance()===start&&hero().inventory.some(x=>x.uid===held[2].uid),"Failed write changed inventory");
+        const sold=run([{id:1105,quality:1,tier:1,ilvl:60,affixes:[]}]).sale;
+        const expected=Kd(held[2])+Kd(gear("trash",1105,[],1,1));
+        check(!sold.failed&&sold.rechecked===1&&sold.gear===2&&sold.kafra===expected,"Wrong recheck "+JSON.stringify(sold));
+        check(!run().sale.gear&&balance()===start+expected,"Paid twice or incorrect payout");
+        const kept=new Set(hero().inventory.map(x=>x.uid));
+        check(!kept.has(held[2].uid)&&kept.has("main")&&kept.has("off"),"Wrong equipment sold");
+        check(guards.every((_,i)=>kept.has("protected"+i)),"Protected gear sold");
+        for(let i=0;i<1000;i++)check(kept.has("bag"+i),"Pre-existing bag changed");
+        check(Lw(xa(STORAGE_KEYS[0])).length===5000&&Lw(xa(STORAGE_KEYS[1])).length===2,"Storage changed");
+        await saleStore.flush();
+        return start+expected;
+      },
+      async verifyWithdrawal(balance){
+        const h=hero(),v=Lw(xa(STORAGE_KEYS[0])),p=Lw(xa(STORAGE_KEYS[1]));
+        check(h.inventory.filter(x=>x.uid.startsWith("vault")).length===1&&v.length===4999&&p.length===2,"Withdrawal failed");
+        check(Lw(xa(Ir)).kafra===balance,"Stored payout incorrect");
+        const sample={...gear("bulk",1105,[],1,1),gmReviewFor:testId};
+        const n=10002-h.inventory.length;
+        h.inventory.push(...Array.from({length:n},(_,i)=>({...sample,uid:"bulk"+i})));
+        io(h);
+        check(hero().inventory.length===10002,"Large bag truncated");
+        await saleStore.flush();
+      },
+      large(){
+        const h=hero();
+        check(h.inventory.length===10002&&remainingGearSlots(h)===Infinity,"Large bag reload");
+        check(Lw(xa(STORAGE_KEYS[0])).length===4999&&Lw(xa(STORAGE_KEYS[1])).length===2,"Large bag overflow");
+        const expected=h.inventory.filter(x=>x.uid.startsWith("bulk"));
+        const balance=Lw(xa(Ir)).kafra, before=wa();
+        const result=Rw(h,{trainerExpedition:true,stage:"prontera",time:1,level:1,
+          baseExp:0,jobExp:0,kills:3,killsBy:{poring:3},win:false,loot:[],cards:[],jewels:[],balls:[]});
+        const after=wa();
+        check(!result.sale.failed&&result.sale.rechecked===expected.length&&result.sale.gear===expected.length,"Large sale count");
+        check(Lw(xa(Ir)).kafra===balance+expected.reduce((sum,x)=>sum+Kd(x),0),"Large sale payout");
+        check(hero().inventory.length===10002-expected.length,"Lost protected items");
+        check(after.runs===before.runs+1&&after.totalKills===before.totalKills+3&&
+          after.kills.poring===(before.kills.poring??0)+3,"Achievement counters on large settlement");
       },
       openInventory(){
         const h=hero();
@@ -270,8 +357,27 @@ try {
   const balance=await page.evaluate(()=>checkSales.overflow());
   await open();
   const storage=await page.evaluate(value=>checkSales.verifyOverflow(value),balance);
-  assert.deepEqual(storage,[1000,5000,2]);
-  console.log("Bag, warehouse and protected upgrades after reload",storage);
+  assert.deepEqual(storage,[1003,5000,2]);
+  await page.evaluate(()=>checkSales.panel());
+  await click('#charpanel [data-tab="inv"]');
+  assert.match(await page.locator("#cp-kafra").innerText(),/1003\/∞/);
+  await open();
+  const paid=await page.evaluate(()=>checkSales.recheck());
+  await open();
+  await page.evaluate(()=>checkSales.warehouse());
+  await click("#ps-warehouse");
+  await page.locator("#kafra-warehouse[open]").waitFor();
+  assert.match(await page.locator('.kw-tabs [data-list="0"]').innerText(),/\/∞/);
+  assert.match(await page.locator(".kw-summary").innerText(),/∞/);
+  await page.locator(".kw-item").first().click();
+  await click("#kw-move");
+  await page.keyboard.press("Escape");
+  await page.locator("#kafra-warehouse[open]").waitFor({state:"detached"});
+  await click("#ps-close");
+  await page.evaluate(value=>checkSales.verifyWithdrawal(value),paid);
+  await open();
+  await page.evaluate(()=>checkSales.large());
+  console.log("10000 bag slots, protected storage, repeated sales, rollback, withdrawal and reload passed");
   assert.deepEqual(errors,[]);
   console.log("Verified",positions.length,"slots, transfer, settlement, payout and reload",report);
 }finally{await browser?.close();server.kill()}

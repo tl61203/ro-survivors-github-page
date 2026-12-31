@@ -28,6 +28,8 @@ try {
     await page.goto(url+"?trainer=1",{waitUntil:"domcontentloaded",timeout:60000});
     await page.locator("#sp-play:enabled").click({timeout:90000});
     await pick.waitFor({timeout:15000});
+    assert.equal(await page.locator("#pb-name.gm-roster-name").innerText(),"GM");
+    assert.match(await page.locator("#pb-kind").innerText(),/角色\s*\d+\/20/);
   };
   // SVG edge antialiasing can vary when a new document recreates the canvas.
   const pixels=locator=>locator.evaluate(canvas=>{
@@ -45,7 +47,33 @@ try {
     const image=document.querySelector(selector);
     return image?.width===384 && image.getContext("2d").getImageData(192,192,1,1).data[3]===255;
   },locator);
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await enter();
+  const badge=page.locator("#pb-name");
+  const colors=await badge.evaluate(el=>{
+    const glow=el.getAnimations().find(a=>a.animationName==="gm-roster-glow");
+    glow.pause();
+    const color=time=>{glow.currentTime=time;return getComputedStyle(el).color};
+    return [color(0),color(4000),getComputedStyle(el).fontWeight];
+  });
+  assert.deepEqual(colors,["rgb(255, 227, 97)","rgb(121, 255, 239)","900"]);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.deepEqual(await badge.evaluate(el=>[getComputedStyle(el).animationName,getComputedStyle(el).color]),
+    ["none","rgb(255, 227, 97)"]);
+  // A regular account keeps its own name and never inherits the local badge.
+  assert.ok(await page.evaluate(async()=>{
+    const {renderRosterName}=await import("./cloud-save.js");
+    const el=document.createElement("b");
+    renderRosterName(el,null,"訪客");
+    if(el.textContent!=="GM"||!el.classList.contains("gm-roster-name"))return false;
+    renderRosterName(el,"TestPlayer","訪客");
+    if(el.textContent!=="TestPlayer"||el.classList.contains("gm-roster-name"))return false;
+    document.body.classList.add("cloud-player");
+    try {
+      renderRosterName(el,null,"訪客");
+      return el.textContent==="訪客"&&!el.classList.contains("gm-roster-name");
+    } finally {document.body.classList.remove("cloud-player")}
+  }));
   await pick.click();
   assert.equal(await active.getAttribute("data-id"),"poring");
   assert.equal(await grid.locator(".pb-tile").count(),4);
@@ -89,5 +117,5 @@ try {
   await pick.click();
   assert.equal(await active.getAttribute("data-id"),"drops");
   assert.deepEqual(errors,[]);
-  console.log("Profile emblem, four responsive layouts, selection, reload and original portrait passed");
+  console.log("GM name, motion preferences, account isolation, profile emblem, four responsive layouts, selection, reload and original portrait passed");
 }finally{await browser?.close();server.kill()}

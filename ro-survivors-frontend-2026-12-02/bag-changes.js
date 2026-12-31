@@ -6,6 +6,11 @@ export const maxBagDeltaItems = 1200;
 const drafts = new WeakMap();
 
 export function editGear(inventory, item, action) {
+  // Only untouched, automatically retained expedition drops are reconsidered.
+  // Opening the tooltip clears the new badge but does not change ownership.
+  if (item.gmReviewFor && action !== "add" && action !== "inspect" && action !== "normalize") {
+    delete item.gmReviewFor;
+  }
   let edits = drafts.get(inventory);
   if (!edits) drafts.set(inventory, edits = new Map());
   edits.set(item.uid, action);

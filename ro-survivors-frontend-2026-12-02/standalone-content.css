@@ -144,6 +144,26 @@
   #sc-boss-stock .sc-sort { flex-wrap: wrap; }
 }
 
+#pb-name.gm-roster-name,
+#charselect:has(#pb-name.gm-roster-name) .phone-account span {
+  color: #ffe361;
+  font-weight: 900;
+  letter-spacing: .04em;
+  -webkit-text-stroke: .15em #091933;
+  paint-order: stroke fill;
+  text-shadow: 0 .12em .12em #071831aa;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #pb-name.gm-roster-name,
+  #charselect:has(#pb-name.gm-roster-name) .phone-account span {
+    animation: gm-roster-glow 4s ease-in-out infinite alternate;
+  }
+}
+@keyframes gm-roster-glow {
+  0%, 15% { color: #ffe361; }
+  85%, 100% { color: #79ffef; }
+}
+
 /* Keep the three sprite portraits crisp and the GM emblem smooth at high DPI. */
 #portrait-picker .pb-window { width: min(444px, calc(100vw - 24px)); }
 #pb-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }

@@ -70,7 +70,7 @@ import { BAG_LIMIT, LOW_SPACE, STORAGE_KEYS, bagCount, gearSpace, markOverflow, 
 import { progressStorage as kafraStorage } from "../save-storage.js";
 import { saveKey, sessionSave, isGuestSlot } from "../save-slots.js";
 import { isProgressKey, progressSaved } from "../save-storage.js";
-import { canContinueCloudPlay, deferGearMigration, playerSession } from "../cloud-save.js";
+import { canContinueCloudPlay, deferGearMigration, playerSession, renderRosterName } from "../cloud-save.js";
 import { installSaveTransfer } from "../save-transfer.js";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { darkLordStage, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-raid-menu.js";
@@ -92,12 +92,19 @@ import { mountSkillToggles, skillToggleNote } from "../standalone-skill-toggle.j
 installPartyPickerTaps();
 // One projection for combat, GS, skill filters and the blacksmith. Ordinary
 // gear continues through the native path. Basic attacks use the item's tier.
-function gearSkillDamage(item, job) {
+function gearSkillDamage(item, job, batch) {
   const scale = ed(item.refine);
   if (!item.affixes?.some(isClassAffix)) return ME(item.affixes, scale);
   const slot = smithAffixIndex(item);
   if (slot < 0 || !job) return [];
-  const {skills, basic, drawn} = smithClassRoll(item.itemId, job, En(item));
+  const tier=En(item);
+  const key=batch && (item.itemId+":"+job+":"+tier);
+  let bundle=batch?.rolls.get(key);
+  if (!bundle) {
+    bundle=smithClassRoll(item.itemId, job, tier);
+    batch?.rolls.set(key,bundle);
+  }
+  const {skills,basic,drawn}=bundle;
   return [{skill:CL, dmg:basic * scale}, ...skills.map(skill => ({skill, dmg:drawn.value * scale}))];
 }
 function gearSkillOptions(character) {
@@ -486,12 +493,47 @@ function gg(source, job, kind = "bonus", scale = 1) {
   scores.set(key, score);
   return score;
 }
-function Y_(a,e){const t=kn(a),s=G5(e);return(s.atk??0)*t.atk+(s.matk??0)*t.matk+W_*t.def}const xw=60;function J_(a,e){const t=EL(e);return gearSkillDamage(a,e).reduce((s,n)=>s+(n.skill===CL||t.includes(n.skill)?n.dmg*xw:0),0)}const Wu=a=>Math.max(0,Math.round(a));
+function Y_(a,e){const t=kn(a),s=G5(e);return(s.atk??0)*t.atk+(s.matk??0)*t.matk+W_*t.def}const xw=60;
+function J_(item, job, batch) {
+  let skills=batch?.skills.get(job);
+  if (!skills) {
+    skills=EL(job);
+    batch?.skills.set(job,skills);
+  }
+  return gearSkillDamage(item,job,batch).reduce((sum,hit)=>
+    sum+(hit.skill===CL || skills.includes(hit.skill) ? hit.dmg*xw : 0),0);
+}
+const Wu=a=>Math.max(0,Math.round(a));
 function Wl(cardOrId, job) {
   const card = typeof cardOrId === "number" ? Zt[cardOrId] : cardOrId;
   return card ? Wu(gg(card, job, "card")) : 0;
 }
-const Q_=3,Z_=.25;function eI(a){const e=Ae[a.itemId];return!e||e.starter?0:Q_*En(a)*(1+Z_*(a.quality??0))}function tI(a,e,skillJob=e){const t=Ae[a.itemId];if(!t)return 0;const s=[...t.bonuses,...ng(a.itemId,En(a)),...Vv(a.affixes)].reduce((n,o)=>n+gg(o,e),0)*ed(a.refine);return Wu(Y_(a,e)+s+J_(a,a.affixes?.some(isClassAffix)?skillJob:e)+eI(a))}function aI(a,e){const t=Zn(a);return t?U5(t,e):0}
+const Q_=3,Z_=.25;function eI(a){const e=Ae[a.itemId];return!e||e.starter?0:Q_*En(a)*(1+Z_*(a.quality??0))}
+// A comparison batch belongs to one hero in one settlement. Reusing equivalent
+// bonus objects lets gg use its normal score cache without retaining old saves.
+function batchBonuses(affixes, batch) {
+  if (!batch) return Vv(affixes);
+  const bonuses=[];
+  for (const affix of affixes ?? []) {
+    const key=affix.stat+":"+(affix.skill??"")+":"+affix.value;
+    let bonus=batch.affixes.get(key);
+    if (bonus===undefined) {
+      bonus=Vv([affix])[0] ?? null;
+      batch.affixes.set(key,bonus);
+    }
+    if (bonus) bonuses.push(bonus);
+  }
+  return bonuses;
+}
+function tI(item, job, skillJob=job, batch) {
+  const def=Ae[item.itemId];
+  if (!def) return 0;
+  const bonuses=[...def.bonuses,...ng(item.itemId,En(item)),...batchBonuses(item.affixes,batch)];
+  const score=bonuses.reduce((sum,bonus)=>sum+gg(bonus,job),0)*ed(item.refine);
+  const route=item.affixes?.some(isClassAffix) ? skillJob : job;
+  return Wu(Y_(item,job)+score+J_(item,route,batch)+eI(item));
+}
+function aI(a,e){const t=Zn(a);return t?U5(t,e):0}
 function U5(id, job) {
   const pet = mg(id);
   return pet ? Wu(gg($n[id], job, "pet", O5(pet))) : 0;
@@ -527,11 +569,20 @@ function comparisonItem(item, character, slot) {
   const cards = activeCardSlots(item, character, slot);
   return cards === item.cards ? item : {...item, cards};
 }
-function Xo(item, job, character) {
+function Xo(item, job, character, batch) {
   let jewels = 0;
-  for (const id of item.jewels ?? []) if (id) jewels += nI(id, job, Eh(item.itemId), character);
+  for (const id of item.jewels ?? []) if (id) {
+    const scale=Eh(item.itemId);
+    const cache=batch && (scale===1 ? batch.regular : batch.twoHanded);
+    let score=cache?.get(id);
+    if (score===undefined) {
+      score=nI(id,job,scale,character);
+      cache?.set(id,score);
+    }
+    jewels+=score;
+  }
   const cards = activeCardSlots(item, character);
-  const score = tI(item, job, character?.promotion ?? job) + cards.reduce((sum, id) => sum + (id ? Wl(id, job) : 0), 0);
+  const score = tI(item, job, character?.promotion ?? job, batch) + cards.reduce((sum, id) => sum + (id ? Wl(id, job) : 0), 0);
   return (Vo(Ae[item.itemId]) ? Math.round(score * oI) : score) + jewels;
 }
 function finalizeStats(stats, job, loadout) {
@@ -695,7 +746,30 @@ function Y5(a,e){const t=a.equipped[e],s=t?a.inventory.find(n=>n.uid===t):void 0
 function cardFits(card, compound) {
   return !!card && (card.compound === compound || card.compound === "all");
 }
-function vb(a,e,t,s){const n=a.inventory.find(r=>r.uid===e),o=n&&Ae[n.itemId],i=Zt[s];return!n||!o||!i||t<0||t>=n.cards.length?d("Objeto no válido."):(a.cards[s]??0)<=0?d("No tienes esa carta."):!cardFits(i,LE(o.slot))?d("Esta carta no encaja en ese tipo de equipo."):(Xu(a,e,t),editGear(a.inventory,n,"card").cards[t]=s,a.cards[s]--,a.cards[s]<=0&&delete a.cards[s],null)}function pI(a,e,t){const s=a.inventory.find(i=>i.uid===e),n=a.inventory.find(i=>i.uid===t);if(!s||!n)return 0;let o=0;for(let i=0;i<s.cards.length;i++){const r=s.cards[i],l=n.cards.indexOf(null);!r||l<0||(editGear(a.inventory,n,"move-card").cards[l]=r,editGear(a.inventory,s,"move-card").cards[i]=null,o++)}return o}function Xu(a,e,t){const s=a.inventory.find(o=>o.uid===e),n=s==null?void 0:s.cards[t];!s||!n||(editGear(a.inventory,s,"remove-card").cards[t]=null,a.cards[n]=(a.cards[n]??0)+1)}function fy(a,e){const t=a.inventory.find(n=>n.uid===e);if(!t)return 0;let s=0;for(let n=0;n<t.cards.length;n++){const o=t.cards[n];o&&(editGear(a.inventory,t,"remove-card").cards[n]=null,a.cards[o]=(a.cards[o]??0)+1,s++)}return s}function J5(a,e){const t=a.inventory.find(s=>s.uid===e);if(!(!t||_w(a,e))){for(let s=0;s<t.cards.length;s++)Xu(a,e,s);for(const[s,n]of Object.entries(a.equipped))n===e&&delete a.equipped[s];a.inventory=filterGear(a.inventory,s=>s.uid!==e,"discard"),GI(e)}}function sn(a){
+function vb(a,e,t,s){const n=a.inventory.find(r=>r.uid===e),o=n&&Ae[n.itemId],i=Zt[s];return!n||!o||!i||t<0||t>=n.cards.length?d("Objeto no válido."):(a.cards[s]??0)<=0?d("No tienes esa carta."):!cardFits(i,LE(o.slot))?d("Esta carta no encaja en ese tipo de equipo."):(Xu(a,e,t),editGear(a.inventory,n,"card").cards[t]=s,a.cards[s]--,a.cards[s]<=0&&delete a.cards[s],null)}
+function pI(hero, fromUid, toUid) {
+  const from=hero.inventory.find(x=>x.uid===fromUid);
+  const to=hero.inventory.find(x=>x.uid===toUid);
+  return from && to ? moveSocketCards(from,to,hero.inventory) : 0;
+}
+// Previews use disposable copies and never need a save journal.
+function moveSocketCards(from, to, inventory) {
+  let moved=0;
+  for (let i=0; i<from.cards.length; i++) {
+    if (!from.cards[i]) continue;
+    const hole=to.cards.indexOf(null);
+    if (hole<0) break;
+    if (inventory && !moved) {
+      editGear(inventory,to,"move-card");
+      editGear(inventory,from,"move-card");
+    }
+    to.cards[hole]=from.cards[i];
+    from.cards[i]=null;
+    moved++;
+  }
+  return moved;
+}
+function Xu(a,e,t){const s=a.inventory.find(o=>o.uid===e),n=s==null?void 0:s.cards[t];!s||!n||(editGear(a.inventory,s,"remove-card").cards[t]=null,a.cards[n]=(a.cards[n]??0)+1)}function fy(a,e){const t=a.inventory.find(n=>n.uid===e);if(!t)return 0;let s=0;for(let n=0;n<t.cards.length;n++){const o=t.cards[n];o&&(editGear(a.inventory,t,"remove-card").cards[n]=null,a.cards[o]=(a.cards[o]??0)+1,s++)}return s}function J5(a,e){const t=a.inventory.find(s=>s.uid===e);if(!(!t||_w(a,e))){for(let s=0;s<t.cards.length;s++)Xu(a,e,s);for(const[s,n]of Object.entries(a.equipped))n===e&&delete a.equipped[s];a.inventory=filterGear(a.inventory,s=>s.uid!==e,"discard"),GI(e)}}function sn(a){
   const e=pt[a],t=e.bosses.map(s=>({id:s.id,t:s.t}));
   const monsters=new Set(e.waves.flatMap(s=>s.pool));
   if(e.rareMob)monsters.add(e.rareMob.id);
@@ -724,8 +798,8 @@ function stagePrerequisite(stage) {
   while (index >= 0 && We[index].season) index--;
   return We[index] ?? null;
 }
-for(const a of We)Yv(a,["name","place"]);function ox(a){if(isStandaloneGame())return;if(!(_e(a).tier!=="extended"||dC(a)))return We.find(e=>{var t;return((t=e.secret)==null?void 0:t.job)===a})??null}function equippedGearScore(hero) {
-  return zo(hero).reduce((total, entry) => total + Xo(entry.inst, hero.job, hero), 0);
+for(const a of We)Yv(a,["name","place"]);function ox(a){if(isStandaloneGame())return;if(!(_e(a).tier!=="extended"||dC(a)))return We.find(e=>{var t;return((t=e.secret)==null?void 0:t.job)===a})??null}function equippedGearScore(hero, batch) {
+  return zo(hero).reduce((total, entry) => total + Xo(entry.inst, hero.job, hero, batch), 0);
 }
 function hl(a){return equippedGearScore(a)+aI(a,a.job)}const mI={mastering:["golden_thief_bug"],kraken:["eddga","moonlight"],lab_hunter:["ygnizem"]};function Xm(a,e){return a.includes(e)||(mI[e]??[]).some(t=>a.includes(t))}function Ym(a,e,t=hl(a)){const s=We[e],n=a.mvpsDefeated??[];const i=stagePrerequisite(s),r=!i||Xm(n,i.mvp.id),l=t>=s.gsMin,c=!s.jobLvMin||a.jobLevel>=s.jobLvMin,u=!s.story||(a.stagesCleared??[]).includes(s.story),h=!!s.storyOnly&&(!!a.promotion||(a.stagesCleared??[]).includes(s.id));return{needMvp:i,mvpOk:r,gsOk:l,jobOk:c,unlocked:r&&l&&c,cleared:Xm(n,s.mvp.id),storyOk:u,closed:h}}
 const GLAST_STORY_JOB_MIN = 50;
@@ -762,7 +836,16 @@ function checkGlastStoryEntry(character) {
 // The festival climbs far past its monsters' levels: show a recommended level
 // instead. `levels` still sets the stage's item level (Ch), so it stays.
 function stageLevelLabel(p){return p.recommend?d("Rec. Nv {n}+",{n:p.recommend}):d("Nv {n}",{n:p.levels})}
-function Ch(a){var t,s;const e=((t=We.find(n=>n.id===a||n.story===a))==null?void 0:t.levels)??"";return Number(((s=e.match(/\d+/g))==null?void 0:s.pop())??10)}function xn(a){var e;return((e=We.find(t=>t.id===a||t.story===a))==null?void 0:e.tier)??1}function En(a){var t;if(a.tier)return a.tier;const e=fI(a);return((t=We.find(s=>!s.season&&Ch(s.id)>=e))==null?void 0:t.tier)??We.filter(s=>!s.season).pop().tier}const gy=new Map;function fI(a){var e;if(a.ilvl)return a.ilvl;if(!gy.size)for(const t of[...We].reverse()){const s=[...t.monsters,...t.minis.map(o=>o.id),t.mvp.id].flatMap(o=>(qi[o]??[]).map(i=>i.id)),n=(e=pt[t.id])==null?void 0:e.reward;for(const o of n?[...s,n]:s)gy.set(o,Ch(t.id))}return gy.get(a.itemId)??10}function gI(a){return typeof a=="number"&&a>=1&&a<=99?Math.round(a):void 0}function Th(a="prontera"){if(a===DARK_LORD_RAID)return uiText(RAID_NAME);if(a==="endless")return d("Endless Tower");if(a===Ou)return d("Desafío de Ms008");if(huntPlaces[a])return d(huntPlaces[a]);const e=We.find(s=>s.id===a);if(e)return e.name;const t=We.find(s=>s.story===a);return t?d("{stage} (historia)",{stage:t.name}):a}const ix=["nigger*","nigga*","niggas","negrata*","sudaca*","chink*","spic","spics","kike","kikes","wetback*","gook*","paki","pakis","raghead*","beaner*","coon","coons","faggot*","fag","fags","maricon*","maricones","bollera*","tranny*","trannies","travelo*","kys","kill yourself","go die","suicidate","suicidaos","matate","ojala te mueras","ojala mueras","heil hitler","sieg heil","hitler did nothing wrong","gas the jews","gora eta","gora eta militarra","viva eta","rape","rapist*","violador*","te voy a violar"],yI=["puta*","puto*","putas","hijoputa*","hijodeputa*","hdp","mierda*","joder","jodete","jodeos","jodido*","jodida*","coño","cabron*","cabrona*","gilipolla*","gilipoya*","imbecil*","idiota*","estupido*","estupida*","pendejo*","pendeja*","verga*","polla*","pollas","cojones","cojon","follar*","follando","follame","zorra*","perra","perras","marica","maricas","mamon*","mamona*","capullo*","culo","culos","chinga*","chingada*","subnormal*","retrasado*","retrasada*","mongolo*","mongola*","malparido*","malparida*","hijueputa*","ptm","ctm","csm","conchetumadre*","conchatumadre*","carajo","mamaguevo*","pinche","pinches","cagon*","me cago en","me cago en tus muertos","me cago en tu madre","me cago en tu puta madre","hijo de puta","hija de puta","hijos de puta","tu puta madre","muerete","la concha de tu madre","cerdo asqueroso","payaso de mierda","fuck*","fck","fcking","fuk","fuking","motherfuck*","shit*","bullshit*","bitch*","bastard*","asshole*","dumbass*","jackass*","dick","dicks","dickhead*","cock","cocks","cocksucker*","cunt*","pussy","pussies","whore*","slut*","wtf","stfu","retard*","idiot*","moron*","prick","pricks","twat*","wanker*","bollocks","piss off","pissed","douche*","son of a bitch","screw you"],bI={0:"o",1:"i",3:"e",4:"a",5:"s",7:"t",8:"b","@":"a",$:"s","!":"i","|":"i"};function Q5(a){return[...a.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")].map(e=>bI[e]??e).join("").replace(/[^a-z]/g,"")}function rx(a){return a.map(e=>{const t=e.endsWith("*"),n=[...Q5(e.replace(/\*$/,""))].map(o=>`${o}+`).join("");return{re:new RegExp(`^${n}${t?"":"$"}`),words:e.replace(/\*$/,"").trim().split(/\s+/).length}})}const vI={light:rx(ix),strict:rx([...ix,...yI])};function wI(a){const e=[];for(const t of a.matchAll(/[\p{L}\p{N}@$!|]+/gu))e.push({start:t.index,end:t.index+t[0].length,n:Q5(t[0])});return e.filter(t=>t.n)}function Z5(a,e){const t=vI[e],s=wI(a),n=[],o=t.filter(r=>r.words===1),i=t.filter(r=>r.words>1);for(let r=0;r<s.length;r++){o.some(c=>c.re.test(s[r].n))&&n.push([s[r].start,s[r].end]);let l=s[r].n;for(let c=r+1;c<Math.min(s.length,r+6);c++)l+=s[c].n,i.some(u=>u.re.test(l))&&n.push([s[r].start,s[c].end]);if(s[r].n.length===1){let c=r,u="";for(;c<s.length&&s[c].n.length===1;)u+=s[c++].n;c-r>=3&&t.some(h=>h.re.test(u))&&n.push([s[r].start,s[c-1].end])}}return n}function eC(a,e){const t=Z5(a,e);if(!t.length)return a;let s=a;for(const[n,o]of t)s=s.slice(0,n)+s.slice(n,o).replace(/[^\s]/g,"*")+s.slice(o);return s}function tC(a,e){return Z5(a,e).length>0}const Sw="ro-survivors.run.v1.";function kI(a,e){try{ds.setItem(xa(Sw+a),JSON.stringify(e))}catch{}}function Ah(a){try{const e=ds.getItem(xa(Sw+a)),t=e?JSON.parse(e):null;return(t==null?void 0:t.v)===1?t:null}catch{return null}}function td(a){try{ds.removeItem(xa(Sw+a))}catch{}}function xI(a){return{time:a.time,level:a.level,kills:a.kills,bossKills:a.bossKills,mvps:a.mvpsKilled??[],stage:a.stage??"prontera",win:!1,loot:a.runLoot,cards:a.runCards,eggs:a.runEggs??[],jewels:a.runJewels,balls:festivalBallsFromSave(a),baseExp:a.charExp.base,jobExp:a.charExp.job,killsBy:Object.fromEntries(a.killsBy??[])}}const Mw="ro-survivors.achievements.v1";function aC(){try{const a=ds.getItem(xa(Mw));return a?JSON.parse(a):null}catch{return null}}function ad(a){try{ds.setItem(xa(Mw),JSON.stringify(a));return true}catch{return false}}const wu=(a,e)=>[...new Set([...a,...e])];function wa(){const a=js().filter(s=>s.id!=="dev"),e=hallChronicle(aC()),t={kills:(e==null?void 0:e.kills)??{},totalKills:(e==null?void 0:e.totalKills)??a.reduce((s,n)=>s+n.record.totalKills,0),runs:(e==null?void 0:e.runs)??a.reduce((s,n)=>s+n.record.runs,0),wins:(e==null?void 0:e.wins)??a.reduce((s,n)=>s+n.record.wins,0),stages:(e==null?void 0:e.stages)??[],promotions:(e==null?void 0:e.promotions)??[],jobs:(e==null?void 0:e.jobs)??[],maxLevel:(e==null?void 0:e.maxLevel)??0,maxJobLevel:(e==null?void 0:e.maxJobLevel)??0,perks:(e==null?void 0:e.perks)??{},perksOff:(e==null?void 0:e.perksOff)??[],seen:(e==null?void 0:e.seen)??[],deedAdjustment:Number.isSafeInteger(e?.deedAdjustment)?e.deedAdjustment:0,dyes:(e==null?void 0:e.dyes)??[]};t.stages=wu(t.stages,a.flatMap(s=>s.stagesCleared??[])),t.promotions=wu(t.promotions,a.flatMap(s=>s.promotion?[s.promotion]:[])),t.jobs=wu(t.jobs,a.filter(s=>s.record.runs>0).map(s=>s.job)),t.maxLevel=Math.max(t.maxLevel,...a.map(s=>s.level)),t.maxJobLevel=Math.max(t.maxJobLevel,...a.map(s=>s.jobLevel));for(const s of a)for(const n of s.mvpsDefeated??[])t.kills[n]=Math.max(t.kills[n]??0,1);return e||ad(t),t}function SI(a,e,previous){var s;if(a.id==="dev")return;const t=wa();
+function Ch(a){var t,s;const e=((t=We.find(n=>n.id===a||n.story===a))==null?void 0:t.levels)??"";return Number(((s=e.match(/\d+/g))==null?void 0:s.pop())??10)}function xn(a){var e;return((e=We.find(t=>t.id===a||t.story===a))==null?void 0:e.tier)??1}function En(a){var t;if(a.tier)return a.tier;const e=fI(a);return((t=We.find(s=>!s.season&&Ch(s.id)>=e))==null?void 0:t.tier)??We.filter(s=>!s.season).pop().tier}const gy=new Map;function fI(a){var e;if(a.ilvl)return a.ilvl;if(!gy.size)for(const t of[...We].reverse()){const s=[...t.monsters,...t.minis.map(o=>o.id),t.mvp.id].flatMap(o=>(qi[o]??[]).map(i=>i.id)),n=(e=pt[t.id])==null?void 0:e.reward;for(const o of n?[...s,n]:s)gy.set(o,Ch(t.id))}return gy.get(a.itemId)??10}function gI(a){return typeof a=="number"&&a>=1&&a<=99?Math.round(a):void 0}function Th(a="prontera"){if(a===DARK_LORD_RAID)return uiText(RAID_NAME);if(a==="endless")return d("Endless Tower");if(a===Ou)return d("Desafío de Ms008");if(huntPlaces[a])return d(huntPlaces[a]);const e=We.find(s=>s.id===a);if(e)return e.name;const t=We.find(s=>s.story===a);return t?d("{stage} (historia)",{stage:t.name}):a}const ix=["nigger*","nigga*","niggas","negrata*","sudaca*","chink*","spic","spics","kike","kikes","wetback*","gook*","paki","pakis","raghead*","beaner*","coon","coons","faggot*","fag","fags","maricon*","maricones","bollera*","tranny*","trannies","travelo*","kys","kill yourself","go die","suicidate","suicidaos","matate","ojala te mueras","ojala mueras","heil hitler","sieg heil","hitler did nothing wrong","gas the jews","gora eta","gora eta militarra","viva eta","rape","rapist*","violador*","te voy a violar"],yI=["puta*","puto*","putas","hijoputa*","hijodeputa*","hdp","mierda*","joder","jodete","jodeos","jodido*","jodida*","coño","cabron*","cabrona*","gilipolla*","gilipoya*","imbecil*","idiota*","estupido*","estupida*","pendejo*","pendeja*","verga*","polla*","pollas","cojones","cojon","follar*","follando","follame","zorra*","perra","perras","marica","maricas","mamon*","mamona*","capullo*","culo","culos","chinga*","chingada*","subnormal*","retrasado*","retrasada*","mongolo*","mongola*","malparido*","malparida*","hijueputa*","ptm","ctm","csm","conchetumadre*","conchatumadre*","carajo","mamaguevo*","pinche","pinches","cagon*","me cago en","me cago en tus muertos","me cago en tu madre","me cago en tu puta madre","hijo de puta","hija de puta","hijos de puta","tu puta madre","muerete","la concha de tu madre","cerdo asqueroso","payaso de mierda","fuck*","fck","fcking","fuk","fuking","motherfuck*","shit*","bullshit*","bitch*","bastard*","asshole*","dumbass*","jackass*","dick","dicks","dickhead*","cock","cocks","cocksucker*","cunt*","pussy","pussies","whore*","slut*","wtf","stfu","retard*","idiot*","moron*","prick","pricks","twat*","wanker*","bollocks","piss off","pissed","douche*","son of a bitch","screw you"],bI={0:"o",1:"i",3:"e",4:"a",5:"s",7:"t",8:"b","@":"a",$:"s","!":"i","|":"i"};function Q5(a){return[...a.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")].map(e=>bI[e]??e).join("").replace(/[^a-z]/g,"")}function rx(a){return a.map(e=>{const t=e.endsWith("*"),n=[...Q5(e.replace(/\*$/,""))].map(o=>`${o}+`).join("");return{re:new RegExp(`^${n}${t?"":"$"}`),words:e.replace(/\*$/,"").trim().split(/\s+/).length}})}const vI={light:rx(ix),strict:rx([...ix,...yI])};function wI(a){const e=[];for(const t of a.matchAll(/[\p{L}\p{N}@$!|]+/gu))e.push({start:t.index,end:t.index+t[0].length,n:Q5(t[0])});return e.filter(t=>t.n)}function Z5(a,e){const t=vI[e],s=wI(a),n=[],o=t.filter(r=>r.words===1),i=t.filter(r=>r.words>1);for(let r=0;r<s.length;r++){o.some(c=>c.re.test(s[r].n))&&n.push([s[r].start,s[r].end]);let l=s[r].n;for(let c=r+1;c<Math.min(s.length,r+6);c++)l+=s[c].n,i.some(u=>u.re.test(l))&&n.push([s[r].start,s[c].end]);if(s[r].n.length===1){let c=r,u="";for(;c<s.length&&s[c].n.length===1;)u+=s[c++].n;c-r>=3&&t.some(h=>h.re.test(u))&&n.push([s[r].start,s[c-1].end])}}return n}function eC(a,e){const t=Z5(a,e);if(!t.length)return a;let s=a;for(const[n,o]of t)s=s.slice(0,n)+s.slice(n,o).replace(/[^\s]/g,"*")+s.slice(o);return s}function tC(a,e){return Z5(a,e).length>0}const Sw="ro-survivors.run.v1.";function kI(a,e){try{ds.setItem(xa(Sw+a),JSON.stringify(e))}catch{}}function Ah(a){try{const e=ds.getItem(xa(Sw+a)),t=e?JSON.parse(e):null;return(t==null?void 0:t.v)===1?t:null}catch{return null}}function td(a){try{ds.removeItem(xa(Sw+a))}catch{}}function xI(a){return{time:a.time,level:a.level,kills:a.kills,bossKills:a.bossKills,mvps:a.mvpsKilled??[],stage:a.stage??"prontera",win:!1,loot:a.runLoot,cards:a.runCards,eggs:a.runEggs??[],jewels:a.runJewels,balls:festivalBallsFromSave(a),baseExp:a.charExp.base,jobExp:a.charExp.job,killsBy:Object.fromEntries(a.killsBy??[])}}const Mw="ro-survivors.achievements.v1";function aC(){try{const a=ds.getItem(xa(Mw));return a?JSON.parse(a):null}catch{return null}}function ad(a){try{ds.setItem(xa(Mw),JSON.stringify(a));return true}catch{return false}}const wu=(a,e)=>[...new Set([...a,...e])];
+// The active run has already loaded and normalized its bag. Computing the
+// achievement counters before and after settlement only needs roster data.
+function hallRoster(run) {
+  if (!run?.trainerExpedition || !trainerUnlimitedPoints()) return js();
+  const roster=Tn().map(BI);
+  for (const hero of roster) if (hero.mvpsDefeated) hero.mvpsDefeated=hallClearIds(hero.mvpsDefeated);
+  return roster;
+}
+function wa(run){const a=hallRoster(run).filter(s=>s.id!=="dev"),e=hallChronicle(aC()),t={kills:(e==null?void 0:e.kills)??{},totalKills:(e==null?void 0:e.totalKills)??a.reduce((s,n)=>s+n.record.totalKills,0),runs:(e==null?void 0:e.runs)??a.reduce((s,n)=>s+n.record.runs,0),wins:(e==null?void 0:e.wins)??a.reduce((s,n)=>s+n.record.wins,0),stages:(e==null?void 0:e.stages)??[],promotions:(e==null?void 0:e.promotions)??[],jobs:(e==null?void 0:e.jobs)??[],maxLevel:(e==null?void 0:e.maxLevel)??0,maxJobLevel:(e==null?void 0:e.maxJobLevel)??0,perks:(e==null?void 0:e.perks)??{},perksOff:(e==null?void 0:e.perksOff)??[],seen:(e==null?void 0:e.seen)??[],deedAdjustment:Number.isSafeInteger(e?.deedAdjustment)?e.deedAdjustment:0,dyes:(e==null?void 0:e.dyes)??[]};t.stages=wu(t.stages,a.flatMap(s=>s.stagesCleared??[])),t.promotions=wu(t.promotions,a.flatMap(s=>s.promotion?[s.promotion]:[])),t.jobs=wu(t.jobs,a.filter(s=>s.record.runs>0).map(s=>s.job)),t.maxLevel=Math.max(t.maxLevel,...a.map(s=>s.level)),t.maxJobLevel=Math.max(t.maxJobLevel,...a.map(s=>s.jobLevel));for(const s of a)for(const n of s.mvpsDefeated??[])t.kills[n]=Math.max(t.kills[n]??0,1);return e||ad(t),t}function SI(a,e,previous){var s;if(a.id==="dev")return;const t=wa(e);
   // Rw has already saved this run to the character. Use the counters captured
   // before settlement, while retaining newly merged stages, jobs and rewards.
   if(previous){
@@ -916,8 +999,12 @@ function Pt(){var t;const a=Lw(xa(Ir));if(a){const s={...a,inventory:a.inventory
   if (original === undefined) return stash;
   return {...stash, kafra: original + Math.max(0, stash.kafra - trainerKafraBalance)};
 }
+// The cap is a local view, never a number in a save or network payload.
+function gearBagLimit() {
+  return trainerUnlimitedPoints() ? Infinity : BAG_LIMIT;
+}
 function autoStoreGear(stash, characters, released, migrate=false, keepUpgrades=false) {
-  if (!isStandaloneGame() || xa(Ir) !== Ir || stash.inventory.length <= BAG_LIMIT) return;
+  if (!isStandaloneGame() || xa(Ir) !== Ir || stash.inventory.length <= gearBagLimit()) return;
   // Keep the entire legacy bag usable until the next normal lease renewal.
   if (deferGearMigration() && !STORAGE_KEYS.some(key => kafraStorage.getItem(saveKey(key)) !== null)) return;
   const result = storeExcess(kafraStorage, saveKey, savedKafraStash(stash), wornGear(characters ?? Tn()), released, migrate, keepUpgrades);
@@ -1126,7 +1213,7 @@ function saveCharacterWithStash(a, source, earnedJewels, earnedBalls,kafraEarned
       stash.jewels=plan.remaining;
       stash.kafra+=plan.kafra;
     }
-    const roster = stash.inventory.length > BAG_LIMIT ? [...Tn().filter(hero => hero.id !== a.id), a] : undefined;
+    const roster = stash.inventory.length > gearBagLimit() ? [...Tn().filter(hero => hero.id !== a.id), a] : undefined;
     moved = Yo(stash, roster, !!expeditionSale && trainerUnlimitedPoints());
     if(moved===false){
       if(expeditionSale)expeditionSale.failed=true;
@@ -1160,19 +1247,24 @@ function saveCharacterWithStash(a, source, earnedJewels, earnedBalls,kafraEarned
   if(this.jobCounted!==this.job)this.addJob(this.job-this.jobCounted);
   const n=this.jobLevel-this.jobCap,o=s*NL*this.jobMult*(n<0?1:this.jobDecay**(n+1));this.job+=o,this.addJob(o)}addJob(e){[this.jobLevel,this.jobExp]=Qu(this.jobLevel,this.jobExp,e,this.jobExpNeeded,this.jobMax),this.jobCounted=this.job}}// Past the stage job cap, job EXP halves per level on stages of the character's own job rank;
 // a second job (or an awakened Ninja or Gunslinger) on a first-job stage still drops tenfold per level.
-const tR=.1,jobHalving=.5;function Rw(a,e){var l;const achievementBefore=!e.skipped&&a.id!=="dev"?wa():null;const t=a.record;e.skipped||t.runs++,t.totalKills+=e.kills,t.bestTime=Math.max(t.bestTime,Math.floor(e.time)),t.bestLevel=Math.max(t.bestLevel,e.level),t.bestKills=Math.max(t.bestKills,e.kills),e.win&&!e.skipped&&t.wins++;const s=e.stage?pt[e.stage]:void 0;if((!(s!=null&&s.story)||s.storyOnly)&&!(s!=null&&s.arena))for(const c of e.mvps??[])(a.mvpsDefeated??(a.mvpsDefeated=[])).includes(c)||a.mvpsDefeated.push(c);s&&((l=e.mvps)!=null&&l.includes(s.bosses[s.bosses.length-1].id))&&!castleAwaitsPromotion(a,e.stage)&&!(a.stagesCleared??(a.stagesCleared=[])).includes(e.stage)&&a.stagesCleared.push(e.stage);
+const tR=.1,jobHalving=.5;function Rw(a,e){var l;const achievementBefore=!e.skipped&&a.id!=="dev"?wa(e):null;const t=a.record;e.skipped||t.runs++,t.totalKills+=e.kills,t.bestTime=Math.max(t.bestTime,Math.floor(e.time)),t.bestLevel=Math.max(t.bestLevel,e.level),t.bestKills=Math.max(t.bestKills,e.kills),e.win&&!e.skipped&&t.wins++;const s=e.stage?pt[e.stage]:void 0;if((!(s!=null&&s.story)||s.storyOnly)&&!(s!=null&&s.arena))for(const c of e.mvps??[])(a.mvpsDefeated??(a.mvpsDefeated=[])).includes(c)||a.mvpsDefeated.push(c);s&&((l=e.mvps)!=null&&l.includes(s.bosses[s.bosses.length-1].id))&&!castleAwaitsPromotion(a,e.stage)&&!(a.stagesCleared??(a.stagesCleared=[])).includes(e.stage)&&a.stagesCleared.push(e.stage);
   const baseMultiplier=e.trainerExpedition?200:1,jobMultiplier=e.trainerExpedition?20:1;
   const n=Math.round(e.baseExp*baseMultiplier),o=a.level;[a.level,a.exp]=Qu(a.level,a.exp,n,Zr,kh);const i=a.promotion&&!(isStandaloneGame()&&(_e(a.job).rank??1)===2)?0:Math.round(e.jobExp*jobMultiplier);e.skipped||(t.totalTime=(t.totalTime??0)+Math.floor(e.time));const r=a.jobLevel;[a.jobLevel,a.jobExp]=Qu(a.jobLevel,a.jobExp,i,level=>xh(level,a),Wi(a.job,a)),YI(a);
   // Recheck space at settlement. Save the payout and retained loot together.
   const localGear = e.loot.length && isStandaloneGame() && xa(Ir) === Ir && !en() && a.id !== "dev";
   let overflowSold = 0;
-  if (localGear && !(e.trainerExpedition && trainerUnlimitedPoints()) && a.inventory.length + e.loot.length > BAG_LIMIT) {
+  if (localGear && a.inventory.length + e.loot.length > gearBagLimit()) {
     overflowSold = markOverflow(e.loot, remainingGearSlots(a));
   }
 const selling=!e.trainerExpedition&&e.loot.some(c=>c.autoSold)&&!en(),soldKafra=selling?autoSoldKafra(e.loot):0;const drops=e.loot.filter(c=>!selling||!c.autoSold).map(c=>({...Lh(c.id,guestGearCardSlots({itemId:c.id,quality:c.quality,ilvl:c.ilvl,tier:c.tier})),quality:c.quality,affixes:c.affixes,ilvl:c.ilvl,tier:c.tier,...c.src?{src:c.src}:{},...c.unid?{unid:!0}:{},isNew:!0}));
 for(const c of e.cards)a.cards[c]=(a.cards[c]??0)+1;
 const sale=e.trainerExpedition?trainerSellExpeditionLoot(a,drops):null;
-for(const item of drops) addGear(a.inventory,item);
+const track = e.trainerExpedition && globalThis.roBattleTrainer?.autoSellGear===true && trainerUnlimitedPoints();
+for (const item of drops) {
+  if (track && gmCanReviewDrop(item)) item.gmReviewFor=a.id;
+  addGear(a.inventory,item);
+}
+
 const storageMove=io(a,e.jewels,e.balls,(sale?.kafra??0)+soldKafra,sale);
 return hB(e.stage),e.skipped||(SI(a,e,achievementBefore),z_(a.pet,e.time,e.eggs??[])),{storageMove,overflowSold,exp:n,levelsGained:a.level-o,newLevel:a.level,statPoints:$o(a.level)-$o(o),jobExp:i,jobLevelsGained:a.jobLevel-r,newJobLevel:a.jobLevel,talentPoints:hk(a.jobLevel)-hk(r),sale}}function Lh(a,e=0){return{uid:hC(),itemId:a,cards:Array.from({length:e},()=>null)}}
 // 賣出: run gear marked for selling fetches what the Ore Merchant pays for the same piece in the bag.
@@ -1697,11 +1789,11 @@ function standaloneGearNotice(message) {
   setTimeout(()=>note.remove(),8000);
 }
 function remainingGearSlots(hero) {
+  if (gearBagLimit() === Infinity) return Infinity;
   const roster = [...Tn().filter(h => h.id !== hero.id),hero];
   return gearSpace(kafraStorage,saveKey,hero.inventory,wornGear(roster));
 }
 function storageWarning(free) {
-  if (trainerUnlimitedPoints()) return `背包與倉庫剩 ${free} 格。遠征結算後放不下的保留裝備會轉到卡普拉「待領」。`;
   return S(
     `Quedan ${free} espacios. Al llenarse la mochila y el almacén, se venderá el nuevo equipo, incluso el raro.`,
     `${free} slots left. When your bag and warehouse fill up, all new gear drops will be sold automatically, including rare gear.`,
@@ -1710,7 +1802,7 @@ function storageWarning(free) {
     `空きは残り${free}枠です。バッグと倉庫が満杯になると、レア装備を含む新しいドロップ装備はすべて自動売却されます。`);
 }
 function showStorageResult(moved,overflow,hero) {
-  const free = hero?.inventory && hero.inventory.length >= BAG_LIMIT-LOW_SPACE && isStandaloneGame() &&
+  const free = hero?.inventory && hero.inventory.length >= gearBagLimit()-LOW_SPACE && isStandaloneGame() &&
     xa(Ir) === Ir && !en() && hero.id !== "dev" ? remainingGearSlots(hero) : Infinity;
   if (!moved && !overflow && free>LOW_SPACE) return;
   const note = document.createElement("div");
@@ -1730,7 +1822,7 @@ function DC(a,e,t,s,n,o=null){Te("go-title").textContent=d(e?"¡Has sobrevivido!
   goSoldBox=goSold?`<section class="go-box"><div class="go-box-title"><span>${S("Vendido automáticamente","Auto sold","自動賣出","Vendido automaticamente","自動売却")}</span><b>+${fs(autoSoldKafra(a.runLoot))} ${d("Puntos Kafra")}</b></div><div class="go-items">${goSold}</div></section>`:"";
   const i=Math.floor(a.time),r=a.runLoot.map((f,g)=>goSelling&&f.autoSold?"":goLootImg(f,g)).join("")+
   a.runJewels.map(na).filter(Boolean).map(jewel=>`<img class="q${jewel.quality}" src="${pu(jewel.color)}" alt="${Yt(Yn(jewel))}" title="${Yt(Yn(jewel))}">`).join("")+
-  a.runBalls.map(ball=>`<img class="q3" src="${Ee(Fc[ball])}" alt="${Yt(d(Xs[ball]))}" title="${Yt(d(Xs[ball]))}">`).join(""),l=a.runCards.map((f,g)=>`<img class="cardimg" src="${menuCard(f)}" data-go-card="${g}" alt="${Yt(jt(f))}">`).join(""),c=(f,g,y,p=!1)=>`<div class="bar exp${p?" job":""}" style="margin:4px 0"><div style="width:${y?100:f/g*100}%"></div></div>`,u=t?`${d("EXP base")}: <b>+${t.exp}</b> · Base Lv <b>${s.level}</b><br>${t.levelsGained>0?`<span class="levelup-msg">${d("¡Subes a Base Lv {lv}!",{lv:t.newLevel})} ${d("+{n} puntos de estado",{n:t.statPoints})}</span><br>`:""}${c(s.exp,Zr(s.level),s.level>=kh)}${d("EXP de job")}: <b>+${t.jobExp}</b> · Job Lv <b>${vg(s)}</b><br>${t.jobLevelsGained>0?`<span class="levelup-msg">${d("¡Subes a Job Lv {lv}!",{lv:t.newJobLevel})} ${d(t.talentPoints>1?"+{n} puntos de talento":"+{n} punto de talento",{n:t.talentPoints})}</span><br>`:""}${s.promotion&&!(isStandaloneGame()&&(_e(s.job).rank??1)===2)?c(0,1,!1,!0):c(s.jobExp,xh(s.jobLevel,s),s.jobLevel>=Wi(s.job,s),!0)}`:"",h=(f,g,y="")=>`<section class="go-box"><div class="go-box-title"><span>${f}</span>${y}</div>${g}</section>`,m=(f,g)=>`<div class="go-chip"><span>${f}</span><b>${g}</b></div>`;Te("go-stats").innerHTML=h(d("Partida"),`<div class="go-chips">${m("Job",a.jobLabel||a.classDef.name)}${m(d("Tiempo"),`${Math.floor(i/60)}:${String(i%60).padStart(2,"0")}`)}${m(d("Nv en partida"),a.level)}${m(d("Monstruos"),a.kills)}${m(d("Jefes"),a.bossKills)}</div>`)+(u?h(d("Experiencia"),`<div class="go-exp">${u}</div>`):"")+(o?h(d(o==="group"?"Botín del grupo":"Botín obtenido"),`<div id="go-server-loot" class="go-loot-wait${o==="group"?" group":""}"><p class="go-loot-note">${d("Repartiendo el botín…")}</p></div>`):r||l||goSoldBox?`<div class="go-loot">${r?h(d("Botín obtenido"),`<div class="go-items">${r}</div>`):""}${goSoldBox}${l?h(d("Cartas obtenidas"),`<div class="go-cards">${l}</div>`):""}</div>`:"")+(t?.sale?.failed?h("GM 自動出售","存檔失敗，未完成自動出售。"):t?.sale&&(t.sale.gear||t.sale.cards||t.sale.jewels)?h("GM 自動出售",`<div class="go-chips">${m("裝備",t.sale.gear)}${m("卡片",t.sale.cards)}${t.sale.jewels?m("寶石",fs(t.sale.jewels)):""}${m(d("Puntos Kafra"),"+"+fs(t.sale.kafra))}</div>`):"")+h(d("Daño de la partida"),`<div class="dps-list go-dps">${fC(a,!0)}</div>`,`<b>${xR(a)}</b>`),showStorageResult(t?.storageMove,t?.overflowSold,s),goLootWire(a),Te("btn-restart").textContent=a.standaloneParty?.fromPlaza?uiText("返回噴泉廣場"):a.standaloneParty||a.southGateReturn?uiText("返回南門"):d("Volver al personaje"),Te("btn-restart").onclick=()=>{ve("gameover"),n()},gt("gameover")}function g4(a){var n;const e=o=>o.replace(/[&<>"]/g,i=>`&#${i.charCodeAt(0)};`),t=[];for(const{granted:o}of a){for(const i of o.gear)t.push(`<li style="color:${ia(i.quality)}">${e(((n=Ue[i.quality])==null?void 0:n.name)??"")}: ${e(kt(i.itemId))}</li>`);for(const i of o.cards)t.push(`<li>${e(jt(i))}</li>`);for(const i of o.eggs)t.push(`<li>${e(kt(i))}</li>`);for(const i of o.balls??[])Xs[i]&&t.push(`<li>${e(d(Xs[i]))}</li>`)}if(!t.length)return;qe(d("Tu última partida"),`<p>${d("Esta partida no se pudo cobrar al terminar. Ya está en tu cuenta:")}</p><ul class="pending-loot">${t.join("")}</ul>`,[{label:d("Aceptar"),primary:!0}]);const s=document.getElementById("npc-dialog");s==null||s.classList.add("over-splash"),od().then(()=>s==null?void 0:s.classList.remove("over-splash"))}const NC=matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches||navigator.standalone===!0,y4=/iP(hone|ad|od)/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;let Ib=Promise.resolve(),Mm=null;const Vr={state:"idle",progress:0};function hf(a,e=Vr.progress){Vr.state=a,Vr.progress=e,window.dispatchEvent(new Event("ro-update"))}let pf=null,mf={quiet:()=>!1,playing:()=>!0,saved:async()=>!0},OC=!1,reloading=!1,runningRelease=null;function b4(a){mf=a}function Mg(){return!pf||mf.playing()||!(mf.quiet()||OC)?!1:(pf.postMessage("skip-waiting"),!0)}async function ff(){await(Mm==null?void 0:Mm.update().catch(()=>{}))}function FC(){ff().then(()=>Mg())}function v4(){if(M4(),!("serviceWorker"in navigator))return;const a=navigator.serviceWorker,e=Promise.race([$4(),nh(k4).then(()=>Promise.reject(new Error("sin respuesta")))]);e.catch(t=>console.warn("service worker:",t)),a.controller?(Vr.state="checking",a.addEventListener("message",t=>{var s;((s=t.data)==null?void 0:s.t)==="sw-progress"&&Vr.state==="updating"&&hf("updating",Math.max(Vr.progress,t.data.p))}),a.startMessages(),Ib=Promise.race([e.then(x4,()=>{}),nh(w4)]).then(()=>hf("idle"))):Ib=Promise.resolve()}const nh=a=>new Promise(e=>setTimeout(e,a)),w4=3e4,k4=8e3,Dx="ro-survivors.sw-repair";async function Rb(a=!1){if(!("serviceWorker"in navigator)||!navigator.serviceWorker.controller)return!1;try{if(!a&&Date.now()-(Number(sessionStorage.getItem(Dx))||0)<6e4)return!1;sessionStorage.setItem(Dx,String(Date.now()))}catch{return!1}const e=(async()=>{for(const t of await navigator.serviceWorker.getRegistrations())await t.unregister().catch(()=>!1);if("caches"in window)for(const t of await caches.keys())t.startsWith("ro-")&&await caches.delete(t).catch(()=>!1)})().catch(()=>{});return await Promise.race([e,nh(3e3)]),location.reload(),!0}async function x4(a){!a.installing&&!a.waiting&&await Promise.race([a.update().catch(()=>{}),nh(2500)]);const e=a.installing??a.waiting;e&&(hf("updating",0),await new Promise(t=>{const s=()=>{e.state==="installed"&&(hf("updating",1),pf=e,Mg()),e.state==="installed"||e.state==="activating"||e.state==="activated"?nh(5e3).then(t):e.state==="redundant"&&t()};e.addEventListener("statechange",s),s(),setTimeout(t,2e4)}))}let xu=null,Uw=NC;const zC=()=>!Uw&&(!!xu||y4);async function S4(){if(xu){const a=xu;xu=null,await a.prompt(),(await a.userChoice).outcome==="accepted"&&(Uw=!0),window.dispatchEvent(new Event("ro-install"));return}qe(d("Instalar RO Survivors"),d("En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. El juego se abrirá a pantalla completa, como una app."),[{label:d("Entendido"),primary:!0}])}function M4(){NC||(window.addEventListener("beforeinstallprompt",a=>{a.preventDefault(),xu=a,window.dispatchEvent(new Event("ro-install"))}),window.addEventListener("appinstalled",()=>{Uw=!0,window.dispatchEvent(new Event("ro-install"))}))}async function $4(){const a=navigator.serviceWorker,e=!!a.controller;e&&(runningRelease=workerRelease(a.controller));const t=await a.register("sw.js",{updateViaCache:"none"});Mm=t,t.waiting&&e&&Nx(t.waiting),t.addEventListener("updatefound",()=>{const n=t.installing;n==null||n.addEventListener("statechange",()=>{n.state==="installed"&&a.controller&&Nx(n)})});let n=!!a.controller;return a.addEventListener("controllerchange",()=>{
+  a.runBalls.map(ball=>`<img class="q3" src="${Ee(Fc[ball])}" alt="${Yt(d(Xs[ball]))}" title="${Yt(d(Xs[ball]))}">`).join(""),l=a.runCards.map((f,g)=>`<img class="cardimg" src="${menuCard(f)}" data-go-card="${g}" alt="${Yt(jt(f))}">`).join(""),c=(f,g,y,p=!1)=>`<div class="bar exp${p?" job":""}" style="margin:4px 0"><div style="width:${y?100:f/g*100}%"></div></div>`,u=t?`${d("EXP base")}: <b>+${t.exp}</b> · Base Lv <b>${s.level}</b><br>${t.levelsGained>0?`<span class="levelup-msg">${d("¡Subes a Base Lv {lv}!",{lv:t.newLevel})} ${d("+{n} puntos de estado",{n:t.statPoints})}</span><br>`:""}${c(s.exp,Zr(s.level),s.level>=kh)}${d("EXP de job")}: <b>+${t.jobExp}</b> · Job Lv <b>${vg(s)}</b><br>${t.jobLevelsGained>0?`<span class="levelup-msg">${d("¡Subes a Job Lv {lv}!",{lv:t.newJobLevel})} ${d(t.talentPoints>1?"+{n} puntos de talento":"+{n} punto de talento",{n:t.talentPoints})}</span><br>`:""}${s.promotion&&!(isStandaloneGame()&&(_e(s.job).rank??1)===2)?c(0,1,!1,!0):c(s.jobExp,xh(s.jobLevel,s),s.jobLevel>=Wi(s.job,s),!0)}`:"",h=(f,g,y="")=>`<section class="go-box"><div class="go-box-title"><span>${f}</span>${y}</div>${g}</section>`,m=(f,g)=>`<div class="go-chip"><span>${f}</span><b>${g}</b></div>`;Te("go-stats").innerHTML=h(d("Partida"),`<div class="go-chips">${m("Job",a.jobLabel||a.classDef.name)}${m(d("Tiempo"),`${Math.floor(i/60)}:${String(i%60).padStart(2,"0")}`)}${m(d("Nv en partida"),a.level)}${m(d("Monstruos"),a.kills)}${m(d("Jefes"),a.bossKills)}</div>`)+(u?h(d("Experiencia"),`<div class="go-exp">${u}</div>`):"")+(o?h(d(o==="group"?"Botín del grupo":"Botín obtenido"),`<div id="go-server-loot" class="go-loot-wait${o==="group"?" group":""}"><p class="go-loot-note">${d("Repartiendo el botín…")}</p></div>`):r||l||goSoldBox?`<div class="go-loot">${r?h(d("Botín obtenido"),`<div class="go-items">${r}</div>`):""}${goSoldBox}${l?h(d("Cartas obtenidas"),`<div class="go-cards">${l}</div>`):""}</div>`:"")+(t?.sale?.failed?h("GM 自動出售","存檔失敗，未完成自動出售。"):t?.sale&&(t.sale.gear||t.sale.cards||t.sale.jewels)?h("GM 自動出售",`<div class="go-chips">${t.sale.rechecked?m("本場裝備",t.sale.gear-t.sale.rechecked)+m("先前保留",t.sale.rechecked):m("裝備",t.sale.gear)}${m("卡片",t.sale.cards)}${t.sale.jewels?m("寶石",fs(t.sale.jewels)):""}${m(d("Puntos Kafra"),"+"+fs(t.sale.kafra))}</div>`):"")+h(d("Daño de la partida"),`<div class="dps-list go-dps">${fC(a,!0)}</div>`,`<b>${xR(a)}</b>`),showStorageResult(t?.storageMove,t?.overflowSold,s),goLootWire(a),Te("btn-restart").textContent=a.standaloneParty?.fromPlaza?uiText("返回噴泉廣場"):a.standaloneParty||a.southGateReturn?uiText("返回南門"):d("Volver al personaje"),Te("btn-restart").onclick=()=>{ve("gameover"),n()},gt("gameover")}function g4(a){var n;const e=o=>o.replace(/[&<>"]/g,i=>`&#${i.charCodeAt(0)};`),t=[];for(const{granted:o}of a){for(const i of o.gear)t.push(`<li style="color:${ia(i.quality)}">${e(((n=Ue[i.quality])==null?void 0:n.name)??"")}: ${e(kt(i.itemId))}</li>`);for(const i of o.cards)t.push(`<li>${e(jt(i))}</li>`);for(const i of o.eggs)t.push(`<li>${e(kt(i))}</li>`);for(const i of o.balls??[])Xs[i]&&t.push(`<li>${e(d(Xs[i]))}</li>`)}if(!t.length)return;qe(d("Tu última partida"),`<p>${d("Esta partida no se pudo cobrar al terminar. Ya está en tu cuenta:")}</p><ul class="pending-loot">${t.join("")}</ul>`,[{label:d("Aceptar"),primary:!0}]);const s=document.getElementById("npc-dialog");s==null||s.classList.add("over-splash"),od().then(()=>s==null?void 0:s.classList.remove("over-splash"))}const NC=matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches||navigator.standalone===!0,y4=/iP(hone|ad|od)/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;let Ib=Promise.resolve(),Mm=null;const Vr={state:"idle",progress:0};function hf(a,e=Vr.progress){Vr.state=a,Vr.progress=e,window.dispatchEvent(new Event("ro-update"))}let pf=null,mf={quiet:()=>!1,playing:()=>!0,saved:async()=>!0},OC=!1,reloading=!1,runningRelease=null;function b4(a){mf=a}function Mg(){return!pf||mf.playing()||!(mf.quiet()||OC)?!1:(pf.postMessage("skip-waiting"),!0)}async function ff(){await(Mm==null?void 0:Mm.update().catch(()=>{}))}function FC(){ff().then(()=>Mg())}function v4(){if(M4(),!("serviceWorker"in navigator))return;const a=navigator.serviceWorker,e=Promise.race([$4(),nh(k4).then(()=>Promise.reject(new Error("sin respuesta")))]);e.catch(t=>console.warn("service worker:",t)),a.controller?(Vr.state="checking",a.addEventListener("message",t=>{var s;((s=t.data)==null?void 0:s.t)==="sw-progress"&&Vr.state==="updating"&&hf("updating",Math.max(Vr.progress,t.data.p))}),a.startMessages(),Ib=Promise.race([e.then(x4,()=>{}),nh(w4)]).then(()=>hf("idle"))):Ib=Promise.resolve()}const nh=a=>new Promise(e=>setTimeout(e,a)),w4=3e4,k4=8e3,Dx="ro-survivors.sw-repair";async function Rb(a=!1){if(!("serviceWorker"in navigator)||!navigator.serviceWorker.controller)return!1;try{if(!a&&Date.now()-(Number(sessionStorage.getItem(Dx))||0)<6e4)return!1;sessionStorage.setItem(Dx,String(Date.now()))}catch{return!1}const e=(async()=>{for(const t of await navigator.serviceWorker.getRegistrations())await t.unregister().catch(()=>!1);if("caches"in window)for(const t of await caches.keys())t.startsWith("ro-")&&await caches.delete(t).catch(()=>!1)})().catch(()=>{});return await Promise.race([e,nh(3e3)]),location.reload(),!0}async function x4(a){!a.installing&&!a.waiting&&await Promise.race([a.update().catch(()=>{}),nh(2500)]);const e=a.installing??a.waiting;e&&(hf("updating",0),await new Promise(t=>{const s=()=>{e.state==="installed"&&(hf("updating",1),pf=e,Mg()),e.state==="installed"||e.state==="activating"||e.state==="activated"?nh(5e3).then(t):e.state==="redundant"&&t()};e.addEventListener("statechange",s),s(),setTimeout(t,2e4)}))}let xu=null,Uw=NC;const zC=()=>!Uw&&(!!xu||y4);async function S4(){if(xu){const a=xu;xu=null,await a.prompt(),(await a.userChoice).outcome==="accepted"&&(Uw=!0),window.dispatchEvent(new Event("ro-install"));return}qe(d("Instalar RO Survivors"),d("En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. El juego se abrirá a pantalla completa, como una app."),[{label:d("Entendido"),primary:!0}])}function M4(){NC||(window.addEventListener("beforeinstallprompt",a=>{a.preventDefault(),xu=a,window.dispatchEvent(new Event("ro-install"))}),window.addEventListener("appinstalled",()=>{Uw=!0,window.dispatchEvent(new Event("ro-install"))}))}async function $4(){const a=navigator.serviceWorker,e=!!a.controller;e&&(runningRelease=workerRelease(a.controller));const t=await a.register("sw.js",{updateViaCache:"none"});Mm=t,t.waiting&&e&&Nx(t.waiting),t.addEventListener("updatefound",()=>{const n=t.installing;n==null||n.addEventListener("statechange",()=>{n.state==="installed"&&a.controller&&Nx(n)})});let n=!!a.controller;return a.addEventListener("controllerchange",()=>{
   if(!n){n=!0,runningRelease=workerRelease(a.controller);return}
   if(reloading)return;
   // A quiet tab can activate the shared worker. Keep this game running until
@@ -6186,6 +6278,9 @@ function transferPresetUpgrades(hero, before, after, worn) {
   // Resolve all slots first. Swapping hands or rings must never move upgrades
   // off an item that stays equipped, even when its slot has changed.
   const wasWorn = new Set(Object.values(before));
+  for (const item of hero.inventory) {
+    if (item.gmReviewFor && worn.has(item.uid)) editGear(hero.inventory,item,"equip");
+  }
   const keepCards = new Set(), donors = new Map();
   for (const {id} of ua) {
     if (before[id] && before[id] !== after[id] && worn.has(before[id])) keepCards.add(before[id]);
@@ -6245,7 +6340,7 @@ function saveEquipmentChange(hero, slot, uid, moveCards) {
             !Lo(draft, source) || _w(draft, previous)) return null;
         transferred = transferGearUpgrades(source, target);
       }
-      if (transferred || moveCards || target.isNew) {
+      if (transferred || moveCards || target.isNew || target.gmReviewFor) {
         delete editGear(draft.inventory, target, "equip").isNew;
         updatedStash = JSON.stringify(stash);
       }
@@ -6728,7 +6823,7 @@ function LG(a,e){document.getElementById("cp-pvp-build").onclick=()=>openStandal
     return u(slot).name;
   },
   J=rt("inv",()=>{const stash=Pt();Se("cp-kafra").innerHTML=Xc(stash.kafra,xe=>xe.toLocaleString(d("es-ES")));
-    if (isStandaloneGame()) Se("cp-kafra").prepend(bagCount(stash.inventory,Zm()) + "/" + BAG_LIMIT + " · ");
+    if (isStandaloneGame()) Se("cp-kafra").prepend(bagCount(stash.inventory,Zm()) + "/" + (gearBagLimit() === Infinity ? "∞" : BAG_LIMIT) + " · ");
     const I=Se("cp-inventory"),P=t.inventory.filter(xe=>Lo(t,xe)&&Ae[xe.itemId]),X=M0?P.filter(xe=>Ao(t,Ae[xe.itemId])):P,Z=X.reduce((xe,At)=>listedAsNew(At)?xe+1:xe,0),ae=t$&&Z>0,pe=new Map;let de=0;for(const xe of X){const At=En(xe);pe.set(xe.uid,At),de|=1<<At}const le=[];for(let xe=1;xe<31;xe++)de&1<<xe&&le.push(xe);pi&&!(de&1<<pi)&&(pi=0);const Ge=ae?X.filter(listedAsNew):X,Pe=pi?Ge.filter(xe=>pe.get(xe.uid)===pi):Ge,Ye=k0.find(xe=>xe.id===S0)??k0[0];
   const dual = trainerUnlimitedPoints();
   const matchesCategory = (category, item) => {
@@ -7279,6 +7374,12 @@ const r=b=>{
 // Project the same-slot swap with the card transfer prompt accepted. Only
 // worn items affect GS. The pet stays equipped, so its contribution cancels.
 function trainerGearPreview(character) {
+  // Slot assignment, transfer plans and card uniqueness stay per item. No
+  // comparison data survives into the next outfit, hero or settlement.
+  const batch={
+    affixes:new Map(), rolls:new Map(), skills:new Map(),
+    regular:new Map(), twoHanded:new Map()
+  };
   const worn = zo(character);
   const current = new Map(worn.map(({slot, inst}) => [slot, inst]));
   const before = {...character, inventory:worn.map(entry => entry.inst)};
@@ -7292,17 +7393,25 @@ function trainerGearPreview(character) {
     let movedCards = 0;
     if (sameGearType(from, item) && !from.unid && !item.unid) {
       const donor = {...from, cards:from.cards.slice()};
-      movedCards = pI({inventory:[donor,preview]}, donor.uid, preview.uid);
+      movedCards = moveSocketCards(donor,preview);
     }
     // Only unique cards can change the contribution of a different slot.
     // Avoid recomputing all ten pieces for every ordinary drop.
     const shared = from?.cards.some(unique) || preview.cards.some(unique);
     const after = shared ? {...before, inventory:[...before.inventory,preview],
       equipped:{...before.equipped,[slot]:preview.uid}} : before;
-    const s = Xo(preview,after.job,after);
-    const delta = shared ? equippedGearScore(after)-baseline : s-(scores.get(slot) ?? 0);
+    const s = Xo(preview,after.job,after,batch);
+    const delta = shared ? equippedGearScore(after,batch)-baseline : s-(scores.get(slot) ?? 0);
     return {preview, moved:plan?.moved ?? 0, movedCards, s, delta};
   };
+}
+// A retained drop belongs to the character who earned it. Never infer this
+// from isNew, which may also mark purchases, gifts or earlier saves.
+function gmCanReviewDrop(item) {
+  const def=Ae[item.itemId];
+  return !!def && !def.starter && !item.owner && !item.safe && !item.unid &&
+    !item.refine && !item.cards?.some(Boolean) && !item.jewels?.some(Boolean) &&
+    !item.affixes?.some(isClassAffix);
 }
 function trainerSellExpeditionLoot(character,drops){
   const settings=globalThis.roBattleTrainer;
@@ -7310,22 +7419,36 @@ function trainerSellExpeditionLoot(character,drops){
   if(settings?.autoSellGear===true && trainerUnlimitedPoints()){
     const compare = trainerGearPreview(character);
     const occupied = new Set(zo(character).map(entry => entry.slot));
-    const protectedGear=drops.filter(item=>{
+    // New and previously retained drops use the same pre-sale outfit, including
+    // both hands, both accessory slots and each item's transferable upgrades.
+    const equipment = new Map();
+    const keep = item => {
       const def=Ae[item.itemId];
       if(!def||def.starter||item.unid||item.safe||item.owner)return true;
-      const slots = uI(def, character.job);
-      if (!slots.length) return true;
-      if (Ao(character,def)) {
-        // Compare every possible position against the same pre-sale outfit.
-        // An empty eligible position is protected even for a zero-GS item.
-        for (const slot of slots) {
-          if (!occupied.has(slot) || compare(slot,item).delta > 0) return true;
-        }
+      let slots=equipment.get(def);
+      if (slots===undefined) {
+        const possible=uI(def,character.job);
+        slots=!possible.length ? null : Ao(character,def) ? possible : [];
+        equipment.set(def,slots);
       }
+      if (!slots) return true;
+      for (const slot of slots) {
+        if (!occupied.has(slot) || compare(slot,item).delta > 0) return true;
+      }
+      const price=Kd(item);
+      if (!Number.isSafeInteger(price) || price<=0 || !Number.isSafeInteger(sold.kafra+price)) return true;
       sold.gear++;
-      sold.kafra+=Kd(item);
+      sold.kafra+=price;
       return false;
-    });
+    };
+    const retained = item => item.gmReviewFor && item.gmReviewFor===character.id;
+    if (character.inventory.some(retained)) {
+      const equipped = wornGear([...Tn(),character]);
+      character.inventory = filterGear(character.inventory,item =>
+        !retained(item) || equipped.has(item.uid) || !gmCanReviewDrop(item) || keep(item),"sell");
+      if (sold.gear) sold.rechecked=sold.gear;
+    }
+    const protectedGear=drops.filter(keep);
     drops.splice(0,drops.length,...protectedGear);
   }
   if(settings?.autoSellCards===true){
@@ -7647,7 +7770,7 @@ if(isStandaloneGame()){
  const dialog=document.getElementById("npc-text");
  dialog.append(button);
 }
-(h=document.activeElement)==null||h.blur()},i=l=>{n=!1,H.ui("ef_coin",.5),s=d("Has comprado {what} por {price}. Lo tienes en el inventario de {who}.",{what:`<b>${Rl(kt(l))}</b>`,price:`<b>${Wd(Ml)} ${d("Puntos Kafra")}</b>`,who:Rl(e.name)}),o()},r=l=>{if(n||Pt().kafra<Ml)return;if(en()){n=!0,o(),AB(l,a).then(()=>i(l)).catch(u=>{n=!1,s=Rl(u.message),o()});return}const c=Pt();if(c.inventory.length>=BAG_LIMIT && !gearSpace(kafraStorage,saveKey,c.inventory,wornGear(Tn())))return standaloneGearNotice(storageWarning(0));c.kafra-=Ml,addGear(c.inventory,{...Lh(l,Ae[l].cardSlots),owner:a,isNew:!0}),Yo(c),i(l)};o()}const xo=a=>document.getElementById(a),A$=a=>{var e;return!!((e=a.jewels)!=null&&e.some(Boolean))},Ns=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),j0=[{id:"all",name:"Todo",weapon:null},{id:"weapon",name:"Armas",weapon:!0},{id:"armor",name:"Armaduras",weapon:!1}];let L$="all";const j$=new Map;let Bl=!1,So=null;
+(h=document.activeElement)==null||h.blur()},i=l=>{n=!1,H.ui("ef_coin",.5),s=d("Has comprado {what} por {price}. Lo tienes en el inventario de {who}.",{what:`<b>${Rl(kt(l))}</b>`,price:`<b>${Wd(Ml)} ${d("Puntos Kafra")}</b>`,who:Rl(e.name)}),o()},r=l=>{if(n||Pt().kafra<Ml)return;if(en()){n=!0,o(),AB(l,a).then(()=>i(l)).catch(u=>{n=!1,s=Rl(u.message),o()});return}const c=Pt();if(c.inventory.length>=gearBagLimit() && !gearSpace(kafraStorage,saveKey,c.inventory,wornGear(Tn())))return standaloneGearNotice(storageWarning(0));c.kafra-=Ml,addGear(c.inventory,{...Lh(l,Ae[l].cardSlots),owner:a,isNew:!0}),Yo(c),i(l)};o()}const xo=a=>document.getElementById(a),A$=a=>{var e;return!!((e=a.jewels)!=null&&e.some(Boolean))},Ns=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),j0=[{id:"all",name:"Todo",weapon:null},{id:"weapon",name:"Armas",weapon:!0},{id:"armor",name:"Armaduras",weapon:!1}];let L$="all";const j$=new Map;let Bl=!1,So=null;
 const loadSmithReroll = () => import("../standalone-smith-reroll.js");
 function WU(a,e){
   let t=st(a),s=null,n="",o=false,i=true;
@@ -8786,7 +8909,7 @@ function w9(a,e) {
         const {showKafra} = await import("../kafra-warehouse.js");
         if (!current() || document.getElementById("kafra-warehouse").open) return;
         showKafra({
-          storage: kafraStorage, keyFor: saveKey, characters: Tn, current, tr: S, price: item => Ae[item.itemId] ? Kd(item) : 0,
+          storage: kafraStorage, keyFor: saveKey, bagLimit: gearBagLimit(), characters: Tn, current, tr: S, price: item => Ae[item.itemId] ? Kd(item) : 0,
           types: T$.filter(cat => cat.slots?.length).map(cat => ({...cat, name:d(cat.name)})),
           qualities: Ue,
           defs:Ae, nameOf:ea, iconOf:Ee, colorOf:ia, cardName:jt,
@@ -9157,7 +9280,7 @@ async function oE(a,e){
   const{img:t,json:s}=portrait,o=(s.actions.idle??Object.values(s.actions)[0]).dirs[0].map(p=>s.frames[p]).filter(Boolean),[i,r,l,c]=o.reduce((p,b)=>b[2]*b[3]>p[2]*p[3]?b:p),u=Math.min(c,Math.round(l*1.15)),h=a.getContext("2d"),m=a.width;h.clearRect(0,0,m,m),h.imageSmoothingEnabled=!1;const f=Math.min(m*.78/l,m*.78/u,6),g=l*f,y=u*f;h.drawImage(t,i,r,l,u,Math.round((m-g)/2),Math.round((m-y)/2+m*.04),Math.round(g),Math.round(y))}function uV(a){const e=c=>document.getElementById(c);let t=lV();const s=e("pb-portrait").querySelector("canvas"),n=()=>{t=lV();
   // The existing visibility observer calls n() when the roster opens.
   if (!e("charselect").classList.contains("hidden")) oE(s,t.portrait);
-  const c=ws();document.body.classList.contains("cloud-save-enabled")||(e("pb-name").textContent=c?c.name:d("Invitado")),e("pb-kind").textContent=d("Personajes {n}/{max}",{n:js().length,max:bg}),e("pb-register").classList.toggle("hidden",!!c),e("pb-exit").title=c?d("Cerrar la sesión y volver a la portada"):d("Volver a la portada");const u=wa(),h=Ga.filter(m=>Nc(m,u)).length;e("pb-ach-fill").style.width=`${Ga.length?h/Ga.length*100:0}%`,e("pb-ach-text").textContent=`${h}/${Ga.length}`,e("pb-kafra").innerHTML=Xc(Ho(),m=>m.toLocaleString(Be.lang),!0)};n(),window.addEventListener("ro-lang",n),window.addEventListener("ro-account",n),new MutationObserver(()=>{document.getElementById("charselect").classList.contains("hidden")||(n(),rV())}).observe(document.getElementById("charselect"),{attributes:!0,attributeFilter:["class"]}),new MutationObserver(n).observe(e("slots"),{childList:!0});const o=e("pb-grid"),i=()=>{o.innerHTML="";for(const c of Im){const u=document.createElement("button");u.className="pb-tile"+(c===t.portrait?" active":""),u.dataset.id=c;
+  const c=ws();document.body.classList.contains("cloud-save-enabled")||renderRosterName(e("pb-name"),c?.name,d("Invitado")),e("pb-kind").textContent=d("Personajes {n}/{max}",{n:js().length,max:bg}),e("pb-register").classList.toggle("hidden",!!c),e("pb-exit").title=c?d("Cerrar la sesión y volver a la portada"):d("Volver a la portada");const u=wa(),h=Ga.filter(m=>Nc(m,u)).length;e("pb-ach-fill").style.width=`${Ga.length?h/Ga.length*100:0}%`,e("pb-ach-text").textContent=`${h}/${Ga.length}`,e("pb-kafra").innerHTML=Xc(Ho(),m=>m.toLocaleString(Be.lang),!0)};n(),window.addEventListener("ro-lang",n),window.addEventListener("ro-account",n),new MutationObserver(()=>{document.getElementById("charselect").classList.contains("hidden")||(n(),rV())}).observe(document.getElementById("charselect"),{attributes:!0,attributeFilter:["class"]}),new MutationObserver(n).observe(e("slots"),{childList:!0});const o=e("pb-grid"),i=()=>{o.innerHTML="";for(const c of Im){const u=document.createElement("button");u.className="pb-tile"+(c===t.portrait?" active":""),u.dataset.id=c;
   u.type="button";
   u.title=c===gmProfileId?"GM · OpenAI":uu(c);
   u.setAttribute("aria-label",u.title);

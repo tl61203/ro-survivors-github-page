@@ -6,7 +6,7 @@ import {createCheckpointBudget, sameProgress} from "./cloud-checkpoint.js";
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js";
+import {isGuestSlot, saveKey, savePrefix, selectSaveSlot} from "./save-slots.js";
 import {eraseProgress, progressSaved, progressStorage} from "./save-storage.js";
 
 // Guests do not need the wire encoder, inventory comparison or recovery logic.
@@ -501,8 +501,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function renderProfileName() {
-    const name = user ? playerName || playerId || label("signedIn") : label("guestTab");
-    if (profileName.textContent !== name) profileName.textContent = name;
+    renderRosterName(profileName, user ? playerName || playerId || label("signedIn") : null, label("guestTab"));
     const id = user ? playerId ?? null : null;
     if (localProfile.signedIn === Boolean(user) && localProfile.playerId === id) return;
     localProfile = {signedIn: Boolean(user), playerId: id};
@@ -2569,4 +2568,12 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       if (!dialog.open && splashTab === "guest") queued?.click();
     });
   }
+}
+
+// Presentation only. Never replace a signed-in player's name or alter their save identity.
+export function renderRosterName(element, accountName, guestLabel) {
+  const gm = accountName == null && !!globalThis.roBattleTrainer && isGuestSlot();
+  const name = gm ? "GM" : accountName ?? guestLabel;
+  element.classList.toggle("gm-roster-name", gm);
+  if (element.textContent !== name) element.textContent = name;
 }

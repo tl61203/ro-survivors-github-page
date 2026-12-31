@@ -4,13 +4,13 @@ import {transferGear} from "./bag-changes.js";
 
 // Select positions, not UIDs. Some legacy backups contain duplicate UIDs.
 // Check the original strings before moving anything from an open panel.
-export function openStorage(storage, keyFor, worn) {
+export function openStorage(storage, keyFor, worn, bagLimit = BAG_LIMIT) {
   const keys = [BAG, ...STORAGE_KEYS].map(keyFor);
   const before = keys.map(key => storage.getItem(key));
   const stash = JSON.parse(before[0] ?? '{"inventory":[]}');
   const lists = [stash.inventory ?? [], ...keys.slice(1).map(key => readGear(storage, key))];
   function available(tab) {
-    return tab === 0 ? WAREHOUSE_LIMIT - lists[1].length : BAG_LIMIT - bagCount(lists[0], worn);
+    return tab === 0 ? WAREHOUSE_LIMIT - lists[1].length : bagLimit - bagCount(lists[0], worn);
   }
   const stale = () => keys.some((key, i) => key !== keyFor([BAG,...STORAGE_KEYS][i]) || before[i] !== storage.getItem(key));
   function move(tab, selected) {
@@ -21,7 +21,13 @@ export function openStorage(storage, keyFor, worn) {
     if (moved.length !== selected.size || moved.some(item => worn.has(item.uid))) return false;
     const next = lists.slice();
     next[tab] = lists[tab].filter((_, i) => !selected.has(i));
-    next[target] = lists[target].concat(moved);
+    // Explicit storage moves take the item out of expedition auto-sale.
+    // Copy the rows so a rejected move leaves the panel's snapshot intact.
+    next[target] = lists[target].concat(moved.map(item => {
+      if (!item.gmReviewFor) return item;
+      const {gmReviewFor, ...kept} = item;
+      return kept;
+    }));
     transferGear(lists[0], next[0], moved, tab === 0 ? "deposit" : "withdraw");
     const other = tab || target;
     writeLists(storage, [[keys[0], {...stash, inventory: next[0]}], [keys[other], next[other]]]);
@@ -49,7 +55,7 @@ export function openStorage(storage, keyFor, worn) {
 
 const pageSize = 24;
 
-export function showKafra({storage, keyFor, characters, current, changed, price, defs, nameOf, iconOf, colorOf, cardName, types, qualities, tr}) {
+export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, current, changed, price, defs, nameOf, iconOf, colorOf, cardName, types, qualities, tr}) {
   const dialog = document.getElementById("kafra-warehouse");
   if (dialog.open) return;
   const labels = [
@@ -143,7 +149,7 @@ export function showKafra({storage, keyFor, characters, current, changed, price,
   }
   function refresh() {
     worn = wornGear(characters());
-    store = openStorage(storage, keyFor, worn);
+    store = openStorage(storage, keyFor, worn, bagLimit);
   }
   function reset() {
     page = 0;
@@ -167,7 +173,7 @@ export function showKafra({storage, keyFor, characters, current, changed, price,
     tabs.replaceChildren();
     for (let i = 0; i < labels.length; i++) {
       if (i === 2 && !counts[i] && tab !== i) continue;
-      const label = labels[i] + " " + counts[i] + (i === 0 ? "/" + BAG_LIMIT : i === 1 ? "/" + WAREHOUSE_LIMIT : "");
+      const label = labels[i] + " " + counts[i] + (i === 0 ? "/" + (bagLimit === Infinity ? "∞" : bagLimit) : i === 1 ? "/" + WAREHOUSE_LIMIT : "");
       const b = button(label, () => switchTab(i), "inv-chip" + (i === tab ? " active" : ""));
       b.dataset.list = i;
       b.setAttribute("aria-pressed", i === tab);
@@ -225,10 +231,10 @@ export function showKafra({storage, keyFor, characters, current, changed, price,
       transfer.disabled = !selected.size || selected.size > space;
       transfer.textContent = (tab ? withdraw : deposit) + " (" + selected.size + ")";
       summary.textContent = (tab ? labels[0] : labels[1]) + " " +
-        tr("Libres","Free","剩餘","Livres","空き") + " " + Math.max(0,space);
+        tr("Libres","Free","剩餘","Livres","空き") + " " + (space === Infinity ? "∞" : Math.max(0,space));
     }
     totals();
-    const free = BAG_LIMIT+WAREHOUSE_LIMIT-counts[0]-counts[1];
+    const free = bagLimit+WAREHOUSE_LIMIT-counts[0]-counts[1];
     const warning = free<=LOW_SPACE ? tr("Al llenarse, se vende todo el equipo nuevo, incluso raro.","When full, all new drops including rare gear are sold.","兩邊全滿後，新掉落的裝備（包含稀有裝備）都會自動賣出。","Ao lotar, até equipamentos raros serão vendidos.","満杯時はレアを含め新しい装備は自動売却されます。") : "";
     note.textContent = message || (tab===2 ? pendingHint : warning || (space <= 0 ? (tab ? bagFull : labels[1] + " · " + full) :
       tab === 0 ? tr("No se muestra el equipo puesto. La selección omite piezas protegidas.","Equipped pieces stay worn. Select matches skips protected gear.","穿戴中不占格，全選會略過已保護的裝備。","A seleção ignora equipamentos protegidos.","装着中は対象外。一括選択は保護中の装備を除きます。") :
