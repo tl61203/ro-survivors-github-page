@@ -198,7 +198,7 @@ try {
         cardCount:()=>Pt().cards[4235],
         effects(){
           const r=W;
-          const expected={meteor_storm:.2,storm_gust:.2,signum_crucis:.2,benedictio:.2,shield_bash:.2,magnus_exorcismus:.05,firebolt:1};
+          const expected={meteor_storm:.2,storm_gust:.2,signum_crucis:.2,benedictio:.2,shield_bash:.2,desperado:.2,spread_attack:.2,magnus_exorcismus:.05,firebolt:1};
           for(const [skill,opacity] of Object.entries(expected)){
             const view=new ja(),effect={view,update(){view.alpha=.7;return true}};
             r.renderSkillEffects(we[skill],()=>r.addFx(effect));

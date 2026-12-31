@@ -1,4 +1,4 @@
-// Test Mint Cat poses and Desperado effects with a disposable local save.
+// Test Mint Cat poses and Gunslinger effects with a disposable local save.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -91,39 +91,56 @@ try {
       }
       check(cells.size===48,"Missing directional poses");
 
-      // Exercise a real cast and its deferred pulses in the local 3D renderer.
-      const skill=we.desperado.create(), index=run.scheduled.length;
-      check(run.renderSkillEffects(skill,()=>skill.fire(run)),"Desperado did not fire");
-      const pulses=run.scheduled.splice(index);
-      check(pulses.length===4,"Unexpected level 1 pulse count");
-      const alphas=[];
-      for(const pulse of pulses) {
-        const hp=enemy.hp, first=run.fx.length;
-        pulse.fn();
+      // Both skills use the same halo. Their first rings overlap, then
+      // Desperado continues alone. Inspect the actual draw of every new ring.
+      const skills=[we.desperado.create(),we.spread_attack.create()];
+      run.weapons=skills;
+      for (const skill of skills) skill.timer=0;
+      const bursts=new Map([[re.sheet("fx_desperado"),0],[re.sheet("fx_spread"),0]]);
+      const seen=new Set(), alphas=[];
+      for (let tick=0;tick<30;tick++) {
+        const hp=enemy.hp;
+        run.step(1/60);
+        for (const skill of skills) if(skill.casts) skill.timer=100;
+        const added=[];
+        for (const fx of run.fx) {
+          const sheet=fx.view.children[0]?.sheet;
+          if (!bursts.has(sheet)) continue;
+          check(near(fx.view.alpha,.2),"Wrong burst opacity at tick "+tick);
+          if (seen.has(fx)) continue;
+          seen.add(fx);
+          bursts.set(sheet,bursts.get(sheet)+1);
+          added.push(sheet);
+        }
+        if (!added.length) continue;
         check(enemy.hp<hp,"Missed pulse");
-        const fx=run.fx.slice(first);
-        const burst=fx.find(item=>item.view.children[0]?.sheet===re.sheet("fx_desperado"));
-        check(burst && near(burst.view.alpha,.2),"Wrong initial sprite alpha");
-        for(const item of fx) item.update(16);
-        burst.update(16);
-        check(near(burst.view.alpha,.2),"Accumulating or lost sprite alpha");
-        const ring=run.world3d.groundSprites.at(-1), mesh=ring.mesh;
-        const before=mesh.onBeforeRender;
-        let drawn;
-        mesh.onBeforeRender=function(...args){
-          before.apply(this,args);
-          drawn=this.material.opacity;
-        };
+        if (!alphas.length) check(new Set(added).size===2,"Expected simultaneous opening bursts");
+        const rings=run.world3d.groundSprites.filter(r=>r.tint===skills[0].cfg.halo&&!seen.has(r));
+        check(rings.length===added.length,"Missing ground ring");
+        const draws=rings.map(ring=>{
+          seen.add(ring);
+          const mesh=ring.mesh,before=mesh.onBeforeRender;
+          let drawn;
+          mesh.onBeforeRender=function(...args){
+            before.apply(this,args);
+            drawn=this.material.opacity;
+          };
+          return ()=>{
+            mesh.onBeforeRender=before;
+            check(ring.alpha>0&&near(drawn,ring.alpha*.2),"Wrong first ring opacity at tick "+tick);
+            check(near(mesh.material.opacity,ring.alpha),"Material not restored");
+            alphas.push([tick,drawn]);
+          };
+        });
         sprite.refresh();
         run.renderScene();
-        mesh.onBeforeRender=before;
-        check(ring.alpha>0 && near(drawn,ring.alpha*.2),"Wrong ring alpha");
-        check(near(mesh.material.opacity,ring.alpha),"Material not restored");
-        alphas.push([burst.view.alpha,drawn]);
+        for (const read of draws) read();
       }
+      check(bursts.get(re.sheet("fx_desperado"))===4&&bursts.get(re.sheet("fx_spread"))===1,"Wrong pulse count");
       const opacity=(id,scene=run)=>run.renderSkillEffects.call(scene,{id},()=>scene.trainerAttackFx||1);
       check(opacity("shield_bash")===.2 && opacity("magnus_exorcismus")===.05,"Existing GM opacity changed");
-      check(opacity("desperado",{coop:{}})===1 && opacity("desperado",{replayMoves:[]})===1,"Non-solo opacity changed");
+      for (const {id} of skills)
+        check(opacity(id,{coop:{}})===1&&opacity(id,{replayMoves:[]})===1,"Out-of-scope opacity changed");
       check(opacity(run.basicAttack)===1 && !run.trainerAttackFx,"GM opacity leaked");
       return {frames,cells:cells.size,alphas};
     };

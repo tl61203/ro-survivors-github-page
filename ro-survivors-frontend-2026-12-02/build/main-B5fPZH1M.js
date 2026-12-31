@@ -4696,7 +4696,7 @@ canUseRunWeapon(weapon) {
   return weapon.id === this.basicAttack || this.buffValue("silence") <= 0;
 }
 renderSkillEffects(skill,callback){
-  const opacity=(skill?.id==="meteor_storm"||skill?.id==="storm_gust"||skill?.id==="signum_crucis"||skill?.id==="benedictio"||skill?.id==="magnus_exorcismus"||skill?.id==="shield_bash"||skill?.id==="desperado")&&!!globalThis.roBattleTrainer&&trainerPlayer(this)&&!this.replayMoves?(skill.id==="magnus_exorcismus"?.05:.2):0;
+  const opacity=(skill?.id==="meteor_storm"||skill?.id==="storm_gust"||skill?.id==="signum_crucis"||skill?.id==="benedictio"||skill?.id==="magnus_exorcismus"||skill?.id==="shield_bash"||skill?.id==="desperado"||skill?.id==="spread_attack")&&!!globalThis.roBattleTrainer&&trainerPlayer(this)&&!this.replayMoves?(skill.id==="magnus_exorcismus"?.05:.2):0;
   return opacity!==(this.trainerAttackFx??0)?withTrainerAttackFx(this,callback,opacity):callback();
 }
 updateRunWeapons(dt) {

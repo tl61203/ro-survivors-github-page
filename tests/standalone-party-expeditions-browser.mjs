@@ -81,7 +81,7 @@ window.expedition={
     w.addBuff("blessing",1,.02,"blessing");w.step(.05);
     check(w.buffValue("blessing")>0,"permanent buff");
     w.clearBuff("blessing");
-    for(const [id,opacity] of [["meteor_storm",.2],["storm_gust",.2],["desperado",.2],["shield_bash",.2],
+    for(const [id,opacity] of [["meteor_storm",.2],["storm_gust",.2],["desperado",.2],["spread_attack",.2],["shield_bash",.2],
       ["signum_crucis",.2],["benedictio",.2],["magnus_exorcismus",.05],["firebolt",0]])
       w.renderSkillEffects({id},()=>check((w.trainerAttackFx??0)===opacity,id));
     const left=hero.inventory.find(item=>item.uid===hero.equipped.shield);
