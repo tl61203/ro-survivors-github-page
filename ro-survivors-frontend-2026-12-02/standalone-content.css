@@ -144,6 +144,16 @@
   #sc-boss-stock .sc-sort { flex-wrap: wrap; }
 }
 
+/* Keep the three sprite portraits crisp and the GM emblem smooth at high DPI. */
+#portrait-picker .pb-window { width: min(444px, calc(100vw - 24px)); }
+#pb-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+#pb-grid .pb-tile { width: 100%; min-width: 0; }
+#pb-grid .pb-tile canvas[data-portrait="gm-blossom"],
+#pb-portrait canvas[data-portrait="gm-blossom"] { image-rendering: auto; }
+@media (max-width: 410px) and (min-height: 480px) {
+  #pb-grid { grid-template-columns: repeat(2, minmax(0, 114px)); gap: 12px; }
+}
+
 /* GM merchant and card names, including names in socket, sale and equipment views. */
 .gm-card-name, .sock .gm-card-name {
   color: #00756b;
@@ -192,6 +202,21 @@
 .gm-card-description { display: grid; justify-items: start; gap: 8px; color: #283e69; }
 .gm-card-description .gm-card-name { font-size: 1.6em; letter-spacing: .06em; }
 .gm-card-description small { font-size: .87em; font-weight: 700; color: #51678b; }
+.gm-card-effects { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 8px; }
+.gm-card-effects b { font-size: .95em; overflow-wrap: anywhere; }
+.gm-card-effects b:nth-last-child(-n+3) { grid-column: 1/-1; }
+.gm-card-total { overflow-wrap: anywhere; }
+.sock-card:has(.gm-card-name) .cand-info small { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .gm-card-effects { grid-template-columns: 1fr; gap: 3px; }
+}
+@media (max-width: 400px) {
+  #sc-boss-stock .gm-card-stock { grid-template-columns: 1fr; }
+  #sc-boss-stock .gm-card-stock img { width: 74px; }
+  .gm-card-stock .gm-card-description { justify-items: center; text-align: center; }
+  .gm-card-stock .gm-card-meta { justify-content: center; }
+  .gm-card-stock .gm-card-effects { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .gm-card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .gm-card-meta > * {
   font-size: .9em;
@@ -222,11 +247,6 @@
   .gm-card-order { display: grid; }
   .gm-card-description .gm-card-name { font-size: 1.3em; }
   .gm-card-description { gap: 5px; }
-}
-@media (max-width: 365px) {
-  #sc-boss-stock .gm-card-stock { grid-template-columns: 1fr; }
-  .gm-card-description { justify-items: center; text-align: center; }
-  .gm-card-meta { justify-content: center; }
 }
 
 .standalone-collection .sc-item-row .cand-info {

@@ -102,6 +102,8 @@ function attackPower(role, stats) {
 export function operatorFrom({ id, name, job, stats = null }) {
   const role = jobRole(job), base = ROLES[role], s = stats ?? {};
   const own = !!stats;
+  // The GM card guarantees the extra shot and armor pierce on its own wearer only.
+  const gmCard = s.ext?.gmMerchantCard === true;
   const armor = Math.max(0, finite(s.armor, 0));
   const taken = (1 - clamp(finite(s.damageReduction, 0), 0, .6))
     * (1 - Math.max(0, finite(s.def, 0)) / (Math.max(0, finite(s.def, 0)) + 80)) * (1 - armor / (armor + 60));
@@ -116,8 +118,8 @@ export function operatorFrom({ id, name, job, stats = null }) {
     guard: 1 - (1 - base.guard) * Math.max(.5, .5 + .5 * taken),
     crit: own ? clamp(finite(s.critChance, 0), 0, .8) : .05,
     critMult: own ? clamp(finite(s.critMult, 1.6), 1, 3) : 1.6,
-    double: clamp(finite(s.doubleChance, 0), 0, .5),
-    pierce: clamp(finite(s.pierceChance, 0), 0, .8),
+    double: clamp(finite(s.doubleChance, 0), 0, gmCard ? 1 : .5),
+    pierce: clamp(finite(s.pierceChance, 0), 0, gmCard ? 1 : .8),
     flee: clamp(finite(s.flee, 0), 0, .5),
     lifesteal: clamp(finite(s.lifesteal, 0), 0, .1),
     spRate: 1 + .5 * clamp(finite(s.castHaste, 0), 0, 1) + clamp(finite(s.dex, 0), 0, 150) / 600,

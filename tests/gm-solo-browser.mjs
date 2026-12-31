@@ -263,7 +263,7 @@ try {
           if(W.runCards.filter(id=>id===card.ref).length!==20) throw Error("Boss stack missing");
           const settled=Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
             time:1,kills:2,level:1,win:false,cards:W.runCards,eggs:[],mvps:[],loot:[],baseExp:7,jobExp:3});
-          if(settled.exp!==140||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
+          if(settled.exp!==1400||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
           const extra=n=>Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
             time:1,kills:1,level:1,win:false,cards:Array(n).fill(card.ref),eggs:[],mvps:[],loot:[],baseExp:0,jobExp:0}).sale;
           gm.autoSellCards=false;

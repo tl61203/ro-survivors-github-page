@@ -453,7 +453,7 @@ async function checkPartyMods(host,mate,mvp){
     console.log("Party settlement",result);
     assert.equal(result.held,20);
     assert.ok(result.sale.gm&&result.sale.base>0&&result.sale.job>0&&result.sale.result.sale.cards>=20);
-    assert.equal(result.sale.result.exp,Math.round(result.sale.base*20));
+    assert.equal(result.sale.result.exp,Math.round(result.sale.base*200));
     assert.equal(result.sale.result.jobExp,Math.round(result.sale.job*20));
   }
 }

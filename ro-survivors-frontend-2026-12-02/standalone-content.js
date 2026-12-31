@@ -244,14 +244,14 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
       const preview = cardsOnly ? `<div class="sc-card-preview" data-owned="${entry.owned}">${image}<small class="sc-owned">${escapeHTML(ownedText(entry.owned))}</small></div>` : image;
       const disabled = catalog.balance < entry.price;
       if (gm) {
-        const details = gm.bonuses.map(bonus => escapeHTML(bonus.text(1))).join(" · ");
+        const [stats, ...effects] = gm.bonuses.map(bonus => escapeHTML(bonus.text(1)));
         return `<section class="gm-card-stock">
           ${preview}
           <div class="gm-card-description">
             <strong class="gm-card-name">${escapeHTML(label(category, entry.id))}</strong>
-            <div class="gm-card-meta"><b>GS ${gm.fixedGS}</b><span>${escapeHTML(adapters.gmSlot)}</span></div>
-            <b>${details}</b>
-            <small>STR · AGI · VIT · INT · DEX · LUK</small>
+            <div class="gm-card-meta"><b>GS ${adapters.gmScore}</b><span>${escapeHTML(adapters.gmSlot)}</span></div>
+            <div><b>${stats}</b><br><small>STR · AGI · VIT · INT · DEX · LUK</small></div>
+            <div class="gm-card-effects">${effects.map(line => `<b>${line}</b>`).join("")}</div>
           </div>
           <div class="gm-card-order">
             ${quantityInput}

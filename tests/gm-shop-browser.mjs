@@ -25,6 +25,7 @@ try {
   page.on("pageerror",error=>errors.push(error.message));
   await page.route("**/"+entry,route=>route.fulfill({contentType:"text/javascript",body:source+`
     import {progressStorage as bag} from "../save-storage.js";
+    import {operatorFrom as tdOperator} from "../standalone-tower-defense-rules.js";
     import {cardGachaPool, looseCards} from "../standalone-card-gacha.js";
     {
       const id="gm-shop-test", key=gmMerchantCard.id;
@@ -33,6 +34,10 @@ try {
       const snapshot=()=>{
         const c=hero(), battle=K5(c);
         return {gs:hl(c),values:stats.map(k=>battle[k]),hp:battle.maxHp,bag:c.cards[key]??0,
+          crit:battle.critChance,mult:battle.critMult,double:battle.doubleChance,damage:battle.damageMult,
+          pierce:battle.pierceChance,cap:projectilePierceLimit(battle),
+          elite:battle.bossEliteMult,undead:battle.bossUndeadMult,
+          td:tdOperator({job:c.job,stats:battle}),
           slots:zo(c).map(({slot,inst})=>[slot,inst.cards.filter(n=>n===key).length])};
       };
       window.gmShopTest={
@@ -56,6 +61,47 @@ try {
             scores:["swordsman","archer","mage"].map(job=>Wl(key,job)),
             inOtherPools:trainerBossCardIds().includes(key)||Object.values(dg).includes(key)||
               cardGachaPool(Zt).includes(key)||looseCards({[key]:1},Zt).length>0};
+        },
+        async battle(){
+          Gt.hide();
+          const c=hero();
+          c.job="archer";
+          const bow={...Lh(1701,0),uid:"bow",affixes:[],cards:[]};
+          const ring=c.inventory.find(item=>item.uid==="acc1");
+          ring.cards=[key,null,null,null,null,null];
+          ring.refine=0;
+          c.inventory=[bow,ring];
+          c.equipped={weapon:"bow",acc1:ring.uid};
+          await Zi(c,undefined,{...An},"prontera");
+          const run=W;
+          await run.world3d.whenReady();
+          Es.ticker.stop();
+          run.state="playing";run.time=3;run.spawnHold=true;
+          run.openingDue=false;run.buffs.clear();run.walk=null;
+          const target=run.spawnEnemy("poring",1,false,{x:run.player.x+70,y:run.player.y});
+          target.hp=target.maxHp=1e11;
+          run.rebuildGrid();
+          const arrow=run.weapons.find(w=>w.id==="atk_bow");
+          if (!arrow) throw Error("Bow attack not equipped: "+run.weapons.map(w=>w.id));
+          const shots=[];
+          const add=run.addProjectile.bind(run);
+          run.addProjectile=p=>{shots.push(p.pierce);add(p)};
+          for(let i=0;i<12;i++){
+            if (!arrow.release(run)||!arrow.echo)throw Error("Missing double cast on arrow "+i);
+            arrow.timer=10;
+            arrow.step(arrow.echo.left+.001,run);
+            if(arrow.echo)throw Error("Echo still queued");
+          }
+          const def=target.def;
+          const damage=(elite=false,undead=false,boss=false)=>{
+            target.def={...def,undead,boss:boss?"mvp":undefined};
+            target.elite=elite;
+            const hp=target.hp;
+            run.damageEnemy(target,10000,{src:"atk_bow",final:true,bossTaken:true});
+            return hp-target.hp;
+          };
+          const hits=[damage(),damage(true),damage(false,true),damage(false,false,true)];
+          return {shots,hits,mult:run.damageMultiplier(),elite:run.stats.bossEliteMult,undead:run.stats.bossUndeadMult};
         },
         checkRules(){
           const c=hero();
@@ -88,7 +134,10 @@ try {
   assert.equal(inOtherPools,false);
   assert.equal(slots.length,10);
   assert.ok(twoHanded);
-  assert.deepEqual(scores,[1000,1000,1000]);
+  assert.deepEqual(scores,[1800,1840,1720]); // melee, ranged, magic with standard card weights
+  const melee=scores[0];
+  assert.match(tip,/\+50% 爆擊/);
+  assert.match(tip,/\+100% 爆擊傷害/);
   assert.match(tip,/全裝備部位/);
   assert.match(tip,/全素質 \+100/);
   assert.equal(await page.locator("#npc-text button").count(),2);
@@ -103,6 +152,14 @@ try {
   await click("[data-trainer-gm-cards]");
   assert.equal(await page.locator("#npc-name").textContent(),"GM 卡專賣店");
   assert.equal(await buy.count(),1);
+  assert.equal(await page.locator(".gm-card-meta b").textContent(),"GS "+melee);
+  const effects=await page.locator(".gm-card-effects b").allTextContents();
+  assert.equal(effects.length,7);
+  for(const effect of ["+50% 爆擊","+100% 爆擊傷害","+100% 雙重詠唱","+100% 傷害","+100% 貫穿機率",
+      "對菁英怪與頭目傷害 +100%","+100% 對頭目與不死族傷害"]){
+    assert.ok(effects.includes(effect),effects.join(", "));
+    assert.ok(tip.includes(effect),tip);
+  }
   assert.equal(await buy.getAttribute("data-sc-buy"),String(key));
   assert.equal(await quantity.inputValue(),"6");
   const color=async selector=>{
@@ -126,11 +183,20 @@ try {
   await quantity.fill("54");
   await buy.click();
   assert.equal(await stock.getAttribute("data-owned"),"60");
-  assert.deepEqual(await page.evaluate(()=>gmShopTest.checkRules()),{blocked:true,allowed:true,delta:1000,spent:1});
+  assert.deepEqual(await page.evaluate(()=>gmShopTest.checkRules()),{blocked:true,allowed:true,delta:Math.round(melee*1.6),spent:1});
   await click("#npc-options .primary");
   await click("#npc-options .primary");
   await page.evaluate(()=>gmShopTest.open());
   const initial=await read();
+  assert.equal(initial.cap,.75);
+  const verifyEffects=(x,n)=>{
+    assert.equal(x.cap,1);
+    assert.equal(x.td.double,1);
+    assert.equal(x.td.pierce,1);
+    // Double cast also receives 10% from DEX and 5% from LUK per card.
+    assert.ok(Math.abs(x.double-initial.double-1.15*n)<1e-8);
+    for(const k of ["damage","pierce","elite","undead"])assert.ok(Math.abs(x[k]-initial[k]-n)<1e-8,k);
+  };
   assert.equal(initial.bag,60);
   await click('#charpanel [data-tab="cards"]');
   const filters=await page.locator("#cp-card-filters [data-f]").evaluateAll(a=>a.map(b=>b.dataset.f));
@@ -143,6 +209,7 @@ try {
   assert.equal(await color("#cp-card-detail"),jade);
   await click('#charpanel [data-tab="equip"]');
   const row='.sock-card[data-id="'+key+'"]';
+  let expectedGS=0;
   for (const [i,slot] of slots.entries()){
     await click('#charpanel .equip-slot[data-slot="'+slot+'"]');
     await click("#cp-add-cards");
@@ -150,17 +217,28 @@ try {
     if(i===0){
       await click(row+" .gm-card-name");
       const one=await read();
-      assert.equal(one.gs-initial.gs,1000);
+      assert.equal(one.gs-initial.gs,melee);
+      // One card gives 50 percentage points directly, plus 30 from LUK.
+      assert.ok(Math.abs(one.crit-initial.crit-.8)<1e-8);
+      assert.ok(Math.abs(one.mult-initial.mult-1)<1e-8);
       assert.deepEqual(one.values,initial.values.map(n=>n+100));
       assert.ok(one.hp>initial.hp);
+      verifyEffects(one,1);
       await click('#cp-sock [data-i="0"]');
       await click("#cp-sock-remove");
       assert.deepEqual(await read(),initial);
     }
     await click(row+" [data-card-six]");
     const current=await read(),n=6*(i+1);
-    assert.equal(current.gs-initial.gs,1000*n,slot);
+    expectedGS+=6*melee*(slot==="weapon"?1.6:1);
+    assert.equal(current.gs-initial.gs,expectedGS,slot);
+    assert.ok(Math.abs(current.crit-initial.crit-.8*n)<1e-8);
+    assert.ok(Math.abs(current.mult-initial.mult-n)<1e-8);
+    verifyEffects(current,n);
     assert.equal(current.bag,60-n);
+    const total=page.locator("#cp-sock .gm-card-total");
+    assert.equal(await total.count(),1);
+    assert.ok((await total.innerText()).includes("×6") && (await total.innerText()).includes("+600%"));
     assert.deepEqual(current.values,initial.values.map(v=>v+100*n));
     assert.equal(await page.locator("#cp-sock .sock.filled").count(),6);
     assert.equal(await color("#cp-sock .sock.filled"),jade);
@@ -171,11 +249,21 @@ try {
   await page.evaluate(()=>gmShopTest.flush());
   await open();
   assert.deepEqual(await read(),full);
+  const fight=await page.evaluate(()=>gmShopTest.battle());
+  assert.equal(fight.shots.length,24);
+  assert.ok(fight.shots.every(n=>n===8),JSON.stringify(fight));
+  assert.ok(fight.mult>=2);
+  const [base,elite,undead,boss]=fight.hits;
+  assert.ok(base>0);
+  assert.ok(Math.abs(elite/base-fight.elite)<.001);
+  assert.ok(Math.abs(undead/base-fight.undead)<.001);
+  assert.ok(Math.abs(boss/base-fight.elite*fight.undead)<.001);
+  console.log("GM card archery",fight);
   await open(false);
   assert.equal(await page.locator("[data-trainer-gm-cards],[data-trainer-boss-cards]").count(),0);
   assert.equal(await page.locator("[data-standalone-collection]").count(),1);
   assert.ok(await page.locator("[data-weapon]").count()>0);
   assert.deepEqual(errors,[]);
   console.log("GM card: shops, filters, socketing, removal, stats and reload passed",
-    {bossCount,slots:full.slots,gsGain:full.gs-initial.gs,statGain:full.values.map((n,i)=>n-initial.values[i])});
+    {bossCount,scores,slots:full.slots,gsGain:full.gs-initial.gs,statGain:full.values.map((n,i)=>n-initial.values[i])});
 }finally{await browser?.close();server.kill()}
