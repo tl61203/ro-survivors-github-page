@@ -72,6 +72,10 @@ test("only peers advertising inspect support, with a whisper key, are asked", ()
   const base = { v: TOWN_VERSION, map: TOWN_MAP, id, name: "乙", look: { job: "swordsman", gender: "m" }, motion: { type: "stop", x: 15, y: 15, at: 1, seq: 0, f: 0 } };
   const jobs = new Set(["swordsman"]);
   assert.equal(parsePeer({ ...base, whisperKey, inspect: 1 }, id, area, jobs).inspect, true);
+  const hidden = parsePeer({ ...base, whisperKey, inspect: 1, inspectPrivate: 1 }, id, area, jobs);
+  assert.equal(hidden.inspect, true, "the player still supports public replies");
+  assert.equal(hidden.inspectPrivate, true);
+  assert.equal(hidden.look.job, "swordsman");
   assert.equal(parsePeer({ ...base, whisperKey }, id, area, jobs).inspect, false, "an older client is not asked");
   assert.equal(parsePeer({ ...base, inspect: 1 }, id, area, jobs).inspect, false, "no encrypted inbox, no request");
 });
@@ -179,4 +183,42 @@ test("a kept profile is reused, then confirmed with a small same reply, and refr
   assert.ok(!world.notes.length, JSON.stringify(world.notes));
   for (const transport of world.inboxes.values()) transport.close();
   right.controller.destroy(); left.controller.destroy();
+});
+
+test("private profiles neither serve direct requests nor confirm a previous snapshot", async () => {
+  let reads=0,hidden=true;
+  const replies=[];
+  const inspector=createTownInspect({
+    getNetwork:()=>({sendInspect:async (_id,data)=>replies.push(data)}),
+    readProfile:()=>{reads++;return profile();},isPrivate:()=>hidden,interval:0,
+  });
+  const request={id:alice.id,data:{type:"request",requestId:crypto.randomUUID(),have:await inspectProfileHash(sanitizeInspectProfile(profile()))}};
+  await inspector.receive(request);
+  assert.equal(reads,0);
+  assert.deepEqual(replies,[]);
+  hidden=false;
+  const inFlight=inspector.receive(request);
+  hidden=true;
+  await inFlight;
+  assert.equal(reads,1);
+  assert.deepEqual(replies,[]);
+  inspector.destroy();
+});
+
+test("a private peer cannot reopen from the viewer cache", async () => {
+  const peer={name:"GM",look:{job:"knight"},inspect:true},requests=[],shown=[],notes=[];
+  const inspector=createTownInspect({
+    getNetwork:()=>({online:true,peer:()=>peer,sendInspect:async (_id,data)=>{requests.push(data);return {ok:true};}}),
+    show: name=>shown.push(name),system: text=>notes.push(text)
+  });
+  await inspector.request(bob.id);
+  await inspector.receive({id:bob.id,data:{type:"profile",requestId:requests[0].requestId,profile:profile()}});
+  assert.equal(inspector.cached,1);
+  peer.inspectPrivate=true;
+  assert.equal(await inspector.request(bob.id),false);
+  assert.equal(inspector.cached,0);
+  assert.deepEqual(shown,["GM"]);
+  assert.equal(requests.length,1);
+  assert.match(notes[0],/請勿觀看/);
+  inspector.destroy();
 });

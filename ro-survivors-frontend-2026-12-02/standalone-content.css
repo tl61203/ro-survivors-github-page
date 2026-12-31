@@ -634,6 +634,13 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
 #hud.has-battle-controls #dps {
   right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 72px);
 }
+/* Keep an 8px gutter to the map or its external damage button when folded. */
+#hud.gm-battle-hud #dps {
+  right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 8px);
+}
+#hud.gm-battle-hud:has(#minimap-body[hidden]) #dps {
+  right: calc(var(--col-r, 12px) + 44px + 32px + 8px);
+}
 #dps:has(.dps-copy) { width: 268px; }
 @media (max-width: 1180px) {
   #hud #dps { top: 94px; }

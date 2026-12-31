@@ -1456,6 +1456,12 @@
   .in-tower-defense #trainer-ui:has(#trainer-settings.hidden) {
     top:max(var(--trainer-y,12px),calc(max(10px,env(safe-area-inset-top)) + 56px))
   }
+  /* A default launcher must not cover the map toggle. Keep manual positions. */
+  @media (min-width:721px) and (min-height:501px) {
+    body:has(#hud.gm-battle-hud:not(.hidden)) #trainer-ui:has(#trainer-settings.hidden) {
+      top:var(--trainer-y,max(226px,32dvh))
+    }
+  }
   .cloud-player #trainer-ui {display:none}
   #trainer-launcher {font-weight:800}
   #trainer-settings {display:flex;flex-direction:column;width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
@@ -1664,7 +1670,7 @@
       <div data-scope="shared"><b>拾取金幣 ×20</b><small>套用在副本內共用的拾取金幣，開寶箱仍會扣款。</small></div>
       <div data-scope="shared"><b>副本內 EXP ×2</b><small>影響本局升級與選卡，全隊共用一次倍率。</small></div>
       <div data-scope="shared"><b>掉寶率 100%</b><small>保證通過適用的裝備、卡片、寵物蛋機率判定。掉落表、關卡條件和次數上限仍有效。</small></div>
-      <div data-scope="personal"><b>結算基本經驗 ×200</b><small>正常結算時套用在自己取得的 Base EXP，等級上限不變。</small></div>
+      <div data-scope="personal"><b>結算基本經驗 ×1000</b><small>正常結算時套用在自己取得的 Base EXP，等級上限不變。</small></div>
       <div data-scope="personal"><b>結算職業經驗 ×20</b><small>正常結算時套用在自己取得的 Job EXP，職業上限與轉職規則不變。</small></div>
     </div>
     <div class="fixed-rates">
@@ -1722,6 +1728,7 @@
       <div data-scope="town"><b>時裝設計師</b><small>造型師旁可管理時裝，使用與南門相同的清單。</small></div>
       <div data-scope="town"><b>記住上次使用的角色</b><small>下次登入時依帳號選取上次使用的角色。</small></div>
       <div data-scope="town"><b>城鎮坐姿</b><small>Insert 切換坐姿，坐下時按 Shift 加滑鼠右鍵轉向。關閉選單後維持坐姿。</small></div>
+      <div data-scope="town"><b>請勿觀看</b><small>南門不公開裝備、素質、天賦與戰績明細，仍可查看他人公開資料。職業及角色外觀仍會顯示。</small></div>
       <div data-scope="town"><b>重設視角</b><small>連按兩下滑鼠中鍵重設視角。</small></div>
     </div>
     <div class="fixed-rates">

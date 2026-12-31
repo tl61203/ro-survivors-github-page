@@ -263,7 +263,7 @@ try {
           if(W.runCards.filter(id=>id===card.ref).length!==20) throw Error("Boss stack missing");
           const settled=Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
             time:1,kills:2,level:1,win:false,cards:W.runCards,eggs:[],mvps:[],loot:[],baseExp:7,jobExp:3});
-          if(settled.exp!==1400||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
+          if(settled.exp!==7000||settled.jobExp!==60||Pt().cards[card.ref]!==20)throw Error("Settlement mismatch");
           const extra=n=>Rw(st("gm"),{trainerExpedition:true,stage:"prontera",skipped:true,
             time:1,kills:1,level:1,win:false,cards:Array(n).fill(card.ref),eggs:[],mvps:[],loot:[],baseExp:0,jobExp:0}).sale;
           gm.autoSellCards=false;
@@ -366,10 +366,10 @@ try {
   assert.equal(new Set(scopeLabels.map(([name])=>name)).size,scopeLabels.length);
   for(const [text,scope] of [["拾取範圍","個人"],["副本自動尋怪","個人"],["自動破盾","主機共享"],
     ["主副手屬性","個人"],["雙持武器普攻","個人"],["雙持攻擊技能","個人"],["副手解鎖技能","個人"],
-    ["副手解鎖天賦","個人"],["拾取金幣","主機共享"],["副本內 EXP","主機共享"],["結算職業","個人"],
+    ["副手解鎖天賦","個人"],["拾取金幣","主機共享"],["副本內 EXP","主機共享"],["結算基本經驗 ×1000","個人"],["結算職業經驗 ×20","個人"],
     ["組隊遠征難度","隊長選關"],["組隊大型遠征難度","隊長選關"],["組隊速度","隊長選關"],["組隊立即升級","隊長選關"],
     ["記住遠征地圖","個人"],["組隊坦克姿態","自行勾選"],["記住單人坦克姿態","僅單人"],
-    ["未鑲嵌寶石","個人"],["劇情自動移動","僅單人"],["全身裝備","城鎮"],["塔強化","塔內"],["免費部署","塔防"]]){
+    ["未鑲嵌寶石","個人"],["劇情自動移動","僅單人"],["全身裝備","城鎮"],["請勿觀看","城鎮"],["塔強化","塔內"],["免費部署","塔防"]]){
     assert.equal(scopeLabels.find(([name])=>name.includes(text))?.[1],scope,text);
   }
   const normalSize=page.viewportSize();

@@ -469,6 +469,8 @@ export default {
   "無法回覆好友邀請，請稍後再試。": "Could not reply to the request. Please try later.",
   "確認好友狀態中…": "Checking friend status…",
   "已向 {0} 送出好友邀請。": "Friend request sent to {0}.",
+  "請勿觀看": "Private profile",
+  "請勿觀看，對方已關閉角色資料查看。": "This player has turned off character inspection.",
   "對方已離開南門。": "The player has left the South Gate.",
   "對方的版本還不能查看裝備，請對方更新遊戲。": "Their version can't share gear. Ask them to update the game.",
   "南門連線中斷，請重新連線後再試。": "South Gate disconnected. Reconnect and try again.",

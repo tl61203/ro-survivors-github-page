@@ -48,6 +48,7 @@ Is.prototype.spawn=function(dt){
 const score=hl;
 hl=c=>c.id===window.fixtureId?window.fixtureGS:score(c);
 window.expedition={
+  inspectProfile:()=>WA(st(pc)),
   spawnHall,
   modChecks(){
     const w=W, hero=this.saved();
@@ -453,7 +454,7 @@ async function checkPartyMods(host,mate,mvp){
     console.log("Party settlement",result);
     assert.equal(result.held,20);
     assert.ok(result.sale.gm&&result.sale.base>0&&result.sale.job>0&&result.sale.result.sale.cards>=20);
-    assert.equal(result.sale.result.exp,Math.round(result.sale.base*200));
+    assert.equal(result.sale.result.exp,Math.round(result.sale.base*1000));
     assert.equal(result.sale.result.jobExp,Math.round(result.sale.job*20));
   }
 }
@@ -508,6 +509,11 @@ async function expedition(players,stage,map,mvp){
     assert.equal(await p.locator("#speed-btn").isVisible(),false);
     assert.equal(await p.locator("#speed-label").textContent(),"x"+pace);
     assert.equal(await p.locator('[data-battle-control="speed"]').count(),0);
+    if(testMod){
+      assert.equal(await p.locator("#battle-controls").isVisible(),false);
+      assert.equal(await p.locator("#battle-controls > *, .battle-menu").count(),0);
+      assert.equal(await p.locator("#hud.gm-battle-hud:not(.has-battle-controls)").count(),1);
+    }
     const elapsed=await p.evaluate(()=>window.expedition.slowFrame());
     assert.ok(Math.abs(elapsed-pace/12)<1e-6,JSON.stringify({stage,pace,elapsed}));
   }
@@ -647,6 +653,18 @@ try{
   const chrome=process.env.CHROME_PATH??"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),args:["--enable-unsafe-swiftshader","--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]});
   const leader=await player("遠征隊長"),mate=await player("遠征隊員");
+  if(testMod){
+    for(const page of [leader,mate]){
+      assert.equal(await page.evaluate(()=>expedition.inspectProfile()),null);
+      await page.locator(".town-player-name[data-peer-id]").first().click();
+      const inspect=page.locator('[data-town-party="inspect"]');
+      assert.equal(await inspect.textContent(),"請勿觀看");
+      await inspect.click();
+      await page.getByText(/請勿觀看，對方已關閉角色資料查看/).first().waitFor();
+      assert.equal(await page.locator("#inspect").isVisible(),false);
+    }
+    console.log("Both GM profiles private at the South Gate");
+  }
   await open(leader);await action(leader,"create").click();
   const code=await leader.locator("#party-current-code").inputValue();
   await open(mate);await mate.locator(".party-more summary").click();

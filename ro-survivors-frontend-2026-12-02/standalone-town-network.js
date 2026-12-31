@@ -4,8 +4,10 @@ import { createWhisperIdentity, createWhisperTransport } from "./standalone-town
 
 export async function createTownNetwork({ config, id, metadata, area, jobs, equipment, onPeer, onMotion, onLook = () => {}, onContact = () => {}, onGuild = () => {}, onLeave, onChat, onWhisper = () => {}, onRelayStatus = () => {}, onParty = () => {}, onInspect = () => {}, partyInvites = false, onEmote = () => {}, onStatus, onCount, clientFactory, whisperIdentity }) {
   const identity = await (whisperIdentity ?? createWhisperIdentity());
-  // inspect: 1 tells peers this client answers 查看裝備 requests.
-  const snapshot = () => ({ ...metadata(), whisperKey: identity.publicKey, partyInvites: partyInvites ? 1 : 0, inspect: 1 });
+  // Protocol support is bidirectional. Privacy only applies to requests for
+  // our own profile. Older clients need inspect:1 to reply to public requests.
+  const snapshot = () => ({ ...metadata(), whisperKey: identity.publicKey, partyInvites: partyInvites ? 1 : 0,
+    inspect: 1, ...(globalThis.roBattleTrainer ? {inspectPrivate:1} : {}) });
   const createClient = clientFactory ?? (await import("./vendor/supabase-client.js")).createClient;
   const client = createClient(config.supabaseUrl, config.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -122,6 +124,8 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
         receiveLook(peerId, { look: peer.look, seq: peer.lookSeq });
         // Quick-party seeking changes through Presence only.
         const current = peers.get(peerId);
+        current.inspect = peer.inspect;
+        current.inspectPrivate = peer.inspectPrivate;
         if (current.friendContact !== peer.friendContact) {
           current.friendContact = peer.friendContact;
           onContact(peerId);
@@ -303,7 +307,7 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
     async sendInspect(peerId, data) {
       const peer = peers.get(peerId);
       if (!peer) return {ok:false,reason:"missing"};
-      if (!peer.inspect) return {ok:false,reason:"unsupported"};
+      if (!peer.inspect || (peer.inspectPrivate && data.type === "request")) return {ok:false,reason:"unsupported"};
       return whispers.send(peer, data, "inspect");
     },
     resync() { if (isCurrent()) void broadcast("hello", {}); },

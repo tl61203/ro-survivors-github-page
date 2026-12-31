@@ -469,6 +469,8 @@ export default {
   "無法回覆好友邀請，請稍後再試。": "No se pudo responder a la solicitud. Inténtalo más tarde.",
   "確認好友狀態中…": "Comprobando la amistad…",
   "已向 {0} 送出好友邀請。": "Solicitud enviada a {0}.",
+  "請勿觀看": "Perfil privado",
+  "請勿觀看，對方已關閉角色資料查看。": "Este jugador ha desactivado la inspección de su personaje.",
   "對方已離開南門。": "El jugador ha salido de la Puerta Sur.",
   "對方的版本還不能查看裝備，請對方更新遊戲。": "Su versión no permite ver el equipo. Pídele que actualice el juego.",
   "南門連線中斷，請重新連線後再試。": "Puerta Sur desconectada. Reconéctate e inténtalo de nuevo.",

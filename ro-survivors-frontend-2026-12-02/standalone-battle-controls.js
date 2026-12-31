@@ -135,7 +135,7 @@ export function mountMinimapToggle(root, endless, text) {
 }
 
 export function mountBattleControls({ game, enabled, text,
-  pickLevel, pickChest, closePicker, checkpoint, dropName, toast, showCompactDrop, clearCompactDrops, autoPickHint, qualities = [], collapseToolbar = true,
+  pickLevel, pickChest, closePicker, checkpoint, dropName, toast, showCompactDrop, clearCompactDrops, autoPickHint, qualities = [], collapseToolbar = true, hideToolbar = false,
   root = document.getElementById("battle-controls"), storage }) {
   if (!root || !enabled || game.standaloneParty?.room?.pvpRules === "duel" || game.script?.modScene || game.endless || game.isStory || game.coop && !game.standaloneParty) return null;
   // The auto group starts open on desktop and collapsed on phones (touch or narrow screens),
@@ -156,6 +156,42 @@ export function mountBattleControls({ game, enabled, text,
   };
   // The sell threshold is a device setting like the other shortcuts, so it carries into the next run.
   game.autoSell = qualities.length ? readAutoSell(settingsStorage, qualities.length) : null;
+  const hud = root.closest("#hud");
+  // GM decisions run in the battle callbacks. Keep the saved loot presentation
+  // without creating controls, popup menus, listeners or a timer observer.
+  if (hideToolbar) {
+    root.hidden = true;
+    root.replaceChildren();
+    hud?.classList.add("gm-battle-hud");
+    return {
+      update() {},
+      reveal,
+      destroy() {
+        dropLine?.remove();
+        hud?.classList.remove("gm-battle-hud");
+      },
+    };
+  }
+
+  function reveal(drop, done) {
+    if (!canSimplifyBattleDrop(drop) || (dropMode === "off" && !drop.autoSold)) return false;
+    const sold = drop.autoSold ? text("Vendido", "Sold", "已賣出", "Vendido", "売却") : "";
+    if (dropMode === "compact") {
+      showCompactDrop(drop, sold);
+    } else {
+      const prefix = sold ? sold + text(": ", ": ", "：", ": ", "：") : "";
+      if (dropMode === "skip") dropLine?.remove();
+      const notice = toast(prefix + dropName(drop), drop.quality);
+      if (dropMode === "skip") {
+        dropLine = notice;
+        dropLine.classList.add("battle-drop-line");
+      }
+    }
+    drop.closed?.();
+    done();
+    return true;
+  }
+
   const labels = {
     compact: () => text("Presentación del botín", "Drop display", "掉落展示", "Exibição de drops", "ドロップ表示"),
     autoPick: () => text("Auto habilidades", "Auto skills", "自動選取卡片", "Habilidades auto", "スキル自動"),
@@ -178,7 +214,6 @@ export function mountBattleControls({ game, enabled, text,
     autoSell: text("Vende al Mercader de minerales el equipo de la calidad elegida o inferior al guardar la partida; las cartas no se venden. Pulsa otra vez para desactivarla.", "Sells gear of the chosen quality or lower to the Ore Merchant when the run is saved; cards are kept. Click again to turn it off.", "選擇品質後，該品質及以下的裝備會在結算時自動賣給礦石商人換卡普拉點數；卡片不會賣出。開啟時再點一次即關閉。", "Vende ao Mercador de minérios o equipamento da qualidade escolhida ou inferior ao salvar a partida; cartas não são vendidas. Toque de novo para desligar.", "選んだ品質以下の装備を、終了時に鉱石商人へ自動で売却します。カードは売却しません。もう一度押すとオフになります。"),
   };
   const buttons = new Map();
-  const hud = root.closest("#hud");
   hud?.classList.add("has-battle-controls");
   root.replaceChildren();
   root.classList.toggle("has-toolbar-toggle", collapseToolbar);
@@ -488,24 +523,7 @@ export function mountBattleControls({ game, enabled, text,
   }
   return {
     update,
-    reveal(drop, done) {
-      if (!canSimplifyBattleDrop(drop) || (dropMode === "off" && !drop.autoSold)) return false;
-      const sold = drop.autoSold ? text("Vendido", "Sold", "已賣出", "Vendido", "売却") : "";
-      if (dropMode === "compact") {
-        showCompactDrop(drop, sold);
-      } else {
-        const prefix = sold ? sold + text(": ", ": ", "：", ": ", "：") : "";
-        if (dropMode === "skip") dropLine?.remove();
-        const notice = toast(prefix + dropName(drop), drop.quality);
-        if (dropMode === "skip") {
-          dropLine = notice;
-          dropLine.classList.add("battle-drop-line");
-        }
-      }
-      drop.closed?.();
-      done();
-      return true;
-    },
+    reveal,
     destroy() {
       menuEvents.abort();
       for (const menu of menus.values()) menu.remove();

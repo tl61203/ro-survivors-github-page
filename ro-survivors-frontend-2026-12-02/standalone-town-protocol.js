@@ -193,5 +193,5 @@ export function parsePeer(value, id, area, jobs, equipment) {
     ? {guild: {name: guildName, emblem,
       ...(validPeerId(value.guild.emblemId) ? {emblemId:value.guild.emblemId} : {}), ...(title ? {title} : {})}} : {};
   const guildInvites = value.guildInvites === 1 && !!contact.friendContact && !value.guild;
-  return { id, name, look, lookSeq, motion, ...contact, ...guild, guildInvites, partyInvites: value.partyInvites === 1, inspect: value.inspect === 1 && validWhisperKey(value.whisperKey), ...(value.pvpChallenges===1?{pvpChallenges:true,...value.pvpDuels===1?{pvpDuels:true}:{},pvpBusy:value.pvpBusy===1,...pvpParty?{pvpParty}:{}}:{}), ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}), ...(quick && value.partyInvites === 1 ? { quick } : {}) };
+  return { id, name, look, lookSeq, motion, ...contact, ...guild, guildInvites, partyInvites: value.partyInvites === 1, inspect: value.inspect === 1 && validWhisperKey(value.whisperKey), ...(value.inspectPrivate === 1 ? {inspectPrivate:true} : {}), ...(value.pvpChallenges===1?{pvpChallenges:true,...value.pvpDuels===1?{pvpDuels:true}:{},pvpBusy:value.pvpBusy===1,...pvpParty?{pvpParty}:{}}:{}), ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}), ...(quick && value.partyInvites === 1 ? { quick } : {}) };
 }

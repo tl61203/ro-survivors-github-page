@@ -64,6 +64,15 @@ try {
           check(PI(perk.id)&&Yu(wa(),perk.id)===previous+1,"Deed purchase");
           return {stats:a.stats,talents:Object.keys(max).length,dyes:dyes.length,costumes:Jv().size};
         },
+        checkDrops(){
+          let closed=0,done=0;
+          const drop={kind:"gear",id:1105,quality:1,affixes:[],closed(){closed++}};
+          const reveal=yt.battleControls;
+          reveal.update();
+          check(!reveal.reveal({...drop,roll:true},()=>done++),"Skipped a roll");
+          check(reveal.reveal(drop,()=>done++)&&closed===1&&done===1,"Drop not settled once");
+          check(document.querySelector(".battle-drop-line"),"Lost saved skip setting");
+        },
         checkRun(){
           const r=W, upgrades=r.endlessUps;
           const hp=r.stats.maxHp;
@@ -149,6 +158,10 @@ try {
           r.tryOpenChest(chest);
           await Promise.resolve();
           check(r.runItems.slots.size>0&&r.state==="playing","Background chest");
+          r.level=Hu.level;
+          check(r.askSkillDeity(),"No deity offer");
+          await Promise.resolve();
+          check(r.runItems.skillDeity()&&r.state==="playing","Background deity");
           const start=r.time;
           // Trigger the browser visibility event and let the real worker run.
           Object.defineProperty(document,"hidden",{configurable:true,value:true});
@@ -250,11 +263,39 @@ try {
   await click('#shop-sell-btn');await click('#npc-options button.primary');
   assert.equal(await page.evaluate(()=>gmAudit.cardCount()),20);
   await click('#shop-close');
-  await page.evaluate(()=>gmAudit.start());
+  await page.evaluate(()=>{
+    localStorage.setItem("ro-survivors:battle-compact-drops","skip");
+    localStorage.setItem("ro-survivors:battle-toolbar-hidden","0");
+    localStorage.setItem("ro-survivors:battle-auto-open","1");
+    return gmAudit.start();
+  });
   console.log(await page.evaluate(()=>gmAudit.effects()));
-  const toolbar=page.locator('.has-toolbar-toggle .battle-controls-title').first();
-  await toolbar.click();assert.equal(await toolbar.getAttribute("aria-expanded"),"false");
-  await toolbar.click();assert.equal(await toolbar.getAttribute("aria-expanded"),"true");console.log(await page.evaluate(()=>gmAudit.checkRun()));
+  await page.evaluate(()=>gmAudit.checkDrops());
+  const viewport=page.viewportSize(),dps=page.locator("#dps"),map=page.locator("#minimap");
+  if(!await dps.isVisible())await page.keyboard.press("k");
+  const checkLayout=async folded=>{
+    assert.equal(await page.locator("#battle-controls").isVisible(),false);
+    assert.equal(await page.locator("#battle-controls > *, .battle-menu").count(),0);
+    assert.equal(await page.locator("#hud.has-battle-controls").count(),0);
+    const stats=await dps.boundingBox(),anchor=await (folded?page.locator("#dps-toggle"):map).boundingBox();
+    assert.ok(stats&&anchor&&stats.x>=0,"Damage panel and map must remain on screen");
+    const gap=anchor.x-stats.x-stats.width;
+    assert.ok(gap>0&&gap<=(await map.boundingBox()).width*(folded ? .25 : .1),JSON.stringify({stats,anchor,gap}));
+    console.log("GM HUD",page.viewportSize().width,folded?"folded":"open","gap",gap);
+  };
+  for(const [width,height] of [[1024,768],[1920,1080],[3840,2160]]){
+    await page.setViewportSize({width,height});
+    await checkLayout(false);
+    await click("#minimap-toggle");
+    await checkLayout(true);
+    await click("#minimap-toggle");
+  }
+  await page.setViewportSize(viewport);
+  await page.keyboard.press("k");
+  assert.equal(await dps.isVisible(),false);
+  await click("#dps-toggle");
+  assert.equal(await dps.isVisible(),true);
+  console.log(await page.evaluate(()=>gmAudit.checkRun()));
   console.log(await page.evaluate(()=>gmAudit.defense()));
   console.log(await page.evaluate(()=>gmAudit.background()));
   await page.reload();await ready();await page.evaluate(()=>gmAudit.start("endless"));console.log(await page.evaluate(()=>gmAudit.checkRun()));

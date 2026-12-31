@@ -166,7 +166,7 @@ export function mountTownPartyInvites({lobby,townFriends,getNetwork,getParty,sys
       else recruit.remove();
     }
     updateGuild();
-    if(inspect)menu.append(button(uiText("查看裝備"),"inspect",()=>void inspect(peer.id)));
+    if(inspect)menu.append(button(peer.inspectPrivate?uiText("請勿觀看"):uiText("查看裝備"),"inspect",()=>void inspect(peer.id)));
     menu.append(button(uiText("密語"),"whisper",()=>whisperTo(peer.id,peer.name)),button(uiText("關閉"),"close",()=>{}));
     menu.onkeydown=event=>{event.stopPropagation();if(event.key==="Escape"){event.preventDefault();event.stopPropagation();lobby.closeMenu();document.querySelector(`.town-player-name[data-peer-id="${peer.id}"]`)?.focus();}};
     document.getElementById("lobby-ui").append(menu);lobby.menu={id:peer.id,el:menu,follow:false,updateGuild};

@@ -12,7 +12,7 @@ const CACHE_LIMIT = 50;
 // names the kept fingerprint and an unchanged player answers "same" instead of
 // sending the profile again. `fresh` stays longer than the answer `interval`,
 // so ordinary repeated clicks never meet the answering player's rate limit.
-export function createTownInspect({getNetwork,readProfile,show,system,timeout=8000,interval=2000,fresh=10000}) {
+export function createTownInspect({getNetwork,readProfile,show,system,isPrivate=()=>!!globalThis.roBattleTrainer,timeout=8000,interval=2000,fresh=10000}) {
   const failures = {missing:uiText("對方已離開南門。"),unsupported:uiText("對方的版本還不能查看裝備，請對方更新遊戲。"),offline:uiText("南門連線中斷，請重新連線後再試。"),timeout:uiText("對方沒有回應，請稍後再試。"),wait:uiText("正在查看其他玩家，請稍候。")};
   let destroyed=false,waiting=null;
   const answered=new Map(),cache=new Map();
@@ -21,9 +21,15 @@ export function createTownInspect({getNetwork,readProfile,show,system,timeout=80
     cache.delete(peerId);cache.set(peerId,entry);
     if(cache.size>CACHE_LIMIT)cache.delete(cache.keys().next().value);
   }
+  function privateNotice(peerId){
+    cache.delete(peerId);
+    system(uiText("請勿觀看，對方已關閉角色資料查看。"));
+    return false;
+  }
   function open(peerId,profile){
     const peer=getNetwork()?.peer(peerId);
     if(!peer){system(failures.missing);return false;}
+    if(peer.inspectPrivate)return privateNotice(peerId);
     try{show(peer.name,peer.look,profile);return true;}
     catch(error){system(uiText("無法顯示這位玩家的裝備。"));console.warn("[south-gate] Inspect failed",error?.name);return false;}
   }
@@ -32,6 +38,7 @@ export function createTownInspect({getNetwork,readProfile,show,system,timeout=80
     if(destroyed)return false;
     if(!network?.online){system(failures.offline);return false;}
     if(!peer){system(failures.missing);return false;}
+    if(peer.inspectPrivate)return privateNotice(peerId);
     if(!peer.inspect){system(failures.unsupported);return false;}
     if(waiting){system(failures.wait);return false;}
     const kept=cache.get(peerId);
@@ -45,6 +52,9 @@ export function createTownInspect({getNetwork,readProfile,show,system,timeout=80
     }catch{if(waiting?.requestId===requestId)settle(failures.offline);return false;}
   }
   async function answer(message,data){
+    // Presence is only a hint. A direct or stale request must not read the save
+    // or confirm a cached snapshot, including through other inspect channels.
+    if(isPrivate())return;
     const now=Date.now();
     // One answer per player every couple of seconds; requests are cheap to send.
     if(now-(answered.get(message.id)??-Infinity)<interval)return;
@@ -54,7 +64,7 @@ export function createTownInspect({getNetwork,readProfile,show,system,timeout=80
     if(!profile||destroyed)return;
     const hash=await inspectProfileHash(profile);
     const reply=data.have===hash?{type:"same",requestId:data.requestId,hash}:{type:"profile",requestId:data.requestId,profile};
-    if(!destroyed)await getNetwork()?.sendInspect(message.id,reply).catch(()=>{});
+    if(!destroyed&&!isPrivate())await getNetwork()?.sendInspect(message.id,reply).catch(()=>{});
   }
   async function receive(message){
     if(destroyed)return;

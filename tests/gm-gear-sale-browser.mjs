@@ -205,7 +205,7 @@ try {
           loot:[filler,greatsword,spear].map(({itemId,quality,tier,ilvl,affixes})=>({id:itemId,quality,tier,ilvl,affixes}))});
         for(let i=0;i<3;i++){
           const result=run();
-          check(result.exp===600&&result.jobExp===40,"EXP at capacity");
+          check(result.exp===3000&&result.jobExp===40,"EXP at capacity");
           check(result.sale.gear===2&&result.sale.kafra===payout&&!result.overflowSold,"Incorrect full sale "+JSON.stringify({i,payout,result}));
           check(!result.storageMove&&!result.sale.rechecked,"Unwanted move or previous sale");
           check(hero().inventory.length===1003+i,"Missing retained upgrade");
