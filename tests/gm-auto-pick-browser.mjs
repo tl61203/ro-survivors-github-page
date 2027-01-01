@@ -69,7 +69,7 @@ try {
       }
       check(new Set(run.slots).size===5,"repeated an attack");
       const deity=run.runItems.skillDeity()?.item;
-      check(deity&&deity===run.slots.find(trainerDeityAttack)&&run.runItems.deityLevel(deity)===run.level,"auto deity draft");
+      check(deity&&deity===run.slots.find(trainerDeityAttack)&&run.runItems.deityLevel(deity)===Math.ceil(run.level/10),"auto deity draft");
       run.focused.clear();
       run.pendingLevelUps=1;run.openLevelUp();await Promise.resolve();
       check(actions[0]?.[1]==="rerollDeck"&&actions[0][0]===0,"did not search for the first attack");

@@ -10778,21 +10778,25 @@ const U0="ro-survivors.perf",iE=500,rE=33;function vV(){const a=new URLSearchPar
 function trainerUnlimitedPicker(run){
   return !!globalThis.roBattleTrainer&&trainerPlayer(run)&&!run.endless&&!run.replayMoves;
 }
-// Skill deities follow the player's level in a GM PvE run. Towers grant a
+// GM PvE starts at Lv 1 with the normal rank interval. Towers grant a
 // separate "deity" item. Shared encounters retain their original rules.
 function trainerDeityGuide(){
-  return S("Desde Nv 1, la Deity sigue al ataque más usado en los últimos 10 s. En empates no cambia. Su rango sigue el nivel de la partida o sube cada 10 pisos en la torre.",
-    "From Lv 1, the deity follows the attack cast most often in the last 10 seconds. Ties keep the current skill. Rank follows run level or rises every 10 tower floors.",
-    "副本 Lv1 解鎖，先附在第一個學會的攻擊技能。每秒統計最近 10 秒的施放次數，換到最常用的攻擊技能，平手保留原招。多段、範圍、持續傷害和追加命中都只算一次。普攻、增益和被動不參與。神祇階級等於本局等級，切換不降階。無盡之塔每 10 層升一階。",
-    "A partir do Nv 1, a Divindade acompanha o ataque mais usado nos últimos 10 s. Empates mantêm o atual. O grau acompanha o nível da partida ou sobe a cada 10 andares na torre.",
-    "Lv 1から直近10秒で最も多く発動した攻撃スキルに神格が付きます。同数なら現在のスキルを維持します。ランクはプレイ中のレベルに連動し、塔では10階ごとに上昇します。");
+  return S("Desde Nv 1, la Deity sigue al ataque más usado en los últimos 10 s. En empates no cambia. Sube un rango cada 10 niveles de la partida o cada 10 pisos en la torre.",
+    "From Lv 1, the deity follows the attack cast most often in the last 10 seconds. Ties keep the current skill. Rank increases every 10 run levels (Lv 1, 11, 21…) or every 10 tower floors.",
+    "副本 Lv1 解鎖，先附在第一個學會的攻擊技能。每秒統計最近 10 秒的施放次數，換到最常用的攻擊技能，平手保留原招。多段、範圍、持續傷害和追加命中都只算一次。普攻、增益和被動不參與。神祇從第 1 階開始，副本每升 10 級升一階（Lv11、21、31…），切換不降階。無盡之塔每 10 層升一階。",
+    "A partir do Nv 1, a Divindade acompanha o ataque mais usado nos últimos 10 s. Empates mantêm o atual. O grau sobe a cada 10 níveis da partida ou a cada 10 andares na torre.",
+    "Lv 1から直近10秒で最も多く発動した攻撃スキルに神格が付きます。同数なら現在のスキルを維持します。ランクはプレイ中に10レベル上がるごとに、塔では10階ごとに上昇します。");
 }
 function trainerLevelDeity(run) {
   return !!run.localStageLoot && !run.serverDrops && !run.serverLoot &&
     !run.isSkillTest && run.stageId!=="endless" && trainerUnlimitedPicker(run);
 }
+function trainerDeityRank(level) {
+  // Count full intervals from the unlock, even if the first attack is learned later.
+  return level<1 ? 0 : 1+Math.floor((level-1)/Hu.every);
+}
 function runDeityRank(run) {
-  return trainerLevelDeity(run) ? run.level : WE(run.level);
+  return trainerLevelDeity(run) ? trainerDeityRank(run.level) : WE(run.level);
 }
 function runItemRankLabel(run, slot, item, compact=false) {
   const rank=item.vals.length;
@@ -10863,7 +10867,10 @@ function trainerSyncDeity(run,counts) {
     slot={item:best,vals:[],quality:No};
     slots.set(key,slot);
   }else if(slot.item!==best)slot.item=best;
-  if(!tower && slot.vals.length!==run.level)slot.vals=Array(run.level).fill(1);
+  if(!tower){
+    const rank=trainerDeityRank(run.level);
+    if(slot.vals.length!==rank)slot.vals=Array(rank).fill(1);
+  }
   return true;
 }
 function trainerSkillRanks(run){
@@ -11674,7 +11681,9 @@ function expeditionProgressionEvents() {
       q.autoDeity = true, rf(), ve("skill-tip");
       const N = battleShortcuts.pickSkillDeity(q, q.skillDeitySkills());
       N && q.chooseSkillDeity(N), Ts();
-    } }], title: d("Elige tu Deity"), subtitle: trainerLevelDeity(q)?S("Un rango por nivel","One rank per level","每升 1 級，神祇升 1 階","Um grau por nível","1レベルごとに1ランク上昇"):d("Solo una: sube un rango cada {n} niveles", { n: Hu.every }), cards: T.map((N) => {
+    } }], title: d("Elige tu Deity"), subtitle: trainerLevelDeity(q)
+        ? S("Un rango cada 10 niveles (Nv 1, 11, 21…)", "One rank every 10 levels (Lv 1, 11, 21…)", "每升 10 級，神祇升一階（Lv1、11、21…）", "Um grau a cada 10 níveis (Nv 1, 11, 21…)", "10レベルごとに1ランク上昇（Lv 1、11、21…）")
+        : d("Solo una: sube un rango cada {n} niveles", { n: Hu.every }), cards: T.map((N) => {
       const D = q.weapons.find((R) => R.id === N);
       return { color: "#a07ae0", icon: bn(N) ? nl(q, N) : re.icons.get(we[N].icon) ?? "", badge: d("Deity"), name: `${we[N].name} Deity`, sub: d("Rango {n}", { n: j }), lines: D ? so.deityTexts(D, j) : [] };
     }), compact: true, onPick: (N) => {

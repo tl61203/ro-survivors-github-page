@@ -43,7 +43,7 @@ try {
       await w.world3d.whenReady();Es.ticker.stop();
       const deity=()=>w.runItems.skillDeity()?.item;
       const get=id=>w.weapons.find(a=>a.id===id);
-      const match=(id,n=w.level)=>{
+      const match=(id,n=Math.ceil(w.level/10))=>{
         check(deity()===id&&w.runItems.deityLevel(id)===n,"binding "+JSON.stringify([deity(),id,n,w.runItems.skillDeity()]));
         check(w.weapons.filter(x=>w.runItems.deityMod(x)).length===1,"stacked deities");
       };
@@ -85,7 +85,7 @@ try {
           check(w.trainerDeityUsage?.casts.length===snap.gmDeityCasts.length,"lost usage at restore");
           w.time+=1;trainerReviewDeity(w);match("magnum");
         }
-        return {restored:deity(),rank:w.level};
+        return {restored:deity(),level:w.level,rank:w.runItems.deityLevel(deity())};
       }else{
         check(w.level===1&&w.skillDeityOpen&&!w.needsSkillDeity()&&!deity(),"Lv1 waiting");
         w.chooseSkillDeity(w.basicAttack);check(!deity(),"took basic");
@@ -95,13 +95,15 @@ try {
           check(!trainerLevelDeity(Object.assign(Object.create(w),flags)),"leaked into "+Object.keys(flags));
         }
         const guide=Q9.render();
-        check(guide.includes("最近 10 秒")&&!guide.includes("Lv 20"),"stale wiki");
-        setLevel(7);learn("bash");match("bash");
-        for(const n of [8,19,20,21,30,100,7]){
-          setLevel(n);match("bash");
-          check(near(w.runItems.deityMod(get("bash")).dmg,.2*n),"wrong rank");
-          check(df(w).includes('data-item="skill"')&&df(w).includes('class="lvl">+'+n+'</span>')&&
-            n4(w,"skill").includes("Lv "+n)&&o4(w,"bash").includes("Deity Lv "+n),"wrong HUD "+n);
+        check(guide.includes("最近 10 秒")&&guide.includes("每升 10 級")&&!guide.includes("Lv 20"),"stale wiki");
+        // A late first attack catches up to the run, not the skill's own level.
+        if(mode==="combat")setLevel(25);
+        learn("bash");match("bash",mode==="combat"?3:1);
+        for(const [level,rank] of [[1,1],[10,1],[11,2],[20,2],[21,3],[30,3],[31,4],[100,10],[101,11],[25,3]]){
+          setLevel(level);match("bash",rank);
+          check(runDeityRank(w)===rank&&near(w.runItems.deityMod(get("bash")).dmg,.2*rank),"wrong rank at "+level);
+          check(df(w).includes('data-item="skill"')&&df(w).includes('class="lvl">+'+rank+'</span>')&&
+            n4(w,"skill").includes("Lv "+rank+"<")&&o4(w,"bash").includes("Deity Lv "+rank+"<"),"wrong HUD at "+level);
         }
         learn("magnum");
         const upgrade=id=>{
@@ -112,7 +114,7 @@ try {
         check(w.skillLevel("bash")>w.skillLevel("magnum"),"need a higher-level rival");
       }
       check(trainerDualWield(w),"missing dual "+JSON.stringify([w.loadout.trainerOffhand,st(id).equipped]));
-      const rank=tower?2:w.level;
+      const rank=tower?2:3;
       const bash=get("bash"),magnum=get("magnum");
       const items=w.runItems,slot=items.skillDeity(),values=slot.vals;
       mark("bash");
@@ -268,7 +270,14 @@ try {
   console.log("Normal timers",flow.casts.length,flow.trace,flow.tallies.at(-1),flow.hands);
   const {saved,...report}=await audit("combat");
   console.log("Combat",report);
-  console.log(await audit("resume",saved));
+  for(const count of [3,25]){
+    // Resume a normal snapshot and one made by the old one-rank-per-level build.
+    const snapshot=structuredClone(saved);
+    snapshot.runItems.find(([key])=>key==="skill")[1].vals=Array(count).fill(1);
+    const result=await audit("resume",snapshot);
+    assert.deepEqual(result,{restored:"magnum",level:25,rank:3});
+    console.log("Resume from rank",count,result);
+  }
   const legacy=structuredClone(saved);
   delete legacy.gmDeityCasts;
   legacy.skillDeityPending=1;

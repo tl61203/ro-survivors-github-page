@@ -448,7 +448,7 @@ async function checkPartyMods(host,mate,mvp){
   },null,{timeout:14000});
   if(testMod)for(const page of pages)await page.evaluate(()=>{
     const w=expedition.world(),skill=w.runItems.skillDeity()?.item;
-    if(!skill||!w.slots.includes(skill)||skill===w.basicAttack||w.runItems.deityLevel(skill)!==w.level)
+    if(!skill||!w.slots.includes(skill)||skill===w.basicAttack||w.runItems.deityLevel(skill)!==Math.ceil(w.level/10))
       throw Error("local co-op deity "+JSON.stringify([skill,w.slots,w.level]));
   });
   console.log("Shared EXP, money, loot, background and auto-pick passed");
