@@ -38,7 +38,7 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   const people = new Map(), byNid = new Map([[BOSS_NID, boss]]), limit = touch ? ARENA_TOUCH_AVATARS : ARENA_NEAR;
   const url = worldBossArenaUrl(endpoint);
   let ws = null, me = null, destroyed = false, final = "", closedAt = 0, askedAt = -Infinity, failures = 0, retry = 0, placed = false;
-  let heardAt = 0, checkedAt = clock();
+  let heardAt = 0, checkedAt = clock(), rechecking = false;
   let frame = null, frameAt = -Infinity, points = 0, acts = [], actsAt = -Infinity, sentAt = -Infinity, sentKey = "", pickedAt = -Infinity;
   let burrows = [], phasesDone = 0, helps = [], helpedAt = -Infinity;
   const mates = new Map();
@@ -50,7 +50,7 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   // hunt report brings the result; this is only for when it does not come.
   function failed() {
     if (destroyed || live() || run.over()) return null;
-    if (["replaced", "full", "version"].includes(final)) return final;
+    if (["battle_expired", "replaced", "full", "version"].includes(final)) return final;
     const event = run.state?.event, serverNow = (run.state?.now ?? Date.now()) + Date.now() - run.receivedAt;
     if (final && clock() - closedAt > GIVE_UP_MS || event && serverNow > event.endsAt + GIVE_UP_MS) return "lost";
     return null;
@@ -99,13 +99,16 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   }
 
   function connect() {
-    if (destroyed || final) return;
+    if (destroyed || final || run.expired) return;
     if (!url) { final = "bad_request"; closedAt = clock(); return; }
     let socket;
     try { socket = new WebSocketImpl(url); } catch { return again(); }
     ws = socket; heardAt = clock();
     socket.binaryType = "arraybuffer";
-    socket.onopen = () => socket.send(JSON.stringify({ t: "hello", v: ARENA_PROTOCOL, kind: "anon", id: run.pid, entry:run.entry, profile: { name: arenaName(run.name), look }, ...party ? { party } : {} }));
+    socket.onopen = () => {
+      if (ws !== socket || destroyed || run.expired) return;
+      socket.send(JSON.stringify({ t: "hello", v: ARENA_PROTOCOL, kind: "anon", id: run.pid, entry:run.entry, profile: { name: arenaName(run.name), look }, ...party ? { party } : {} }));
+    };
     socket.onmessage = event => {
       if (ws !== socket || destroyed) return;
       heardAt = clock();
@@ -116,7 +119,14 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
     socket.onclose = event => {
       if (ws !== socket) return;
       lose();
-      if (FINAL.has(event.reason)) { final = event.reason==="battle_expired" ? "replaced" : event.reason; closedAt = clock(); }
+      if (event.reason === "battle_expired" && run.entry && !rechecking) {
+        rechecking = true;
+        return again();
+      }
+      if (FINAL.has(event.reason)) {
+        final = event.reason; closedAt = clock();
+        if (final === "battle_expired" && !run.over()) run.expire();
+      }
       again();
     };
   }
@@ -143,7 +153,8 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
 
   function receive(message) {
     if (message.t === "welcome") {
-      clear(); me = message.me; failures = 0; sentKey = ""; run.arenaMap = message.map;
+      clear(); me = message.me; failures = 0; sentKey = ""; rechecking = false;
+      run.arenaJoined(message.map);
       message.players.forEach(row => meet(row, message.mates));
       if (!placed) { placed = true; spread(); }
     } else if (me === null) return;

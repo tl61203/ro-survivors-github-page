@@ -13,10 +13,11 @@ const returnRetryMs = 1200;
 const reloadGapMs = 15000; // never reload in a loop
 const quietReasons = ["syncBusy", "deviceOffline", "handoffWait"];
 
-export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, retry, exit, flush, confirmedImports, onLeaseChange, onFriend, onGuild, beforeReload = () => true}) {
+export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, retry, exit, atTitle = () => false, switchGuest, flush, confirmedImports, onLeaseChange, onFriend, onGuild, beforeReload = () => true}) {
   const dialog = document.getElementById("cloud-device");
   const again = dialog.querySelector("#cloud-device-retry");
   const leave = dialog.querySelector("#cloud-device-exit");
+  const guest = dialog.querySelector("#cloud-device-guest");
   const takeover = dialog.querySelector("#cloud-device-takeover");
   const key = storageKey + ":device";
   let device = sessionStorage.getItem(key);
@@ -43,13 +44,18 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
 
   function render() {
     if (!reason) return;
+    const offerGuest = atTitle() && !leaving && reason !== "handoffSaving";
+    const message = offerGuest && reason === "deviceOffline" ? "titleOffline"
+      : flush && reason === "deviceLocked" ? "handoffOffer" : quiet() && reason === "deviceOffline" ? "syncBusy" : reason;
     dialog.querySelector("h2").textContent = label("deviceTitle");
-    dialog.querySelector("p").textContent = label(
-      flush && reason === "deviceLocked" ? "handoffOffer" : quiet() && reason === "deviceOffline" ? "syncBusy" : reason);
+    dialog.querySelector("p").textContent = label(message);
     again.textContent = label(reason === "deviceReload" ? "returnTitle" : "retry");
     leave.textContent = label("signOut");
+    guest.textContent = label("guestTab");
+    guest.hidden = !offerGuest;
     again.hidden = ["deviceMoved", "handoffSaving", "handoffWait"].includes(reason);
-    again.disabled = leave.disabled = ["syncBusy", "handoffWait", "handoffSaving"].includes(reason);
+    again.disabled = ["syncBusy", "handoffWait", "handoffSaving"].includes(reason);
+    leave.disabled = again.disabled && !offerGuest;
     takeover.hidden = !flush || !["deviceLocked", "deviceMoved"].includes(reason);
     takeover.textContent = label("takeOver");
     again.classList.toggle("primary", takeover.hidden);
@@ -86,9 +92,16 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
   function block(key) {
     reason = key;
     setPlayBlocked(true);
+    // At the title, account Play is gated separately. A quiet modal would
+    // swallow Guest and Sign out taps while the device is being checked.
+    const title = atTitle() && !leaving;
+    if (title && !dialog.open && (key === "syncBusy" || key === "handoffWait")) return;
     const hush = quietReasons.includes(key) && arriving && !seen;
     if (!hush && !document.hidden) seen = true;
-    setQuiet(hush);
+    setQuiet(hush && !title);
+    if (title && hush && key === "deviceOffline" && !document.hidden) {
+      retryTimer = setTimeout(() => { if (reason === "deviceOffline") retry(); }, returnRetryMs);
+    }
     if (!dialog.open) dialog.showModal();
     render();
   }
@@ -354,20 +367,20 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
       lose("deviceOffline");
       throw new Error("Play lease expired");
     }
-    const token = lease;
+    const identity = player, token = lease;
     const checkpoint = save?.format === "ro-survivors-run-v1";
     if (save && warehouse && !checkpoint) {
       const {warehouseUpload} = await import("./cloud-save-sync.js");
       save = await warehouseUpload(save, known, warehouseRemoval, deltaLimit);
     }
-    if (token !== lease || !valid()) throw new Error("Play lease changed");
+    if (identity !== player || token !== lease || !valid()) throw new Error("Play lease changed");
     const args = {p_lease: token, p_revision: revision ?? null, p_save: save};
     const replace = confirmedImports && manual && revision && !restoreRevision;
     const {data, error} = replace
       ? await getClient().rpc("ro_cloud_replace", args)
       : await getClient().rpc("ro_cloud_commit", {...args, p_manual: manual, p_restore: restoreRevision});
     if (error) throw error;
-    if (token !== lease) throw new Error("Play lease changed");
+    if (identity !== player || token !== lease) throw new Error("Play lease changed");
     if (data.locked) {
       if (flush) displaced();
       else lose("deviceLocked");
@@ -409,6 +422,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
   };
   takeover.onclick = () => takeOver("request");
   leave.onclick = exit;
+  guest.onclick = () => { if (atTitle()) switchGuest(); };
   window.addEventListener("ro-lang", render);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -433,7 +447,7 @@ export function createCloudPlay({getClient, storageKey, label, setPlayBlocked, r
     saveLease: () => valid() ? lease : null,
     friendLease: () => valid() && !transferring() ? lease : null,
     due: () => Date.now() >= nextCheck,
-    blocked: () => dialog.open,
+    blocked: () => Boolean(reason),
     offline: () => { if (!valid()) lose("deviceOffline"); },
     ready: blockedBy => {
       if (leaving || !valid() || !reason || reason === "deviceReload" || transferring()) return;

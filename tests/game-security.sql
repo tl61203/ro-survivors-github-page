@@ -10,6 +10,19 @@ declare
 begin
   assert ro_guard.checked_backup_bytes(doc)=octet_length(doc::text);
   assert ro_guard.amount(null,99,1)=1 and ro_guard.amount('99.00',99)=99;
+  -- Only the per-stash Kafra balance threshold changed. A legacy total
+  -- across the shared account and multiple characters can exceed int4.
+  assert ro_guard.inventory('{
+    "ro-survivors.account.v1":{"kafra":1000000000,"dust":100000000},
+    "ro-survivors.characters.v1":[{"kafra":1000000000},{"kafra":999999999}]
+  }')->'stock' = '{"kafra":2999999999,"dust":100000000}'::jsonb;
+  foreach invalid in array array['{"kafra":1000000001}'::jsonb,'{"dust":100000001}'] loop
+    begin
+      perform ro_guard.inventory(jsonb_build_object('ro-survivors.account.v1',invalid));
+      raise exception 'Accepted excess balance %',invalid;
+    exception when sqlstate 'PT422' then assert sqlerrm='Invalid asset amount';
+    end;
+  end loop;
   foreach invalid in array array['0.001'::jsonb,'-1','100','"1"','null','false','{}','[]'] loop
     begin
       perform ro_guard.amount(invalid,99);

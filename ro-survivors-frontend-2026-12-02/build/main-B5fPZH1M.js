@@ -3888,7 +3888,7 @@ function worldBossHunt(game,boss){
   };
   game.addFx({view:new be,update(ms){
     if(leaving||run.closed)return true;
-    if(run.expired){leave("replaced");return true}
+    if(run.expired){leave("battle_expired");return true}
     strengthen();
     const out=run.over();
     if(!party&&game.player.dead)return false;

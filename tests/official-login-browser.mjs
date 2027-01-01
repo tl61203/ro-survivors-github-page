@@ -784,6 +784,22 @@ async function run() {
   await chooseLogin(foreign);
   await foreign.locator("#sp-login-panel .primary:enabled").waitFor();
   assert.equal(await foreign.evaluate(key => localStorage.getItem(key),marker),null);
+  await foreign.locator("#sp-play.ready").waitFor({state:"attached"});
+  // Even if the official frame never loads, the player can remove the
+  // saved reference from this site without touching the other site.
+  const resumeFrame = Promise.withResolvers();
+  await foreign.route(officialSite + "/authorize.html*", async route => {
+    await resumeFrame.promise;
+    await route.fulfill({path:fileURLToPath(new URL("authorize.html",root))});
+  }, {times:1});
+  await foreign.reload({waitUntil:"domcontentloaded"});
+  await chooseLogin(foreign);
+  await foreign.getByRole("button",{name:"在此瀏覽器登出"}).click({timeout:5000});
+  await foreign.locator("#sp-login-panel .primary:enabled").waitFor({timeout:2000});
+  assert.equal(await foreign.evaluate(key => localStorage.getItem(key),marker),null);
+  resumeFrame.resolve();
+  await foreign.locator("#official-whispers").waitFor({state:"detached"});
+  assert.equal(await page.evaluate(key => localStorage.getItem(key),marker),approval);
   await foreign.close();
   // Simulate an expired access token, then close the tab and open a new
   // one after the old device's play lease has expired.

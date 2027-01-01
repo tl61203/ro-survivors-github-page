@@ -143,8 +143,9 @@ begin
       raise sqlstate 'PT422' using message='Invalid inventory';
     end if;
     foreach kind in array array['kafra','dust'] loop
-      amount := ro_guard.amount(account->kind,100000000);
-      stock := stock || jsonb_build_object(kind,coalesce((stock->>kind)::integer,0)+amount);
+      amount := ro_guard.amount(account->kind,case when kind='kafra' then 1000000000 else 100000000 end);
+      -- Legacy saves can have a separate balance on each character.
+      stock := stock || jsonb_build_object(kind,coalesce((stock->>kind)::bigint,0)+amount);
     end loop;
     foreach kind in array array['cards','jewels','materials'] loop
       for entry in select * from jsonb_each(account->kind) loop
@@ -593,7 +594,7 @@ revoke all on ro_guard.schema_versions from public, anon, authenticated;
 -- save-rejections.sql replaces a function defined above, so it must run again.
 delete from ro_guard.schema_versions;
 insert into ro_guard.schema_versions(file,version)
-  values ('game-security.sql',8); -- fingerprint ebf5b469e46b
+  values ('game-security.sql',9); -- fingerprint 14e069da17ff
 create or replace function public.ro_schema_versions() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_object_agg(file,version),'{}') from ro_guard.schema_versions

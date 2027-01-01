@@ -1,4 +1,30 @@
 {
+  "2.17.2": {
+    "en": [
+      "[Fix] Fixed an issue that prevented parties from taking part in the New Year Festival.",
+      "[Fix] On mobile, swiping with one finger to move in the plaza or in battle was sometimes mistaken for a two-finger gesture.",
+      "[Fix] If the game can’t verify your entry into a World Boss or Dungeon Boss battle, it now retries once automatically instead of incorrectly reporting that you joined from another window.",
+      "[Fix] On the title screen, you can still choose “Guest” or “Sign out” while your cloud save syncs or if the game can’t confirm your device."
+    ],
+    "es": [
+      "[Arreglo] Se corrigió un problema que impedía participar en grupo en el Festival de Año Nuevo.",
+      "[Arreglo] En móviles, al deslizar un dedo para moverte en la plaza o en combate, el juego a veces interpretaba el movimiento como un gesto de dos dedos.",
+      "[Arreglo] Si el juego no puede verificar tu entrada al combate contra el jefe mundial o el jefe de mazmorra, vuelve a intentarlo una vez de forma automática. Ya no indica por error que entraste desde otra ventana.",
+      "[Arreglo] En la pantalla de inicio puedes seguir eligiendo «Invitado» o «Cerrar sesión» mientras se sincroniza tu partida en la nube o si no se puede confirmar tu dispositivo."
+    ],
+    "pt-BR": [
+      "[Correção] Corrigido um problema que impedia a participação em grupo no Festival de Ano-Novo.",
+      "[Correção] No celular, ao deslizar um dedo para se mover na praça ou em combate, o jogo às vezes interpretava o movimento como um gesto com dois dedos.",
+      "[Correção] Se o jogo não conseguir confirmar sua entrada na batalha contra o chefe mundial ou o chefe de masmorra, ele tenta mais uma vez automaticamente. O jogo não exibe mais o aviso incorreto de que você entrou por outra janela.",
+      "[Correção] Na tela inicial, você ainda pode escolher “Convidado” ou “Sair” durante a sincronização do save na nuvem ou se o jogo não conseguir confirmar seu dispositivo."
+    ],
+    "ja": [
+      "[修正] アマツ年越し祭　パーティーで参加できない不具合を修正しました。",
+      "[修正] スマホ操作　広場や戦闘中に指1本でスワイプして移動すると、指2本のジェスチャーと誤認されることがある不具合を修正しました。",
+      "[修正] ワールドボスとダンジョンボス　一時的に参戦資格を確認できないときは、自動でもう一度確認します。別のウィンドウから参戦したという誤ったメッセージは表示されなくなりました。",
+      "[修正] タイトル画面　クラウドセーブの同期中やプレイ端末を確認できないときも「ゲスト」または「ログアウト」を選べます。"
+    ]
+  },
   "2.17.1": {
     "en": [
       "[New] Talk to the Shrine Maiden in Fountain Plaza or at the South Gate to enter the New Year Festival solo or with a South Gate party. There are no entry requirements. Monsters are Lv. 95–99.",

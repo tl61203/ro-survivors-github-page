@@ -172,7 +172,6 @@
     <template id="phone-styles"><link rel="stylesheet" href="./standalone-phone.css"></template>
     <link data-startup-module rel="modulepreload" crossorigin href="./bag-changes.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-checkpoint.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-full-transport.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-play.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/builtins.js" />
@@ -1392,6 +1391,7 @@
       <div class="ro-body"><p role="status"></p></div>
       <div class="btn-row pad">
         <button class="ro-btn" type="button" id="cloud-device-exit"></button>
+        <button class="ro-btn" type="button" id="cloud-device-guest" hidden></button>
         <span class="spacer"></span>
         <button class="ro-btn primary" type="button" id="cloud-device-retry"></button>
         <button class="ro-btn primary" type="button" id="cloud-device-takeover" hidden></button>

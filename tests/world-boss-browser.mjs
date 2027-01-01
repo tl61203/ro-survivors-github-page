@@ -297,9 +297,10 @@ try {
     t.close();
     return state;
   });
+  // The fork locks leveling to immediate even if an old save requests banking.
   const d = entry.difficulty;
   if (entry.dialog || entry.stage !== "sograt_desert" || !entry.armed || !entry.note.includes("固定標準難度")
-    || [d.count, d.hp, d.damage, d.speed, d.events].some(v => v !== 1) || d.pace !== 2 || d.easy !== 0 || d.bank !== 1
+    || [d.count, d.hp, d.damage, d.speed, d.events].some(v => v !== 1) || d.pace !== 2 || d.easy !== 0 || d.bank !== 0
     || !entry.note.includes("2 倍速") || !entry.card.includes("0:00") || !entry.rules.includes("鑽進沙裡回滿") || entry.locked.speed !== 2 || entry.locked.pace !== 2 || entry.locked.button)
     throw Error("World boss entry did not start at the standard difficulty: " + JSON.stringify(entry));
   console.log("Blocked states:", JSON.stringify(blocked));

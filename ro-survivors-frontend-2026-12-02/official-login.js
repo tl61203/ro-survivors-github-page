@@ -167,7 +167,8 @@ export function createOfficialLogin(onExpired, onUnread) {
     if (!current) return Promise.resolve({error:{code:"disconnected"}});
     const id = ++sequence;
     return new Promise(resolve => {
-      const timeout = setTimeout(() => pending.get(id)?.({error:{code:"timeout"}}), 16000);
+      // The official frame allows two seconds for remote revocation.
+      const timeout = setTimeout(() => pending.get(id)?.({error:{code:"timeout"}}), operation === "logout" ? 2500 : 16000);
       pending.set(id, result => {
         clearTimeout(timeout);
         pending.delete(id);
@@ -253,6 +254,7 @@ export function createOfficialLogin(onExpired, onUnread) {
       } catch { /* This page can still play without persistent storage. */ }
       return attach(grant);
     },
+    hasApproval: () => Boolean(lastApproval()),
     async resume() {
       if (current) return {id:current.id};
       const approval = lastApproval();
@@ -268,7 +270,7 @@ export function createOfficialLogin(onExpired, onUnread) {
     },
     pause:disconnect,
     async logout() {
-      if (!current) return;
+      if (!current) return forget(lastApproval());
       forget(current.approval);
       await request("logout");
       disconnect();

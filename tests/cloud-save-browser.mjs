@@ -315,6 +315,133 @@ async function verifyRejectedFirstUpload(base) {
   await page.context().close();
 }
 
+async function verifySlowSplash(base) {
+  const lease = randomUUID();
+  let head = null;
+  const page = await startDevice(base, {width: 390, height: 740}, oldCharacter, true, {
+    legacySave: [[charactersKey, [character("guest", "GuestHero")]]],
+    rpc(name, args) {
+      if (name === "ro_cloud_release") return true;
+      if (name === "ro_cloud_commit") {
+        assert.equal(args.p_save.data[charactersKey][0].name, oldCharacter.name);
+        head = {revision: randomUUID(), updated_at: new Date().toISOString()};
+        return head;
+      }
+      assert.equal(name, "ro_cloud_claim");
+      return {lease_id: lease, head};
+    },
+  });
+  const login = page.locator("#sp-login-panel");
+  const guest = page.locator("#sp-guest-tab");
+  const slots = page.locator("#charselect:not(.hidden) #slots");
+  const device = page.locator("#cloud-device[open]");
+  const session = {...authResponse, expires_at: Math.floor(Date.now() / 1000) + 3600};
+  const key = authKey(base);
+  const hold = async pattern => {
+    const {promise, resolve, reject} = Promise.withResolvers();
+    await page.route(pattern, resolve, {times: 1});
+    return () => {
+      const timer = setTimeout(() => reject(new Error("No request for " + pattern)), 3000);
+      return promise.finally(() => clearTimeout(timer));
+    };
+  };
+  const reopen = async (expires_at = session.expires_at) => {
+    await page.evaluate(({key, session}) => {
+      sessionStorage.removeItem(key + ":guest");
+      localStorage.setItem(key, JSON.stringify(session));
+    }, {key, session: {...session, expires_at}});
+    await page.reload({waitUntil: "domcontentloaded"});
+    await page.locator("#sp-play.ready").waitFor({state: "attached", timeout: 60000});
+  };
+  const claim = await hold("**/rpc/ro_cloud_claim");
+  await reopen();
+  const pending = await claim();
+  assert.ok(await login.getByRole("button", {name: "開始遊玩"}).isDisabled());
+  await guest.click({timeout: 2000});
+  await page.locator("#sp-play").click({timeout: 2000});
+  await slots.getByText("GuestHero").waitFor({timeout: 2500});
+  assert.ok(await page.evaluate(key => !!localStorage.getItem(key), key));
+  assert.equal(await storedName(page), "GuestHero");
+
+  // Resume without waiting for the original claim. Its late failure must
+  // neither reopen the device dialog nor unlock this second attempt.
+  await page.locator("#pb-exit").click();
+  const next = await hold("**/rpc/ro_cloud_claim");
+  await page.locator("#sp-login-tab").click();
+  await login.getByRole("button", {name: "登出"}).waitFor({timeout: 2500});
+  const retry = await next();
+  await pending.fulfill({json: {locked: true}});
+  await retry.abort("internetdisconnected");
+  await device.getByText(/重新連線/).waitFor({timeout: 3000});
+  await device.getByRole("button", {name: /訪客/}).click();
+  await page.locator("#sp-guest-panel").waitFor({timeout: 2000});
+  assert.equal(await storedName(page), "GuestHero");
+
+  const final = await hold("**/rpc/ro_cloud_claim");
+  const logout = await hold("**/auth/v1/logout*");
+  await page.locator("#sp-login-tab").click();
+  const late = await final();
+  await login.getByRole("button", {name: "登出"}).click({timeout: 2000});
+  await login.locator('input[name="email"]:enabled').waitFor({timeout: 2500});
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
+  await late.fulfill({json: {lease_id: lease, head: null}});
+  await (await logout()).abort("internetdisconnected");
+  await guest.click();
+  await page.locator("#sp-play").click();
+  await slots.getByText("GuestHero").waitFor();
+  assert.equal(await storedName(page), "GuestHero");
+  assert.equal(await device.count(), 0);
+
+  // A refresh may hang before there is a user or a device lease.
+  const refresh = await hold("**/auth/v1/token*");
+  await reopen(1);
+  const expired = await refresh();
+  await guest.click();
+  await page.locator("#sp-play").click();
+  await slots.getByText("GuestHero").waitFor({timeout: 2500});
+  await page.locator("#pb-exit").click();
+  await page.locator("#sp-login-tab").click();
+  await login.getByRole("button", {name: "在此瀏覽器登出"}).click({timeout: 2000});
+  await login.locator('input[name="email"]:enabled').waitFor({timeout: 2500});
+  await expired.fulfill({json: authResponse});
+  await guest.click();
+  await page.locator("#sp-play").click();
+  await slots.getByText("GuestHero").waitFor();
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
+  assert.equal(await storedName(page), "GuestHero");
+  assert.equal(head, null, "late replies must not start an upload");
+
+  // Leave an established session even when the release never responds.
+  await reopen();
+  await slots.getByText(oldCharacter.name).waitFor();
+  await page.locator("#pb-exit").click();
+  const release = await hold("**/rpc/ro_cloud_release");
+  await guest.click();
+  const delayed = await release();
+  await page.locator("#sp-guest-panel").waitFor({timeout: 2500});
+  assert.equal(await storedName(page), "GuestHero");
+  await delayed.fulfill({json: true});
+  await page.locator("#sp-login-tab").click();
+  await slots.getByText(oldCharacter.name).waitFor();
+  await page.locator("#pb-exit").click();
+  // The token can also expire while an already signed-in player is idle.
+  const renew = await hold("**/auth/v1/token*");
+  await page.evaluate(({key, session}) => {
+    localStorage.setItem(key, JSON.stringify({...session, expires_at: 1}));
+  }, {key, session});
+  await page.context().setOffline(true);
+  await login.getByRole("button", {name: "登出"}).click();
+  const renewal = await renew();
+  await login.locator('input[name="email"]:enabled').waitFor({timeout: 2500});
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
+  await renewal.fulfill({json: authResponse});
+  await guest.click();
+  await page.locator("#sp-play").click();
+  await slots.getByText("GuestHero").waitFor();
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
+  await page.context().close();
+}
+
 async function verifySplashProgress(base) {
   const page = await startDevice(base, {width: 390, height: 740}, null);
   await page.clock.setFixedTime(new Date());
@@ -2137,6 +2264,8 @@ try {
     server.kill();
     process.exit();
   }
+  console.log("Checking title guest play and sign-out during stalled cloud requests");
+  await verifySlowSplash(base);
   console.log("Separating guest, multiple accounts and histories, including explicit guest transfer");
   await verifySaveSlots({base,startDevice,authKey,character,storedName});
   console.log("Checking guest mode with cloud saves disabled");

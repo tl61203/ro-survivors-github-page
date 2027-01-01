@@ -212,7 +212,7 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
     // The signed device proof and admission token are never player ids.
     try { localStorage.setItem(PLAYER_KEY, JSON.stringify({pid})); } catch {}
   }
-  let pending = 0, pendingDamage = 0, burrows = 0, batch = null, seq = 0, busy = null;
+  let pending = 0, pendingDamage = 0, burrows = 0, batch = null, seq = 0, busy = null, rechecking = false;
   const listeners = new Set();
   const run = {
     id: access?.run ?? runId(random), entry:access?.entry, mode, pid, name, state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
@@ -221,7 +221,19 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
     left: null, ended: null, landedLastHit: false, lastHitReward: null, participation: null, rankReward: null,
     error: null, retryAt: 0,
     // The shared map (standalone-world-boss-arena.js) and the seat to ask for.
-    arena: null, arenaSeat: null,
+    arena: null, arenaSeat: null, arenaMap: null, expired: false,
+    async arenaJoined(map) {
+      run.arenaMap = map;
+      // A status poll can still be in flight when the map welcomes us.
+      if (!run.entry || seq) return;
+      await busy;
+      if (!seq && run.open() && (pending || run.state.me?.rank)) return run.flush();
+    },
+    expire() {
+      run.expired = true;
+      run.joined = false;
+      run.ended = run.error = "battle_expired";
+    },
     get outstanding() { return pending + (batch?.points ?? 0); },
     joined: !!view?.active && !!view.event && !view.event.result, finished: false,
     // The event this run belongs to; points never go to a later one.
@@ -229,7 +241,7 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
     // Burrow bonuses grant points without removing HP. Keep the damage and
     // points together when a batch is retried while combat continues.
     add(points, damage = 0) {
-      if (points > 0 && !run.closed && !run.finishing) {
+      if (points > 0 && !run.closed && !run.finishing && !run.expired) {
         pending += points; pendingDamage += damage; run.earned += points;
       }
     },
@@ -264,12 +276,15 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
     },
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     flush() {
-      if (run.finished || run.closed || Date.now() < run.retryAt) return Promise.resolve();
+      if (run.finished || run.closed || run.expired || Date.now() < run.retryAt) return Promise.resolve();
       busy ??= (async () => {
         // A returning contributor can be present at victory before landing
-        // another hit. Bind this run once, without adding points or requests.
+        // another hit. Bind this run once without adding points.
         const returning = seq === 0 && run.state?.me?.rank;
-        if (!batch && (pending > 0 || returning) && run.open() && !run.replaced) {
+        // Before the first welcome even a zero-point report fails admission.
+        // Keep polling the event without binding the run or consuming a sequence.
+        const admitted = !access || mode !== "world" || run.arenaMap != null;
+        if (admitted && !batch && (pending > 0 || returning) && run.open() && !run.replaced) {
           batch = { eventId: run.eventId, seq: ++seq, points: pending, rawDamage: pendingDamage, ...burrows ? { burrows } : {} };
           pending = 0; pendingDamage = 0; burrows = 0;
         }
@@ -279,20 +294,22 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
         }
         const body = batch ? { ...who, run: run.id, ...batch } : who;
         const answer = await askWorldBoss(await endpoint, body, fetchImpl);
-        if (run.finished) return;
+        if (run.finished || run.expired) return;
         run.error = answer.error ?? null;
         run.retryAt = answer.error === "rate" ? Date.now() + answer.retryAfter * 1000 : 0;
         if (run.error) {
           if (run.error === "battle_expired") {
-            run.expired = run.replaced = true;
-            run.joined = run.prizes = false;
-            batch = null;
+            // One request can take a different network path on mobile. Retry
+            // the same ticket and sequence once on the next reporting cycle.
+            if (rechecking) run.expire();
+            else rechecking = true;
           }
           run.failures++;
           if (run.error === "rejected") batch = null;
           for (const listener of listeners) listener(run);
           return;
         }
+        rechecking = false;
         run.state = answer; run.failures = 0; run.receivedAt = Date.now();
         run.eventId ??= answer.event?.id ?? null;
         if (answer.event && run.ours()) {
@@ -332,7 +349,7 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
         const drain = async () => {
           await busy;
           let retries = 0;
-          while (!run.over() && !run.closed && !run.finished && !run.replaced) {
+          while (!run.over() && !run.closed && !run.finished && !run.replaced && !run.expired) {
             // Respect HTTP Retry-After without waiting for future point credit.
             const wait = run.retryAt - Date.now();
             if (run.retryAt >= deadline) return;
@@ -344,7 +361,7 @@ export function createWorldBossRun({ endpoint, access = null, pid, name, job, vi
           }
           // Combat has stopped. Allow one regular reporting interval for
           // the other members' final damage before deciding a retreat.
-          if (partyDeadline && !run.over() && !run.finished && !run.closed && run.receivedAt < started + interval) {
+          if (partyDeadline && !run.expired && !run.over() && !run.finished && !run.closed && run.receivedAt < started + interval) {
             await sleep(Math.max(0, started + interval - Date.now()));
             await run.flush();
           }
@@ -596,6 +613,7 @@ export function worldBossFeedReader() {
 
 function reportProblem(error, text) {
   switch (error) {
+    case "battle_expired": return text("No se pudo confirmar el acceso", "Could not verify battle entry", "暫時無法確認參戰資格", "Não foi possível confirmar a entrada", "参戦資格を確認できません");
     case "rate": return text("Límite de solicitudes", "Too many requests", "伺服器限流", "Limite de solicitações", "リクエスト制限中");
     case "timeout": return text("Tiempo de espera agotado", "Request timed out", "請求逾時", "Tempo esgotado", "タイムアウト");
     case "network": return text("Sin conexión", "Connection lost", "連線中斷", "Sem conexão", "接続が切れました");
@@ -605,7 +623,7 @@ function reportProblem(error, text) {
 }
 
 function reportStatus(run, text) {
-  if (!run.error || run.replaced || run.finished || run.over()) return "";
+  if (!run.error || run.expired || run.replaced || run.finished || run.over()) return "";
   if (run.error === "rejected") return reportProblem(run.error, text);
   const wait = run.retryAt - Date.now();
   const retry = wait > 0
@@ -791,7 +809,7 @@ export function worldBossResultHtml(run, text) {
     + `</div>`
     + (run.replaced ? `<p class="wb-off">${text("Otra partida tuya contaba: esta no sumó", "Another run of yours was counting: this one did not add", "你在另一場計點，這一場沒有計入", "Outra partida sua estava contando: esta não somou", "別のプレイが集計中だったため、このプレイは加算されなかった")}</p>` : "")
     + (run.rankClaimFailed ? `<p class="wb-off">${text("No se pudo confirmar el premio de contribución.", "Could not confirm the contribution reward.", "貢獻獎未取得伺服器確認。", "Não foi possível confirmar o prêmio de contribuição.", "貢献報酬を確認できませんでした。")}</p>` : "")
-    + (run.failures ? `<p class="wb-off">${reportProblem(run.error, text)} · ${text("No se pudo confirmar el último informe.", "Could not confirm the final report.", "最後一次討伐回報未能確認。", "Não foi possível confirmar o último envio.", "最終報告を確認できませんでした。")}</p>`
+    + (run.failures && !run.expired ? `<p class="wb-off">${reportProblem(run.error, text)} · ${text("No se pudo confirmar el último informe.", "Could not confirm the final report.", "最後一次討伐回報未能確認。", "Não foi possível confirmar o último envio.", "最終報告を確認できませんでした。")}</p>`
       : run.outstanding >= 1 && !run.replaced ? `<p class="wb-off">${text("Puntos sin enviar", "Unsent points", "未完成補送", "Pontos não enviados", "未送信ポイント")} ${format(run.outstanding)}</p>` : "");
 }
 
@@ -832,6 +850,7 @@ function cancelText(text, mode) {
 export function arenaEndings(text) {
   return {
     lost: text("No se pudo recuperar la conexión con el mapa compartido.", "The connection to the shared map could not be restored.", "無法恢復多人戰場的連線，本場結束。", "Não foi possível restaurar a conexão com o mapa compartilhado.", "共有マップへの接続を回復できませんでした。"),
+    battle_expired: text("No se pudo confirmar tu acceso al combate. Comprueba la conexión y vuelve a entrar.", "Could not verify your battle entry. Check your connection and rejoin.", "無法確認參戰資格，請檢查網路後重新進場。", "Não foi possível confirmar sua entrada na batalha. Verifique a conexão e entre novamente.", "参戦資格を確認できませんでした。通信環境を確認して再入場してください。"),
     replaced: text("Has entrado en el mapa desde otra ventana.", "You joined the shared map from another window.", "你已在另一個視窗進入多人戰場，本場結束。", "Você entrou no mapa por outra janela.", "別のウィンドウで共有マップに入場しました。"),
     full: text("Todos los mapas están llenos. Inténtalo más tarde.", "Every map is full. Please try again later.", "所有戰場都已滿員，請稍後再進場。", "Todos os mapas estão cheios. Tente mais tarde.", "すべてのマップが満員です。しばらくしてからお試しください。"),
     version: text("Hay una versión nueva del juego. Recarga la página.", "The game has been updated. Please reload the page.", "遊戲已更新，請重新整理頁面後再進場。", "Há uma nova versão do jogo. Recarregue a página.", "ゲームが更新されました。ページを再読み込みしてください。"),

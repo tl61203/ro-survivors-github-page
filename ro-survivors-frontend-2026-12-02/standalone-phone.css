@@ -260,6 +260,7 @@ html.phone-ui {
 .phone-ui #sp-today .sp-today-list li:nth-child(n+3) { display: none; }
 @media (orientation: portrait) and (max-height: 620px), (orientation: landscape) and (max-height: 400px) {
   .phone-ui #sp-today .sp-today-list li + li { display: none; }
+  .phone-ui #sp-today .sp-today-list strong { display: block; }
 }
 .phone-ui #sp-today .sp-today-list strong { color: #c6d8f7; }
 .phone-ui #sp-today .sp-today-state { color: inherit; }
