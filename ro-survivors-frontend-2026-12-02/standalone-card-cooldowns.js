@@ -1,6 +1,7 @@
 import { CLOCK, PUNK, TIMEHOLDER } from "./standalone-clock-tower-cards.js";
 import { MARIONETTE_MIRROR } from "./standalone-mirror-image.js";
 import { ANTONIO_GIFT, GARM_HOWL, PUMPKIN, STORM_GUST, XMAS_CARDS } from "./standalone-xmas-cards.js";
+import { NEW_YEAR_CARDS, SAMURAI_CURSE, SHINOBI_CLOAK, UMBRELLA } from "./extensions/new-year/cards.js";
 
 let styles;
 export function loadStyles() {
@@ -32,6 +33,9 @@ const effects = [
   { id: 4299, bonus: "clockGuard", until: "clockReadyAt", seconds: CLOCK.cooldown, pvp: true },
   { id: XMAS_CARDS.xmas_jakk, bonus: "xmasPumpkin", until: "xmasPumpkinReadyAt", seconds: PUMPKIN.cooldown },
   { id: XMAS_CARDS.antonio, bonus: "xmasGiftHeal", until: "xmasGiftAt", seconds: ANTONIO_GIFT.every, periodic: true },
+  { id: NEW_YEAR_CARDS.karakasa, bonus: "newYearUmbrella", until: "newYearUmbrellaAt", seconds: UMBRELLA.every },
+  { id: NEW_YEAR_CARDS.shinobi, bonus: "newYearCloakChance", until: "newYearCloakAt", seconds: SHINOBI_CLOAK.cooldown },
+  { id: NEW_YEAR_CARDS.incantation_samurai, bonus: "newYearCurse", until: "newYearCurseAt", seconds: SAMURAI_CURSE.every, periodic: true },
 ];
 
 function statusText(text, revives, value) {

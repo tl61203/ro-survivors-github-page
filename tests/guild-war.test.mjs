@@ -249,7 +249,9 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
     ["accessory","shoes","accessory","accessory","headgear","shield","weapon","shoes"]);
   assert.deepEqual(WAR_CARDS[4145], {slot:"accessory",mvp:true,stats:{castHaste:.15,haste:.05,magicDamage:.05}});
   assert.deepEqual(WAR_CARDS[4440], {slot:"weapon",stats:{int:4,magicDamage:.05}});
-  assert.equal(Object.keys(WAR_CARDS).length,208);
+  // Eleven New Year Festival cards.
+  assert.deepEqual(WAR_CARDS[4263], {slot:"weapon",mvp:true,stats:{damageMult:.2,newYearCurse:.03}});
+  assert.equal(Object.keys(WAR_CARDS).length,219);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{
@@ -2410,4 +2412,93 @@ test("capturing removes the old guardian, applies the new holder's crystal and p
   assert.equal(arena.status().metal,METAL_HP);
   assert.equal(arena.status().rules.regenPercent,2);
   assert.equal(arena.castSkill(home,"guardian"),"used");
+});
+
+// One arena behind a real socket, on a clock the test controls.
+async function warService(t){
+  const {createPartyServer}=await import("../server/party-server.mjs");
+  const {WebSocket}=await import("ws");
+  const {randomUUID}=await import("node:crypto");
+  const {once}=await import("node:events");
+  const time={now:0}, lines=[], users=new Map();
+  const arena=createGuildWar({now:()=>1000+time.now,owner:team("home",0)});
+  const server=createPartyServer({rateNow:()=>time.now,guildWar:{arena,log:line=>lines.push(line),redeem:token=>users.get(token)}});
+  const url=await server.listen();
+  t.after(()=>server.close());
+  async function join(actor,extra={}){
+    const ws=new WebSocket(url.replace("http:","ws:")+"/guild-war/socket",{origin:"http://localhost:8214"});
+    await once(ws,"open");
+    const reply=new Promise(resolve=>ws.on("message",raw=>{const p=JSON.parse(raw);if(["welcome","error"].includes(p.t))resolve(p);}));
+    const token=randomUUID();users.set(token,actor);
+    ws.send(JSON.stringify({t:"join",v:WAR_PROTOCOL,start:0,token,profile:hero,build:build(),...extra}));
+    return {ws,reply:await reply};
+  }
+  const events=()=>lines.map(line=>JSON.parse(line.replace("[guild war] ","")));
+  async function until(event,count=1){
+    for(let i=0;i<200;i++){
+      const found=events().filter(e=>e.event===event);
+      if(found.length>=count)return found;
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    assert.fail("nothing logged about: "+event+" in "+lines.join());
+  }
+  return {time,lines,join,until,once,WebSocket};
+}
+
+test("everything sent during a stall may arrive at once, a real flood may not",async t=>{
+  const {join,once,until,WebSocket}=await warService(t);
+  const {ws,reply}=await join(commander("one"));
+  let seq=0;
+  const send=count=>{while(count--)ws.send(JSON.stringify({t:"native",seq:++seq,life:1}));};
+  const answered=()=>{ws.ping();return Promise.race([once(ws,"pong"),once(ws,"close")]);};
+  // The page sends about twelve a second and gives up after five to eight seconds.
+  send(120);
+  await answered();
+  assert.equal(ws.readyState,WebSocket.OPEN);
+  const closed=once(ws,"close");
+  send(400);
+  assert.equal(String((await closed)[1]),"rate");
+  const [lost]=await until("lost");
+  assert.equal(lost.reason,"rate");
+  assert.equal(lost.fighter,reply.me);
+});
+
+test("every lost fighter leaves a reason in the log, without saying who it was",async t=>{
+  const {time,lines,join,until,once}=await warService(t);
+  const actor=commander("secret-seat");
+  const one=await join(actor), {me,epoch}=one.reply;
+  time.now+=500;
+  one.ws.terminate();
+  const [cut]=await until("lost");
+  assert.equal(cut.reason,"cut off");
+  assert.equal(cut.code,1006);
+  assert.equal(cut.fighter,me);
+  assert.equal(cut.silentMs,500);
+  assert.equal(cut.others,0);
+
+  const two=await join(actor,{reconnect:true,epoch});
+  assert.equal(two.reply.me,me);
+  assert.deepEqual((await until("back")).map(e=>[e.fighter,e.replaced]),[[me,false]]);
+  two.ws.close(4000);
+  assert.equal((await until("lost",2))[1].reason,"page heard nothing");
+
+  const wrong=await join(actor,{reconnect:true,epoch:epoch+1});
+  assert.equal(wrong.reply.error,"restarted");
+  assert.equal((await until("refused"))[0].error,"restarted");
+
+  const three=await join(actor,{reconnect:true,epoch});
+  time.now+=4000;
+  const [stalled]=await until("service stalled");
+  // The half second before the first loss may still count towards the same tick.
+  assert.ok(stalled.ms>=3900&&stalled.ms<=4400,stalled.ms);
+  assert.equal(stalled.fighters,1);
+  const gone=once(three.ws,"close");
+  three.ws.pause();
+  time.now+=36000;
+  assert.equal((await until("lost",3))[2].reason,"no answer");
+  three.ws.resume();
+  await gone;
+
+  for(const word of ["secret-seat",hero.name,"home","127.0.0.1"])
+    assert.ok(!lines.join().includes(word),"never written: "+word);
 });

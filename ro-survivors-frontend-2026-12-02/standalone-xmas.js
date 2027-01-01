@@ -54,8 +54,6 @@ export const XMAS_TEXTS = Object.freeze({
   "Festival de la Nieve": { en: "Snow Festival", "zh-TW": "薑餅城雪夜祭", "pt-BR": "Festival da Neve", ja: "雪夜祭" },
   Lutie: { en: "Lutie", "zh-TW": "薑餅城", "pt-BR": "Lutie", ja: "ルティエ" },
   "Campos de Lutie": { en: "Lutie Field", "zh-TW": "薑餅城原野", "pt-BR": "Campos de Lutie", ja: "ルティエフィールド" },
-  "Papá Noel": { en: "Santa Claus", "zh-TW": "聖誕老人", "pt-BR": "Papai Noel", ja: "サンタクロース" },
-  "Hablar con Papá Noel": { en: "Talk to Santa Claus", "zh-TW": "與聖誕老人交談", "pt-BR": "Falar com o Papai Noel", ja: "サンタクロースと話す" },
   "Nieve ligera": { en: "Light snow", "zh-TW": "小雪", "pt-BR": "Neve leve", ja: "小雪" },
   Nevada: { en: "Snowfall", "zh-TW": "下雪", "pt-BR": "Nevasca leve", ja: "雪" },
   Ventisca: { en: "Blizzard", "zh-TW": "暴風雪", "pt-BR": "Nevasca", ja: "吹雪" },
@@ -93,7 +91,7 @@ export const XMAS_TEXTS = Object.freeze({
   "¡Soldados de juguete!": { en: "Toy Soldiers!", "zh-TW": "玩具士兵，上！", "pt-BR": "Soldadinhos de brinquedo!", ja: "おもちゃの兵隊！" },
   "Frente de tormenta": { en: "Storm Front", "zh-TW": "風暴前線", "pt-BR": "Frente de Tempestade", ja: "嵐の前線" },
   "Ojo de la tormenta": { en: "Eye of the Storm", "zh-TW": "風暴之眼", "pt-BR": "Olho da Tempestade", ja: "嵐の目" },
-  // Gacha and Santa's panel.
+  // Gacha and the festival panel.
   Fragmentos: { en: "Fragments", "zh-TW": "碎片", "pt-BR": "Fragmentos", ja: "かけら" },
   "Colmillo de Garm": { en: "Garm's Fang", "zh-TW": "卡崙之牙", "pt-BR": "Presa de Garm", ja: "ガルムの牙" },
   "Cada regalo da un cosmético de su colección. Un cosmético repetido da un fragmento de ese regalo, que sirve para hacer un calcetín de los deseos.": {
@@ -134,12 +132,15 @@ export const XMAS_TEXTS = Object.freeze({
     "zh-TW": "每個禮物會開出所屬收藏中的一件造型。抽到重複的造型會變成該禮物的碎片。",
     "pt-BR": "Cada presente dá um cosmético da sua coleção. Um cosmético repetido dá um fragmento desse presente.",
     ja: "プレゼントを開けると、そのコレクションのコスチュームが1つ出ます。重複したコスチュームはそのプレゼントのかけらになります。" },
-  "Sale en el {ball}: ábrelo con Papá Noel en la plaza.": {
-    en: "Comes from the {ball}: open it with Santa Claus in the plaza.", "zh-TW": "從{ball}開出：到廣場找聖誕老人打開。",
-    "pt-BR": "Vem do {ball}: abra com o Papai Noel na praça.", ja: "{ball}から出ます。広場のサンタクロースで開けられます。" },
-  "Sale al repetir un cosmético de su regalo con Papá Noel.": {
-    en: "Comes from a duplicate cosmetic of its gift, opened with Santa Claus.", "zh-TW": "在聖誕老人那裡開禮物抽到重複造型時獲得。",
-    "pt-BR": "Vem de um cosmético repetido do seu presente, aberto com o Papai Noel.", ja: "サンタクロースでプレゼントを開け、コスチュームが重複すると手に入ります。" },
+  "Sale en el {ball}: ábrelo con la Anfitriona del Festival de la plaza.": {
+    en: "Comes from the {ball}: open it with the Festival Host in the plaza.", "zh-TW": "從{ball}開出：到廣場找節慶主持人打開。",
+    "pt-BR": "Vem do {ball}: abra com a Anfitriã do Festival na praça.", ja: "{ball}から出ます。広場の灯籠祭りの案内人で開けられます。" },
+  "Sale al repetir un cosmético de su regalo con la Anfitriona del Festival.": {
+    en: "Comes from a duplicate cosmetic of its gift, opened with the Festival Host.", "zh-TW": "在節慶主持人那裡開禮物抽到重複造型時獲得。",
+    "pt-BR": "Vem de um cosmético repetido do seu presente, aberto com a Anfitriã do Festival.", ja: "灯籠祭りの案内人でプレゼントを開け、コスチュームが重複すると手に入ります。" },
+  // The Festival Host's list.
+  "Gacha y colección": { en: "Capsules & collection", "zh-TW": "轉蛋與收藏", "pt-BR": "Cápsulas e coleção", ja: "ガチャとコレクション" },
+  "Gacha y colección / Partir": { en: "Capsules / Depart", "zh-TW": "轉蛋與收藏 / 出發", "pt-BR": "Cápsulas / Partir", ja: "ガチャ / 出発" },
 });
 
 export function registerXmasTexts(dictionaries) {
@@ -178,7 +179,9 @@ export const XMAS_WAVES = Object.freeze([
 // Same timings and fixed-difficulty season rules as the Lantern Festival, at tier 4 strength.
 // Kept mutable like the bundle's own stage scripts.
 export const XMAS_SCRIPT = {
-  map: "xmas_fild01", bgm: "xmas", waves: XMAS_WAVES, runLength: 1020, jobCap: 49, jobExp: 3, charExp: .02, season: true,
+  map: "xmas_fild01", bgm: "xmas", waves: XMAS_WAVES, runLength: 1020, season: true,
+  // A run gives as much EXP per minute as the Glast Heim Hall of Knights (Lv 68–72) at the same difficulty.
+  jobCap: 100, jobExp: 4, mobExp: 2.6,
   // The map centre is a dense pine wood; start on the open snowfield south-west of it.
   start: [103, 169],
   bosses: [
@@ -204,9 +207,6 @@ export const XMAS_BOSS_IDS = Object.freeze([...XMAS_SCRIPT.bosses.map(boss => bo
 // Stage list entry (main bundle's stage table), Spanish source strings like the rest.
 // Tier 4 and Lv 68–72: gear rolls tier 3+ quality at item level 72, bosses drop skill jewels and enrage at 50%.
 export const XMAS_STAGE_ENTRY = Object.freeze({ id: XMAS_STAGE, name: "Festival de la Nieve", place: "Lutie", levels: "68–72", tier: 4, gsMin: 0 });
-
-// Santa stands to the right of the Lantern Festival host, far enough that each keeps its own talk prompt.
-export const XMAS_NPC = Object.freeze({ id: "xmas", sprite: "npc_santa", name: "Papá Noel", talk: "Hablar con Papá Noel", x: 517, y: 150, dir: 0 });
 
 // ── Weather ────────────────────────────────────────────────────────────────
 // Lutie Field already gets the fields' day/night and weather cycle; it snows
@@ -401,7 +401,7 @@ export const XMAS_BALL_BOSSES = Object.freeze({
   xmas_jakk: 3, ice_titan: 3, snowier: 3, antonio: 3, xmas_goblin: 3, xmas_orc: 3, knight_of_windstorm: 4, garm: 5,
 });
 
-// The wish stocking (the Lantern Festival's incense): crafted from fragments at Santa's, hung before a
+// The wish stocking (the Lantern Festival's incense): crafted from fragments in the festival panel, hung before a
 // solo run, it makes Garm show up every time instead of in 20% of runs. One per run. A party needs
 // none: like Evil Snake Lord, Garm always shows up and nobody's stocking is used.
 export const XMAS_STOCKING = Object.freeze({ item: 7219, costs: Object.freeze({ 3: 20, 4: 10, 5: 5 }), chance: 1 });
@@ -500,7 +500,7 @@ export function extendFestivalTables({ items, fragments, names, cards, bosses })
   Object.assign(bosses, XMAS_BALL_BOSSES);
 }
 
-// Santa's panel: the Festival Host's gacha and collection, for the Christmas balls only.
+// The Snow Festival's panel: the Festival Host's gacha and collection, for the Christmas balls only.
 export const XMAS_PANEL = Object.freeze({
   balls: XMAS_BALL_IDS, stock: XMAS_STOCKING.item, costs: XMAS_STOCKING.costs,
   stockChance: XMAS_STOCKING.chance, rareChance: XMAS_SCRIPT.rare.chance,

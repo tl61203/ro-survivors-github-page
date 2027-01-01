@@ -1,4 +1,34 @@
 {
+  "2.17.1": {
+    "en": [
+      "[New] Talk to the Shrine Maiden in Fountain Plaza or at the South Gate to enter the New Year Festival solo or with a South Gate party. There are no entry requirements. Monsters are Lv. 95–99.",
+      "[New] Defeat Kasa solo for a 20% chance to face the Samurai Specter. Use a Shrine Amulet on entry to guarantee the encounter. Parties always face it without spending an amulet.",
+      "[Change] The Festival Host now handles both the Lantern Festival and the Lutie Snow Festival. Check monsters and drops, depart or open “Capsules & collection” from the list.",
+      "[Improvement] The smith now shows 24 items per page to reduce lag with large inventories. Refining keeps your page and scroll position. Turning the page doesn’t interrupt continuous refining.",
+      "[Improvement] Area bonuses increase Spear Boomerang’s hit area without enlarging the spear. The wider the area, the more golden the spear becomes. On Medium or High effects quality, a golden glow shows the hit area."
+    ],
+    "es": [
+      "[Nuevo] Habla con la Doncella del santuario en la Plaza de la Fuente o en la Puerta Sur para entrar al Festival de Año Nuevo en solitario o con un grupo de la Puerta Sur. No hay requisitos de entrada. Los monstruos son de nivel 95–99.",
+      "[Nuevo] Al derrotar a Kasa en solitario, hay un 20% de probabilidad de que aparezca el Samurai Specter. Usa un amuleto del santuario al entrar para garantizar su aparición. En grupo siempre aparece sin consumir amuletos.",
+      "[Cambio] La Anfitriona del Festival ahora da acceso al Festival de los Faroles y al Festival de la Nieve de Lutie. Desde la lista puedes consultar monstruos y botín, partir o abrir «Gacha y colección».",
+      "[Mejora] El herrero muestra 24 objetos por página para reducir las pausas con inventarios grandes. Al refinar se mantienen la página y la posición de desplazamiento. Pasar de página no interrumpe el refinamiento continuo.",
+      "[Mejora] Las bonificaciones de área de Lanza bumerán amplían la zona de impacto sin agrandar la lanza. Cuanto mayor sea el área, más dorada se verá. Con efectos en calidad media o alta, un halo dorado marca la zona de impacto."
+    ],
+    "pt-BR": [
+      "[Novo] Fale com a Donzela do Santuário na Praça da Fonte ou no Portão Sul para entrar no Festival de Ano-Novo sozinho ou com um grupo do Portão Sul. Não há requisitos de entrada. Os monstros são de nível 95–99.",
+      "[Novo] Ao derrotar Kasa em uma partida solo, você tem 20% de chance de encontrar o Samurai Specter. Use um Amuleto do Santuário ao entrar para garantir o encontro. Em grupo, ele sempre aparece sem consumir amuletos.",
+      "[Ajuste] A Anfitriã do Festival agora dá acesso ao Festival das Lanternas e ao Festival da Neve em Lutie. Na lista, confira os monstros e os drops, entre na fase ou abra “Cápsulas e coleção”.",
+      "[Melhoria] O ferreiro agora mostra 24 equipamentos por página para reduzir a lentidão com inventários grandes. O refino mantém a página e a posição de rolagem. Mudar de página não interrompe o refino contínuo.",
+      "[Melhoria] Os bônus de área de Lança Bumerangue aumentam a área de acerto sem ampliar a lança. Quanto maior a área, mais dourada fica a lança. Com os efeitos em qualidade média ou alta, um brilho dourado indica a área de acerto."
+    ],
+    "ja": [
+      "[新規] アマツ年越し祭　噴水広場か南門で神社の巫女に話しかけると、ソロまたは南門のパーティーで参加できます。入場条件はありません。モンスターは Lv 95–99 です。",
+      "[新規] 怨霊武士　ソロでカーサを倒すと20%の確率で出現します。入場時に神社のお守りを使うと必ず出現します。パーティーではお守りを消費せずに必ず出現します。",
+      "[調整] お祭りの入口　灯籠祭りとルティエの雪夜祭は、どちらも祭りの案内人から参加できます。一覧でモンスターやドロップを確認し、そのまま出発するか「ガチャとコレクション」を開けます。",
+      "[改善] 鍛冶屋　装備が多いときの動作を軽くするため、一覧をページごとに24件ずつ表示するようにしました。精錬後もページとスクロール位置を維持します。ページを切り替えても連続精錬は止まりません。",
+      "[改善] スピアブーメラン　範囲ボーナスで槍の画像が大きくならず、当たり判定だけが広がります。範囲が広いほど槍が金色に近づき、エフェクト品質が「中」「高」のときは金色の光で命中範囲を示します。"
+    ]
+  },
   "2.17.0": {
     "en": [
       "[New] Visit Kafra in Fountain Plaza or at the South Gate to deposit or withdraw gear in batches. Your characters share 1,000 bag slots and 5,000 warehouse slots. Equipped gear takes no space.",

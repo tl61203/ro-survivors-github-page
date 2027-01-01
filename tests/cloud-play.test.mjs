@@ -75,6 +75,7 @@ async function startPlay(t, {signal, locked = false, beforeReload} = {}) {
     flush: signal && (async () => true),
     storageKey: "test", label: key => key, retry: sync, exit() {},
     setPlayBlocked: value => { blocked = value; },
+    onLeaseChange: unconfirmed => { state.leaseChange = unconfirmed; },
   });
   docEvents.addEventListener("visibilitychange", () => { if (!doc.hidden) void sync(); });
   play.reset("player");
@@ -274,4 +275,17 @@ test("returning to the game takes over, but a page left open does not", async t 
   await flushTasks();
   assert.deepEqual(page.sent, ["request"]);
   assert.equal(page.shown, false);
+});
+
+test("the page can tell a missing answer from play moving to another device", async t => {
+  const page = await startPlay(t);
+  assert.ok(!page.leaseChange, "play was confirmed");
+  page.answer(() => ({error: new Error("offline")}));
+  await page.wait(58000);
+  assert.equal(page.blocked, true);
+  assert.equal(page.leaseChange, true, "nobody said that play moved");
+  page.answer(() => ({data: {locked: true}}));
+  await page.sync();
+  assert.equal(page.blocked, true);
+  assert.equal(page.leaseChange, false, "another device is playing");
 });

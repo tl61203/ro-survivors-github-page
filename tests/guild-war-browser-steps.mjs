@@ -440,6 +440,24 @@ async function verifyProgression(a,b,war){
   assert.equal(war.arena.tick().entities.filter(q=>q[0]===self).length,1);
   console.log("A silent connection was noticed after "+Math.round(noticed)+" ms and resumed on its own.");
 
+  // The account service stops answering for longer than play is confirmed. The
+  // battle has its own connection, so it goes on behind the notice.
+  await b.route("**/rpc/ro_cloud_claim",route=>route.abort());
+  await b.evaluate(()=>{
+    window.__warBefore=window.__warConnection;
+    const now=Date.now;
+    Date.now=()=>now()+60000;
+  });
+  await b.locator("#cloud-device[open]").waitFor({timeout:30000});
+  await b.waitForTimeout(1500);
+  assert.deepEqual(await b.evaluate(()=>[window.__warConnection===window.__warBefore,window.__warConnection.readyState,
+    window.__warGame()?.guildWar.me]),[true,1,self],"still the same connection and fighter");
+  await b.unroute("**/rpc/ro_cloud_claim");
+  await b.locator("#cloud-device[open]").waitFor({state:"hidden",timeout:40000});
+  await b.waitForTimeout(1500);
+  assert.deepEqual(await b.evaluate(()=>[window.__warConnection.readyState,window.__warGame()?.guildWar.me]),[1,self]);
+  console.log("The battle outlasted an account service that did not answer.");
+
   const progress=()=>b.evaluate(()=>{
     const g=window.__warGame();
     return [g.level,g.exp,g.zeny,g.stats.maxHp,g.slots.map(id=>g.skillLevel(id)),[...g.runItems.slots]];

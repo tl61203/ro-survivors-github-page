@@ -2,9 +2,10 @@ import {DUEL_PICKS,DUEL_SECONDS,duelComplete,duelNumber,duelDamage,validDuelCast
 import {stunMs} from "./pvp-stun.mjs";
 import {magicWarded} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import {controlTime} from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
+import {SAMURAI_CURSE} from "../ro-survivors-frontend-2026-12-02/extensions/new-year/cards.js";
 
 // Older clients do not send these, so a missing value means no such card.
-const cardStats=["magicResist","magicWardChance","spellBreakChance","physicalResist","fireResist","controlResist"];
+const cardStats=["magicResist","magicWardChance","spellBreakChance","physicalResist","fireResist","controlResist","newYearCurse"];
 
 // Reject implausible client reports before applying VIT. Even Estun with
 // both duration talents reaches only 1.4 + 0.9 + 2 seconds.
@@ -36,6 +37,11 @@ export function createDuelMatch(room,{now,send,broadcast,live,random=Math.random
     }else if(!locked()&&players.some(p=>!p.ready||!live(room.members.get(p.mid))||room.members.get(p.mid).preparing)){startAt=null;publish();}
     if(locked()){
       if(players.some(p=>!live(room.members.get(p.mid))&&now()-(room.members.get(p.mid).disconnectedAt??p.at)>25000)){for(const p of players)if(!live(room.members.get(p.mid)))p.hp=0;settle("disconnect");return;}
+      // The Samurai Specter card keeps taking its wearer's HP during a duel.
+      for(const p of players)if(p.newYearCurse){
+        p.curseAt??=startAt+SAMURAI_CURSE.every*1000;
+        while(p.hp>0&&now()>=p.curseAt){p.hp=Math.max(0,p.hp-p.mhp*p.newYearCurse);p.curseAt+=SAMURAI_CURSE.every*1000;lastPublish=-Infinity;}
+      }
       if(now()>=startAt+DUEL_SECONDS*1000){settle("time");return;}
       if(players.some(p=>p.hp<=0)){settle("elimination");return;}
     }

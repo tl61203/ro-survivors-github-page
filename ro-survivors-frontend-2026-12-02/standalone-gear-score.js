@@ -3,6 +3,7 @@ import { GIANT_WHISPER, PRISON_SLEEP, PRISON_STUN } from "./standalone-glast-hei
 import { DETALE_WARD, NOVUS_BLIND } from "./standalone-abyss-lake.js";
 import { PUNK, TIMEHOLDER } from "./standalone-clock-tower-cards.js";
 import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, STORM_GUST, GARM_HOWL } from "./standalone-xmas-cards.js";
+import { BLAZER_BURN, KASA_BOLT, SAMURAI_CURSE, SHINOBI_CLOAK, UMBRELLA } from "./extensions/new-year/cards.js";
 
 // Score stat changes, never card IDs. Conditional effects use an estimated
 // coverage, not the particular enemies in the currently selected stage.
@@ -19,7 +20,7 @@ const HEAL_SHARE = 0.25; // healed max HP per minute, valued against max HP %
 // hits, or use the wearer's build to determine the value of the card itself.
 export function scoreTriggeredSkill(chance, skill, weights) {
   const { cfg, level, dmgScale } = skill;
-  const impacts = Math.round(cfg.ticks?.(level) ?? cfg.burst?.() ?? 1);
+  const impacts = Math.round(cfg.ticks?.(level) ?? cfg.burst?.(level) ?? 1);
   if (chance <= 0 || impacts <= 0) return 0;
   const damage = cfg.dmg(level) * dmgScale * impacts;
   const spread = cfg.scatter === false ? 0 : cfg.area?.(level) ?? 0;
@@ -57,6 +58,7 @@ function extendedScore(ext, weights, skills) {
     magicDamage = 0, humanDamage = 0, soulDamage = 0, killHeal = 0, controlResist = 0,
     xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0, xmasPumpkin = 0,
     xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
+    newYearMeleeDamage = 0, newYearIceDamage = 0, newYearBossGuard = 0,
   } = ext;
   // All monsters grant this bonus. Keep its damage cost outside the limited-target discount.
   const killExpScore = killExpBonus * weights.expMult / (1 + extraDamageTaken);
@@ -66,8 +68,9 @@ function extendedScore(ext, weights, skills) {
       + GIANT_WHISPER.crit * (weights.critChance ?? 0))
     + (silenceResist + nightmareSlowResist + controlResist) * weights.stunChance * CONTROL_SHARE
     + (undeadExp + dragonExp) * weights.expMult + humanDrain * (weights.lifesteal ?? 0)
-    + (performerDamage + wizardFireDamage + humanDamage + soulDamage + orcDamage + physicalMobDamage + physicalLargeDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
-    + (magicResist + spellBreakChance + magicWardChance * DETALE_WARD.seconds + neutralResist + demonResist + fireResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
+    + (performerDamage + wizardFireDamage + humanDamage + soulDamage + orcDamage + physicalMobDamage + physicalLargeDamage + xmasFrozenDamage + xmasRangedPhysicalDamage
+      + newYearMeleeDamage + newYearIceDamage) * weights.damageMult
+    + (magicResist + spellBreakChance + magicWardChance * DETALE_WARD.seconds + neutralResist + demonResist + fireResist + clockGuard + xmasLowHpGuard + newYearBossGuard) * weights.damageReduction
     // The pumpkin repeats one critical hit on the enemies around the target.
     + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);
   const triggered = darkLordMeteorChance
@@ -106,6 +109,7 @@ function extendedScore(ext, weights, skills) {
     + hunterFlyChance * HIT_DRAIN_FRACTION * weights.lifesteal
     + killerMantisChance * weights.dotDmg * Math.log2(1 + bleed)
     + xmasScore(ext, weights)
+    + newYearScore(ext, weights, skills)
     + triggered;
 }
 
@@ -122,6 +126,19 @@ function xmasScore({ xmasCookieHeal = 0, xmasGiftHeal = 0, xmasChillChance = 0, 
       + LIMITED_TARGET_SHARE * (weights.areaMult ?? 0) * STORM_GUST.radius / (RANGE_UNIT + STORM_GUST.radius) : 0)
     + (xmasHowl ? control * GARM_HOWL.freeze / GARM_HOWL.cooldown
       + (weights.damageReduction ?? 0) * GARM_HOWL.immune / GARM_HOWL.cooldown : 0);
+}
+
+// New Year Festival cards. The samurai's price counts like healing, but negative.
+function newYearScore({ newYearUmbrella = 0, newYearBurnChance = 0, newYearCloakChance = 0, newYearMeatSpeed = 0,
+  newYearBoltChance = 0, newYearCurse = 0 }, weights, skills) {
+  if (!(newYearUmbrella || newYearBurnChance || newYearCloakChance || newYearMeatSpeed || newYearBoltChance || newYearCurse)) return 0;
+  const guard = weights.damageReduction ?? 0;
+  return LIMITED_TARGET_SHARE * (newYearUmbrella * guard / UMBRELLA.every + newYearMeatSpeed * (weights.speedMult ?? 0))
+    + newYearBurnChance * (weights.dotDmg ?? 0) * Math.log2(1 + BLAZER_BURN.power * BLAZER_BURN.seconds)
+    // About one hit taken per second: the wait for the next cloak, then its cooldown.
+    + (newYearCloakChance ? guard * SHINOBI_CLOAK.seconds / (SHINOBI_CLOAK.cooldown + 1 / newYearCloakChance) : 0)
+    + (newYearBoltChance ? scoreTriggeredSkill(newYearBoltChance, createTriggeredSkill(skills, KASA_BOLT), weights) : 0)
+    - newYearCurse * 60 / SAMURAI_CURSE.every * (weights.maxHpPct ?? 0) * HEAL_SHARE;
 }
 
 export function scoreStatChanges(before, after, weights, relativeWeights, diminishRegen = false, skills, scale = 1) {

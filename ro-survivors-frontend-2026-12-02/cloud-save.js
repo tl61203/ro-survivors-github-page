@@ -397,7 +397,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const play = config.saveProtection ? createCloudPlay({
     beforeReload: () => progressSaved(),
     getClient: () => client, storageKey, label, setPlayBlocked, confirmedImports: config.confirmedImports,
-    onLeaseChange: () => { if (!play.friendLease()) whispers.clear(); friends?.refreshTown(); guilds?.leaseChanged(); },
+    onLeaseChange: unconfirmed => { if (!play.friendLease()) whispers.clear(); friends?.refreshTown(); guilds?.leaseChanged(unconfirmed); },
     onGuild: config.guildsEnabled ? kind => guilds?.receive(kind) : null,
     onFriend: config.townFriendsEnabled && config.friendsEnabled ? event => friends?.receiveTown(event) : null,
     flush: config.liveHandoff ? flushForHandoff : null,

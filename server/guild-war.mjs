@@ -213,7 +213,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     return list;
   }
-  const combat=combatFactory({players,targets,level:()=>round.level,random,record,strike,siege:true});
+  const combat=combatFactory({players,targets,level:()=>round.level,random,record,strike,drain,siege:true});
   const eligible=p=>p?.ready&&!p.offline&&living(p)&&now()-p.lastPacket<=2200;
   const resuming=file&&existsSync(file);
   // Schedule edits save a full copy of the rules, including the default HP.
@@ -982,36 +982,45 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(!target?.ready||!living(target)||target.protect>at||target.guild===from.guild||target.guild===from.guardianGuild)return 0;
     if(!(damage>0))return 0;
     combat.sustain(target,at);
+    if(!living(target))return 0;
     const defended=combat.defend(target,damage,at,from,magic,fire);
     const amount=Math.min(target.hp,defended);
     if(!Number.isFinite(amount)||amount<=0)return 0;
     record("hurt",{from:from.id,to:target.id,amount,life:target.life});
     target.hp-=amount;
-    if(target.hp===0){
-      const kaizel=target.effects.kaizel?.until>at?target.effects.kaizel.revive:0;
-      target.effects={};target.fields={};target.stunnedUntil=0;
-      if(target.revive>0||kaizel){
-        if(!kaizel){
-          target.revive--;target.revivesUsed=(target.revivesUsed??0)+1;
-        }
-        target.hp=target.mhp*(kaizel||1);target.protect=at+1000;
-        target.life++;
-        record("revive",{to:target.id});
-      }else{
-        target.deaths++;
-        target.respawnMs=1000*Math.min(rules.respawnMax,rules.respawn+rules.respawnStep*(target.deaths-1));
-        target.respawn=at+target.respawnMs;
-        if(from.guild){
-          const row=round.rows.find(r=>r.id===from.guild);
-          row.kills++;
-          queueProgress(row);
-          record("kill",{by:from.name,victim:target.name});
-        }
-      }
-      persist();
-    }else if(!reflected)combat.reflect(target,from,amount,at);
+    if(target.hp===0)fall(target,from,at);
+    else if(!reflected)combat.reflect(target,from,amount,at);
     dirty=true;
     return amount;
+  }
+  // HP the player's own card takes. Nobody earns the kill.
+  function drain(p,amount,at){
+    p.hp=Math.max(0,p.hp-amount);
+    dirty=true;
+    if(p.hp===0)fall(p,null,at);
+  }
+  function fall(target,from,at){
+    const kaizel=target.effects.kaizel?.until>at?target.effects.kaizel.revive:0;
+    target.effects={};target.fields={};target.stunnedUntil=0;
+    if(target.revive>0||kaizel){
+      if(!kaizel){
+        target.revive--;target.revivesUsed=(target.revivesUsed??0)+1;
+      }
+      target.hp=target.mhp*(kaizel||1);target.protect=at+1000;
+      target.life++;
+      record("revive",{to:target.id});
+    }else{
+      target.deaths++;
+      target.respawnMs=1000*Math.min(rules.respawnMax,rules.respawn+rules.respawnStep*(target.deaths-1));
+      target.respawn=at+target.respawnMs;
+      if(from?.guild){
+        const row=round.rows.find(r=>r.id===from.guild);
+        row.kills++;
+        queueProgress(row);
+        record("kill",{by:from.name,victim:target.name});
+      }
+    }
+    persist();
   }
   function restartBattle(){
     round.restartAt=0;
@@ -1136,6 +1145,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.lastPacket=at;
     if(!living(p))return;
     combat.sustain(p,at);
+    if(!living(p))return;
     walkCredit(p,at,walkRate(walkPace(p),p.skills));
     const stunned=p.stunnedUntil>at;
     if(!stunned&&Number.isFinite(input.x)&&Number.isFinite(input.y)){

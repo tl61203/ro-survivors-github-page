@@ -51,7 +51,7 @@ window.__servicesTest={lobby:()=>ce,world:()=>W,
     ce.movePath=null;
   },
   middle(){const find=id=>ce.npcs.find(value=>value.id===id);return{x:(find('chronicle').x+find('captain').x)/2,y:find('stylist').y};},
-  near(id){const npc=ce.npcs.find(value=>value.id===id),middle=this.middle().x;ce.player.x=npc.x+Math.sign(middle-npc.x)*96;ce.player.y=npc.y+64;ce.movePath=null;},
+  near(id,dx=96,dy=64){const npc=ce.npcs.find(value=>value.id===id),middle=this.middle().x;ce.player.x=npc.x+Math.sign(middle-npc.x)*dx;ce.player.y=npc.y+dy;ce.movePath=null;},
   npcs:()=>ce.npcs.map(npc=>({id:npc.id,x:npc.x,y:npc.y,label:npc.label.textContent}))
 };`;
 // The overlay each NPC opens and the control that closes it again.
@@ -61,10 +61,10 @@ const PANELS={
   vendor:['#shop','#shop-close'],armory:['#npc-dialog','#npc-options button:last-child'],smith:['#smith','#smith-close'],
   jeweler:['#jeweler','#jw-close'],chronicle:['#chronicle','#chr-close'],petkeeper:['#petkeeper','#pk-close'],
   presets:['#presets','#ps-close'],stylist:['#stylist','#st-close'],librarian:['#wiki','#wk-close'],
-  festival:['#festival','#festival-close'],event:['#special-dungeons','#sd-close'],
+  festival:['#stages','#stg-close'],'new-year':['#festival','#festival-close'],event:['#special-dungeons','#sd-close'],
 };
 // The battle NPCs start their stage from here and their settlement comes back here.
-const BATTLES={festival:['#festival','#festival-play'],event:['#special-dungeons','#sd-go']};
+const BATTLES={festival:['#stages','#stg-go'],event:['#special-dungeons','#sd-go']};
 async function verifySmith(page){
   const rows=page.locator('#smith-list .cand'),go=page.locator('#smith-go');
   const save=()=>page.evaluate(()=>window.__servicesTest.smithSave());
@@ -252,7 +252,9 @@ try{
   await page.setViewportSize({width:1280,height:900});
   await page.locator('[data-town-service]').first().waitFor();
   const kafraAlert=page.locator('[data-town-service="presets"] .npc-alert');
+  const smithAlert=page.locator('[data-town-service="smith"] .npc-alert');
   await kafraAlert.locator('.emote-loop > span').waitFor();
+  await smithAlert.locator('.emote-loop > span').waitFor();
   // No talk prompt at either corner of the arrival spread.
   for(const [name,fx,fy]of [['north-west',-0.5,-0.5],['south-east',0.5,0.5]]){
     await page.evaluate(([fx,fy])=>window.__servicesTest.arrive(fx,fy),[fx,fy]);await page.waitForTimeout(400);
@@ -262,7 +264,7 @@ try{
   }
   await page.evaluate(()=>window.__servicesTest.arrive(0,0));await page.waitForTimeout(300);
   report.npcs=await page.evaluate(()=>window.__servicesTest.npcs());
-  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','card-gacha','chronicle','costume-designer','event','festival','jeweler','librarian','petkeeper','pk-arena','postman','presets','smith','stylist','vendor','xmas']);
+  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','card-gacha','chronicle','costume-designer','event','festival','jeweler','librarian','new-year','petkeeper','pk-arena','postman','presets','smith','stylist','vendor']);
   // East and west arcs mirror each other across the gate path.
   const at=Object.fromEntries(report.npcs.map(npc=>[npc.id,npc])),axis=(at.chronicle.x+at.captain.x)/2;
   const machine=at['card-gacha'];
@@ -271,7 +273,13 @@ try{
     assert.ok(Math.abs((axis-at[west].x)-(at[east].x-axis))<1&&Math.abs(at[west].y-at[east].y)<1,`${west} mirrors ${east}`);
   }
   assert.equal(await page.locator('#south-gate-town').getAttribute('data-players'),'1','NPCs are scenery, not players');
+  // The festival NPCs have something new: an exclamation mark until the player talks to each of them.
+  const newsAlert=id=>page.locator(`[data-town-service="${id}"] .npc-alert`);
+  for(const id of ['festival','new-year'])await newsAlert(id).locator('.emote-loop > span:not([hidden])').first().waitFor();
   await page.screenshot({path:fileURLToPath(new URL('south-gate-services.png',results)),animations:'disabled'});
+  await page.evaluate(()=>window.__servicesTest.near('festival'));await page.waitForTimeout(600);
+  await page.screenshot({path:fileURLToPath(new URL('festival-npcs.png',results)),animations:'disabled'});
+  await page.evaluate(()=>window.__servicesTest.arrive(0,0));await page.waitForTimeout(300);
   for(const [id,[panel,close]]of Object.entries(PANELS)){
     if(id==='smith')await page.evaluate(()=>window.__servicesTest.seedSmith());
     if(id==='postman'){
@@ -343,7 +351,11 @@ try{
       assert.equal(await page.locator('#ps-list [data-save]').count(),5);
     }
     if(id==='armory')assert.ok((await page.locator('#npc-dialog .ro-title').textContent()).length>0);
-    if(id==='smith')await verifySmith(page);
+    if(id==='smith'){
+      assert.equal(await smithAlert.count(),0,'talking to the smith clears the skill reroll notice');
+      assert.equal(await kafraAlert.count(),1,'the warehouse notice is independent');
+      await verifySmith(page);
+    }
     await page.screenshot({path:fileURLToPath(new URL(`panel-${id}.png`,results)),animations:'disabled'});
     await page.locator(close).click();await page.locator(panel).waitFor({state:'hidden'});
     if(id==='card-gacha')await page.locator('#lobby-prompt').filter({hasText:'卡片轉蛋機'}).waitFor();
@@ -359,13 +371,40 @@ try{
     if(id==='festival'){
       await page.evaluate(()=>window.__servicesTest.gs=299);
       await page.locator('[data-town-service="festival"]').click();
-      await page.locator(go).click();
+      await page.locator('#stages:not(.hidden)').waitFor();
+      // The host's list: the Snow Festival first in view, the Lantern Festival with its gearscore gate.
+      report.festivalList=await page.locator('#stg-list .stg-card b').allTextContents();
+      assert.deepEqual(report.festivalList,['燈籠節','薑餅城雪夜祭']);
+      assert.equal(await page.locator('#stages .ro-title').textContent(),'節慶主持人');
+      assert.equal(await page.locator('#stg-list .sel b').textContent(),'薑餅城雪夜祭');
+      assert.ok(await page.locator(go).isEnabled());
+      for(const [name,width,height]of [['desktop',1280,900],['phone',390,844],['landscape',844,390]]){
+        await page.setViewportSize({width,height});await page.waitForTimeout(250);
+        const box=await page.locator('#stg-festival').boundingBox();
+        assert.ok(box&&box.x>=0&&box.x+box.width<=width&&box.y+box.height<=height,`${name}: the panel button is on screen`);
+        assert.equal((await page.locator(go).boundingBox()).y,box.y,`${name}: both actions share a row`);
+        await page.screenshot({path:fileURLToPath(new URL(`festival-list-${name}.png`,results)),animations:'disabled'});
+      }
+      await page.setViewportSize({width:1280,height:900});
+      await page.locator('#stg-list .stg-card',{hasText:'燈籠節'}).click();
+      assert.ok(await page.locator(go).isDisabled());
+      assert.match(await page.locator('#stg-detail .stg-req.no').textContent(),/300.*299/);
+      // Each festival's capsules and collection stay open to a player who cannot enter yet.
+      await page.locator('#stg-festival').click();
+      await page.locator('#festival:not(.hidden) .festival-window:not(.xmas)').waitFor();
+      await page.locator('#festival-play').click();
       assert.match(await page.locator('#npc-dialog:not(.hidden) #npc-text').textContent(),/300.*299/);
       assert.equal(await page.locator('#npc-dialog .diff').count(),0);
       await page.locator('#npc-options button.primary').click();
+      await page.locator('[data-town-service="festival"]').click();
+      assert.equal(await page.locator('#stg-list .sel b').textContent(),'燈籠節','the list remembers the last festival');
+      await page.locator('#stg-list .stg-card',{hasText:'薑餅城雪夜祭'}).click();await page.locator('#stg-festival').click();
+      await page.locator('#festival:not(.hidden) .festival-window.xmas').waitFor();await page.locator('#festival-close').click();
+      for(const npc of ['festival','new-year'])assert.equal(await newsAlert(npc).count(),0,`${npc}: talking clears the news`);
       await page.evaluate(()=>window.__servicesTest.gs=300);
     }
     await page.locator(`[data-town-service="${id}"]`).click();await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
+    if(id==='festival')await page.locator('#stg-list .stg-card',{hasText:'燈籠節'}).click();
     await page.locator(go).click();
     // Louyang asks for a difficulty first; the arena starts straight away.
     // No pending click may survive a direct launch and confirm the next mail action.
@@ -380,7 +419,8 @@ try{
     await page.locator('#btn-restart').click();
     await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
     await page.locator(`[data-town-service="${id}"]`).waitFor();report[`${id}Return`]=true;
-    assert.equal(await kafraAlert.count(),0,'returning from battle keeps the notice dismissed');
+    assert.equal(await kafraAlert.count(),0,'returning from battle keeps the warehouse notice dismissed');
+    assert.equal(await smithAlert.count(),0,'returning from battle keeps the reroll notice dismissed');
   }
   // Returning from a battle preserves mail status. Check the next delivery
   // on this same visit without a game reload or a live mail server.
@@ -419,13 +459,17 @@ try{
   await page.locator('#btn-play').click();
   await page.waitForFunction(()=>window.__servicesTest.lobby()?.map.name==='prontera_plaza');
   assert.equal(await page.evaluate(()=>window.__servicesTest.npcs().some(npc=>npc.id==='postman')),false,'the postman left the fountain plaza');
-  const plazaAlert=()=>page.evaluate(()=>window.__servicesTest.lobby().npcs.find(npc=>npc.id==='presets').label.querySelectorAll('.npc-alert').length);
-  assert.equal(await plazaAlert(),0,'the fountain plaza shares the south gate dismissal');
+  const plazaAlert=id=>page.evaluate(id=>window.__servicesTest.lobby().npcs.find(npc=>npc.id===id).label.querySelectorAll('.npc-alert').length,id);
+  assert.equal(await plazaAlert('presets'),0,'both plazas share warehouse dismissal');
+  assert.equal(await plazaAlert('smith'),0,'both plazas share reroll dismissal');
 
-  // Simulate a first visit through the fountain plaza, keeping the saved slots.
-  const seenKey='ro-survivors.preset-kafra-seen.v1';
-  assert.equal(await page.evaluate(key=>localStorage.getItem(key),seenKey),'1');
-  await page.evaluate(key=>localStorage.removeItem(key),seenKey);
+  // Returning players who saw the original presets notice still get both new notices.
+  const keys=['ro-survivors.kafra-warehouse-seen.v1','ro-survivors.smith-reroll-seen.v1'];
+  assert.deepEqual(await page.evaluate(keys=>keys.map(key=>localStorage.getItem(key)),keys),['1','1']);
+  await page.evaluate(keys=>{
+    localStorage.setItem('ro-survivors.preset-kafra-seen.v1','1');
+    for(const key of keys)localStorage.removeItem(key);
+  },keys);
   await page.reload();
   await page.locator('#sp-play').click({timeout:120000});
   await page.locator('#btn-play').click();
@@ -436,9 +480,17 @@ try{
   await page.waitForFunction(()=>window.__servicesTest.lobby().near?.id==='presets');
   await page.locator('#lobby-prompt').click();
   await page.locator('#presets:not(.hidden)').waitFor();
-  assert.equal(await plazaAlert(),0,'talking in the fountain plaza clears its alert');
+  assert.equal(await plazaAlert('presets'),0,'talking in the fountain plaza clears the warehouse notice');
+  assert.equal(await plazaAlert('smith'),1,'the smith notice is still pending');
   await page.locator('#ps-close').click();
-  assert.equal(await plazaAlert(),0,'closing the panel keeps the notice dismissed');
+  assert.equal(await plazaAlert('presets'),0,'closing the panel keeps the notice dismissed');
+  // The jeweler is directly below the smith in the fountain plaza.
+  await page.evaluate(()=>window.__servicesTest.near('smith',48,0));
+  await page.waitForFunction(()=>window.__servicesTest.lobby().near?.id==='smith');
+  await page.locator('#lobby-prompt').click();
+  await page.locator('#smith:not(.hidden)').waitFor();
+  assert.equal(await plazaAlert('smith'),0,'talking in the fountain plaza clears the reroll notice');
+  await page.locator('#smith-close').click();
   await page.context().close();
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){report.ok=false;report.error=error.stack;console.error(error);for(const [index,context]of (browser?.contexts()??[]).entries())for(const page of context.pages())await page.screenshot({path:fileURLToPath(new URL(`failure-${index}.png`,results))}).catch(()=>{});process.exitCode=1;}

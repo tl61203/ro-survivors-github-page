@@ -52,3 +52,27 @@ test("the description names the requirement in every language", () => {
     for (const text of texts) assert.ok(source.includes(text + '"'), text);
   }
 });
+
+test("area widens the spear's hits and turns it gold without enlarging the picture", () => {
+  const skill = skills.spear_boomerang.create();
+  const shots = [];
+  const view = () => ({ tint: 0xffffff, position: { set() {} },
+    scale: { x: 1, y: 1, set(x, y) { this.x = x; this.y = y; } } });
+  skill.cfg = { ...skill.cfg, view, castFx: undefined, sound: undefined, hit: undefined };
+  const enemy = { x: 200, y: 0, def: {}, dead: false };
+  const cast = area => {
+    skill.targets = () => 1;
+    skill.count = () => 1;
+    skill.mod = () => ({ dmg: 0, area, speed: 0, pierce: 0, splash: 0, primaryScale: 1, hit: {} });
+    skill.fire({ player: { x: 0, y: 0, sprite: {}, cast() {} }, stats: { projSpeedMult: 1, areaMult: 1, pierceChance: 0 },
+      loadout: {}, buffValue: () => 0, priorityEnemies: () => [enemy], addProjectile: shot => shots.push(shot) }, true);
+    return shots.at(-1);
+  };
+  const base = cast(0), wide = cast(1.5), wider = cast(3);
+  assert.deepEqual([base.radius, wide.radius, wider.radius], [22, 55, 88]);
+  assert.deepEqual([base, wide, wider].map(shot => shot.view.reach), [22, 55, 88], "the glow is as wide as the hits");
+  assert.deepEqual([base, wide, wider].map(shot => shot.baseScale), [1, 1, 1]);
+  assert.deepEqual([base, wide, wider].map(shot => shot.view.tint), [0xffffff, 0xffd84d, 0xffd84d]);
+  const half = cast(.75).view.tint;
+  assert.ok((half & 255) < 255 && (half & 255) > 0x4d, "the color changes gradually");
+});

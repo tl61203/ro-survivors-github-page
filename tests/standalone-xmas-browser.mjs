@@ -28,7 +28,7 @@ const url = await new Promise((resolve, reject) => {
 
 // Test-only handles, added to the response in this isolated context only.
 const hook = `
-window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,Xe,translate:d,phases:aA,festival:localFestivalControls,xmasControls:xmasFestivalControls,owned:Jv,cosmeticsOf:dx,openPanel:x9,xmasPanel,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
+window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,Xe,translate:d,phases:aA,festival:localFestivalControls,xmasControls:xmasFestivalControls,owned:Jv,cosmeticsOf:dx,openPanel:x9,openFestivalHost,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
  skillFX,hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),stage:id=>pt[id],petTable:()=>$n,petEggs:()=>B5,petSave:Ln,petName:Aa,
  make(job,id='xmas-test'){
   const c={...OI(job),id,name:'聖誕測試',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},
@@ -248,7 +248,7 @@ try {
   report.panel = await page.evaluate(() => {
     const t = window.__roTest, q = selector => document.querySelector(selector);
     t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 12355: 9, 22685: 2 } });
-    t.xmasPanel("xmas-test");
+    t.openFestivalHost("xmas-test", () => {}); q(`#stg-list .stg-card[data-i="${t.We.findIndex(stage => stage.id === "xmas")}"]`).click(); q("#stg-festival").click();
     const santa = { balls: document.querySelectorAll("#fe-gacha .gc-ball").length,
       stockTab: q('#festival .tab-btn[data-fe="inc"]').textContent,
       incense: !q('#festival .tab-btn[data-fe="inc"]').classList.contains("hidden"),

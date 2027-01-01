@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
+import {NEW_YEAR_BALL_CARDS} from "../ro-survivors-frontend-2026-12-02/extensions/new-year/cards.js";
 import {XMAS_BALL_CARDS} from "../ro-survivors-frontend-2026-12-02/standalone-xmas-cards.js";
 
 const root = new URL("../", import.meta.url);
@@ -30,7 +31,11 @@ try {
     body:main+`
       import {selectSaveSlot as changeSlotForTest} from "../save-slots.js";
       window.gmTest = {
-        panel(){ Gt.hide(); xmasPanel("gm"); },
+        panel(stage){
+          Gt.hide();
+          if(stage==="newyear")openFestivalNpc(festivalOfStage(stage),()=>{});
+          else x9(xmasFestivalControls,()=>{},"gacha",XMAS_PANEL);
+        },
         cappedBuild(seed=false){
           const id="cap-gm";
           if(seed){
@@ -67,7 +72,8 @@ try {
           const fresh=Ln().pets;
           const complete=pets=>Fo.every(({id})=>pets[id]?.intimacy===fb&&Number.isFinite(pets[id].at));
           if(!complete(fresh)||Object.keys(fresh).length!==Fo.length||
-             !["maya","garm","dark_snake_lord","alice","aliza","zealotus","angeling"].every(id=>fresh[id]))
+             !["maya","garm","dark_snake_lord","alice","aliza","zealotus","angeling",
+               "miyabi_ningyo","shinobi","event_ricecake","incantation_samurai"].every(id=>fresh[id]))
             throw Error("Incomplete GM pet registry");
           // Simulate a later release without saving a synthetic pet.
           const copy={pets:structuredClone(fresh)};
@@ -133,7 +139,8 @@ try {
           if(!guest||previous!==ds.getItem(xa(Cw))) throw Error("Local GM save mismatch");
           const before=Pt().materials;
           const counts=Fc.map((item,i)=>{
-            const controls=i<3?localFestivalControls:xmasFestivalControls;
+            const controls=festivalPanels.get(festivalOfBall(i)?.stage)??(i<3?localFestivalControls:xmasFestivalControls);
+            if(!controls.unlimited?.()) throw Error("Festival panel must allow free rolls "+i);
             const rewards=controls.roll(i,9).got;
             if (rewards.some(r=>!r.id) || (Pt().materials[item]??0)!==(before[item]??0)) throw Error("Invalid gift "+i);
             return rewards.length;
@@ -456,8 +463,8 @@ try {
   await page.reload();
   await ready();
   assert.equal(await page.evaluate(()=>gmTest.equippedPet()),"garm");
-  assert.deepEqual(counts,[9,9,9,9,9,9]);
-  for(const id of Object.values(XMAS_BALL_CARDS).flat())assert.ok(catalog.includes(id),"Missing shop card "+id);
+  assert.deepEqual(counts,[9,9,9,9,9,9,9,9,9]);
+  for(const id of Object.values({...XMAS_BALL_CARDS,...NEW_YEAR_BALL_CARDS}).flat())assert.ok(catalog.includes(id),"Missing shop card "+id);
   assert.equal(await page.evaluate(()=>gmTest.cappedBuild()),maxed);
   await page.evaluate(()=>gmTest.openSmith());
   await page.locator('#smith-list [data-uid="gm-smith"]').click();
@@ -470,11 +477,14 @@ try {
   await page.locator("#smith-max").click({timeout:5000});
   assert.deepEqual(await page.evaluate(()=>gmTest.smith()),{...piece,level:piece.cap});
   await page.locator("#smith-close").click();
-  await page.evaluate(()=>gmTest.panel());
-  assert.deepEqual(await page.locator("#fe-bar .fe-cur b").allTextContents(),["∞","∞","∞"]);
-  assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),6);
-  await alwaysOn(0);
-  await page.locator("#festival-close").click();
+  for(const stage of ["xmas","newyear"]){
+    await page.evaluate(stage=>gmTest.panel(stage),stage);
+    await page.locator("#fe-gacha button[data-open]:enabled").first().waitFor();
+    assert.deepEqual(await page.locator("#fe-bar .fe-cur b").allTextContents(),["∞","∞","∞"],stage);
+    assert.equal(await page.locator("#fe-gacha button[data-open]:enabled").count(),6,stage);
+    await alwaysOn(0);
+    await page.locator("#festival-close").click();
+  }
   await page.evaluate(()=>gmTest.town());
   await page.evaluate(()=>gmTest.combat());
   assert.deepEqual(errors,[]);

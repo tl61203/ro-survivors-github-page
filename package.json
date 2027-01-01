@@ -31,6 +31,7 @@
     "test:presets": "node tests/standalone-presets-browser.mjs",
     "test:saves": "node --test tests/save-transfer.test.mjs tests/save-slots.test.mjs tests/cloud-save-sync.test.mjs tests/kafra-storage.test.mjs && node tests/save-storage-browser.mjs && node tests/save-transfer-browser.mjs && node tests/cloud-save-browser.mjs",
     "test:jeweler": "node --test tests/standalone-jeweler.test.mjs && node tests/jeweler-browser.mjs",
+    "test:smith": "node tests/smith-browser.mjs",
     "test:inventory": "node tests/inventory-browser.mjs && node tests/inventory-skills-browser.mjs",
     "test:gameover-loot": "node tests/gameover-loot-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
@@ -93,6 +94,8 @@
     "test:pvp:challenge:1v1": "node tests/standalone-pvp-challenge-browser.mjs --duel",
     "test:xmas": "node --test tests/standalone-xmas-assets.test.mjs && node tests/standalone-xmas-browser.mjs",
     "test:xmas:cards": "node --test tests/standalone-xmas-cards.test.mjs && node tests/xmas-cards-browser.mjs",
+    "test:new-year": "node --test tests/new-year.test.mjs tests/new-year-cards.test.mjs && node tests/new-year-browser.mjs",
+    "test:new-year:party": "node tests/new-year-party-browser.mjs",
     "test:xmas:party": "node tests/standalone-xmas-party-browser.mjs"
   },
   "devDependencies": {

@@ -78,7 +78,7 @@ try {
     4109: "聖誕南瓜先生卡片", 4417: "冰巨人卡片", 4415: "雪獸卡片", 4243: "安東尼奧卡片", 95101: "聖誕哥布靈卡片", 95102: "聖誕獸人卡片",
     4318: "冰暴騎士卡片", 4324: "卡崙卡片",
   });
-  assert.deepEqual(registry.unique, [4142, 4318, 4324, 4625]);
+  assert.deepEqual(registry.unique, [4142, 4263, 4318, 4324, 4431, 4625]);
 
   // A Snow Festival run: normal monsters drop their cards, bosses never do.
   const drops = await page.evaluate(async cards => {

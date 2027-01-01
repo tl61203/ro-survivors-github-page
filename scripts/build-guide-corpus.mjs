@@ -135,7 +135,7 @@ function split(text, maximum = longest) {
   const parts = [];
   let part = "";
   for (const line of text.split("\n").flatMap(line => line.length > maximum ? line.match(new RegExp(`.{1,${maximum}}`, "gu")) : [line])) {
-    if (part && part.length + line.length > maximum) { parts.push(part); part = ""; }
+    if (part && part.length + 1 + line.length > maximum) { parts.push(part); part = ""; }
     part += (part ? "\n" : "") + line;
   }
   return [...parts, part];

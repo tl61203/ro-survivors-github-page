@@ -111,6 +111,51 @@ export function animationFor(id, quality, manifest) {
   return result;
 }
 
+// The thrown spear keeps its size when its hit area grows, so a crowded cast
+// does not hide the battlefield. The original art turns steadily to gold up to
+// two and a half times the base area, inside a glow as wide as the hits.
+const SPEAR_RADIUS = 22; // The skill's own hit radius at the base area.
+export function areaGold(view, area, game) {
+  const t = view.glow = Math.min(1, Math.max(0, (area - 1) / 1.5));
+  const mix = end => Math.round(255 + (end - 255) * t);
+  view.tint = 0xff0000 | mix(0xd8) << 8 | mix(0x4d);
+  view.reach = SPEAR_RADIUS * area;
+  // The camera looks down at an angle, which flattens distances on the ground.
+  view.squash = game?.world3d?.groundSquashAt(game.player.x, game.player.y) ?? 1;
+}
+
+// A glow that parts the air around a spear flying right: brightest at the tip,
+// with streaks inside and a curved front whose edge is AURA_EDGE of the height.
+const AURA_EDGE = .86;
+let auraCanvas;
+function spearAura() {
+  if (auraCanvas) return auraCanvas;
+  const width = 256, height = 128;
+  auraCanvas = document.createElement("canvas");
+  auraCanvas.width = width;
+  auraCanvas.height = height;
+  const context = auraCanvas.getContext("2d"), image = context.createImageData(width, height);
+  const bump = (value, size) => Math.exp(-((value / size) ** 2));
+  const smooth = value => { const t = Math.min(1, Math.max(0, value)); return t * t * (3 - 2 * t); };
+  for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+    const x = (column + .5) / width * 2 - 1, y = Math.abs((row + .5) / height * 2 - 1);
+    const front = AURA_EDGE * Math.sqrt(Math.min(1, Math.max(0, .86 - x)));
+    const tail = smooth((x + 1) / 1.1) ** 1.4;
+    const inside = front ? Math.max(0, 1 - y / front) : 0;
+    const streak = .55 + .45 * Math.sin(y * 34 + Math.sin(x * 5) * 1.3) * Math.sin(y * 13 + 1);
+    const light = tail * (.8 * bump(y - front, y > front ? .05 : .15) * smooth((.98 - x) / .1)
+      + .6 * inside * streak + .7 * bump(y, .2) * smooth((.9 - x) / .2))
+      + .9 * bump(Math.hypot((x - .62) * 1.6, y), .24);
+    const at = (row * width + column) * 4, bright = Math.min(1, light);
+    image.data[at] = 255;
+    image.data[at + 1] = 170 + 85 * bright;
+    image.data[at + 2] = 60 + 180 * bright * bright;
+    image.data[at + 3] = 255 * bright;
+  }
+  context.putImageData(image, 0, 0);
+  return auraCanvas;
+}
+
 const folder = "assets/str/skills/";
 export function createSkillAnimations(scene, Container, makeStr, quality, flyFalcon, Sprite) {
   const pending = new Map();
@@ -318,10 +363,37 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
   // EF249 leaves three fading positions every three ticks. EF80 launches
   // four spear images at four-tick intervals. Sample only the projected
   // projectile view. None of these images becomes a game projectile.
+  let auras = 0;
+  function auraAround(view) {
+    if (auras >= ({ high: 40, mid: 20 }[quality()] ?? 0)) return;
+    const layers = [0, 1].map(index => {
+      const layer = Sprite.from(spearAura());
+      layer.anchor.set(.5);
+      layer.blendMode = "add";
+      view.addChildAt(layer, index); // Behind the spear.
+      return layer;
+    });
+    auras++;
+    view.once("destroyed", () => auras--);
+    return frame => {
+      const across = view.reach * Math.hypot(Math.sin(view.rotation), Math.cos(view.rotation) * view.squash);
+      const height = across * 2 / AURA_EDGE, length = 150 + across;
+      // Many spears share the brightness of a few, so monsters stay visible.
+      const light = (.75 + .25 * view.glow) / Math.sqrt(Math.max(1, auras / 2));
+      layers[0].setSize(length, height);
+      layers[0].alpha = light * (.88 + .12 * Math.sin(frame * .5));
+      // A second front keeps opening from the shaft out to the edge.
+      const wave = frame / 20 % 1;
+      layers[1].setSize(length * (.75 + .25 * wave), height * (.25 + .75 * wave));
+      layers[1].alpha = light * .7 * (1 - wave);
+      for (const layer of layers) layer.x = 62 - layer.width * .43; // Keep the front at the tip.
+    };
+  }
+
   function flightTrail(view, effect, shield) {
     const interval = shield ? 3 : 4;
     const trail = [], history = [];
-    let frame = 0, next = 0, previous;
+    let frame = 0, next = 0, previous, shine, aura;
     view.onRender = () => {
       const sprite = effect.firstSprite;
       if (!sprite || !sprite.visible || !view.scale.x || !view.scale.y) return;
@@ -341,6 +413,14 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
           view.addChild(copy);
           trail.push(copy);
         }
+        if (view.glow) { // Lights up the dark shaft, see areaGold.
+          shine = new Sprite(sprite.texture);
+          shine.anchor.set(.5);
+          shine.blendMode = "add";
+          shine.alpha = view.glow;
+          view.addChild(shine);
+          aura = auraAround(view);
+        }
       }
       // Interpolate skipped samples if rendering is slower than the STR.
       while (next <= frame) {
@@ -354,6 +434,11 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
         next += interval;
       }
       previous = current;
+      if (shine) {
+        shine.rotation = effect.view.rotation+sprite.rotation;
+        shine.scale.copyFrom(sprite.scale);
+        aura?.(frame);
+      }
       const c = Math.cos(view.rotation), s = Math.sin(view.rotation);
       for (let i=0; i<trail.length; i++) {
         const sample = history[i+1], copy = trail[i];
@@ -503,5 +588,5 @@ export function createSkillAnimations(scene, Container, makeStr, quality, flyFal
   }
 
   advanced.legacy = legacy;
-  return { legacy, request, clip, preload, play, impact, follow, waitingTrap, cone, movingView, pitch, arrow, volley, axeView, advanced };
+  return { legacy, request, clip, preload, play, impact, follow, waitingTrap, cone, movingView, areaGold, pitch, arrow, volley, axeView, advanced };
 }

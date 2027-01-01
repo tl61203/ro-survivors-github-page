@@ -66,6 +66,7 @@ export function practiceBattle(Game, killEffects) {
     zenyPayout() {}
     syncSkillDeity() {}
     hurtPlayer() {}
+    losePlayerHp() {}
 
     prepare(config, items) {
       this.state = "levelup";

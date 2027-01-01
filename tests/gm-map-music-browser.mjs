@@ -10,6 +10,7 @@ const game = new URL("ro-survivors-frontend-2026-12-02/", root);
 const entry = (await readFile(new URL("index.html", game), "utf8")).match(/build\/main-[\w-]+\.js/)[0];
 const source = await readFile(new URL(entry, game), "utf8");
 const stages = [
+  ["newyear", "new_year", 123.88],
   ["pyramid", "pyramid", 126.82],
   ["in_sphinx5", "in_sphinx5", 145.8],
   ["gl_knt01", "gl_knt01", 130.88],

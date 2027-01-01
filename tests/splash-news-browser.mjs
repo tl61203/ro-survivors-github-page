@@ -115,10 +115,10 @@ try {
   page.on("pageerror", error => report.errors.push(error.message));
   const version = page.locator("#sp-version");
   const tag = "v" + release.version.replace(/^v(?=\d)/i, "");
-  let englishHistoryRequests = 0;
-  await page.route("**/standalone-news-history-en.js", route => {
-    englishHistoryRequests++;
-    return englishHistoryRequests === 1 ? route.abort() : route.continue();
+  const englishHistoryRequests = [];
+  await page.route(url => url.pathname === prefix + "standalone-news-history-en.js", route => {
+    englishHistoryRequests.push(new URL(route.request().url()).search);
+    return englishHistoryRequests.length === 1 ? route.abort() : route.continue();
   });
   let mode = "delayed", requests = 0, resume;
   const gate = new Promise(resolve => { resume = resolve; });
@@ -191,7 +191,7 @@ try {
   assert.equal(await page.locator("#sp-today").getAttribute("lang"), "pt-BR");
   assert.equal(await page.locator("#sp-today-title").innerText(), "Novidades de hoje");
   assert.equal(await page.locator("#sp-town").textContent(), "Portão Sul");
-  assert.equal(englishHistoryRequests, 0, "only opening history in a language that needs English loads it");
+  assert.equal(englishHistoryRequests.length, 0, "only opening history in a language that needs English loads it");
   if (translations?.["pt-BR"]) {
     assert.doesNotMatch(await page.locator("#sp-today").innerText(), /\p{Script=Han}/u);
     await page.locator("#sp-today-more").click();
@@ -207,7 +207,7 @@ try {
     await page.locator("#sp-today-more").click();
     await original.click();
     await page.locator("#news-body h2").filter({ hasText: "December 1, 2026" }).waitFor();
-    assert.equal(englishHistoryRequests, 2);
+    assert.deepEqual(englishHistoryRequests, ["", "?retry=1"]);
     await page.keyboard.press("Escape");
   }
   for (const [name, language, title, heading] of [["English", "en", "Today's updates", "What's new"],

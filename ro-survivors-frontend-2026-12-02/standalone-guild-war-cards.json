@@ -666,6 +666,12 @@
         "flee": 0.025
       }
     },
+    "4160": {
+      "slot": "shoes",
+      "stats": {
+        "xmasRangedPhysicalDamage": 0.08
+      }
+    },
     "4166": {
       "slot": "armor",
       "stats": {
@@ -696,6 +702,12 @@
       "slot": "garment",
       "stats": {
         "damageReduction": 0.12
+      }
+    },
+    "4175": {
+      "slot": "accessory",
+      "stats": {
+        "newYearMeleeDamage": 0.08
       }
     },
     "4178": {
@@ -785,6 +797,13 @@
         "zenyMult": 0.15
       }
     },
+    "4208": {
+      "slot": "shoes",
+      "stats": {
+        "int": 3,
+        "newYearIceDamage": 0.06
+      }
+    },
     "4210": {
       "slot": "shoes",
       "stats": {
@@ -803,6 +822,12 @@
       "slot": "accessory",
       "stats": {
         "vit": 2
+      }
+    },
+    "4215": {
+      "slot": "accessory",
+      "stats": {
+        "newYearBurnChance": 0.05
       }
     },
     "4216": {
@@ -862,6 +887,19 @@
       "stats": {
         "int": 3,
         "castHaste": 0.05
+      }
+    },
+    "4230": {
+      "slot": "accessory",
+      "stats": {
+        "agi": 3,
+        "newYearCloakChance": 0.05
+      }
+    },
+    "4231": {
+      "slot": "shield",
+      "stats": {
+        "newYearBossGuard": 0.05
       }
     },
     "4235": {
@@ -929,6 +967,14 @@
         "regen": 1
       }
     },
+    "4263": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "damageMult": 0.2,
+        "newYearCurse": 0.03
+      }
+    },
     "4266": {
       "slot": "garment",
       "stats": {
@@ -956,11 +1002,25 @@
         "performerDamage": 0.1
       }
     },
+    "4282": {
+      "slot": "accessory",
+      "stats": {
+        "potionMult": 0.15,
+        "newYearMeatSpeed": 0.1
+      }
+    },
     "4283": {
       "slot": "accessory",
       "stats": {
         "maxHp": 30,
         "armor": 1
+      }
+    },
+    "4286": {
+      "slot": "armor",
+      "stats": {
+        "armor": 1,
+        "newYearUmbrella": 1
       }
     },
     "4287": {
@@ -1238,6 +1298,14 @@
         "haste": 0.06
       }
     },
+    "4431": {
+      "slot": "garment",
+      "mvp": true,
+      "stats": {
+        "flee": 0.03,
+        "newYearBoltChance": 0.08
+      }
+    },
     "4435": {
       "slot": "shoes",
       "stats": {
@@ -1369,6 +1437,13 @@
         "armor": 1,
         "lowHpDamage": 0.05,
         "xmasLowHpGuard": 0.1
+      }
+    },
+    "95103": {
+      "slot": "headgear",
+      "stats": {
+        "luk": 3,
+        "maxHp": 30
       }
     },
     "300297": {
