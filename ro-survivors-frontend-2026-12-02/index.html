@@ -1429,7 +1429,10 @@
 </style>
 <script>
 (() => {
-  if (new URLSearchParams(location.search).get('trainer') !== '1') return;
+  // Older installations still launch at ./ until Chrome refreshes the manifest.
+  const trainer = new URLSearchParams(location.search).get('trainer');
+  const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (trainer === null ? !installed : trainer !== '1') return;
   // Only the pickup radius is configurable. Ignore old opt-outs on every load.
   const state = {
     absoluteEvade:true, fullHpRegen:true, pullShamans:true, autoTower:true, autoLoot:true, autoHunt:true,

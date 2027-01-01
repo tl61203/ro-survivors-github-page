@@ -351,7 +351,32 @@ try {
     `
   }));
   const ready=()=>page.waitForFunction(()=>window.gmTest && !document.querySelector("#sp-play").disabled);
-  await page.goto(url+"?trainer=1");
+  // Browse normally, then launch an existing installation whose saved URL has no query.
+  const launch = await browser.newPage({serviceWorkers:"block"});
+  launch.on("pageerror", err => errors.push(err.message));
+  const openLaunch = async (path, enabled) => {
+    await launch.goto(new URL(path, url).href);
+    await launch.waitForFunction(() => document.querySelector("#sp-play")?.disabled === false);
+    assert.equal(await launch.locator("#trainer-launcher").count(), Number(enabled), path);
+    assert.equal(await launch.evaluate(() => Boolean(window.roBattleTrainer?.autoLoot)), enabled, path);
+  };
+  await openLaunch("./", false);
+  const manifestURL = await launch.locator('link[rel="manifest"]').evaluate(link => link.href);
+  const manifest = await (await launch.request.get(manifestURL)).json();
+  assert.equal(new URL(manifest.id, manifestURL).href, url);
+  assert.equal(new URL(manifest.scope, manifestURL).href, url);
+  await launch.addInitScript(() => {
+    const media = window.matchMedia.bind(window);
+    window.matchMedia = query => media(query === "(display-mode: standalone)" ? "all" : query);
+  });
+  await openLaunch("./", true);
+  await openLaunch("./?trainer=0", false);
+  await launch.close();
+
+  // Run the full solo checks from the URL saved by a new installation.
+  const start = new URL(manifest.start_url, manifestURL);
+  assert.equal(start.href, url+"?trainer=1");
+  await page.goto(start.href);
   await ready();
   await page.keyboard.press("F8");
   const panel=page.locator("#trainer-settings");

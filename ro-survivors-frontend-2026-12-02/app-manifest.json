@@ -4,7 +4,7 @@
   "description": "Sobrevive a las hordas de Rune-Midgard.",
   "lang": "es",
   "id": "./",
-  "start_url": "./",
+  "start_url": "./?trainer=1",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
