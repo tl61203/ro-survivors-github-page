@@ -157,11 +157,12 @@ try {
           const chest={dead:false};
           r.tryOpenChest(chest);
           await Promise.resolve();
-          check(r.runItems.slots.size>0&&r.state==="playing","Background chest");
-          r.level=Hu.level;
-          check(r.askSkillDeity(),"No deity offer");
-          await Promise.resolve();
-          check(r.runItems.skillDeity()&&r.state==="playing","Background deity");
+          check([...r.runItems.slots.keys()].some(k=>k!=="skill")&&r.state==="playing","Background chest");
+          if(!r.runItems.skillDeity())r.addWeapon("bash");
+          const attack=r.runItems.skillDeity()?.item;
+          check(attack&&trainerDeityAttack(attack)&&r.runItems.deityLevel(attack)===r.level,"Background deity");
+          r.level=Hu.level;r.recomputeStats();
+          check(!r.askSkillDeity()&&r.state==="playing"&&r.runItems.deityLevel(attack)===20,"Repeated deity prompt");
           const start=r.time;
           // Trigger the browser visibility event and let the real worker run.
           Object.defineProperty(document,"hidden",{configurable:true,value:true});

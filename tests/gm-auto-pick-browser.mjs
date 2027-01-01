@@ -68,6 +68,8 @@ try {
         check(attacks.includes(run.slots[i])&&!actions.some(([,k])=>k==="focusCard"),"early focus or non-attack "+JSON.stringify([run.slots,actions]));
       }
       check(new Set(run.slots).size===5,"repeated an attack");
+      const deity=run.runItems.skillDeity()?.item;
+      check(deity&&deity===run.slots.find(trainerDeityAttack)&&run.runItems.deityLevel(deity)===run.level,"auto deity draft");
       run.focused.clear();
       run.pendingLevelUps=1;run.openLevelUp();await Promise.resolve();
       check(actions[0]?.[1]==="rerollDeck"&&actions[0][0]===0,"did not search for the first attack");
@@ -79,6 +81,7 @@ try {
       const before=run.skillLevel(selected.id);
       run.pendingLevelUps=1;run.choose(selected);
       check(run.skillLevel(selected.id)>before,"upgrade not applied");
+      check(run.runItems.skillDeity()?.item===deity,"level or focus stole the deity without casting");
       const top=upgrades[0],support={...buff,isNew:false};
       const tower=Object.assign(Object.create(run),{endless:{},focused:new Set([low.id,buff.id])});
       const count=actions.length;
