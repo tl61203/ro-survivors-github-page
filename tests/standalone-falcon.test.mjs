@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
-  FALCON_TALENT, FALCON_LIFT, autoBlitzChance, hasFalcon, falconRole, falconAway, markFalconAway,
+  FALCON_TALENT, FALCON_LIFT, loadFalconSheet, autoBlitzChance, hasFalcon, falconRole, falconAway, markFalconAway,
   falconFlightPose, createFalconFlight, perchFrame, animatePerchedFalcon, withoutFalcon,
 } from "../ro-survivors-frontend-2026-12-02/standalone-falcon.js";
 import { validateLook } from "../ro-survivors-frontend-2026-12-02/standalone-town-protocol.js";
@@ -55,6 +55,71 @@ test("the falcon part has the perched loop, the landing dives and the glide in e
   }
   // Placement measured on the client: the bird is beside the head, clear of the body.
   assert.deepEqual(json("parts/falcon/import-provenance.json").falcon.shoulder[0], [33, -82]);
+});
+
+test("Sniper uses the supplied falcon and palette", () => {
+  assert.equal(manifest.characters.sniperFalcon, "parts/sniper_falcon/falcon.json");
+  const data = json("parts/sniper_falcon/import-provenance.json");
+  assert.equal(data.falcon.source, "data/sprite/이팩트/매2");
+  assert.equal(data.falcon.sourceFrames, 45);
+  assert.equal(data.falcon.sourceActions, 16);
+  for (const output of data.outputs) assert.equal(sha(read(output.file)), output.sha256, output.file);
+});
+
+for (const key of ["falcon", "sniperFalcon"]) test(key + " keeps all 16 ACT directions and native timing", () => {
+  const part = json(manifest.characters[key]);
+  const { idle, perch, land, glide } = part.actions;
+  const frames = new Set();
+  assert.equal(part.frames.length, 72);
+  assert.deepEqual(land.delays, [100,100,100,225,100,225,100,100]);
+  for (let dir = 0; dir < 8; dir++) {
+    const facing = (dir + 1) % 8;
+    const delay = land.delays[facing];
+    assert.equal(perch.delays[dir], delay);
+    assert.deepEqual(idle.dirs[dir], [perch.dirs[dir][0]]);
+    assert.equal(land.dirs[facing].length, 8);
+    assert.equal(glide.dirs[dir].length, 1);
+    frames.add(glide.dirs[dir][0][0]);
+    for (const [i,[frame]] of land.dirs[facing].entries()) {
+      frames.add(frame);
+      assert.equal(perchFrame(part, dir, i * delay), frame);
+      assert.equal(perchFrame(part, dir, (i+1) * delay - 1), frame);
+    }
+    assert.equal(perchFrame(part, dir, 8 * delay), idle.dirs[dir][0][0]);
+  }
+  assert.deepEqual([...frames].sort((a,b) => a-b), part.frames.map((_,i) => i));
+});
+
+test("falcon sheets follow each wearer, keep the talent gate and tolerate a stale offline cache", async () => {
+  const chars = manifest.characters, requests = [];
+  const sheet = path => {
+    const part = json(path);
+    return { actions: part.actions, textures: part.frames.map(() => ({})) };
+  };
+  const hunter = sheet(chars.falcon), sniper = sheet(chars.sniperFalcon);
+  const load = async path => {
+    requests.push(path);
+    return path === chars.sniperFalcon ? sniper : hunter;
+  };
+  const look = {advancedOutfit:true};
+  assert.equal(await loadFalconSheet(chars,"hunter",look,false,load), undefined);
+  assert.deepEqual(requests, []);
+  assert.equal(await loadFalconSheet(chars,"hunter",{},true,load), hunter);
+  assert.equal(await loadFalconSheet(chars,"hunter",look,true,load), sniper);
+  assert.equal(await loadFalconSheet(chars,"sniper",{},true,load), sniper);
+  assert.equal(await loadFalconSheet(chars,"hunter",{},true,load), hunter);
+  assert.deepEqual(requests, [chars.falcon,chars.sniperFalcon,chars.sniperFalcon,chars.falcon]);
+  assert.equal(await loadFalconSheet({falcon:chars.falcon},"hunter",look,true,load), hunter);
+  const incomplete = structuredClone(sniper);
+  incomplete.actions.glide.dirs.pop();
+  const short = structuredClone(sniper);
+  short.actions.perch.dirs[2].pop();
+  const broken = structuredClone(sniper);
+  broken.textures.pop();
+  for (const missing of [undefined, incomplete, short, broken, () => { throw Error("offline"); }]) {
+    const partial = path => path === chars.falcon ? hunter : typeof missing === "function" ? missing() : missing;
+    assert.equal(await loadFalconSheet(chars,"hunter",look,true,partial), hunter);
+  }
 });
 
 test("Free Falcon adds one percentage point per full three LUK to its 15% base chance", () => {
@@ -159,7 +224,9 @@ test("the game draws the falcon and flies it for every falcon skill", () => {
   assert.match(main, /import \{ hasFalcon as hasFalcon\$, autoBlitzChance \} from "\.\.\/standalone-falcon\.js";/);
   assert.match(main, /cart:\$E\.has\(a\.job\)\?EE\(a\.level\):void 0,falcon:hasFalcon\$\(a\)\|\|void 0\}/);
   assert.match(linker, /from "\.\.\/standalone-falcon\.js";/);
-  assert.match(linker, /loadOptional\(falcon === true \? characters\.falcon : undefined\)/);
+  for (const loader of ["optional", "loadOptional"]) {
+    assert.ok(linker.includes("loadFalconSheet(characters,job,look,falcon," + loader + ")"));
+  }
   assert.match(linker, /falcon:\s*falconSheet\b/);
   assert.match(linker, /const hV=\["falconBack",[^\]]*"falconFront"\];/);
   assert.equal(linker.split('f("falconBack",t.falcon,!0)').length - 1, 1);

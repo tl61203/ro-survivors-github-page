@@ -1,6 +1,7 @@
-"""Import the Hunter's falcon from an extracted RO client as an indexed character part.
+"""Import the Hunter or Sniper falcon as an indexed character part.
 
-python3 scripts/build-falcon-sprite.py --source /path/to/RAGNAROK_261002-assets
+python3 scripts/build_falcon_assets.py --source /path/to/RAGNAROK_261002-assets
+python3 scripts/build_falcon_assets.py --sniper-parts /path/to/parts  # 매2.spr and 매2.act
 Build dependencies: Pillow and numpy. Runtime needs only the exported web assets.
 
 The client draws the falcon from data/sprite/이팩트/매 (byte-identical to 몬스터/매):
@@ -19,7 +20,7 @@ from PIL import Image
 
 from ro_client_assets import Client, read_actions, read_sprite_indexed
 from ro_asset_packing import save_png
-from build_pyramid_assets import ASSETS, dump, source_metadata
+from build_pyramid_assets import ASSETS, source_metadata
 
 SOURCE = "data/sprite/이팩트/매"
 FOLDER = "parts/falcon"
@@ -36,9 +37,19 @@ FACING_STEP = 1
 HEAD_ANCHOR = {"m": ((1, -56), (-4, -57), (-6, -57), (10, -74), (11, -73), (-9, -74), (7, -56), (6, -57))}
 
 
+def dump(path, value):
+    # The provenance hashes need to match on both Windows and Linux.
+    path.write_bytes((json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+
+
 def build(client, target):
-    frames_ix, palette = read_sprite_indexed(client.read(SOURCE + ".spr"))
-    actions, _ = read_actions(client.read(SOURCE + ".act"))
+    return pack_falcon(client.read(SOURCE + ".spr"), client.read(SOURCE + ".act"),
+                       target, SOURCE, source_metadata(SOURCE + ".spr / .act"))
+
+
+def pack_falcon(sprite, action, target, source, meta=None):
+    frames_ix, palette = read_sprite_indexed(sprite)
+    actions, _ = read_actions(action)
     if len(actions) != 16:
         raise ValueError(f"Expected 16 falcon actions, found {len(actions)}")
     cells, lookup = [], {}
@@ -90,7 +101,6 @@ def build(client, target):
     colours[:, 3] = 255
     colours[0, 3] = 0
     target.mkdir(parents=True, exist_ok=True)
-    meta = source_metadata(SOURCE + ".spr / .act")
     save_png(Image.fromarray(indices, "RGBA"), target / f"{NAME}.png", meta)
     save_png(Image.fromarray(colours.reshape(1, 256, 4), "RGBA"), target / f"{NAME}.pal.png", meta)
     head = HEAD_ANCHOR["m"]
@@ -107,23 +117,45 @@ def build(client, target):
         "land": {"delay": actions[0]["delay"], "dirs": [[[f, 0, 0] for f in seq] for seq in land]},
         "glide": {"delay": actions[8]["delay"], "dirs": [[[f, 0, 0] for f in seq] for seq in glide]},
     }
+    # Both birds flap more slowly when facing the two rear diagonals.
+    # A perched bird faces one step clockwise relative to its owner.
+    delays = [act["delay"] for act in actions[:8]]
+    if len(set(delays)) > 1:
+        exported["land"]["delays"] = delays
+        exported["perch"]["delays"] = [delays[(d + FACING_STEP) % 8] for d in range(8)]
     dump(target / f"{NAME}.json", {"image": f"{NAME}.png", "palette": f"{NAME}.pal.png", "palettes": 1,
                                    "frames": frames, "actions": exported})
-    return {"source": SOURCE, "sourceFrames": len(frames_ix), "sourceActions": len(actions),
+    return {"source": source, "sourceFrames": len(frames_ix), "sourceActions": len(actions),
             "exportedFrames": len(frames), "atlasSize": [width, height], "shoulder": SHOULDER, "facingStep": FACING_STEP}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--source", type=Path)
+    mode.add_argument("--sniper-parts", type=Path)
     args = parser.parse_args()
-    client = Client(args.source.resolve())
-    target = ASSETS / FOLDER
-    report = build(client, target)
+    if args.sniper_parts:
+        key, folder = "sniperFalcon", "parts/sniper_falcon"
+        target = ASSETS / folder
+        source = SOURCE + "2"
+        parts = {ext: (args.sniper_parts / ("매2" + ext)).read_bytes() for ext in (".spr", ".act")}
+        report = pack_falcon(parts[".spr"], parts[".act"], target, source)
+        origin = {"sourceType": "User-supplied Sniper falcon (original restore set)"}
+        sources = [{"file": source + ext, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                   for ext, data in parts.items()]
+    else:
+        key, folder = "falcon", FOLDER
+        client = Client(args.source.resolve())
+        target = ASSETS / folder
+        report = build(client, target)
+        origin = {"installer": "RAGNAROK_261002.exe",
+                  "installerSHA256": "3d4202eb52b885b94b4e84b40ae5669b97d0c3649a8302f2246d0d1af0e1dc71"}
+        sources = list(client.used.values())
     manifest_path = ASSETS / "manifest.json"
-    manifest = json.loads(manifest_path.read_text())
-    manifest["characters"]["falcon"] = f"{FOLDER}/{NAME}.json"
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["characters"][key] = f"{folder}/{NAME}.json"
+    manifest_path.write_bytes((json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     outputs = []
     for path in sorted(target.iterdir()):
         if path.is_file() and path.name != "import-provenance.json":
@@ -131,9 +163,7 @@ def main():
             outputs.append({"file": path.relative_to(ASSETS).as_posix(), "bytes": len(data),
                             "sha256": hashlib.sha256(data).hexdigest()})
     dump(target / "import-provenance.json", {
-        "installer": "RAGNAROK_261002.exe",
-        "installerSHA256": "3d4202eb52b885b94b4e84b40ae5669b97d0c3649a8302f2246d0d1af0e1dc71",
-        "falcon": report, "sources": list(client.used.values()), "outputs": outputs,
+        **origin, "falcon": report, "sources": sources, "outputs": outputs,
         "notes": "Native SPR palette and pixel indices with ACT offsets and timing. The perched bird plays the "
                  "client's idle loop; its shoulder placement and facing were measured on in-game screenshots. "
                  "No generated artwork or recoloring."})

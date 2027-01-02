@@ -297,7 +297,8 @@ export async function auditAdvancedSkills(api, expected) {
         if(e.reduction)check('本局素質的減傷隨技能生效、疊加及到期更新，並與實際扣血一致',()=>{
           reset(id);
           const panel=api.runStats(),base=.394;
-          game.stats.damageReduction=base;
+          // Keep the synthetic value and the panel's pre-cap total in sync.
+          game.stats.damageReduction=game.stats.uncappedReduction=base;
           panel.toggle();
           try {
             panel.base.damageReduction=base;
@@ -312,7 +313,8 @@ export async function auditAdvancedSkills(api, expected) {
               const total=Math.min(.75,base+bonus),lost=hurt(mobs.boss);
               close(lost,Math.round((1000-armor)*(1-total)),'Unexpected damage taken');
               const pct=value=>Math.round(value*1000)/10+'%';
-              const expectedRow=['-'+pct(base),bonus?'−'+pct(total-base):'—','-'+pct(total)];
+              const over=base+bonus>total?' (-'+pct(base+bonus)+')':'';
+              const expectedRow=['-'+pct(base),bonus?'−'+pct(total-base):'—','-'+pct(total)+over];
               require(expectedRow.every((cell,i)=>cell===row[i]),'Damage taken row '+row+' expected '+expectedRow);
               return {row,lost};
             };

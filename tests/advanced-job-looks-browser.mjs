@@ -91,7 +91,10 @@ try {
           if (upgraded.head !== ordinary.head || upgraded.weapon !== native.weapon || upgraded.shield !== native.shield) {
             throw Error("Equipment mismatch " + nativeJob);
           }
-          if (hero.job === "hunter" && upgraded.falcon !== ordinary.falcon) throw Error("Missing falcon");
+          if (hero.job === "hunter") {
+            if (!ordinary.falcon || !upgraded.falcon || upgraded.falcon === ordinary.falcon ||
+                upgraded.falcon !== native.falcon) throw Error("Hunter/Sniper falcon mismatch " + gender);
+          }
           const scratch = document.createElement("canvas");
           scratch.width = scratch.height = 320;
           const ctx = scratch.getContext("2d");

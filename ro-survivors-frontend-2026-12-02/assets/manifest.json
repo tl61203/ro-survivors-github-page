@@ -3846,7 +3846,8 @@
         "row": 24
       }
     ],
-    "falcon": "parts/falcon/falcon.json"
+    "falcon": "parts/falcon/falcon.json",
+    "sniperFalcon": "parts/sniper_falcon/falcon.json"
   },
   "items": {
     "501": {

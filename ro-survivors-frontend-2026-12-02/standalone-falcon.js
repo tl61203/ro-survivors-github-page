@@ -22,6 +22,36 @@ export function hasFalcon(character) {
   return FALCON_JOBS.includes(character?.job) && (character?.talents?.[FALCON_TALENT] ?? 0) > 0;
 }
 
+// Advancement leaves the base job as hunter. Resolve a companion per look,
+// without changing the talent, the saved equipment or other players' sheets.
+export async function loadFalconSheet(characters, job, look, enabled, load) {
+  if (enabled !== true) return;
+  const advanced = job === "sniper" || (job === "hunter" && look?.advancedOutfit === true);
+  const variant = advanced && characters.sniperFalcon;
+  if (variant && variant !== characters.falcon) {
+    try {
+      const sheet = await load(variant);
+      if (completeFalcon(sheet)) return sheet;
+    } catch {
+      // An older offline cache may still be missing the optional part.
+    }
+  }
+  return load(characters.falcon);
+}
+
+function completeFalcon(sheet) {
+  if (!sheet?.textures?.length) return false;
+  return ["idle", "perch", "land", "glide"].every(name => {
+    const action = sheet.actions?.[name];
+    const frames = name === "land" || name === "perch" ? 8 : 1;
+    return Number.isFinite(action?.delay) && action.delay > 0 &&
+      action.dirs?.length === 8 && action.dirs.every(sequence =>
+        sequence?.length === frames && sequence.every(([frame,x,y]) =>
+          Number.isInteger(frame) && !!sheet.textures[frame] &&
+          Number.isFinite(x) && Number.isFinite(y)));
+  });
+}
+
 export function falconRole(dir) {
   return FALCON_BEHIND.includes(((dir % 8) + 8) % 8) ? "falconBack" : "falconFront";
 }
@@ -50,9 +80,11 @@ export function withoutFalcon(sheets) {
 // `view.falconTime` advances with the character's own clock, so it pauses with the game.
 export function perchFrame(sheet, dir, ms) {
   const perch = sheet?.actions?.perch;
-  const seq = perch?.dirs?.[((dir % 8) + 8) % 8];
+  const direction = ((dir % 8) + 8) % 8;
+  const seq = perch?.dirs?.[direction];
   if (!seq?.length) return null;
-  return seq[Math.floor(Math.max(0, ms) / perch.delay) % seq.length][0];
+  const delay = perch.delays?.[direction] || perch.delay;
+  return seq[Math.floor(Math.max(0, ms) / delay) % seq.length][0];
 }
 export function animatePerchedFalcon(view) {
   const sheet = view?.sheets?.falcon;
