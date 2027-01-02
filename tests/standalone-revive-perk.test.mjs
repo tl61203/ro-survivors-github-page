@@ -27,6 +27,25 @@ function chronicler(points, account = { perks: {}, perksOff: [] }) {
   return { ...context, account };
 }
 
+test("previously maxed roll perks keep their charges and can buy one more use each", () => {
+  const previous = { reroll: 7, reroll_card: 10, banish: 4, banish_up: 2, focus: 3, revive: 1 };
+  const prices = { reroll: 10, reroll_card: 7, banish: 10, banish_up: 10, focus: 13 };
+  const npc = chronicler(369, { perks: { ...previous, skill_seal: 3 }, perksOff: [] });
+  assert.deepEqual(plain(npc._I()), previous);
+  assert.equal(npc.jI(npc.account), 220);
+
+  for (const [id, price] of Object.entries(prices)) {
+    const before = npc.kb(npc.account);
+    assert.equal(npc.PI(id), true, id);
+    assert.equal(npc.kb(npc.account), before - price, id);
+    assert.equal(npc._I()[id], previous[id] + 1, id);
+    assert.equal(npc.PI(id), false, id);
+  }
+  assert.equal(npc.jI(npc.account), 270);
+  assert.equal(npc.PI("revive"), false);
+  assert.equal(npc.PI("skill_seal"), false);
+});
+
 test("the Chronicler sells Revive as a single 20-point perk", () => {
   const { Bi } = chronicler(0);
   assert.deepEqual(plain(Bi.find(perk => perk.id === "revive")),

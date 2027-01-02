@@ -84,7 +84,8 @@ try{
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:["--enable-unsafe-swiftshader",...(townBus?["--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets"]:[]),"--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]});
   // Two players take the New Year Festival together through the leader's stage picker.
   const a=await person("跨年甲","swordsman");
-  await openPartyUI(a);await a.page.locator('[data-party-action="create"]').click();await a.page.locator(".party-members").waitFor();
+  await openPartyUI(a);await a.page.locator('[data-party-action="create"]').click();
+  await a.page.locator('[data-party-action="confirm"]').click();await a.page.locator(".party-members").waitFor();
   const code=await a.page.locator("#party-current-code").inputValue();
   await a.page.locator('[data-party-action="share"]').click();
   const invitation=await a.page.evaluate(()=>window.__copiedPartyInvite);

@@ -15,13 +15,15 @@
 .in-south-gate-town #lobby-actions,
 .in-south-gate-town #party-frame { display: none !important; }
 
+#south-gate-town, .phone-ui #lobby-actions, .phone-ui #lobby-quick {
+  font-family: Nunito, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
 #south-gate-town {
   position: fixed;
   inset: 0;
   z-index: 4;
   pointer-events: none;
   color: #263b56;
-  font-family: Nunito, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -126,7 +128,7 @@
   .town-place-body { gap: 1px; padding: 6px 10px; }
   .town-actions { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
   .town-actions .ro-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; }
-  /* standalone-town.js moves 人物/組隊 into the heading row and 離開 into its title bar. */
+  /* standalone-town.js moves 角色/組隊 into the heading row and 離開 into its title bar. */
   #south-gate-town .town-long { display: none; }
   .town-heading-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 4px; }
   .town-heading-tools .town-actions { display: contents; }
@@ -154,10 +156,10 @@
   .town-actions { flex-direction: column; align-items: flex-end; gap: 6px; }
   .town-minimap { top: 112px; }
   /* With a party the actions move to the left, so the minimap sits right under 快速組隊. */
-  #south-gate-town:has(.town-actions.has-party) .town-minimap { top: 60px; }
+  html:not(.phone-ui) #south-gate-town:has(.town-actions.has-party) .town-minimap { top: 60px; }
 }
 @media (max-width: 600px) {
-  #south-gate-town .town-quick-actions:has(#town-quick-pvp):has(#town-quick:not([hidden])) ~ .town-minimap { top: max(108px, calc(env(safe-area-inset-top) + 100px)); }
+  html:not(.phone-ui) #south-gate-town .town-quick-actions:has(#town-quick-pvp):has(#town-quick:not([hidden])) ~ .town-minimap { top: max(108px, calc(env(safe-area-inset-top) + 100px)); }
 }
 /* Keep the castle crests clear of the map on portrait phones. */
 @media (max-width: 480px) and (orientation: portrait) {
@@ -253,7 +255,7 @@
   html.touch .in-south-gate-town .town-heading-tools { grid-column: 1 / -1; margin-top: 0; }
 }
 @media (max-height: 450px) {
-  .in-south-gate-town .town-minimap { display: none; }
+  html:not(.phone-ui) .in-south-gate-town .town-minimap { display: none; }
 }
 .in-lobby [data-town-service="costume-designer"],
 .in-south-gate-town .town-service-name { cursor: pointer; pointer-events: auto; }

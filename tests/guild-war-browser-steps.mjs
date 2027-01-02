@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createGuildWar} from "../server/guild-war.mjs";
+import {markHold} from "../server/battle-card-triggers.mjs";
 import {walkPace} from "../server/guild-war-combat.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
@@ -108,6 +109,27 @@ async function checkMetalLock(...pages){
     assert.deepEqual(picks.filter(([,id])=>id!==0),[],"a skill ignored the locked metal");
     console.log("Locked metal kept by",picks.length,"target picks");
   }
+}
+// Ice around a frozen player on both screens, and every card picture of the battle service.
+async function checkCardEffects(a,b,war,peer){
+  const look=(page,id)=>page.waitForFunction(id=>{
+    const g=window.__warGame(),player=id?g.guildPeers.get(id)?.avatar?.player:g.player;
+    return player?.stunMark?.visible&&player.stunMark.look==="freeze";
+  },id,{timeout:5000});
+  const p=war.arena.player(peer);
+  markHold(p,"freeze",2500,war.arena.tick().at);
+  await Promise.all([look(a,peer),look(b,null)]);
+  if(process.env.GUILD_SCREENSHOTS)await b.screenshot({path:process.env.GUILD_SCREENSHOTS+"/card-frozen.png"});
+  const before=await b.evaluate(()=>{const g=window.__warGame();g.punkUntil=g.newYearMeatUntil=0;return g.time;});
+  for(const card of [4109,4113,4146,4230,4282,4286,4313,4318,4324,4625])
+    war.arena.record("card",{card,x:Math.round(p.x),y:Math.round(p.y),to:peer});
+  for(const [skill,level] of [["meteor_storm",5],["firebolt",5],["sonic_blow",1]])
+    war.arena.record("cast",{from:peer,cast:[skill,level,{e:[]}],delay:0,card:true});
+  await b.waitForFunction(t=>{const g=window.__warGame();return g.punkUntil>t&&g.newYearMeatUntil>t&&g.player.view.alpha===.4;},before,{timeout:5000});
+  await a.waitForFunction(id=>window.__warGame().guildPeers.get(id).avatar.player.view.alpha===.4,peer,{timeout:5000});
+  assert.ok(!await a.evaluate(()=>window.__warGame().punkUntil>window.__warGame().time),"only the wearer runs faster");
+  await b.waitForFunction(()=>window.__warGame().player.view.alpha===1&&!window.__warGame().pvp.controlled(),null,{timeout:8000});
+  console.log("Card effects: ice on both screens, every picture drawn, and only the wearer sped up.");
 }
 const lockOf=page=>page.evaluate(()=>window.__warGame().guildWar.locked);
 // Rivals are locked the way they are in the PK arena. Only they and the metal can be.
@@ -980,6 +1002,7 @@ async function verifyWarParty({a,b,alice,bob,guildDB,war,click,guild,screen}){
   for(const p of [a,b])await click(p,"關閉");
   await a.locator("#town-party").click();
   await a.locator('[data-party-action="create"]').click();
+  await a.locator('[data-party-action="confirm"]').click();
   const code=await a.locator("#party-current-code").inputValue();
   await a.locator('[data-party-action="close"]').click();
   await b.locator("#town-party").click();
@@ -1854,6 +1877,7 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   const peerPose=()=>war.arena.tick().entities.find(row=>row[0]===peer);
   const pose=peerPose();
   assert.equal(pose[8],1,"revived client should be ready");
+  await checkCardEffects(a,b,war,peer);
   const peerHP=war.arena.roster().find(p=>p.id===peer).mhp;
   // A card revives the locked rival on the spot: the lock holds. A real death ends it.
   // They walked apart, and Tab only reaches players on screen.

@@ -40,6 +40,7 @@ export function validatePartyProfile(value) {
   const name = partyText(value?.name,16), look = value?.look;
   if (!/^[\p{L}\p{N} _-]{2,16}$/u.test(name) || !record(look) || !jobs.has(look.job) || !["m", "f"].includes(look.gender)) return null;
   const result = {name, look:{job:look.job,gender:look.gender,equip:{}}};
+  if(Number.isSafeInteger(value.level)&&value.level>0&&value.level<=999)result.level=value.level;
   for (const [key, max] of [["hair",83],["hairColor",31],["cloth",255]]) {
     const n = look[key] ?? (key === "hair" ? 1 : 0);
     if (!Number.isInteger(n) || n < 0 || n > max) return null;

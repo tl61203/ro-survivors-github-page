@@ -32,7 +32,8 @@ export function createBattle({ info, sheet, ground, Container, Sprite }) {
     view.addChild(sprite);
     count(game, name, 1);
     let age = 0;
-    game.addFx({ view, upright: true, anchor: { x, y }, lift, update(ms) {
+    game.addFx({ visualOnly: true, cancelVisual: () => count(game, name, -1),
+      view, upright: true, anchor: { x, y }, lift, update(ms) {
       age += ms;
       const index = Math.floor(age / delay);
       if (index >= frames.length) { count(game, name, -1); return true; }
@@ -52,6 +53,7 @@ export function createBattle({ info, sheet, ground, Container, Sprite }) {
       sprite.scale.set(many ? .63 : 1);
       view.addChild(sprite);
       count(game, "arrow", 1);
+      view.cancelVisual = () => { if (age < duration) count(game, "arrow", -1); };
       view.update = ms => {
         if (age < duration && age + ms >= duration) count(game, "arrow", -1);
         loop(sprite, age += ms);
@@ -90,6 +92,8 @@ export function createBattle({ info, sheet, ground, Container, Sprite }) {
       for (const part of parts) part.visible = false;
       place(0);
       count(game, "arrow", 1);
+      const cancel = fx.cancelVisual?.bind(fx);
+      fx.cancelVisual = () => { cancel?.(); count(game, "arrow", -1); };
       const update = fx.update.bind(fx);
       let age = 0;
       fx.update = ms => {
@@ -126,7 +130,10 @@ export function createBattle({ info, sheet, ground, Container, Sprite }) {
       Object.assign(circle, { x, y, size: size * .57, alpha: 0 });
       count(game, "ground", 1);
       let age = 0;
-      game.addFx({ view: new Container(), update(ms) {
+      game.addFx({ visualOnly: true, view: new Container(), cancelVisual() {
+        circle.dispose();
+        count(game, "ground", -1);
+      }, update(ms) {
         const t = Math.min(1, (age += ms) / GROUND_MS);
         circle.size = size * (.57 + .43 * Math.min(1, t * 2));
         circle.alpha = (1 - t) * .65;

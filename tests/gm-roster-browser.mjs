@@ -30,6 +30,8 @@ try {
       import {selectSaveSlot as changeSlotForTest} from "../save-slots.js";
       window.rosterTest = {
         active:()=>pc,
+        clocks:()=>[Es.ticker.started,ik.system.started],
+        fullSpeed:()=>!!ce && Es.ticker.maxFPS === 0,
         async seed() {
           for(const slot of [19,2,8]) {
             io({...OI("swordsman"), id:"test-"+slot, name:"Hero "+slot, slot, job:"swordsman",
@@ -68,23 +70,50 @@ try {
     await page.waitForFunction(()=>window.rosterTest&&!document.querySelector("#sp-play").disabled);
     await page.locator("#sp-play").click();
   };
+  // Cover both paths into character selection. A high refresh display must
+  // not repaint the same sprite between the 110 ms animation frames.
+  const menuIdle=()=>page.waitForFunction(()=>rosterTest.clocks().every(active=>!active));
+  async function previewAtRest(){
+    await menuIdle();
+    const canvas=page.locator('#slots .selected canvas:is([data-pose="walk"],[data-pose="ready"])');
+    const sample=await canvas.evaluate(async el=>{
+      const ctx=el.getContext("2d"), clear=ctx.clearRect;
+      let paints=0;
+      ctx.clearRect=function(...args){paints++;return clear.apply(this,args)};
+      const start=performance.now();
+      try {
+        await new Promise(resolve=>setTimeout(resolve,900));
+        return {paints,elapsed:performance.now()-start,connected:el.isConnected};
+      } finally { delete ctx.clearRect; }
+    });
+    assert.ok(sample.connected && sample.paints>0 && sample.paints<=Math.ceil(sample.elapsed/110)+1,JSON.stringify(sample));
+    return sample.paints;
+  }
   const reload=async()=>{
     await page.evaluate(async()=>{await (await import("./save-storage.js")).progressStorage.flush()});
     await page.reload();
     await open();
   };
   await page.goto(url+"?trainer=1");
+  await page.waitForFunction(()=>window.rosterTest&&!document.querySelector("#sp-play").disabled);
+  await menuIdle();
   await open();
   await selected(0);
   assert.ok(await page.locator("#btn-play").isDisabled());
   await page.evaluate(()=>rosterTest.seed());
   await selected(2,"Hero 2");
+  const paints=[await previewAtRest()];
   await slot(19).click();
-  await page.locator("#btn-play").click();
-  await page.locator("#lobby-ui:not(.hidden)").waitFor({timeout:60000});
-  assert.equal(await page.evaluate(()=>rosterTest.active()),"test-19");
-  await page.locator("#lobby-switch").click();
-  await selected(19,"Hero 19");
+  for (let visit=0;visit<3;visit++){
+    await page.locator("#btn-play").click();
+    await page.locator("#lobby-ui:not(.hidden)").waitFor({timeout:60000});
+    await page.waitForFunction(()=>rosterTest.clocks().every(Boolean)&&rosterTest.fullSpeed());
+    assert.equal(await page.evaluate(()=>rosterTest.active()),"test-19");
+    await page.locator("#lobby-switch").click();
+    await selected(19,"Hero 19");
+    paints.push(await previewAtRest());
+  }
+  console.log("Roster paints in ~900 ms on first entry and three returns:",paints);
   await slot(8).click(); // Viewing another character is not a new login.
   await selected(8,"Hero 8");
   await reload();

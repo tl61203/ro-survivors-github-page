@@ -3,6 +3,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pkNetwork } from "./pk-arena.mjs";
+import { createBattleQuiz } from "./battle-quiz.mjs";
 
 const HOLD = 60_000;
 const opaque = () => randomBytes(24).toString("base64url");
@@ -35,6 +36,11 @@ export function battleEntryFromEnv(env) {
       if (!res.ok) throw Error("Account service unavailable");
       return res.status === 204 ? null : res.json();
     }),
+    quiz: env.BATTLE_QUIZ !== "off",
+    // Pages from before the question cannot show it. They pass, and each such
+    // hunt is logged, until BATTLE_QUIZ=strict asks them too.
+    strictQuiz: env.BATTLE_QUIZ === "strict",
+    log: line => console.log(line),
     sitekey,
     verify: secret && (async (proof, ip, origin) => {
       const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
@@ -48,7 +54,8 @@ export function battleEntryFromEnv(env) {
   };
 }
 
-export function createBattleEntry({secret = randomBytes(32), sitekey, verify, redeem, now = Date.now}) {
+export function createBattleEntry({secret = randomBytes(32), sitekey, verify, redeem, quiz = true, strictQuiz = false, log, now = Date.now}) {
+  const questions = quiz ? createBattleQuiz({now, ...quiz === true ? {} : quiz}) : null;
   const seats = new Map(), devices = new Map(), accounts = new Map(), networks = new Map();
   const sign = value => createHmac("sha256", secret).update(value).digest("base64url");
   function device() {
@@ -74,7 +81,7 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     drop(seat);
     return false;
   }
-  function sweep() { for (const seat of seats.values()) alive(seat); }
+  function sweep() { questions?.sweep(); for (const seat of seats.values()) alive(seat); }
   function lookup(token, mode, ip) {
     const seat = seats.get(token);
     return alive(seat) && seat.mode === mode && seat.net === pkNetwork(ip) ? seat : null;
@@ -96,6 +103,15 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     if (others.length >= 2 || others.some(s => s.fingerprint === fingerprint)) return "battle_verify";
     return null;
   }
+  // Only a seat that really joined the hunt counts towards the next question.
+  function attend(seat) {
+    seat.joined = true;
+    if (!seat.eventId) return;
+    const hunts = questions?.attended(seat.pid, seat.mode, seat.eventId);
+    // No player key, name or address: how long the row is and which site is old.
+    if (hunts && seat.unasked) log?.("[battle quiz] " + JSON.stringify({at:new Date(now()).toISOString(), event:"unasked",
+      mode:seat.mode, player:seat.account ? "account" : "guest", hunts, site:seat.unasked}));
+  }
   async function enter(value, ip, origin, currentEvent) {
     const {mode, fingerprint, proof, pass} = value;
     const id = readDevice(value.device), net = pkNetwork(ip);
@@ -103,12 +119,18 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     if (!net || !["world","dungeon","pk","guild"].includes(mode) ||
         typeof fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(fingerprint)) return denied("bad_request");
     let verified = false, account = null;
+    // The network proof and the question may both be due. Turnstile accepts a
+    // proof once, so the question remembers that it was already accepted.
+    const answered = value.answer == null ? null : questions?.answer(value.answer,
+      bond => bond.device === id && bond.net === net && bond.fingerprint === fingerprint);
+    if (answered?.bond.verified) verified = true;
     const challenge = () => sitekey && verify
       ? {error:"battle_verify",sitekey} : denied("battle_limit");
     const check = conflict(id, null, net, fingerprint);
     if (check === "battle_verify") {
-      if (!proof || !verify) return challenge();
-      if (!origin || typeof proof !== "string" || proof.length > 2048 || !await verify(proof,ip,origin))
+      if (verified) { /* Already proven before the question. */ }
+      else if (!proof || !verify) return challenge();
+      else if (!origin || typeof proof !== "string" || proof.length > 2048 || !await verify(proof,ip,origin))
         return denied("battle_failed");
       verified = true;
     } else if (check) return denied(check);
@@ -128,12 +150,17 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     const event = hunt ? currentEvent(mode) : null;
     if (hunt && (!event || value.eventId != null && value.eventId !== event.id ||
         value.boss != null && value.boss !== event.boss)) return denied("battle_closed");
+    const pid = event && sign(account ? "account:"+account : "guest:"+id).slice(0,32);
+    const due = !!event && !!questions?.needed(pid, account, mode, event.id);
+    if (due && (strictQuiz || value.quiz === true || value.answer != null))
+      return questions.ask(pid, {device:id, net, fingerprint, verified}, !!answered && !answered.right && !answered.skipped);
     const token = opaque();
     const seat = {mode, token, account, device:id, net, fingerprint, until:now()+HOLD};
     if (event) {
       seat.eventId = event.id;
       seat.boss = event.boss;
-      seat.pid = sign(account ? "account:"+account : "guest:"+id).slice(0,32);
+      seat.pid = pid;
+      if (due) seat.unasked = origin ? new URL(origin).host : "unknown";
       seat.run = randomBytes(12).toString("hex");
     }
     seats.set(token,seat);
@@ -185,7 +212,7 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
   }
   function joined(token) {
     const seat = seats.get(token);
-    if (seat) seat.joined = true;
+    if (seat) attend(seat);
   }
   function report(value, mode, ip, {final = false, claim = false, boss} = {}) {
     const seat = lookup(value.entry,mode,ip);
@@ -196,7 +223,7 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
       // A lobby reservation alone is not participation. A live heartbeat
       // counts for support players even if they have not dealt any damage.
       if (claim && !seat.joined) return false;
-      if (!final && !claim && (value.run || value.liveRun)) seat.joined = true;
+      if (!final && !claim && (value.run || value.liveRun)) attend(seat);
       seat.until = now() + HOLD;
     }
     return true;

@@ -136,7 +136,8 @@ try{
   await member.page.locator("#town-wb-ticker").filter({hasText:/ 6\d%/}).waitFor({timeout:12000});
   report.tickerAfter=await member.page.locator("#town-wb-ticker").textContent();
   await member.page.screenshot({path:fileURLToPath(new URL("south-gate-ticker.png",results))});
-  await openPartyUI(leader);await leader.page.locator('[data-party-action="create"]').click();await leader.page.locator(".party-members").waitFor();
+  await openPartyUI(leader);await leader.page.locator('[data-party-action="create"]').click();
+  await leader.page.locator('[data-party-action="confirm"]').click();await leader.page.locator(".party-members").waitFor();
   const code=await leader.page.locator("#party-current-code").inputValue();
   await openPartyUI(member);
   if(!await member.page.locator('.party-more').evaluate(node=>node.open))await member.page.locator('.party-more summary').click();
@@ -160,6 +161,7 @@ try{
   await member.page.locator("#special-dungeons").waitFor({state:"hidden"});
   report.leaderNote=await enterWorldBoss(leader);
   assert.match(report.leaderNote,/由隊長設定隊伍目標/);
+  await openPartyUI(member);
   for(const p of [leader,member]){
     await p.page.waitForFunction(()=>document.querySelector('.standalone-party .party-trip-text')?.textContent.includes("副本王：皮里恩"),null,{timeout:15000});
   }

@@ -51,6 +51,7 @@ function fitMobileChat(town, chat) {
   const lobbyUI = town.parentElement;
   const mobile = window.matchMedia("(max-width: 600px), (any-pointer: coarse)");
   const controls = [...town.querySelectorAll(".town-heading, .town-actions, .town-quick-actions, .town-minimap")];
+  const actions = town.querySelector(".town-actions");
   function fit() {
     const keyboardHeight = parseFloat(chat.style.getPropertyValue("--kb")) || 0;
     const height = window.innerHeight - keyboardHeight;
@@ -58,14 +59,19 @@ function fitMobileChat(town, chat) {
     // At less than 250px even the normal heading and the composer compete.
     const raised = mobile.matches && keyboardHeight > 0 && chat.getClientRects().length > 0;
     const tight = raised && height < 250;
-    town.classList.toggle("town-compact-bar", tight);
+    const phone = document.documentElement.classList.contains("phone-ui");
+    // Above the keyboard, use one compact group of shortcuts so the
+    // composer keeps the full height left by short landscape keyboards.
+    town.classList.toggle("town-compact-bar", tight || (phone && raised));
     town.classList.toggle("town-hide-map", raised && height < 410);
     chat.classList.toggle("town-compact-chat", tight);
     if (!mobile.matches) {
       lobbyUI.style.removeProperty("--town-chat-top");
       return;
     }
-    const edge = Math.max(...controls.map(node => node.getBoundingClientRect().bottom));
+    // Only top controls limit chat height. The phone dock is below chat.
+    const edge = Math.max(...controls.map(node =>
+      phone && !raised && node === actions ? 0 : node.getBoundingClientRect().bottom));
     lobbyUI.style.setProperty("--town-chat-top", Math.ceil(edge + 8) + "px");
   }
   const resize = new ResizeObserver(fit);
@@ -82,6 +88,47 @@ function fitMobileChat(town, chat) {
     keyboard.disconnect();
     lobbyUI.style.removeProperty("--town-chat-top");
     chat.classList.remove("town-compact-chat");
+  };
+}
+
+function mountPhoneMap(map) {
+  const title = map.querySelector("#town-count");
+  const line = document.createElement("span");
+  line.className = "town-map-counts";
+  line.append(...title.childNodes);
+  title.append(line);
+
+  // Reuse the battle map SVGs without its zoom, click handler or saved state.
+  const toggle = document.getElementById("minimap-toggle").cloneNode(true);
+  toggle.id = "town-map-toggle";
+  toggle.setAttribute("aria-controls", "town-map-image");
+  toggle.setAttribute("aria-describedby", title.id);
+  function expand(open) {
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? uiText("關閉") : uiText("南門活動範圍小地圖"));
+  }
+  expand(false);
+  toggle.onclick = () => expand(toggle.getAttribute("aria-expanded") !== "true");
+  toggle.onkeydown = event => {
+    if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+  };
+  map.append(toggle);
+
+  // Fit live counts and translations in the space left of the close icon.
+  let available = 0, required = 0;
+  const resize = new ResizeObserver(entries => {
+    for (const {target, contentRect} of entries) {
+      if (target === title) available = contentRect.width;
+      else required = contentRect.width;
+    }
+    if (required) line.style.setProperty("--count-fit", Math.min(1, available / required));
+  });
+  resize.observe(title);
+  resize.observe(line);
+  return () => {
+    resize.disconnect();
+    toggle.remove();
+    line.replaceWith(...line.childNodes);
   };
 }
 
@@ -103,10 +150,14 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
       </div>
     </div>
     <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>${uiText("快速組隊")}</button></div>
-    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">${uiText("人物")} <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-friends" type="button">${uiText("好友")}</button><button class="ro-btn" id="town-exit" type="button">${uiText("離開")}<span class="town-long">${uiText("廣場")}</span></button></div>
+    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">${uiText("角色")} <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-friends" type="button">${uiText("好友")}</button><button class="ro-btn" id="town-exit" type="button">${uiText("離開")}<span class="town-long">${uiText("廣場")}</span></button></div>
     <aside class="town-minimap ro-window" aria-label="${uiText("南門活動範圍小地圖")}">
-      <div class="ro-title" id="town-count" title="${uiText("在線包含所有登入中的玩家，單人遠征與噴泉廣場也計入")}"><span>${uiText("在線")} <span id="town-online">—</span></span><span class="town-divider"> / </span><span>${uiText("南門")} <span id="town-local">—</span> ${uiText("人")}</span></div>
-      <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="${uiText("普隆德拉南門地圖")}" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
+      <div class="ro-title" id="town-count" title="${uiText("在線包含所有登入中的玩家，單人遠征與噴泉廣場也計入")}">
+        <span class="town-online-count">${uiText("在線")} <span id="town-online">—</span></span>
+        <span class="town-divider"> / </span>
+        <span class="town-local-count"><span>${uiText("南門")}</span> <span><span id="town-local">—</span> ${uiText("人")}</span></span>
+      </div>
+      <div class="town-minimap-image" id="town-map-image"><img src="assets/maps/prt_fild08/minimap.png" alt="${uiText("普隆德拉南門地圖")}" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
       <span id="town-coordinates" class="town-coordinates"></span>
     </aside>`;
   document.getElementById("lobby-ui").append(root);
@@ -126,14 +177,28 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     $("#town-player-id").textContent = playerId ? `ID：${playerId}` : "";
     $("#town-player-id").hidden = !playerId;
   });
-  // Phones keep 離開 in the title bar and the other actions in the heading grid.
+  // Keep the compact window for narrow desktop browsers. On phones the
+  // action row is a separate dock, with the guild next to the room opener.
   const compact = window.matchMedia("(max-width: 600px)");
+  let releasePhoneMap;
   const layout = () => {
-    if (compact.matches) { $(".town-heading-tools").append(actions); $(".town-heading > .ro-title").after(exit); }
+    const phone = document.documentElement.classList.contains("phone-ui");
+    if (phone) releasePhoneMap ??= mountPhoneMap($(".town-minimap"));
+    else if (releasePhoneMap) {
+      releasePhoneMap();
+      releasePhoneMap = null;
+    }
+    const guild = $("#town-guild");
+    if (guild) {
+      if (phone) $(".town-heading-tools").append(guild);
+      else $("#town-friends").after(guild);
+    }
+    if (compact.matches && !phone) { $(".town-heading-tools").append(actions); $(".town-heading > .ro-title").after(exit); }
     else { $(".town-minimap").before(actions); actions.append(exit); }
     actions.append(options);
   };
-  layout(); compact.addEventListener("change", layout);
+  compact.addEventListener("change", layout);
+  window.addEventListener("ro-phone-ui", layout);
   const releaseChatLayout = fitMobileChat(root, chatUI.chat.root);
   let local = 0, battles = null, signedIn = null;
   const renderCounts = () => {
@@ -148,7 +213,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     width: `${(area.bounds.x1 - area.bounds.x0) / area.w * 100}%`, height: `${(area.bounds.y1 - area.bounds.y0) / area.h * 100}%`,
   });
   return {
-    root, options,
+    root, options, layout,
     status(value) {
       root.dataset.connection = value;
       renderCounts();
@@ -168,7 +233,9 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
       root.dataset.x = String(Math.round(x)); root.dataset.y = String(Math.round(y));
     },
     destroy() {
+      releasePhoneMap?.();
       unwatchProfile(); releaseChatLayout(); compact.removeEventListener("change", layout);
+      window.removeEventListener("ro-phone-ui", layout);
       plazaActions.append(options);
       root.remove();
     },
@@ -231,6 +298,8 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     },
     stop() { lobby.keys.clear(); lobby.movePath = null; },
   });
+  // The guild service has now added its own button.
+  ui.layout();
   const partyInvites = party ? mountTownPartyInvites({lobby,townFriends,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo,getQuick:()=>quickParty,getChallenge:()=>partyUI?pvpChallenges:null,
     inspect:inspector?peerId=>inspector.request(peerId):null}) : null;
   ui.root.querySelector("#town-friends").onclick = () => {
@@ -252,7 +321,10 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   if (quickEnded) party.resume.close();
   const warNotices = party ? mountWarNotices(ui.root, chatUI.system) : null;
   lobby.announce = warNotices?.announce;
-  const partyReady = party ? mountStandaloneParty({...party,onQuick:party.chooseQuickTrip?cancel=>chooseQuick(cancel):null,onChat:chatUI.partyMessage,onBattleCount:ui.battleCount,onWarNotice:warNotices.show,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);chatUI.syncParty(state);syncQuickEntry();refreshPartyPresence();},
+  const partyReady = party ? mountStandaloneParty({...party,
+    peers:()=>[...(network?.peers?.()??[])].filter(peer=>peer.partyInvites&&peer.id!==id),
+    invite:peerId=>partyInvites?.invite(peerId),
+    onQuick:party.chooseQuickTrip?(cancel,trip)=>chooseQuick(cancel,trip):null,onChat:chatUI.partyMessage,onBattleCount:ui.battleCount,onWarNotice:warNotices.show,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);chatUI.syncParty(state);syncQuickEntry();refreshPartyPresence();},
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);},
     onHunt:party.onHunt&&((client,hunt)=>{if(quickParty?.owns(client.room))markQuickPartyClient(client);party.onHunt(client,hunt);})}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
@@ -472,10 +544,23 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   }
   // Quick party from the captain: pick only the map, then match here.
   const startQuick=trip=>{const blocked=quickParty?quickParty.start(trip):uiText("組隊功能目前無法使用。");if(blocked)chatUI.system(blocked);return blocked;};
-  const chooseQuick=(cancel=()=>{})=>{
+  const chooseQuick=(cancel=()=>{},trip=null)=>{
     if(!quickParty||!party.chooseQuickTrip){chatUI.system(uiText("組隊功能目前無法使用。"));return cancel();}
     if(quickParty.seeking){chatUI.system(uiText("正在快速組隊中，可在「快速組隊」視窗取消。"));return;}
+    if(trip){
+      if(startQuick(trip))cancel();
+      else if(quickParty.seeking)partyUI.quickWait(trip,()=>{
+        quickParty.cancel(true);
+        cancel();
+      });
+      return;
+    }
     party.chooseQuickTrip(trip=>{if(startQuick(trip))cancel();},cancel);
+  };
+  lobby.canBrowseParties=()=>!!partyUI&&!disposed&&!partyUI.room&&!partyUI.working&&!quickParty?.seeking;
+  lobby.openPartyDirectory=(stage,back,form,defaults)=>{
+    if(!lobby.canBrowseParties())return false;
+    return partyUI.openDirectory(stage,back,form,defaults);
   };
   // The same quick party, one click away at the top centre of the screen.
   const quickEntry=ui.root.querySelector("#town-quick");

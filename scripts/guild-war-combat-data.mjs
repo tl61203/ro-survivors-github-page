@@ -88,8 +88,10 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
       rows.push(row);
       // Some talents add time per rank, others add a fixed stun with a
       // rank-dependent chance. Keep the actual native value at each rank.
-      const {stun,stunChance}=t.mod?.hit?.(rank)??{};
+      const {stun,stunChance,freeze,slow}=t.mod?.hit?.(rank)??{};
       if(stun)hits[rank-1]={stun:round(stun),stunChance:stunChance==null?undefined:round(stunChance)};
+      // The other frost skills keep their fixed siege timing.
+      else if(t.mod?.skill==="storm_gust"&&(freeze||slow))hits[rank-1]={freeze:freeze&&round(freeze),slow:slow&&round(slow)};
     }
     const stats=rows.some(row=>Object.keys(row).length)?rows:undefined;
     const per=t.mod?.per;

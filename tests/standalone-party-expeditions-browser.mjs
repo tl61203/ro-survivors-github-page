@@ -671,6 +671,7 @@ try{
     console.log("Both GM profiles private at the South Gate");
   }
   await open(leader);await action(leader,"create").click();
+  await action(leader,"confirm").click();
   const code=await leader.locator("#party-current-code").inputValue();
   await open(mate);await mate.locator(".party-more summary").click();
   await mate.locator("#party-room-code").fill(code);await action(mate,"join").click();

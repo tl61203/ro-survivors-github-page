@@ -56,6 +56,20 @@ begin
     perform public.ro_cloud_commit(token,rev,jsonb_set(data,bag,patch));
     raise exception 'Accepted 1201-piece source';
   exception when sqlstate 'PT422' then null; end;
+  -- A full upload with 200 worn items and a loose starter still fits.
+  -- Capacity and the 1,200-item delta boundary are independent.
+  rev:=(public.ro_cloud_commit(token,rev,jsonb_set(data,bag,expected||
+    '[{"uid":"shirt","itemId":2301,"owner":"c0","cards":[]}]'::jsonb))->>'revision')::uuid;
+  assert rev is not null and not (public.ro_cloud_claim(device) ? 'defer_gear');
+  reset role;
+  assert (select bag_used=1000 from ro_guard.cloud_save_heads where owner_id=player);
+  assert public.ro_cloud_bag_over_limit() is false;
+  -- An older release counted the shirt and cached a pending migration.
+  update ro_guard.cloud_save_heads set bag_used=null,gear_pending=true where owner_id=player returning revision into rev;
+  insert into ro_guard.legacy_gear_hints(owner_id,revision,pending) values(player,rev,true);
+  set local role authenticated;
+  assert not (public.ro_cloud_claim(device) ? 'defer_gear');
+  assert public.ro_cloud_bag_over_limit() is false;
   -- Fill 1,000 free slots in one withdrawal. Inventory and the retained vault
   -- must reconstruct the complete original array in order.
   data:=jsonb_set(data,bag,jsonb_path_query_array(fixture,'$[0 to 199]'));

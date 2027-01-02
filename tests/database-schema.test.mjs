@@ -109,7 +109,7 @@ test("the database reports applied versions to the public key and nothing else",
       assert.throws(()=>psql("-c",`set role ${role}; select * from ro_guard.schema_versions`),/permission denied/);
     }
     for(const file of ["save-rejections","game-security","cloud-warehouse","cloud-bag","cloud-bag-run-sync",
-      "cloud-gear-rollout","cloud-capacity","cloud-full-bag"])psql("-f",`tests/${file}.sql`);
+      "cloud-gear-rollout","cloud-capacity","cloud-full-bag","cloud-legacy-save"])psql("-f",`tests/${file}.sql`);
   }finally{
     close();
   }

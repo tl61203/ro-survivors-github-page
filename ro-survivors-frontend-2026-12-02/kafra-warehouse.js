@@ -1,4 +1,4 @@
-import {BAG, STORAGE_KEYS, readGear, writeLists, BAG_LIMIT, WAREHOUSE_LIMIT, LOW_SPACE, RESERVE_BATCH, bagCount, wornGear} from "./kafra-storage.js";
+import {BAG, STORAGE_KEYS, readGear, writeLists, BAG_LIMIT, WAREHOUSE_LIMIT, LOW_SPACE, RESERVE_BATCH, bagCount, isStarterGear, usesBagSlot, wornGear} from "./kafra-storage.js";
 
 import {transferGear} from "./bag-changes.js";
 
@@ -9,16 +9,27 @@ export function openStorage(storage, keyFor, worn, bagLimit = BAG_LIMIT) {
   const before = keys.map(key => storage.getItem(key));
   const stash = JSON.parse(before[0] ?? '{"inventory":[]}');
   const lists = [stash.inventory ?? [], ...keys.slice(1).map(key => readGear(storage, key))];
-  function available(tab) {
-    return tab === 0 ? WAREHOUSE_LIMIT - lists[1].length : bagLimit - bagCount(lists[0], worn);
+  const used = bagCount(lists[0], worn);
+  function visible(tab, item) {
+    return tab === 0 ? usesBagSlot(item, worn) : !worn.has(item.uid);
+  }
+  // Older saves can contain starter gear in either storage list. Always
+  // allow it back into the active inventory, even when the bag is full.
+  function cost(tab, i) {
+    return tab !== 0 && isStarterGear(lists[tab][i]) ? 0 : 1;
+  }
+  function available(tab, selected) {
+    let space = tab === 0 ? WAREHOUSE_LIMIT - lists[1].length : Math.max(0, bagLimit - used);
+    if (selected) for (const i of selected) space -= cost(tab, i);
+    return space;
   }
   const stale = () => keys.some((key, i) => key !== keyFor([BAG,...STORAGE_KEYS][i]) || before[i] !== storage.getItem(key));
   function move(tab, selected) {
-    if (!selected.size || selected.size > available(tab) || stale() ||
+    if (!selected.size || stale() ||
         (tab === 2 && selected.size > RESERVE_BATCH)) return false;
     const target = tab === 0 ? 1 : 0;
     const moved = lists[tab].filter((_, i) => selected.has(i));
-    if (moved.length !== selected.size || moved.some(item => worn.has(item.uid))) return false;
+    if (moved.length !== selected.size || moved.some(item => !visible(tab,item)) || available(tab,selected) < 0) return false;
     const next = lists.slice();
     next[tab] = lists[tab].filter((_, i) => !selected.has(i));
     // Explicit storage moves take the item out of expedition auto-sale.
@@ -50,7 +61,7 @@ export function openStorage(storage, keyFor, worn, bagLimit = BAG_LIMIT) {
     writeLists(storage, [[keys[0], {...stash, cards, kafra}], [keys[2], lists[2].filter((_,i) => !selected.has(i))]]);
     return gain;
   }
-  return {lists, available, move, sell};
+  return {lists, used, visible, cost, available, move, sell};
 }
 
 const pageSize = 24;
@@ -69,6 +80,7 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
   const deposit = tr("Depositar","Deposit","存入","Depositar","預ける");
   const withdraw = tr("Retirar","Withdraw","取出","Retirar","引き出す");
   const protectedLabel = tr("Protegido","Protected","已保護","Protegido","保護中");
+  const freeLabel = tr("El equipo inicial no ocupa espacio","Starter gear uses no bag slots","初始裝備不占背包格","Equipamento inicial não ocupa espaço","初期装備はバッグ枠を使いません");
   const full = tr("Sin espacio","No free slots","已滿，請先整理","Sem espaço","空きがありません");
   const bagFull = tr("Libera espacio en la mochila.","Make room in your bag first.","背包已滿，請先存入或賣出裝備。","Libere espaço na mochila.","バッグに空きを作ってください。");
   const stale = tr("Vuelve a abrir el almacén.","Reopen the warehouse.","資料已變更，請重新開啟倉庫。","Reabra o armazém.","倉庫を開き直してください。");
@@ -111,9 +123,18 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
   const next = button("▶", () => { page++; draw(); });
   const selectAll = button(tr("Seleccionar","Select matches","全選符合條件","Selecionar","一括選択"), () => {
     selected.clear();
+    let remaining = store.available(tab);
     for (const i of visible) {
-      if (selected.size >= selectionLimit()) break;
-      if (tab===2 ? sellable(i) : tab || !store.lists[0][i].safe) selected.add(i);
+      if (tab === 2) {
+        if (selected.size >= RESERVE_BATCH) break;
+        if (sellable(i)) selected.add(i);
+      } else {
+        if (!tab && store.lists[0][i].safe) continue;
+        const cost = store.cost(tab,i);
+        if (cost > remaining) continue;
+        selected.add(i);
+        remaining -= cost;
+      }
     }
     draw();
   });
@@ -165,10 +186,12 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
     const item = store.lists[2][i];
     return item && !item.safe && !item.owner && price(item)>0;
   }
-  function selectionLimit() { return tab===2 ? RESERVE_BATCH : store.available(tab); }
+  function canSelect(i, space) {
+    return tab === 2 ? selected.size < RESERVE_BATCH : store.cost(tab,i) <= space;
+  }
   function draw(message = "") {
     confirm.hidden=true;
-    const counts = [bagCount(store.lists[0],worn),store.lists[1].length,store.lists[2].length];
+    const counts = [store.used,store.lists[1].length,store.lists[2].length];
     const space = store.available(tab);
     tabs.replaceChildren();
     for (let i = 0; i < labels.length; i++) {
@@ -185,7 +208,7 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
     visible = [];
     for (let i = items.length-1; i >= 0; i--) {
       const item = items[i];
-      if (worn.has(item.uid) || (quality.value && Number(quality.value) !== (item.quality ?? 0))) continue;
+      if (!store.visible(tab,item) || (quality.value && Number(quality.value) !== (item.quality ?? 0))) continue;
       if (slots && !slots.includes(detail(item).slot)) continue;
       if (query && !detail(item).name.toLowerCase().includes(query) && !String(item.itemId).includes(query)) continue;
       visible.push(i);
@@ -202,7 +225,7 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
       const {name,icon,color,description} = detail(item);
       const cell = button("", () => {
         if (selected.has(i)) selected.delete(i);
-        else if (selected.size < selectionLimit()) selected.add(i);
+        else if (canSelect(i,store.available(tab,selected))) selected.add(i);
         else { note.textContent = tab===2 ? pendingHint : labels[tab ? 0 : 1] + " · " + full; return; }
         cell.setAttribute("aria-pressed",selected.has(i));
         totals();
@@ -216,19 +239,20 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
       const copy = node("span","kw-item-text");
       const headline = node("b","",name);
       headline.style.color = color;
-      copy.append(headline,node("small","",[item.safe && protectedLabel,description].filter(Boolean).join(" · ")));
+      copy.append(headline,node("small","",[isStarterGear(item) && freeLabel,item.safe && protectedLabel,description].filter(Boolean).join(" · ")));
       cell.append(img,copy);
       grid.append(cell);
     }
     grid.scrollTop = 0;
-    selectAll.disabled = selectionLimit() < 1 || !visible.some(i => tab===2 ? sellable(i) : tab || !items[i].safe);
+    selectAll.disabled = !visible.some(i => tab === 2 ? sellable(i)
+      : (tab || !items[i].safe) && store.cost(tab,i) <= space);
     sell.hidden = tab!==2;
     function totals() {
       confirm.hidden=true;
       clear.disabled = !selected.size;
       sell.disabled = tab!==2 || !selected.size || ![...selected].every(sellable);
       sell.textContent = sellLabel + " (" + selected.size + ")";
-      transfer.disabled = !selected.size || selected.size > space;
+      transfer.disabled = !selected.size || store.available(tab,selected) < 0;
       transfer.textContent = (tab ? withdraw : deposit) + " (" + selected.size + ")";
       summary.textContent = (tab ? labels[0] : labels[1]) + " " +
         tr("Libres","Free","剩餘","Livres","空き") + " " + (space === Infinity ? "∞" : Math.max(0,space));
@@ -236,8 +260,9 @@ export function showKafra({storage, keyFor, bagLimit = BAG_LIMIT, characters, cu
     totals();
     const free = bagLimit+WAREHOUSE_LIMIT-counts[0]-counts[1];
     const warning = free<=LOW_SPACE ? tr("Al llenarse, se vende todo el equipo nuevo, incluso raro.","When full, all new drops including rare gear are sold.","兩邊全滿後，新掉落的裝備（包含稀有裝備）都會自動賣出。","Ao lotar, até equipamentos raros serão vendidos.","満杯時はレアを含め新しい装備は自動売却されます。") : "";
-    note.textContent = message || (tab===2 ? pendingHint : warning || (space <= 0 ? (tab ? bagFull : labels[1] + " · " + full) :
-      tab === 0 ? tr("No se muestra el equipo puesto. La selección omite piezas protegidas.","Equipped pieces stay worn. Select matches skips protected gear.","穿戴中不占格，全選會略過已保護的裝備。","A seleção ignora equipamentos protegidos.","装着中は対象外。一括選択は保護中の装備を除きます。") :
+    const noSpace = !tab ? labels[1] + " · " + full : selectAll.disabled ? bagFull : freeLabel;
+    note.textContent = message || (tab===2 ? pendingHint : warning || (space <= 0 ? noSpace :
+      tab === 0 ? tr("El equipo inicial y el equipado no ocupan espacio. La selección omite piezas protegidas.","Equipped and starter gear use no bag slots. Select matches skips protected gear.","穿戴中與初始裝備不占格，全選會略過已保護的裝備。","Equipamentos iniciais e em uso não ocupam espaço. A seleção ignora peças protegidas.","装着中の装備と初期装備は枠を使いません。一括選択は保護中の装備を除きます。") :
       tr("Más recientes primero","Most recent deposits first","最近入庫的裝備排在最前面。","Mais recentes primeiro","新しい順に表示します。")));
   }
   function confirmSale() {

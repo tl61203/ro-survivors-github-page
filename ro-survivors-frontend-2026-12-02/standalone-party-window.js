@@ -4,6 +4,12 @@ import {isRaidStage, PARTY_PK_ARENA_STAGE, partyOverTrip, partyRoomLimit} from "
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
 
+export function partyDifficultyLabel(diff) {
+  if (diff.easy) return "簡單";
+  const custom = ["count","damage","hp","speed","events"].some(k=>diff[k]>1) || diff.bossUp || diff.revenge || diff.totem || diff.caster;
+  return custom ? "自訂" : "一般";
+}
+
 function readCollapsed() {
   try { return JSON.parse(localStorage.getItem(PARTY_WINDOW_STORAGE) ?? "{}").collapsed === true; }
   catch { return false; }
@@ -137,6 +143,8 @@ export function mountPartyWindow({root, jobName = () => "", drawPortrait, labels
         : expedition ? uiText("{0} {1}/{2}・隊員準備 {3}/{4}", label, members.length, limit, ready, total)
         : uiText("{0} {1}/{2}・準備 {3}/{4}", label, members.length, limit, ready, total)
       : `${label} ${members.length}/${limit}`;
+    if (room.applicants?.length) heading.textContent = uiText("組隊・{0} 人申請",room.applicants.length);
+    else if (!collapsed && expedition?.recruiting) heading.textContent += uiText("・招募中");
     for (const mid of portraits.keys()) if (!members.some(m => m.mid === mid)) portraits.delete(mid);
     list.replaceChildren(...members.map(member => memberRow(member, room)));
     const me = members.find(member => member.mid === state.me);
@@ -168,9 +176,8 @@ export function mountPartyWindow({root, jobName = () => "", drawPortrait, labels
     const destinationLabel = state.proposedTrip ? uiText("確認中") : uiText("目的地");
     trip.textContent = partyOverTrip(room,target)?uiText("超過三人，請改選大型遠征"):room.quickQueue?uiText("快速對戰・保持原隊伍配對中"):room.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:state.connection !== "online" ? uiText("正在連線戰鬥服務…") : place ? `${destinationLabel}：${target.diff?.pace ?? 1}× ${place}` : "";
     if (expedition && state.connection === "online" && place) {
-      const diff = target.diff;
-      const custom = ["count","damage","hp","speed","events"].some(k=>diff[k]>1) || diff.bossUp || diff.revenge || diff.totem || diff.caster;
-      if (diff.easy || custom) trip.textContent += diff.easy ? uiText(" · 簡單") : uiText(" · 自訂");
+      const difficulty = partyDifficultyLabel(target.diff);
+      if (difficulty !== "一般") trip.textContent += ` · ${uiText(difficulty)}`;
     }
     if(room.warWaiting){
       heading.textContent=uiText("公會戰等候中");
@@ -189,11 +196,15 @@ export function mountPartyWindow({root, jobName = () => "", drawPortrait, labels
   const GAP = 8, PROMPT_CLEARANCE = 140;
   let frame = 0, watched = null;
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => schedule()) : null;
+  // The phone map can open or fold while the party window is on screen.
+  const map = root.querySelector(".town-minimap");
+  if (map) observer?.observe(map);
   const classes = new MutationObserver(() => schedule());
   function schedule() { if (!frame) frame = requestAnimationFrame(() => { frame = 0; layout(); }); }
   function watch(node) {
     if (node === watched) return;
-    observer?.disconnect(); classes.disconnect(); watched = node;
+    if (watched) observer?.unobserve(watched);
+    classes.disconnect(); watched = node;
     if (node) { observer?.observe(node); classes.observe(node, {attributes:true, attributeFilter:["class", "style", "hidden"]}); }
   }
   function layout() {
@@ -204,11 +215,13 @@ export function mountPartyWindow({root, jobName = () => "", drawPortrait, labels
     const height = window.innerHeight, box = panel.getBoundingClientRect();
     const across = rect => rect.width > 0 && rect.height > 0 && rect.left < box.right && rect.right > box.left;
     let top = GAP;
-    for (const node of root.querySelectorAll(".town-heading, .town-actions, .town-minimap, #town-quick")) {
-      const rect = node.getBoundingClientRect();
-      if (across(rect) && rect.top < height / 2) top = Math.max(top, rect.bottom + GAP);
-    }
     let bottom = compact ? height - (height > 500 ? PROMPT_CLEARANCE : GAP) : box.bottom;
+    for (const node of root.querySelectorAll(".town-heading, .town-actions, .town-minimap, .town-quick-actions")) {
+      const rect = node.getBoundingClientRect();
+      if (!across(rect)) continue;
+      if (rect.top < height / 2) top = Math.max(top, rect.bottom + GAP);
+      else bottom = Math.min(bottom, rect.top - GAP);
+    }
     const node = chat(); watch(node);
     const open = node && !node.classList.contains("collapsed") ? node.getBoundingClientRect() : null;
     if (open && across(open) && open.top < bottom && open.bottom > top) {

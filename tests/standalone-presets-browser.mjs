@@ -22,6 +22,12 @@ const url = await new Promise((resolve, reject) => {
 // Only test responses expose these helpers; the shipped bundle has no test API.
 const hook = `
 window.__presetTest={
+ staleHero:async id=>{
+  const hero=st(id);hero.fromNewerVersion=[1];
+  await OB(id,3,v9(hero));io(hero);
+  const saved=st(id);return [saved.presets.length,saved.fromNewerVersion];
+ },
+ older(id){const hero=Tn().find(hero=>hero.id===id);delete hero.presets;sd([hero]);},
  open:id=>k9(id,()=>{}), state:id=>v9(st(id)), list:NB, remove:ZI, reset:eR,
  make(id,slot){
   const c={...OI('swordsman'),id,name:id,slot,job:'swordsman',
@@ -143,6 +149,7 @@ try {
   await open("preset-alice");
   assert.equal(await page.locator("#ps-list [data-save]").count(), 5);
   assert.match(await page.locator("#ps-note").innerText(), /5 組預設組合/);
+  assert.match(await page.locator("#ps-note").innerText(), /登入後會存到雲端/);
   assert.match(await page.locator("#ps-note").innerText(), /專精.*技能封印/);
 
   await context.setOffline(true);
@@ -288,25 +295,49 @@ try {
   report.oldKatarSavesAndPresets = true;
 
   await open("preset-bob");
-  // A full browser storage disk must show failure, never a false success.
+  // Presets share the progress database. A full disk shows its warning, and
+  // the next successful write saves everything that was still pending.
+  const diskWarning = page.getByRole("alert").filter({ hasText: "本機存檔寫入失敗" });
   await page.evaluate(() => {
-    window.__originalStorageSet = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) {
-      if (key.endsWith("presets.v1")) throw new DOMException("Storage full", "QuotaExceededError");
-      return window.__originalStorageSet.call(this, key, value);
-    };
+    window.__originalPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
   });
   await page.locator("#ps-list [data-save='1']").click();
-  await page.locator("#ps-note .error").waitFor();
-  assert.equal(await page.locator("#ps-list [data-load='1']").count(), 0);
-  assert.equal((await page.evaluate(() => window.__presetTest.list("preset-bob"))).length, 1);
-  await page.evaluate(() => { Storage.prototype.setItem = window.__originalStorageSet; });
+  await diskWarning.waitFor();
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.__originalPut; });
+  await page.locator("#ps-list [data-save='2']").click();
+  await diskWarning.waitFor({ state: "detached" });
+  assert.equal((await page.evaluate(() => window.__presetTest.list("preset-bob"))).length, 3);
   await close();
+  const stored = () => page.evaluate(async () => {
+    const { progressStorage } = await import("./save-storage.js");
+    await progressStorage.flush();
+    return JSON.parse(progressStorage.getItem("ro-survivors.characters.v1")).find(hero => hero.id === "preset-bob").presets;
+  });
+  const browserCopy = () => page.evaluate(() => localStorage.getItem("ro-survivors.presets.v1"));
+  // A hero loaded before its presets changed must not write the old list back.
+  // Older sites also rely on the game keeping fields that it does not know.
+  const old = await stored();
+  assert.equal(old.length, 3);
+  assert.deepEqual(await page.evaluate(() => window.__presetTest.staleHero("preset-bob")), [4, [1]]);
+  report.staleHeroKeepsPresets = true;
+  // Presets saved before they joined the character move over once.
+  await page.evaluate(old => {
+    window.__presetTest.older("preset-bob");
+    localStorage.setItem("ro-survivors.presets.v1", JSON.stringify({ "preset-bob": old }));
+  }, old);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await ready();
+  assert.deepEqual(await stored(), old);
+  await page.waitForFunction(() => localStorage.getItem("ro-survivors.presets.v1") === null);
+  report.oldBrowserCopyMoved = true;
   await page.evaluate(() => window.__presetTest.reset());
-  assert.equal(await page.evaluate(() => localStorage.getItem("ro-survivors.presets.v1")), null);
+  assert.deepEqual(await page.evaluate(() => window.__presetTest.list("preset-bob")), []);
+  await page.evaluate(() => localStorage.setItem("ro-survivors.presets.v1", "{broken"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await ready();
   await page.evaluate(() => {
     window.__presetTest.make("preset-online", 0);
-    localStorage.setItem("ro-survivors.presets.v1", "{broken");
     window.__presetTest.open("preset-online");
   });
   await page.locator("#ps-note").getByText(/無法讀取此瀏覽器/).waitFor();
@@ -329,7 +360,7 @@ try {
     ["POST", "presets/rename", {char: "hero one", slot: 1, name: "Boss"}],
     ["POST", "presets/forget", {char: "hero one"}],
   ]);
-  assert.equal(await page.evaluate(() => localStorage.getItem("ro-survivors.presets.v1")), "{broken");
+  assert.equal(await browserCopy(), "{broken");
   report.serverModeUnchanged = true;
   assert.deepEqual(report.errors, []);
   console.log("Standalone preset browser checks passed:", JSON.stringify(report));

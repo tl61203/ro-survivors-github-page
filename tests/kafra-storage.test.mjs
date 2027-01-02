@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {openStorage} from "../ro-survivors-frontend-2026-12-02/kafra-warehouse.js";
-import {BAG, WAREHOUSE, RESERVE, bagCount, gearSpace, markOverflow, wornGear, storeExcess, removeBoundGear}
+import {BAG, WAREHOUSE, RESERVE, bagCount, gearSpace, markOverflow, wornGear, storeExcess, removeBoundGear, returnStoredStarters}
   from "../ro-survivors-frontend-2026-12-02/kafra-storage.js";
 import {addGear, editGear, filterGear, mergeBagChanges, readBagChanges, writeBag}
   from "../ro-survivors-frontend-2026-12-02/bag-changes.js";
@@ -21,6 +21,148 @@ function setup(stash) {
     read: k => JSON.parse(records.get(key(k)) ?? "[]"),
   };
 }
+
+test("starter gear stays with the character through migration, unequipping and loot overflow", () => {
+  const starters = [
+    {uid:"shirt",itemId:2301,owner:"archer",cards:[],safe:true},
+    {uid:"bow",itemId:1701,owner:"archer",cards:[]},
+    {uid:"shield",itemId:2101,cards:[]},
+  ];
+  const worn = wornGear([{equipped:{weapon:"bow"}},{equipped:{weapon:"gear-0"}}]);
+  const stash = {inventory:[...gear(1001), ...starters]};
+  stash.inventory[1].owner = "swordsman"; // binding alone does not make gear free
+  const storage = setup(stash);
+  assert.equal(bagCount(stash.inventory,worn),1000);
+  worn.delete("bow");
+  assert.equal(storeExcess(storage,key,stash,worn,new Set(["bow"])),null);
+  const panel = openStorage(storage,key,worn);
+  assert.equal(panel.used,1000);
+  assert.equal(panel.move(0,new Set([1001])),false);
+  assert.equal(panel.move(0,new Set([1,1002])),false);
+  const [drop] = gear(1,1001);
+  stash.inventory.splice(1001,0,drop);
+  assert.deepEqual(storeExcess(storage,key,stash,worn,new Set(["shield"])).moved,[drop]);
+  assert.deepEqual(storage.read(WAREHOUSE),[drop]);
+  assert.deepEqual(storage.read(BAG).inventory.slice(-3),starters);
+});
+
+test("return stored starters to their owners once, without replacing worn gear or taking slots", async () => {
+  const heroes = [{id:"a",equipped:{weapon:"gear-0"}},{id:"b",equipped:{armor:"gear-1"}}];
+  const original = structuredClone(heroes);
+  const stash = {inventory:gear(1002),kafra:321,cards:{4115:1}};
+  const storage = setup(stash);
+  const shirt = {...gear(1,2000)[0],itemId:2301,owner:"a",safe:true};
+  const bow = {uid:"bow",itemId:1701,owner:"b",cards:[]};
+  const shield = {uid:"shield",itemId:2101,owner:"a",cards:[]};
+  const [ordinary,other] = gear(2,3000);
+  ordinary.owner = "b";
+  const before = {[WAREHOUSE]:[ordinary,shirt,bow],[RESERVE]:[shield,other]};
+  const {versions} = await measureProgress(before);
+  const restore = () => {
+    for (const [name,value] of Object.entries(before)) storage.setItem(key(name),JSON.stringify(value));
+    storage.setItem(key(BAG),JSON.stringify(stash));
+  };
+  restore();
+  const persist = storage.setItem, writes = [];
+  storage.setItem = (name,value,edits) => {
+    writes.push([name,edits && [...edits]]);
+    persist(name,value);
+  };
+  assert.equal(returnStoredStarters(storage,key,heroes),3);
+  assert.deepEqual(heroes,original);
+  assert.deepEqual(storage.read(BAG),{...stash,inventory:[...stash.inventory,shirt,bow,shield]});
+  assert.equal(bagCount(storage.read(BAG).inventory,wornGear(heroes)),1000);
+  assert.deepEqual(storage.read(WAREHOUSE),[ordinary]);
+  assert.deepEqual(storage.read(RESERVE),[other]);
+  assert.deepEqual(writes.find(([name]) => name === key(BAG))[1],
+    [shirt,bow,shield].map(item => [item.uid,"withdraw"]));
+  const update = await warehouseUpload({data:{[WAREHOUSE]:[ordinary],[RESERVE]:[other]}},versions,true);
+  assert.deepEqual(update.data[WAREHOUSE].remove,[1,2]);
+  assert.deepEqual(update.data[RESERVE].remove,[0]);
+  assert.equal(returnStoredStarters(storage,key,heroes),0);
+  assert.equal(returnStoredStarters(storage,key,heroes),0);
+  assert.equal(writes.length,3);
+  restore();
+  assert.equal(returnStoredStarters(storage,key,heroes),3,"an old backup is checked again");
+});
+
+test("automatic return never guesses an owner or overwrites an existing or equipped UID", () => {
+  const stash = {inventory:gear(1)};
+  const storage = setup(stash);
+  const hero = {id:"a",equipped:{weapon:"stale"}};
+  const shirt = {uid:"shirt",itemId:2301,owner:"a",cards:[]};
+  const duplicate = {...shirt,uid:"duplicate"};
+  const untouched = [duplicate,{...shirt,uid:"gear-0"},{...shirt,uid:"stale"},
+    {...shirt,uid:"lost",owner:"gone"},{uid:"unbound",itemId:1101,cards:[]}];
+  storage.setItem(key(WAREHOUSE),JSON.stringify([...untouched,shirt]));
+  storage.setItem(key(RESERVE),JSON.stringify([duplicate]));
+  storage.setItem("bob:"+WAREHOUSE,JSON.stringify([shirt]));
+  assert.equal(returnStoredStarters(storage,key,[hero]),1);
+  assert.equal(returnStoredStarters(storage,key,[hero]),0);
+  assert.deepEqual(storage.read(WAREHOUSE),untouched);
+  assert.deepEqual(storage.read(BAG).inventory,[...stash.inventory,shirt]);
+  assert.deepEqual(storage.read(RESERVE),[duplicate]);
+  assert.deepEqual(JSON.parse(storage.getItem("bob:"+WAREHOUSE)),[shirt]);
+});
+
+test("failed starter return rolls both storage lists back and can be retried", () => {
+  const storage = setup({inventory:[]});
+  const shirt = {uid:"shirt",itemId:2301,owner:"a",cards:[]};
+  const bow = {uid:"bow",itemId:1701,owner:"a",cards:[]};
+  storage.setItem(key(WAREHOUSE),JSON.stringify([shirt]));
+  storage.setItem(key(RESERVE),JSON.stringify([bow]));
+  const persist = storage.setItem;
+  storage.setItem = (name,value) => {
+    if (name === key(BAG)) throw Error("quota");
+    persist(name,value);
+  };
+  assert.throws(() => returnStoredStarters(storage,key,[{id:"a"}]),/quota/);
+  assert.deepEqual(storage.read(BAG),{inventory:[]});
+  assert.deepEqual(storage.read(WAREHOUSE),[shirt]);
+  assert.deepEqual(storage.read(RESERVE),[bow]);
+  storage.setItem = persist;
+  assert.equal(returnStoredStarters(storage,key,[{id:"a"}]),2);
+  assert.deepEqual(storage.read(WAREHOUSE),[]);
+  assert.deepEqual(storage.read(RESERVE),[]);
+  assert.deepEqual(storage.read(BAG).inventory,[shirt,bow]);
+});
+
+test("legacy starters can be withdrawn at capacity, including alongside a last ordinary piece", () => {
+  const storage = setup({inventory:gear(999)});
+  const shirt = {uid:"shirt",itemId:2301,owner:"archer",cards:[],safe:true};
+  const bow = {uid:"bow",itemId:1701,owner:"archer",cards:[]};
+  const [a,b,c] = gear(3,999);
+  storage.setItem(key(WAREHOUSE),JSON.stringify([shirt,a,b]));
+  storage.setItem(key(RESERVE),JSON.stringify([c,bow]));
+  const panel = () => openStorage(storage,key,new Set());
+  assert.equal(panel().move(1,new Set([0,1,2])),false);
+  assert.equal(panel().move(1,new Set([0,1])),true);
+  assert.equal(panel().available(2),0);
+  assert.equal(panel().move(2,new Set([0,1])),false);
+  assert.equal(panel().move(2,new Set([1])),true);
+  assert.equal(panel().used,1000);
+  assert.deepEqual(storage.read(BAG).inventory.slice(-3),[shirt,a,bow]);
+  assert.deepEqual(storage.read(WAREHOUSE),[b]);
+  assert.deepEqual(storage.read(RESERVE),[c]);
+});
+
+test("a returned starter frees a warehouse slot for a drop even with a full bag", () => {
+  const stash = {inventory:gear(1000)};
+  const storage = setup(stash);
+  const shirt = {uid:"shirt",itemId:2301,owner:"a",cards:[]};
+  storage.setItem(key(WAREHOUSE),JSON.stringify([...gear(4999,1000),shirt]));
+  assert.equal(returnStoredStarters(storage,key,[{id:"a"}]),1);
+  const active = storage.read(BAG);
+  const free = gearSpace(storage,key,active.inventory,new Set());
+  assert.equal(free,1);
+  const loot = [{id:1701},{id:1105},{id:1108}];
+  assert.equal(markOverflow(loot,free),1);
+  assert.deepEqual(loot.filter(item => item.autoSold),[loot[2]]);
+  active.inventory.push(...gear(1,6000));
+  assert.equal(storeExcess(storage,key,active,new Set()).stored,1);
+  assert.deepEqual(storage.read(BAG).inventory.at(-1),shirt);
+  assert.equal(storage.read(WAREHOUSE).at(-1).uid,"gear-6000");
+});
 
 test("all heroes keep equipped gear and protected pieces get priority on migration", () => {
   const stash = {inventory:gear(6004),kafra:55,materials:{1:3},cards:{4115:5}};

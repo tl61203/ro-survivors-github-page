@@ -13,7 +13,21 @@ const fullarea = {
   },
 };
 
-const mods = [p2p, fullarea, costumes, guide, pkArena];
+// Registered here so its files load with the first battle, not on the title screen.
+const bossEffects = {
+  id: "boss-effects", apiVersion: 1,
+  hooks: {
+    battle(context) {
+      let left = false, stop;
+      import("./boss-effects/index.js").then(({ showBossEffects }) => {
+        if (!left) stop = showBossEffects(context);
+      }).catch(error => console.error("[boss-effects]", error));
+      return () => { left = true; stop?.(); };
+    },
+  },
+};
+
+const mods = [p2p, fullarea, costumes, guide, pkArena, bossEffects];
 const query = new URLSearchParams(globalThis.location?.search);
 const disabled = new Set(query.getAll("nomod"));
 if (query.has("nop2p")) disabled.add("p2p");

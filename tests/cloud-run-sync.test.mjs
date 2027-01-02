@@ -1,3 +1,4 @@
+import {verifyLegacySave} from "./cloud-legacy-save.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {execFile, execFileSync, spawnSync} from "node:child_process";
@@ -131,7 +132,10 @@ test("v1 → run checkpoints → v1 keeps every field, history, revision and lea
       assert.equal(claim().warehouseParts, true);
     }
     for (const name of ["cloud-full-transport","cloud-warehouse","cloud-bag","cloud-bag-run-sync",
-      "cloud-gear-rollout","cloud-capacity","cloud-full-bag"]) file(`tests/${name}.sql`);
+      "cloud-gear-rollout","cloud-capacity","cloud-full-bag","cloud-legacy-save"]) file(`tests/${name}.sql`);
+    await verifyLegacySave(statement => execFileSync("psql",options,{
+      env,encoding:"utf8",stdio:"pipe",input:statement,maxBuffer:4*1024*1024,
+    }).trim());
   } finally {
     close();
   }

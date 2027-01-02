@@ -3,16 +3,32 @@ const LIMIT = 4;
 const LIFETIME_MS = 4200;
 const SPECIAL_LIFETIME_MS = 8000;
 
+const PRIORITY = { mvp: 3, egg: 2, card: 1 };
+const clocks = new WeakMap();
+
 function startNotice(item) {
+  const remaining = clocks.get(item)?.remaining ?? (item.dataset.special ? SPECIAL_LIFETIME_MS : LIFETIME_MS);
   item.hidden = false;
-  const lifetime = item.dataset.special ? SPECIAL_LIFETIME_MS : LIFETIME_MS;
-  item.style.setProperty("--loot-life", `${lifetime}ms`);
-  setTimeout(() => {
+  item.style.setProperty("--loot-life", `${remaining}ms`);
+  const timer = setTimeout(() => {
     const feed = item.parentElement;
     item.remove();
-    const waiting = feed?.querySelector(".party-loot[hidden]");
-    if (waiting) startNotice(waiting);
-  }, lifetime);
+    const next = feed?.children[LIMIT - 1];
+    if (next?.hidden) startNotice(next);
+  }, remaining);
+  clocks.set(item, { timer, expires: performance.now() + remaining });
+}
+
+function displaceNotice(item) {
+  const { timer, expires } = clocks.get(item);
+  clearTimeout(timer);
+  const remaining = expires - performance.now();
+  if (!item.dataset.special || remaining <= 0) {
+    item.remove();
+    return;
+  }
+  item.hidden = true;
+  clocks.set(item, { remaining });
 }
 
 export function showPartyLootDrop({ name, label, image, card = false, color, qualityClass = "", special = "" }, doc = document) {
@@ -44,6 +60,11 @@ export function showPartyLootDrop({ name, label, image, card = false, color, qua
   if (special === "mvp") {
     sub.innerHTML = `<svg viewBox="0 0 24 20" fill="currentColor" aria-hidden="true">
       <path d="M2 4l6 4 4-7 4 7 6-4-2 10H4zm2 12h16v2H4z"/></svg>MVP `;
+  } else if (special === "card") {
+    sub.innerHTML = `<svg viewBox="0 0 24 20" fill="currentColor" aria-hidden="true">
+      <path d="M6 3 2 5l5 14 2-1L5 6l1-3Z"/>
+      <rect x="8" y="2" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="m14.5 5 1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6L9.5 10l3.6-1.4Z"/></svg>`;
   } else if (special === "egg") {
     sub.innerHTML = `<svg viewBox="0 0 24 20" fill="currentColor" aria-hidden="true">
       <ellipse cx="8" cy="4" rx="2.5" ry="3.5"/><ellipse cx="16" cy="4" rx="2.5" ry="3.5"/>
@@ -55,17 +76,30 @@ export function showPartyLootDrop({ name, label, image, card = false, color, qua
   sub.append(label);
   text.append(title, sub);
   item.append(art, text);
-  // Keep MVPs and eggs in arrival order. If all slots are pinned, another
-  // special drop waits for its own full display time. Rewards never wait.
-  feed.insertBefore(item, feed.querySelector(".party-loot:not([data-special])"));
-  if (feed.children.length > LIMIT) {
-    if (feed.lastElementChild.dataset.special) item.hidden = true;
-    else feed.lastElementChild.remove();
+  // Visible and waiting notices share one priority order. Keep ties FIFO
+  // for cards and eggs, and retain the existing newest-first gear feed.
+  const priority = PRIORITY[special] ?? 0;
+  let index = 0;
+  while (index < feed.children.length) {
+    const other = PRIORITY[feed.children[index].dataset.special] ?? 0;
+    if (!other || other < priority) break;
+    index++;
   }
-  if (item.parentElement && !item.hidden) startNotice(item);
+  if (index >= LIMIT && !special) return item;
+  feed.insertBefore(item, feed.children[index] ?? null);
+  if (index >= LIMIT) {
+    item.hidden = true;
+  } else {
+    const displaced = feed.children[LIMIT];
+    if (displaced) displaceNotice(displaced);
+    startNotice(item);
+  }
   return item;
 }
 
 export function clearPartyLootDrops(doc = document) {
-  doc.getElementById("party-loot-feed")?.replaceChildren();
+  const feed = doc.getElementById("party-loot-feed");
+  if (!feed) return;
+  for (const item of feed.children) clearTimeout(clocks.get(item)?.timer);
+  feed.replaceChildren();
 }

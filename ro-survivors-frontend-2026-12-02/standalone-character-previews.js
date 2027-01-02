@@ -85,7 +85,9 @@ export async function renderCharacterSlot(canvas, selected, previews, job, look,
     frame(0);
     canvas.dataset.pose = action;
     canvas.removeAttribute("aria-busy");
-    if (action !== "idle") animate(canvas,frame);
+    // The first pose is already painted. The next pose changes every 110 ms,
+    // independently of screen refresh, and only the selected slot moves.
+    if (action !== "idle") animate(canvas,frame,110);
   }
   canvas.setAttribute("aria-busy","true");
   const stance = parts => parts.invisibleShield ? "idle" : parts.weapon || parts.shield ? "ready" : "walk";

@@ -149,7 +149,7 @@ export function createStandaloneTowerStore(adapters) {
     };
   };
   const snapshotCharacter = (state) => {
-    const { standaloneTower: _session, ...character } = state.character;
+    const { standaloneTower: _session, presets: _presets, ...character } = state.character;
     if (Array.isArray(character.inventory)) character.inventory = wornItems(character);
     return copy({ ...character, endless: state.progress });
   };

@@ -47,7 +47,7 @@ export const PK_SPAWNS = Object.freeze([
 ].map(([x, y]) => Object.freeze([(x + .5) * PK_CELL, (y + .5) * PK_CELL])));
 
 // A player's row in every frame: [id, x, y, facing, hp, state]. Ids start at 1.
-export const PK_IN = 1, PK_DOWN = 2, PK_SAFE = 4, PK_HELD = 8, PK_AWAY = 16;
+export const PK_IN = 1, PK_DOWN = 2, PK_SAFE = 4, PK_HELD = 8, PK_AWAY = 16, PK_FROZEN = 32, PK_ASLEEP = 64;
 // An effect row: [from, to, amount, kind].
 // Private damage rows in welcome.damage and {t: "damage", rows} are
 // [skill id, cumulative HP removed, largest hit], before display rounding.

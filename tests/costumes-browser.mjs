@@ -33,8 +33,16 @@ try {
         window.dispatchEvent(new Event("ro-local-save-imported"));
       },
       look:id=>st(id).look, character:id=>st(id), save:c=>io(c), plaza:()=>ce, world:()=>W, sent:id=>Yf(st(id)),
+      async saved() { await kafraStorage.flush(); return Tn(); },
+      compose:Ta,
+      async matches(look) {
+        const sheets = ce.player.sprite.sheets;
+        return sheets.body === await NP(ZE("swordsman",look.gender).json,look.cloth)
+          && sheets.head === await NP(nb(look.gender,look.hair).json,look.hairColor);
+      },
       stylist:()=>ce.npcs.find(n=>n.id==="stylist").onTalk(),
       designer:()=>ce.npcs.find(n=>n.id==="costume-designer"),
+      openDesigner:id=>b9(id,()=>void tc(id),"costume-designer","時裝設計師"),
       town:id=>os(id),
       async fight(id) { Gt.hide(); Ws(); await Zi(st(id),undefined,{...An},"prontera"); await W.world3d.whenReady(); W.god=true; },
       roles(sprite) { return [...sprite.sprites].filter(([,s])=>s.visible).map(([role])=>role); },
@@ -284,7 +292,74 @@ try {
     await page.waitForFunction(() => costumeTest.world().projectiles.some(shot => shot.model));
     assert.deepEqual(errors, []);
   }
-  const outcomes = await Promise.allSettled([desktop(), phone(), arrows()]);
+  async function recoverAppearance() {
+    const { page, errors, title, town } = await open({ viewport: { width: 1280, height: 850 } });
+    const defaults = {gender:"f",hair:1,hairColor:0,cloth:0};
+    const saved = () => page.evaluate(() => costumeTest.saved());
+    const enter = async (before, expected) => {
+      await title();
+      const slot = page.locator("#slots .selected canvas[data-pose]");
+      await slot.waitFor();
+      assert.notEqual(await slot.getAttribute("data-pose"), "unavailable");
+      assert.ok(await slot.evaluate(c => c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i) => i%4===3 && v)));
+      await page.locator("#btn-play").click();
+      await town();
+      assert.ok(await page.evaluate(look => costumeTest.matches(look), expected));
+      assert.deepEqual(await saved(), before, "rendering a substitute never edits the saved character");
+    };
+    await title();
+    await page.evaluate(() => {
+      costumeTest.make("stuck",0,"swordsman","f");
+      const hero = costumeTest.character("stuck");
+      hero.level = 25;
+      hero.jobLevel = 50;
+      hero.look = {gender:"f",hair:0,hairColor:2,cloth:3};
+      costumeTest.save(hero);
+    });
+    const old = await saved();
+    await enter(old, defaults);
+    assert.equal(await page.evaluate(() => costumeTest.sent("stuck").hair), 1);
+
+    // Even applying and removing a costume must leave the old hair ID and dyes alone.
+    for (const id of ["mint",""]) {
+      await page.evaluate(() => costumeTest.openDesigner("stuck"));
+      await page.locator('.costume-option[data-costume="' + id + '"]').click();
+      await page.locator("#st-ok").click();
+      assert.ok(await page.locator("#st-ok").isDisabled());
+      await page.locator("#st-close").click();
+      await page.waitForFunction(value => (costumeTest.plaza().player.sprite.sheets.custom?.id ?? "") === value, id);
+    }
+    assert.deepEqual(await saved(), old);
+
+    // Simulate a missing original hairstyle after removing a costume, including on
+    // older clients that cannot load the compact roster. Retry the real look next visit.
+    await page.evaluate(() => {
+      const hero = costumeTest.character("stuck");
+      hero.look.hair = 12;
+      costumeTest.save(hero);
+    });
+    const original = await saved();
+    const hair = "**/assets/parts/head_12_f.json";
+    await page.route("**/assets/packs/entry-roster-*.bin", route => route.abort());
+    await page.route(hair, route => route.abort());
+    await enter(original, defaults);
+    assert.ok(await page.evaluate(() => !!costumeTest.plaza().player.sprite.sheets.weapon), "a missing hair sheet keeps the weapon");
+    await page.unroute(hair);
+    await enter(original, original[0].look);
+
+    await page.route("**/assets/parts/body_high_priest_f.json", route => route.abort());
+    await page.route("**/assets/parts/equip/acc_2220_f.json", route => route.abort());
+    assert.deepEqual(await page.evaluate(async look => {
+      const [priest, sword] = await Promise.all([
+        costumeTest.compose("priest", {...look, advancedOutfit:true}),
+        costumeTest.compose("swordsman", look, {weapon:1101, headTop:2220}),
+      ]);
+      return [priest.bodyJob, !!priest.head, !!sword.weapon, sword.headgear.length];
+    }, defaults), ["priest", true, true, 0]);
+    assert.deepEqual(errors, []);
+    await page.context().close();
+  }
+  const outcomes = await Promise.allSettled([desktop(), phone(), arrows(), recoverAppearance()]);
   for (const { reason } of outcomes) if (reason) console.error(reason);
   assert.ok(outcomes.every(({ status }) => status === "fulfilled"));
   console.log("Costumes: designer, stylist, save, plaza, battle, arrows, phone and fallback passed.");

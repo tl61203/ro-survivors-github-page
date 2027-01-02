@@ -20,7 +20,13 @@ window.__characterPvp={world:()=>W,saved:()=>progressSaved(),spawn:()=>{const g=
 const fixture=`export async function createTownNetwork(o){queueMicrotask(()=>{o.onStatus('online');o.onCount(1);});return {online:true,sendMotion:async()=>true,sendLook:async()=>true,peer:()=>undefined,sendWhisper:async()=>({ok:false,reason:'missing'}),sendChat:async()=>({ok:true}),sendEmote:async()=>true,resync(){},async close(){}};}`;
 const duel=process.argv.includes('--duel'),quick=process.argv.includes('--quick'),premade=process.argv.includes('--premade'),uiOnly=process.argv.includes('--ui-only'),queueUiOnly=process.argv.includes('--queue-ui-only'),count=queueUiOnly?2:uiOnly?1:duel?2:4,report={format:duel?'1v1':'2v2',quick,premade,uiOnly,errors:[],checks:[]},people=[],assets=new Map();let browser;
 const setTime=value=>{time=value;for(const room of app.rooms.values())for(const member of room.members.values())member.lastSeenAt=time;for(const room of app.rooms.values())room.pvp?.tick();};
-async function openQuick(page){if(await page.locator('[data-party-action="quick-pvp"]').isVisible())await page.locator('[data-party-action="quick-pvp"]').click();else await page.locator('#town-quick-pvp').click();}
+async function openQuick(page){
+ const menu=page.locator('.pd-menu:not([open]) summary');
+ if(await menu.isVisible())await menu.click();
+ const quick=page.locator('[data-party-action="quick-pvp"]');
+ if(await quick.isVisible())await quick.click();
+ else await page.locator('#town-quick-pvp').click();
+}
 try{
  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
@@ -35,6 +41,7 @@ try{
   assert.equal(await page.evaluate(()=>['btn-pvp-build','cp-pvp-build','lobby-pvp-build','pause-pvp-build'].every(id=>getComputedStyle(document.getElementById(id)).display==='none')),true);
   if(uiOnly){people.push({page,context,original});break;}
   if(!quick){
+   if(index===0)await page.locator('[data-extras] summary').click();
    if(index===0){await page.setViewportSize({width:390,height:844});await page.screenshot({path:fileURLToPath(new URL('selector-'+report.format+'.png',results)),animations:'disabled'});await page.setViewportSize({width:1280,height:900});await page.locator(`[data-party-action="${duel?'create-pvp-1v1':'create-pvp'}"]`).click();}
    else{const code=[...app.rooms.keys()][0];await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill(code);await page.locator('[data-party-action="join"]').click();}
    await page.locator('.party-members').waitFor();
@@ -45,7 +52,10 @@ try{
     await page.setViewportSize({width:1280,height:900});
    }
   }else if(premade&&index<2){
-   if(index===0)await page.locator('[data-party-action="create"]').click();
+   if(index===0){
+    await page.locator('[data-party-action="create"]').click();
+    await page.locator('[data-party-action="confirm"]').click();
+   }
    else{const code=[...app.rooms.keys()][0];await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill(code);await page.locator('[data-party-action="join"]').click();}
    await page.locator('.party-members').waitFor();
    if(index===1){

@@ -36,7 +36,7 @@ try{
   else{const town=JSON.parse(await readFile(new URL('../ro-survivors-frontend-2026-12-02/standalone-town-config.json',import.meta.url),'utf8'));town.room+='-direct-duel-'+process.pid;town.chatRelay={enabled:false};await page.route('**/standalone-town-config.json',r=>r.fulfill({json:town}));await page.route('**/vendor/supabase-client.js',r=>r.fulfill({contentType:'text/javascript',body:bus.vendorSource}));await page.route(url,async route=>{const response=await route.fetch(),headers={...response.headers()};headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${bus.address}`);await route.fulfill({response,headers});});}
   await page.route('**/assets/**',async route=>{const relative=decodeURIComponent(new URL(route.request().url()).pathname.split('/assets/')[1]??'');if(!relative||relative.split('/').includes('..'))return route.abort();try{if(!assets.has(relative))assets.set(relative,await readFile(new URL('../ro-survivors-frontend-2026-12-02/assets/'+relative,import.meta.url)));await route.fulfill({body:assets.get(relative),contentType:({png:'image/png',json:'application/json',mp3:'audio/mpeg',woff2:'font/woff2'})[relative.split('.').at(-1)]??'application/octet-stream'});}catch{await route.continue();}});
   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__duelTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(i=>window.__duelTest.make(i),index);await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});if(!invite)await page.locator('#town-party').click();
-  if(!invite){if(index===0)await page.locator('[data-party-action="create-duel"]').click();else{await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill([...app.rooms.keys()][0]);await page.locator('[data-party-action="join"]').click();}
+  if(!invite){if(index===0){await page.locator('[data-extras] summary').click();await page.locator('[data-party-action="create-duel"]').click();}else{await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill([...app.rooms.keys()][0]);await page.locator('[data-party-action="join"]').click();}
   await page.locator('.party-members').waitFor();}people.push({page,context,id:await page.evaluate(()=>window.__duelTest.lobby().myId),save:await page.evaluate(()=>window.__duelTest.snapshot())});console.log('Duel player',index+1,'joined');
  }
  const [a,b]=people;let room;
@@ -47,8 +47,11 @@ try{
    assert.equal(await a.page.locator('[data-town-party="pvp-duel"]').count(),0);
    for(const action of ['invite','pvp'])assert.equal(await a.page.locator(`[data-town-party="${action}"]`).count(),1);
    await shot(a.page,'hidden-menu-'+label);await a.page.evaluate(()=>window.__duelTest.lobby().closeMenu());
-   await a.page.locator('#town-party').click();assert.equal(await a.page.locator('[data-party-action="create-duel"]').count(),0);
-   for(const action of ['create','create-pvp-1v1','create-pvp'])assert.equal(await a.page.locator(`[data-party-action="${action}"]`).count(),1);
+   await a.page.locator('#town-party').click();
+   assert.ok(await a.page.locator('[data-party-action="create"]').isVisible());
+   await a.page.locator('[data-extras] summary').click();
+   assert.equal(await a.page.locator('[data-party-action="create-duel"]').count(),0);
+   for(const action of ['create-pvp-1v1','create-pvp'])assert.equal(await a.page.locator(`[data-party-action="${action}"]`).count(),1);
    await shot(a.page,'hidden-selector-'+label);await a.page.locator('[data-party-action="close"]').click();
   }
   assert.equal(app.rooms.size,0);report.checks.push('production menus omit direct-duel creation and player invitation on desktop, portrait and landscape; co-op and the combined challenge remain');

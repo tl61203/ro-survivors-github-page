@@ -24,9 +24,12 @@ const messages = {
   battle_expired:"參戰資格已過期，請重新準備或進場。",
   battle_closed:"本場已結束，請重新確認開放時間。",
   battle_failed:"無法完成入場驗證，請稍後再試。",
+  battle_quiz:"沒有完成出戰確認，請重新進場再答一次。",
+  battle_quiz_wait:"答錯太多次，請 {0} 分鐘後再進場。",
   battle_storage:"請允許此網站儲存裝置碼，再重新進場。",
 };
-export const battleMessage = code => uiText(messages[code] ?? messages.battle_failed);
+let quizWait = 5; // Minutes the service asked for with the last battle_quiz_wait.
+export const battleMessage = code => uiText(messages[code] ?? messages.battle_failed, quizWait);
 const endpoint = base => new URL("battle-entry", base);
 async function request(base, body, keepalive = false) {
   const response = await fetch(endpoint(base), {method:"POST",credentials:"omit",keepalive,
@@ -82,26 +85,92 @@ async function verify(sitekey) {
   } finally { dialog.remove(); }
 }
 
+const quizNames = {poring:"粉紅波利",bat:"蝙蝠",skeleton:"骷髏",wolf:"狼",mushroom:"蘑菇",tree:"樹",squirrel:"松鼠",crab:"螃蟹",
+  ghost:"幽靈",snake:"蛇",frog:"青蛙",fly:"蒼蠅",cat:"貓",fish:"魚",egg:"蛋"};
+// Nine pictures, two to pick. The service drew them and knows the answer.
+function answerQuiz({id, want, image, wrong}) {
+  return new Promise((resolve, reject) => {
+    const dialog=document.createElement("dialog"), title=document.createElement("h3"), ask=document.createElement("p"),
+      note=document.createElement("p"), board=document.createElement("div"), row=document.createElement("div"),
+      cancel=document.createElement("button"), swap=document.createElement("button"),
+      send=document.createElement("button"), picks=new Set();
+    dialog.className="ro-window battle-quiz";
+    title.id="battle-quiz-title";
+    dialog.setAttribute("aria-labelledby",title.id);
+    title.textContent=uiText("出戰確認");
+    ask.className="battle-quiz-ask";
+    ask.textContent=uiText("請點選：{0}、{1}",...want.map(kind=>uiText(quizNames[kind]??kind)));
+    note.className="battle-quiz-note";
+    note.setAttribute("role","status");
+    note.textContent=uiText(wrong?"剛才選錯了，再試一次。":"連續討伐一段時間後，要先確認有人在場。");
+    note.classList.toggle("wrong",!!wrong);
+    board.className="battle-quiz-board";
+    board.style.backgroundImage=`url("${image}")`;
+    for (let i=0; i<9; i++) {
+      const cell=document.createElement("button");
+      cell.type="button";
+      cell.setAttribute("aria-pressed","false");
+      cell.setAttribute("aria-label",uiText("第 {0} 格",i+1));
+      cell.onclick=()=>{
+        if (!picks.delete(i)) { if (picks.size===want.length) return; picks.add(i); }
+        cell.setAttribute("aria-pressed",String(picks.has(i)));
+        send.disabled=picks.size!==want.length;
+      };
+      board.append(cell);
+    }
+    cancel.type=swap.type=send.type="button";
+    cancel.className=swap.className="ro-btn";
+    send.className="ro-btn primary";
+    cancel.textContent=uiText("取消");
+    swap.textContent=uiText("換一題");
+    send.textContent=uiText("確定");
+    send.disabled=true;
+    const finish=(settle,value)=>{clearTimeout(timer);dialog.remove();settle(value);};
+    const give=()=>finish(reject,Error("battle_quiz"));
+    // The service forgets the question after two minutes.
+    const timer=setTimeout(give,110000);
+    cancel.onclick=give;
+    dialog.oncancel=event=>{event.preventDefault();give();};
+    swap.onclick=()=>finish(resolve,{id,skip:true});
+    send.onclick=()=>finish(resolve,{id,picks:[...picks]});
+    row.className="battle-quiz-actions";
+    row.append(cancel,swap,send);
+    dialog.append(title,ask,board,note,row);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 export async function enterBattle(base, mode, config, eventId) {
   if (!config) return null; // Local/legacy battle nodes do not advertise entry checks.
   try {
-    let code = await device(base), proof;
+    let code = await device(base), proof, answer;
     const fingerprint = await similarity();
     const held = seatModes.includes(mode) && heldSeat();
     if (held) {
       await request(base,{action:"leave",entry:held}).catch(()=>{});
       heldSeat(null);
     }
-    for (let i=0; i<3; i++) {
+    // Leaves room for swapped questions.
+    for (let i=0; i<30; i++) {
       const pass = mode!=="guild" && config.accounts ? await (await import("./cloud-save.js")).requestEntryPass() : null;
-      const result = await request(base,{action:"enter",mode,boss:BOSS_MODES[mode]?.boss,device:code,fingerprint,pass,eventId,proof});
+      // quiz: this page can show the question. The service lets older pages pass.
+      const result = await request(base,{action:"enter",quiz:true,mode,boss:BOSS_MODES[mode]?.boss,device:code,fingerprint,pass,eventId,proof,answer});
+      answer = undefined;
       if (result.entry) {
         if (seatModes.includes(mode)) heldSeat(result.entry);
         return result;
       }
       if (result.error==="battle_invalid_device" && !i) code=await device(base,code);
       else if (result.error==="battle_verify" && !proof && result.sitekey) proof=await verify(result.sitekey);
-      else throw Error(result.error);
+      else if (result.error==="battle_quiz" && result.quiz) {
+        proof=undefined; // The service keeps an accepted proof with the question.
+        answer=await answerQuiz(result.quiz);
+      }
+      else {
+        if (result.minutes) quizWait=result.minutes;
+        throw Error(result.error);
+      }
     }
   } catch (error) {
     if (Object.hasOwn(messages,error.message)) throw error;

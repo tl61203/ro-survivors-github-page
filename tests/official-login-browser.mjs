@@ -2,6 +2,7 @@
 // No browser requests, credentials or saves are sent to live services.
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import {progressDigest} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 import {existsSync, readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {chromium,webkit} from "playwright";
@@ -29,6 +30,9 @@ const pairing = createPairingServer({verify:(proof,ip,binding) => proof === "fix
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 let browser, saved, renewals = 0, unworn = 1001;
 const errors = [], requests = [];
+const previousRevision = randomUUID();
+const storedGear = [{uid:"vault-only", itemId:1105, cards:[]}];
+const storageDigest = await progressDigest(storedGear);
 const townRoom = "ro-survivors-south-gate-v1";
 const visitor = await createWhisperIdentity();
 const tempMessages = [];
@@ -419,6 +423,18 @@ async function run() {
       return reply({revision:saved.revision,updated_at:saved.updated_at});
     }
     if (name === "ro_cloud_saves") return reply(saved ? [saved] : []);
+    if (name === "ro_cloud_history" && url.searchParams.get("revision")==="eq."+previousRevision) {
+      assert.equal(url.searchParams.get("owner_id"),"eq."+alice.id);
+      return reply([{revision:previousRevision,save:{format:"ro-survivors-save",version:1,data:{
+        "ro-survivors.account.v1":{inventory:[]},
+        "ro-survivors.warehouse.v1":{digest:storageDigest,count:1},
+      }}}]);
+    }
+    if (name === "ro_cloud_warehouse_parts") {
+      assert.equal(url.searchParams.get("owner_id"),"eq."+alice.id);
+      assert.equal(url.searchParams.get("digest"),"eq."+storageDigest);
+      return reply([{parts:[storedGear]}]);
+    }
     // An in-flight roster refresh can arrive after logout releases the lease.
     // Model PostgREST's permission denial instead of crashing the test server.
     if (released && name === "ro_guild_snapshot") return route.fulfill({
@@ -871,12 +887,19 @@ async function run() {
   await page.locator("#official-whispers").waitFor({state:"detached"});
   assert.equal(await page.evaluate(()=>Boolean(window.gamePort)),false);
   assert.ok(!requests.slice(priorCalls).some(name=>["ro_cloud_claim","ro_cloud_commit","ro_cloud_saves"].includes(name)));
+  async function verifyLegacyPreview() {
+    await page.evaluate(value=>gamePort.postMessage({id:123458,operation:"revision",value}),previousRevision);
+    await page.waitForFunction(()=>responses.some(m=>m.id===123458));
+    const preview = await page.evaluate(()=>responses.find(m=>m.id===123458).result);
+    assert.deepEqual(preview.data?.save?.data,{"ro-survivors.account.v1":{inventory:storedGear}});
+  }
   const legacy = await signInForNotice();
   await legacy.locator("#warehouse-continue").click();
   await legacy.locator("#consent").waitFor();
   assert.ok(await legacy.locator("#allow").isDisabled());
   await approve(legacy);
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
+  await verifyLegacyPreview();
   const renewed = await page.evaluate(key=>localStorage.getItem(key),marker);
   assert.ok(renewed && renewed !== approval);
   await page.reload({waitUntil:"domcontentloaded"});
@@ -884,6 +907,7 @@ async function run() {
   await page.locator("#slot-info .n").getByText("ForkHero").waitFor();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),marker),renewed);
   assert.ok(await page.evaluate(()=>Boolean(window.gamePort)));
+  await verifyLegacyPreview();
   console.log("Only legacy bags over 1,000 pause automatic login for a cleanup reminder. New approval resumes.");
   await page.locator("#save-cloud").click();
   await page.locator("#cloud-save").getByRole("button",{name:"登出",exact:true}).click();

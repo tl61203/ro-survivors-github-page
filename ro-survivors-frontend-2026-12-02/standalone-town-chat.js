@@ -251,23 +251,41 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     }
     if (!member) return;
     const messages = snapshot.messages;
+    // Display names can change or be shared. Keep the handle for identity.
+    const names = new Map((snapshot.members ?? []).map(m => [m.handle, m.display_name?.trim()]));
     const ids = new Set(messages.map(item => item.id));
-    const known = new Set();
+    const known = new Map();
     for (let i = chat.history.length - 1; i >= 0; --i) {
       const item = chat.history[i];
       if (item.ch !== "guild") continue;
-      if (ids.has(item.guildId)) known.add(item.guildId);
+      if (ids.has(item.guildId)) known.set(item.guildId, item);
       else {
         chat.history.splice(i, 1);
         log.querySelector(".chat-line.guild")?.remove();
       }
     }
+    let renamed = false;
     for (const item of messages) {
-      if (known.has(item.id)) continue;
-      const time = new Date(item.at).toLocaleTimeString("zh-TW", {hour:"2-digit", minute:"2-digit", hour12:false});
-      const line = {ch:"guild", guildId:item.id, name:time+" "+item.sender, text:item.body, self:item.sender === playerId};
+      const previous = known.get(item.id);
+      const time = previous?.guildTime ?? new Date(item.at).toLocaleTimeString("zh-TW", {hour:"2-digit", minute:"2-digit", hour12:false});
+      const name = time+" "+(names.get(item.sender) || item.sender);
+      if (previous) {
+        if (previous.name !== name) {
+          previous.name = name;
+          renamed = true;
+        }
+        continue;
+      }
+      const line = {ch:"guild", guildId:item.id, guildTime:time, name, text:item.body, self:item.sender === playerId};
       if (switched && mode !== "guild") chat.history.push(line);
       else chat.push(line);
+    }
+    if (renamed && mode === "guild") {
+      const top = log.scrollTop;
+      const atBottom = top + log.clientHeight >= log.scrollHeight - 4;
+      chat.shownTab = null;
+      chat.showChannel();
+      if (!atBottom) log.scrollTop = top;
     }
     if (unread && mode !== "guild") {
       chat.fresh.add("guild");

@@ -55,6 +55,29 @@ export function createBattleEffects(settings, notify, frameCap = () => 0) {
   };
 }
 
+// The same list also drives delayed hits, summons and boss mechanics. Only
+// explicitly cosmetic entries can be discarded. Never fast-forward update().
+//
+// A visual that owns a mesh outside its Pixi view supplies cancelVisual().
+export function discardBattleVisual(fx) {
+  if (!fx.visualOnly) return false;
+  fx.cancelVisual?.();
+  fx.view.destroy({ children: true });
+  return true;
+}
+
+// The impact must fire on the same FX tick, including a long frame that
+// crosses the end of the flight. A new game.schedule() would change ordering.
+export function hiddenFlight(view, duration, hit) {
+  let elapsed = 0;
+  return { view, update(ms) {
+    elapsed += ms;
+    if (elapsed < duration) return false;
+    hit();
+    return true;
+  } };
+}
+
 // A native STR clip projected onto the HUD so it follows the player even
 // when combat is slowed or the camera zooms during the final hit.
 export function createMvpBadge(game, effects) {

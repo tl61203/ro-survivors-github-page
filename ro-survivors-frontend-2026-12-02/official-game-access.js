@@ -16,14 +16,17 @@ const guildActions = new Set([
   "emblem", "rename", "dissolve", "assign", "transfer", "kick", "role", "research", "notice",
 ]);
 
-export async function gameRequest(client, owner, operation, value) {
+export async function gameRequest(client, owner, operation, value, legacyState) {
   let response;
   if (operation === "rpc") {
     const {name, args} = value;
     if (!gameRPCs.has(name) || (args !== undefined && (!args || Object.getPrototypeOf(args) !== Object.prototype)))
       throw new Error("Unsupported RPC");
     if (name === "ro_guild_action" && !guildActions.has(args?.p_action)) throw new Error("Unsupported guild action");
-    response = await client.rpc(name, args);
+    if (legacyState && name === "ro_cloud_commit" && legacyState.base) {
+      const {legacyCommit} = await import("./official-legacy-save.js");
+      response = await legacyCommit(client, args, legacyState);
+    } else response = await client.rpc(name, args);
   } else {
     response = await accountQuery(client, owner, operation, value);
   }
@@ -31,11 +34,16 @@ export async function gameRequest(client, owner, operation, value) {
   // shared account UUID. The game only needs these two profile fields.
   const {data, error} = response;
   if (error) return {error:{code:error.code, status:response.status}};
+  if (legacyState && (operation === "save" || operation === "revision") && data?.save) {
+    const {legacyRead} = await import("./official-legacy-save.js");
+    return {data:await legacyRead(client, owner, data, operation === "save" ? legacyState : null)};
+  }
   if (operation === "profile" && data) return {data:{handle:data.handle, display_name:data.display_name}};
   return {data};
 }
 
-export function serveGame(port, client, owner, {remembered, createInbox} = {}) {
+export function serveGame(port, client, owner, {remembered, createInbox, legacy} = {}) {
+  const legacyState = legacy ? {} : null;
   const lifetime = 8 * 60 * 60 * 1000;
   let closed = false, channel;
   const deadline = Date.now() + lifetime;
@@ -112,7 +120,7 @@ export function serveGame(port, client, owner, {remembered, createInbox} = {}) {
       }
       const result = operation === "social" && inbox
         ? {data:await inbox.action(value)}
-        : await gameRequest(client, owner, operation, value);
+        : await gameRequest(client, owner, operation, value, legacyState);
       if (expired() || result.error?.status === 401) return close();
       if (operation === "rpc" && !result.error) inbox?.observe(value.name, result.data);
       send({id, result});

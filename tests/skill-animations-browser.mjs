@@ -64,7 +64,13 @@ async function arena() {
     hits.push([this.time, mobs.indexOf(target), raw, before-target.hp, status.src, status.knock]);
     return result;
   };
+  let spell;
+  const mageSpells = new Set(["sight","fire_wall","firebolt","coldbolt","lightning","meteor_storm","thunderstorm"]);
   game.addFx = function(fx, ...args) {
+    // These spells apply damage outside the FX queue. Even a short-lived
+    // legacy animation that finishes in one tick would be extra work.
+    if (!args[0] && Be.fxQuality==="off" && mageSpells.has(spell))
+      throw Error(spell+" created a hidden effect");
     if (fx.animation) {
       clips.push(fx);
       starts.push([fx.animation, fx.anchor===game.player ? "caster" :
@@ -73,7 +79,8 @@ async function arena() {
     return addFx.call(this, fx, ...args);
   };
   const native = await import("./soul_linker-JI7_ZzFw.js");
-  window.castSkill = async (id, quality, preview, boosted, cold) => {
+  window.castSkill = async (id, quality, preview, boosted, cold, toggle = false) => {
+    spell = id;
     Be.fxQuality = quality;
     for (const w of game.weapons) w.destroy(game);
     game.weapons=[];game.slots=[];game.buffs.clear();game.scheduled.length=game.dueNow.length=0;
@@ -106,7 +113,7 @@ async function arena() {
       weapon.timer=0;
       weapon.onPlayerHit(game,mobs[0]);
       weapon.timer=Infinity;
-    } else if (id==="call_spirits" || id==="ruwach") {
+    } else if (id==="call_spirits" || id==="ruwach" || id==="sight") {
       weapon.timer=0;
       weapon.update(.001,game);
       weapon.timer=Infinity;
@@ -128,8 +135,25 @@ async function arena() {
       const layers=view.children[0]?.children[0]?.children ?? [];
       if(layers.some(s=>s.visible && s.alpha>.05 && s.width>0 && s.height>0)) visible.add(name);
     }
+    let hiddenUpdates=0, resumed=false;
     for(let i=0;i<480;i++){
+      if (toggle && i===4) Be.fxQuality="off";
+      if (toggle && i===80) Be.fxQuality="high";
       game.step(.025);
+      // Damage-bearing timers such as thrown bottles are allowed to stay.
+      if (Be.fxQuality==="off" && game.fx.some(fx=>fx.visualOnly && fx.view.parent===game.fxLayer))
+        throw Error(id+" retained a hidden visual");
+      if (i===(toggle ? 3 : 0) && (toggle || quality==="off")) {
+        for (const view of [...(weapon.orbs ?? []), ...game.projectiles.map(p=>p.view)]) {
+          if (!view.update) continue;
+          const update = view.update;
+          view.update = function(ms) {
+            if (Be.fxQuality==="off") hiddenUpdates++;
+            else resumed=true;
+            return update.call(this,ms);
+          };
+        }
+      }
       if ((id==="shield_boomerang" || id==="spear_boomerang") && i<12) {
         game.renderWorld();
         Es.render();
@@ -168,7 +192,7 @@ async function arena() {
         await window.captureSkill(id);
       }
     }
-    return {atCast, starts, quakes, lordMs, trailCount, spearLead, visible:[...visible], axeFrames:axeFrames.size, playing:clips.filter(f=>!f.view.destroyed).length,
+    return {hiddenUpdates, resumed, atCast, starts, quakes, lordMs, trailCount, spearLead, visible:[...visible], axeFrames:axeFrames.size, playing:clips.filter(f=>!f.view.destroyed).length,
       trace:{hits, areas, segments, statuses, hp:game.hp, buff:[...game.buffs.keys()], rng:native.e9(),
         targets:mobs.map(m=>[m.hp,m.x,m.y,m.stunUntil,m.freezeUntil,m.poisonUntil,m.weakenUntil,m.markUntil])}};
   };
@@ -210,7 +234,7 @@ try {
     server.once("error",reject);
   });
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:["--enable-unsafe-swiftshader"]});
-  async function run(baseline, fork) {
+  async function run(baseline, fork, mode = null) {
     const page=await browser.newPage({viewport:{width:1080,height:720},serviceWorkers:"block",locale:"zh-TW"});
     const errors=[], traces={};
     page.on("pageerror",error=>errors.push(error.message));
@@ -245,6 +269,27 @@ try {
     await page.goto(url,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>window.startArena&&!document.querySelector("#sp-play").disabled,null,{timeout:90000});
     await page.evaluate(()=>window.startArena());
+    if (mode) {
+      // Start in a fresh tab so previous casts cannot conceal a fetch.
+      const requests=[];
+      page.on("request", req=>{ if(req.url().includes("/str/skills/")) requests.push(req.url()); });
+      const legacy=["sight","fire_wall","firebolt","coldbolt","lightning","meteor_storm","thunderstorm",
+        "poison_bomb","cart_revolution","call_homunculus"];
+      const toggle=mode==="toggle";
+      const quality=mode==="off"?"off":"high";
+      for (const id of [...ids,...legacy]) {
+        const result=await page.evaluate(args=>window.castSkill(...args),[id,quality,false,true,false,toggle]);
+        if (quality==="off") assert.deepEqual(result.starts,[],id+" created a skill effect while off");
+        assert.equal(result.hiddenUpdates,0,id+" animated a hidden projectile or orbit");
+        if (toggle && ["sight","ruwach","call_spirits"].includes(id))
+          assert.ok(result.resumed,id+" failed to resume");
+        traces[id]=result.trace;
+      }
+      if (quality==="off") assert.deepEqual(requests,[],"off requested skill artwork");
+      assert.deepEqual(errors,[]);
+      await page.close();
+      return traces;
+    }
     // Keep the same cast order and arena history in all three runs.
     for (const boosted of [false,true]) for (const id of [...ids,...ids.map(n=>n+"_low")]) {
       const skill=id.replace(/_low$/,"");
@@ -307,6 +352,14 @@ try {
     return traces;
   }
   const before = process.env.RO_SKILL_BASELINE && await run(process.env.RO_SKILL_BASELINE);
+  // Use separate arenas in exactly the same cast order. Summons can outlive
+  // their caster's test window and would otherwise affect the next skill.
+  const enabled=await run(null,null,"high");
+  for (const mode of ["off","toggle"]) {
+    const traces=await run(null,null,mode);
+    for (const id of Object.keys(enabled)) assert.deepEqual(traces[id],enabled[id],id+" "+mode+" combat");
+    console.log(Object.keys(traces).length+" matching combat traces for "+mode);
+  }
   const current = await run();
   if(before) for(const key of Object.keys(current)) assert.deepEqual(current[key],before[key],key);
   tmp=await mkdtemp(join(tmpdir(),"ro-skill-"));

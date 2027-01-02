@@ -59,13 +59,20 @@ async function pickProntera(page){
   await page.waitForTimeout(300);
   assert.equal(await page.locator("#npc-dialog .diff").count(),0,"quick party never opens the difficulty dialog");
 }
-async function quickFromCaptain(value){
+async function quickFromCaptain(value,throughDirectory=false){
   await value.page.locator("[data-town-captain]").click();
   await value.page.locator('[data-captain-action="quick"]').waitFor({timeout:15000});
   assert.match(await value.page.locator(".town-captain-menu").textContent(),/戰鬥速度固定為 1x/);
   await value.page.locator('[data-captain-action="quick"]').click();
-  await pickProntera(value.page);
-  await value.page.locator("#town-quick-party:not([hidden])").waitFor();
+  if(throughDirectory){
+    await value.page.locator('#stg-list .stg-card[data-i="0"]').click();
+    await value.page.locator("#stg-party").click();
+    await value.page.locator(".pd-locked").waitFor();
+    await value.page.locator('[data-party-action="quick-party"]').click();
+    assert.equal(await value.page.locator("#stages").isVisible(),false,"a scoped quick search skips the second map picker");
+  }else await pickProntera(value.page);
+  if(throughDirectory)await value.page.locator(".pd-quick .sg-center").waitFor();
+  else await value.page.locator("#town-quick-party:not([hidden])").waitFor();
   assert.match(await value.page.locator("#town-quick-party .ro-title").textContent(),/1x/);
 }
 const status=value=>value.page.locator("#town-quick-party p").textContent();
@@ -92,16 +99,22 @@ try{
 
   await quickFromCaptain(a);
   await a.page.screenshot({path:fileURLToPath(new URL("quick-party-seeking.png",results)),animations:"disabled"});
-  await quickFromCaptain(b);
+  await quickFromCaptain(b,true);
   for(const value of [a,b])await value.page.waitForFunction(()=>/2\/3/.test(document.querySelector("#town-quick-party p")?.textContent??""),null,{timeout:20000});
   assert.match(await status(a),/秒內沒有人加入就出發/);
   assert.match(await status(b),/已加入隊伍（2\/3），\d+ 秒內沒有人加入就出發/,"members see the countdown");
   assert.equal(await b.page.locator("#town-party-invitation:not([hidden])").count(),0,"quick invitations never open the invitation panel");
+  const directory=await fetch(battleURL+"/rooms/open");
+  assert.equal(directory.status,200);
+  assert.deepEqual((await directory.json()).rooms,[],"automatic matchmaking does not publish the two-player lobby");
   for(const value of [a,b])assert.equal(await value.page.locator("#town-party-window").isVisible(),false,`${value.name}: the matched party stays in the quick party window`);
   await a.page.screenshot({path:fileURLToPath(new URL("quick-party-two.png",results)),animations:"disabled"});
   // The status window sits clear of the heading and the action buttons.
   for(const [label,size] of [["desktop",{width:1280,height:900}],["mobile",{width:390,height:844}],["landscape",{width:844,height:390}]]){
     await a.page.setViewportSize(size);
+    // The town's media query moves the action buttons on the next layout.
+    // Measure the panel and buttons only once both are in the same layout.
+    await a.page.waitForFunction(compact=>!!document.querySelector(".town-heading-tools .town-actions")===compact,size.width<=600);
     const [panel,place]=await Promise.all(["#town-quick-party",".town-place-body"].map(selector=>a.page.locator(selector).boundingBox()));
     assert.ok(panel.y>=place.y+place.height-1,`${label}: below the place name`);
     // On phones .town-actions is display:contents inside the heading and has no box

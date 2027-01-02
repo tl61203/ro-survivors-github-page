@@ -119,7 +119,7 @@ async function selectCharacter(options){
 
 async function checkChatControls(page,keyboard=0){
   const blocked=await page.evaluate(kb=>{
-    const selectors=['#town-room-open','#town-character','#town-party','#town-exit','#lobby-options','#town-quick','#town-quick-pvp','#chat-input','#chat-emote','#chat-form .phone-send'];
+    const selectors=['#town-room-open','#town-guild','#town-character','#town-friends','#town-party','#town-exit','#lobby-options','#town-quick','#chat-input','#chat-emote','#chat-form .phone-send'];
     if(!kb)selectors.push('#chat-toggle','#lobby-prompt');
     if(innerHeight-kb>=250)selectors.push('#chat-tabs .general','#chat-tabs .whisper');
     if(!document.querySelector('#emote-panel').classList.contains('hidden'))selectors.push('#emote-panel .emote-cell');
@@ -129,15 +129,104 @@ async function checkChatControls(page,keyboard=0){
     });
   },keyboard);
   const {width,height}=page.viewportSize();
+  assert.ok(await page.locator('#town-quick-pvp').isHidden(),'no quick PvP shortcut in phone mode');
   assert.deepEqual(blocked,[],`controls must be tappable at ${width}×${height} with keyboard height ${keyboard}`);
+}
+
+async function checkPhoneDock(page,scene='town') {
+  const dock=await page.evaluate(scene=>{
+    const ids=scene==='plaza'
+      ? ['chat-toggle','lobby-friends','lobby-town','lobby-char','lobby-options','lobby-switch']
+      : ['chat-toggle','town-friends',...(scene==='matching'?[]:['town-party']),'town-character','lobby-options','town-exit'];
+    const measure=id=>{
+      const button=document.getElementById(id),rect=button.getBoundingClientRect();
+      return {id,x:rect.left,right:rect.right,y:rect.top,bottom:rect.bottom,
+        icons:button.querySelectorAll('svg').length,
+        tappable:button.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2))};
+    };
+    const tools=scene==='plaza'?[]:['town-room-open','town-guild'].map(measure);
+    return {row:ids.map(measure),tools,height:innerHeight,width:innerWidth};
+  },scene);
+  const {row,tools,height,width}=dock;
+  for(const item of [...row,...tools]){
+    assert.ok(item.tappable && item.right-item.x>=44 && item.bottom-item.y>=44,item.id+' has a usable touch target');
+    assert.ok(item.x>=0 && item.right<=width && item.y>=0 && item.bottom<=height,item.id+' is on screen');
+  }
+  if(tools.length)assert.ok(tools[0].right<=tools[1].x && tools[0].y===tools[1].y,'room and guild sit side by side');
+  for(const [i,item] of row.entries()) {
+    assert.equal(item.icons,['town-character','lobby-char'].includes(item.id)?0:1,item.id+' uses the expected icon type');
+    assert.ok(item.y>height/2 && Math.abs(item.y-row[0].y)<=1 && (!i || item.x>=row[i-1].right-1),item.id+' is in dock order');
+  }
+  assert.equal(await page.locator('#lobby-options').evaluate(el=>getComputedStyle(el,'::after').content),'"設定"');
+  if(scene==='matching')return;
+  const quick=page.getByRole('button',{name:'快速組隊',exact:true});
+  const button=await quick.boundingBox();
+  const map=scene==='plaza'?null:await page.locator('.town-minimap').boundingBox();
+  const place=await page.locator(scene==='plaza'?'#lobby-place':'.town-heading').boundingBox();
+  assert.ok(button && button.height>=44 && button.x>=place.x+place.width+4 && button.x+button.width<=width);
+  assert.equal(await quick.locator('svg.phone-icon').count(),1);
+  if(map){
+    assert.ok(Math.abs(map.y-button.y)<1,'Quick party aligns with the top of the minimap');
+    const gap=map.x-(button.x+button.width);
+    assert.ok(gap>=4 && gap<=12,'Quick party sits one gap to the left of the map');
+  }
+}
+
+async function checkPhoneMap(page){
+  const toggle=page.locator('#town-map-toggle'),image=page.locator('#town-map-image');
+  const local=page.locator('#town-local'),online=page.locator('#town-online');
+  for(const [width,height,openFrom] of [[320,568,local],[568,320,toggle.locator('.mm-map')],[390,844,local]]){
+    await page.setViewportSize({width,height});
+    await checkPhoneDock(page);
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.ok(await image.isHidden() && await local.isVisible());
+    assert.ok(await toggle.locator('.mm-map').isVisible());
+    const button=await toggle.boundingBox(),target=await openFrom.boundingBox();
+    assert.ok(button.height>=44 && button.width>=44);
+    // Both the headcount and the SVG sit under the same transparent button.
+    await page.touchscreen.tap(target.x+target.width/2,target.y+target.height/2);
+    await image.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    assert.match(await image.locator('img').getAttribute('src'),/prt_fild08\/minimap\.png$/);
+    assert.ok(await image.locator('.town-map-self').isVisible() && await image.locator('.town-map-bounds').isVisible());
+    assert.ok(await page.locator('#town-coordinates').isHidden());
+    const close=await toggle.locator('.mm-close').boundingBox(),title=await page.locator('#town-count').boundingBox();
+    const total=await online.boundingBox(),count=await local.boundingBox();
+    assert.ok(total && count && Math.abs(total.y-count.y)<1 && total.x<count.x,'both counts on one line');
+    assert.ok(count.x+count.width<close.x && close.y+close.height<=title.y+title.height,'close icon at the right of the title');
+    await page.touchscreen.tap(close.x+close.width/2,close.y+close.height/2);
+    assert.ok(await image.isHidden());
+  }
+  report.mobileMap=true;
 }
 
 async function verifyMobileChat(){
   const page=await selectCharacter({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const characterButton=selector=>page.locator(selector).evaluate(button=>{
+    const sprite=getComputedStyle(button,'::before');
+    return {label:button.innerText.trim(),image:sprite.backgroundImage,position:sprite.backgroundPosition,
+      size:sprite.backgroundSize,width:sprite.width,height:sprite.height,rendering:sprite.imageRendering};
+  });
   // Opening chat in the fountain plaza first leaves a top offset on the shared panel.
   await page.locator('#btn-play').tap();
   await page.locator('#lobby-town').waitFor();
   await page.locator('#loading').waitFor({state:'hidden'});
+  const quickStyle=selector=>page.locator(selector).evaluate(button=>{
+    const css=getComputedStyle(button);
+    return [button.querySelector('svg').outerHTML,css.width,css.height,css.background,css.borderRadius,css.font];
+  });
+  for(const [width,height] of [[320,568],[568,320],[390,844]]){
+    await page.setViewportSize({width,height});
+    await checkPhoneDock(page,'plaza');
+  }
+  const plazaQuick=await quickStyle('#lobby-quick');
+  await page.locator('#lobby-actions #lobby-options').tap();
+  await page.locator('#options:not(.hidden) #opt-close').tap();
+  await page.locator('#lobby-quick').tap();
+  await page.locator('#stages:not(.hidden) #stg-close').tap();
+  const plazaCharacter=await characterButton('#lobby-char');
+  assert.equal(plazaCharacter.label,'角色');
+  assert.match(plazaCharacter.image,/swordsman\.png/);
   await page.locator('#chat-toggle').tap();
   await page.locator('#lobby-chat').waitFor();
   const send=page.locator('#chat-form .phone-send');
@@ -145,8 +234,35 @@ async function verifyMobileChat(){
   await page.locator('#lobby-town').tap();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});
   await page.locator('#loading').waitFor({state:'hidden'});
+  await page.locator('#town-party svg').waitFor();
+  await checkPhoneMap(page);
+  assert.deepEqual(await quickStyle('#town-quick'),plazaQuick,'same Quick party shortcut in both places');
+  assert.deepEqual(await characterButton('#town-character'),plazaCharacter,'same pixel character and label in both places');
+  const roomIcon=()=>page.locator('#town-room-open').evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
+  assert.match(await roomIcon(),/chat-room\.svg/);
+  assert.match(await page.locator('#town-guild').evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/guild\.svg/);
+  await page.locator('#town-guild').tap();
+  await page.locator('#game-guild[open] #guild-close').tap();
+  await page.locator('#town-friends').tap();
+  await page.locator('#friends-close').tap();
+  await page.locator('#town-character').tap();
+  await page.locator('#cp-back').tap();
+  await page.locator('#town-quick').tap();
+  await page.locator('#stg-list .stg-card[data-i="0"]').tap();
+  await page.locator('#stg-go').tap();
+  await page.locator('#town-quick-party').waitFor();
+  assert.ok(await page.locator('#town-party').isHidden(),'quick matching takes over the party action');
+  await checkPhoneDock(page,'matching');
+  await page.locator('[data-quick-party="cancel"]').tap();
+  await checkPhoneDock(page);
+  await page.locator('#town-party').tap();
+  await page.locator('[data-extras] summary').tap();
+  await page.locator('[data-party-action="quick-pvp"]').tap();
+  await page.locator('[data-quick-format="cancel"]').tap();
+  if(await page.locator('[data-party-action="close"]').isVisible())await page.locator('[data-party-action="close"]').tap();
   const settings=page.locator('.town-actions #lobby-options');
   assert.equal(await settings.locator('svg').count(),1);
+  assert.equal(await settings.getAttribute('aria-label'),'設定');
   assert.ok(await settings.locator('kbd').isHidden());
   await settings.tap();
   await page.locator('#options:not(.hidden)').waitFor();
@@ -168,6 +284,7 @@ async function verifyMobileChat(){
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     const chat=await page.locator('#lobby-chat').boundingBox(),talk=await prompt.boundingBox();
     assert.ok(chat.y+chat.height<=talk.y,'NPC talk prompt stays below the chat');
+    await checkPhoneDock(page);
     await checkChatControls(page);
     await page.locator('#chat-emote').tap();
     await checkChatControls(page);
@@ -201,6 +318,7 @@ async function verifyMobileChat(){
   await form.getByRole('button',{name:'取消',exact:true}).tap();
   assert.ok(await input.isHidden(),'room still owns input when settings close');
   await page.locator('#town-room-leave').tap();
+  assert.match(await roomIcon(),/chat-room\.svg/,'leaving a room preserves the icon');
   await input.waitFor();
   assert.equal(await input.inputValue(),'先去找武器商人','room actions preserve the public draft');
   await page.locator('#chat-toggle').tap();
@@ -222,7 +340,18 @@ async function verifyMobileChat(){
   await page.locator('#npc-dialog .cg-pick').waitFor();
   await page.locator('#npc-options button:not(.primary)').tap();
   await prompt.filter({hasText:'卡片轉蛋機'}).waitFor();
+  await page.locator('#town-exit').tap();
+  await page.locator('#lobby-actions #lobby-options').waitFor();
+  await page.locator('#loading').waitFor({state:'hidden'});
+  await checkPhoneDock(page,'plaza');
+  assert.ok(await page.locator('#lobby-guild').isHidden(),'plaza keeps its six dock buttons after returning');
+  await page.locator('#lobby-town').tap();
+  await page.locator('#town-party svg').waitFor();
+  await page.locator('#loading').waitFor({state:'hidden'});
+  await checkPhoneDock(page);
+  assert.equal(await page.locator('#town-map-toggle').getAttribute('aria-expanded'),'false');
   await page.context().close();
+  report.mobileDock=true;
   report.mobileChat=true;
 }
 try{
@@ -232,8 +361,12 @@ try{
   const page=await selectCharacter({viewport:{width:1280,height:900},locale:'zh-TW'});
   await page.locator('#btn-town').click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
+  assert.ok(await page.locator('#town-map-toggle').isHidden());
+  assert.ok(await page.locator('.town-minimap-image').isVisible() && await page.locator('#town-coordinates').isVisible());
   const settings=page.locator('.town-actions #lobby-options');
   assert.ok(await settings.locator('kbd').isVisible());
+  await page.locator('#town-quick-pvp').click();
+  await page.locator('[data-quick-format="cancel"]').click();
   await settings.click();
   await page.locator('#options:not(.hidden)').waitFor();
   await page.keyboard.press('Escape');

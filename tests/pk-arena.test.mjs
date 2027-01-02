@@ -20,6 +20,7 @@ import { arenaOpen, arenaStatus } from "../ro-survivors-frontend-2026-12-02/exte
 import { pkArena as mod } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/index.js";
 import { HALL, WAR_JOBS, WAR_MAP, WAR_TALENTS, targetNid } from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import { createPkArena, pkNetwork, pkWalkable } from "../server/pk-arena.mjs";
+import { prepareCombat } from "../server/guild-war-combat.mjs";
 import { pkKit } from "../server/pk-arena-kit.mjs";
 import { AFFIXES, CARDS, ITEMS, PETS } from "../server/pk-arena-data.mjs";
 import { defaults as WAR } from "../server/guild-war-settings.mjs";
@@ -534,6 +535,33 @@ test("private damage rows split same-tick skills, cap overkill and sum AoE witho
   assert.deepEqual(rejoined.of("welcome")[0].damage, [update[0], ...rows.slice(1)]);
   arena.leave(rejoined.p); run(P.PK_OFFLINE_MS + 200);
   assert.deepEqual(enter("A").of("welcome")[0].damage, [update[0], ...rows.slice(1)]);
+});
+
+test("card effects reach the browsers: who is asleep or frozen, skills cast by a card and their damage", () => {
+  const { enter, gather, run } = setup();
+  const a = enter("A"), b = enter("B");
+  const wear = (c, card) => { Object.assign(c.p.stats, card); prepareCombat(c.p, 0, false); };
+  gather(a, b);
+  wear(b, { counterSleepChance: 1 });
+  a.fight(b, ["atk_sword"]); run(P.PK_TICK_MS);
+  const state = (viewer, of) => viewer.of("f").flatMap(m => m.p ?? []).filter(([id]) => id === of.p.id).at(-1)[5];
+  assert.equal(a.of("hold").at(-1).stun, 3);
+  assert.equal(state(b, a) & (P.PK_HELD | P.PK_ASLEEP | P.PK_FROZEN), P.PK_HELD | P.PK_ASLEEP);
+  // Held: no step and no blow. Hit: awake again.
+  const before = lost(b); run(1000); a.fight(b, ["atk_sword"]); assert.ok(lost(b) <= before);
+  b.fight(a, ["atk_sword"]); run(P.PK_TICK_MS);
+  assert.deepEqual([a.of("hold").at(-1).free, a.of("hold").at(-1).stun], [true, 0]);
+  assert.equal(state(b, a) & (P.PK_HELD | P.PK_ASLEEP), 0);
+  wear(b, { counterSleepChance: 0, xmasIceGuard: 1 }); run(8000);
+  a.fight(b, ["atk_sword"]); run(P.PK_TICK_MS);
+  assert.equal(state(b, a) & (P.PK_HELD | P.PK_ASLEEP | P.PK_FROZEN), P.PK_HELD | P.PK_FROZEN);
+  wear(b, { xmasIceGuard: 0 }); wear(a, { newYearBoltChance: 1, newYearBurnChance: 1, xmasStormGust: 1 }); run(4000);
+  a.fight(b, ["atk_sword"]); run(1500);
+  const frames = b.of("f");
+  assert.ok(frames.some(m => m.c?.some(([id, skill, , byCard]) => id === a.p.id && skill === "firebolt" && byCard === 1)));
+  assert.ok(frames.some(m => m.x?.some(([card]) => card === 4318)));
+  const rows = new Map(a.of("damage").flatMap(m => m.rows).map(([id, total]) => [id, total]));
+  assert.ok(rows.get("firebolt") > 0 && rows.get("cards") > 0);
 });
 
 test("misses and protected targets earn nothing, reflected damage belongs to the defender", () => {

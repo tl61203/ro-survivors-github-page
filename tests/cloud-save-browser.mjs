@@ -6,7 +6,7 @@ import {existsSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
 import {accountSlot} from "../ro-survivors-frontend-2026-12-02/save-slots.js";
-import {progressDigest} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
+import {measureProgress, progressDigest} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"], {
   cwd: new URL("../", import.meta.url),
@@ -282,6 +282,57 @@ async function verifyWarningBackup(base) {
   assert.equal(restored.dust,stash.dust);
   assert.deepEqual(restored.jewels,stash.jewels);
   await destination.context().close();
+}
+
+async function verifyPresets(base) {
+  row = null;
+  const key = "ro-survivors.presets.v1", hero = oldCharacter.id, slot = accountKey(base, key);
+  const lease = randomUUID();
+  const protection = {history:[], rpc(name, args) {
+    if (name === "ro_cloud_claim") return {lease_id:lease,head:row && {revision:row.revision,updated_at:row.updated_at}};
+    if (name === "ro_cloud_release") return true;
+    assert.equal(name,"ro_cloud_commit");
+    if (args.p_revision !== (row?.revision ?? null)) return null;
+    row = {revision:randomUUID(),updated_at:new Date().toISOString(),save:args.p_save};
+    return {revision:row.revision,updated_at:row.updated_at};
+  }};
+  const preset = (slot, at) => ({slot, at, name:"組合" + at, data:{v:1,j:oldCharacter.job,s:[1,1,1,1,1,1],t:{},e:{},d:0,p:""}});
+  const names = data => data?.[charactersKey].find(({id}) => id === hero)?.presets?.map(entry => entry.slot + entry.name);
+  const uploaded = async expected => {
+    for (let i = 0; i < 150 && String(names(row?.save.data)) !== String(expected); i++) await new Promise(done => setTimeout(done, 200));
+    assert.deepEqual(names(row.save.data), expected);
+  };
+  const shown = page => page.evaluate(async hero => {
+    const {createStandalonePresets} = await import("./standalone-presets.js");
+    const {progressStorage} = await import("./save-storage.js");
+    const {saveKey} = await import("./save-slots.js");
+    return createStandalonePresets(progressStorage, saveKey).list(hero).map(entry => entry.slot + entry.name);
+  }, hero);
+  // Both devices still keep their presets outside the save, as older versions did.
+  const device = async entries => {
+    const page = await startDevice(base,{width:390,height:740},oldCharacter,true,protection);
+    await page.evaluate(([slot,value]) => localStorage.setItem(slot,value),[slot,JSON.stringify({[hero]:entries})]);
+    await passwordLogin(page,resetPassword);
+    return page;
+  };
+  const first = await device([preset(0,1),preset(1,2)]);
+  await uploaded(["0組合1","1組合2"]);
+  // Versions without cloud presets reject a save that has any other entry.
+  for (const name of Object.keys(row.save.data)) assert.match(name,
+    /^ro-survivors\.(?:mail\.v1|(?:characters|account|warehouse|reserve|pets|achievements|cosmetics)\.v1|(?:run|stages-seen)\.v1\.[\w-]{1,40})$/);
+  assert.equal(await first.evaluate(slot => localStorage.getItem(slot),slot),null);
+  await first.context().close();
+  const second = await device([preset(0,3)]);
+  const all = ["0組合1","1組合2","2組合3"];
+  await uploaded(all);
+  assert.deepEqual(await shown(second),all,"the cloud save wins its slots, the local preset keeps a free one");
+  // A cloud version from before presets were included must not clear them.
+  const data = {...row.save.data,[charactersKey]:row.save.data[charactersKey].map(({presets, ...hero}) => hero)};
+  row = {...row,revision:randomUUID(),save:{...row.save,uploadId:undefined,data}};
+  await second.reload({waitUntil:"domcontentloaded"});
+  await uploaded(all);
+  assert.deepEqual(await shown(second),all);
+  await second.context().close();
 }
 
 async function verifyRejectedFirstUpload(base) {
@@ -788,6 +839,7 @@ async function verifyImportantActions(base) {
         ore: Ut.phracon,
         smith: id => WU(id, () => {}),
         async practice(id) {
+          await loadPractice();
           Gt.hide(); Es.ticker.stop();
           await startPractice(id, {skill:"coldbolt",count:1,items:{}});
           if (!W?.isSkillTest) throw Error("Missing practice scene");
@@ -1080,6 +1132,25 @@ async function verifyWarehouse(base) {
   assert.deepEqual(bag.inventory.slice(-3).map(piece => piece.uid),taken);
   assert.equal(await storedName(second),"ChangedHero");
   await second.context().close();
+
+  // A pre-upgrade device had stored a bound shirt. Signing in elsewhere
+  // should return it and sync both lists, without visiting Kafra.
+  const shirt = {uid:"stored-shirt",itemId:2301,cards:[],owner:oldCharacter.id,safe:true};
+  const legacy = [shirt,...items];
+  const {versions:refs} = await measureProgress({[vault]:legacy});
+  versions.set(refs[vault].digest,legacy);
+  row.save.data[vault] = refs[vault];
+  row.revision = randomUUID();
+  const third = await startDevice(base,{width:1280,height:900},null,true,protection);
+  const returned = third.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
+    r.request().postDataJSON().p_save.data[vault]?.count === items.length, {timeout:30000});
+  const account = await passwordLogin(third,resetPassword);
+  await account.locator("#cloud-save-close").click();
+  await returned;
+  assert.deepEqual(versions.get(row.save.data[vault].digest),items);
+  assert.deepEqual(row.save.data[stash].inventory,[...bag.inventory,shirt]);
+  assert.ok(!Object.values(row.save.data[charactersKey][0].equipped ?? {}).includes(shirt.uid));
+  await third.context().close();
 }
 
 async function verifyLargeInventory(base) {
@@ -2566,6 +2637,8 @@ try {
   await verifyWarningBackup(base);
   console.log("Checking remembered email, sign-out, signed-in Play and South Gate entry");
   await verifyLoginOptions(base);
+  console.log("Checking preset sync and merging two devices that kept presets locally");
+  await verifyPresets(base);
   console.log("Checking existing-account registration guidance and recovery");
   await verifyExistingAccount(base);
   console.log("Checking address corrections, DNS errors, extra verification and mail limits");

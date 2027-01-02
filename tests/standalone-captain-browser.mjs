@@ -3,6 +3,9 @@ import {spawn} from 'node:child_process';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {WebSocket} from 'ws';
+import {openParty} from '../ro-survivors-frontend-2026-12-02/standalone-party-client.js';
+import {PARTY_DEFAULT_TRIP,isRaidStage,raidTrip} from '../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js';
 import {chromium} from 'playwright';
 import {createPartyServer} from '../server/party-server.mjs';
 import {townRealtimeFixture} from './fixtures/town-realtime.mjs';
@@ -19,6 +22,7 @@ window.__captainTest={lobby:()=>ce,world:()=>W,character:()=>st(window.__captain
   stages:()=>We.map((stage,index)=>({id:stage.id,story:stage.story,storyOnly:stage.storyOnly,index})),
   make(name,job='swordsman'){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__captainCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
   originalSelector(){OV(window.__captainCharacter);},
+  unlockSewer(){const character=st(window.__captainCharacter);character.mvpsDefeated=[We[0].mvp.id];io(character);window.__captainSkipChar=character.id;},
   soloOrder:()=>stageMenu.filter(s=>!s.season).map(s=>s.id),
   move(dx,dy){Af.get("stages")({kind:"move",dx,dy,focused:document.querySelector("#stg-list .sel")});},
   selectAfterReload(slot,mode){
@@ -104,6 +108,189 @@ async function checkPages(page){
   assert.equal(await selected.evaluate(card=>document.activeElement===card),true);
   await page.setViewportSize({width:390,height:844});
 }
+async function checkRecruitment(page){
+  class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}
+  const sessions=[];
+  const open=async(name,job,gender,hair,hairColor,stage,pace,review=false,easy=false,leader=null)=>{
+    const options=leader?{code:leader.room.code}:{open:true,review,trip:isRaidStage(stage)?raidTrip(stage,{pace,raid:2}):{stage,diff:{...PARTY_DEFAULT_TRIP.diff,pace,easy:Number(easy)}}};
+    const client=await openParty({serverUrl:battleURL,profile:{name,level:55,look:{job,gender,hair,hairColor,equip:{}}},WebSocketImpl:LocalSocket,storage:null,...options});
+    sessions.push(client);
+    const end=Date.now()+5000;
+    while(!client.online){if(Date.now()>end)throw Error("peer did not connect");await new Promise(resolve=>setTimeout(resolve,20));}
+    return client;
+  };
+  const shot=async file=>{
+    await page.locator("#ro-exp").evaluate(async node=>{
+      await document.fonts.ready;
+      await Promise.all([...node.querySelectorAll("img")].map(img=>img.decode()));
+      await Promise.all(node.getAnimations({subtree:true}).map(a=>a.finished));
+    });
+    await page.screenshot({path:fileURLToPath(new URL(file+'.png',results)),animations:"disabled"});
+  };
+  const click=key=>page.locator(`[data-party-action="${key}"]`).click();
+  try{
+    const knight=await open("小麥","knight","m",5,4,"labyrinth",3,true);
+    await open("霜月","priest","f",7,6,null,null,false,false,knight);
+    await open("白夜","wizard","f",4,8,"labyrinth",1,true,true);
+    const hunter=await open("長風","hunter","m",1,3,"labyrinth",2);
+    await open("芽芽","assassin","f",3,5,null,null,false,false,hunter);
+    await open("小綠","archer","f",5,3,"prontera",1);
+    await page.locator("#town-party").click();
+    await page.locator(".party-listing").nth(3).waitFor();
+    await page.locator(".party-listing canvas").nth(5).waitFor();
+    await shot("directory-all");
+    const festival=await open("小雨","wizard","f",4,8,"xmas",2,true);
+    await open("白雪","priest","f",7,6,null,null,false,false,festival);
+    await open("元宵","hunter","m",1,3,"louyang",3);
+    await open("初日","swordsman","m",6,2,"newyear",1);
+    const team=await open("伊芙","knight","f",5,2,"abyss_03",2);
+    await open("藍莓","priest","f",7,6,null,null,false,false,team);
+    await open("小黑","assassin","m",1,5,null,null,false,false,team);
+    await open("長弓","hunter","m",2,1,null,null,false,false,team);
+    await open("夏日","wizard","m",1,4,"abbey_03",1,true);
+    const filter=async(key,count)=>{
+      await page.locator(`[data-category="${key}"]`).click();
+      await page.locator(".party-listing").nth(count-1).waitFor();
+      assert.equal(await page.locator(".party-listing").count(),count);
+    };
+    const scoped=async(leader)=>{
+      await page.locator(".party-listing").filter({hasText:leader}).waitFor();
+      assert.equal(await page.locator(".party-listing").count(),1);
+      assert.equal(await page.locator(".pd-tabs,.pd-maps").count(),0);
+    };
+    assert.equal(await page.locator(".pd-tabs button").count(),4);
+    await filter("normal",4);
+    await filter("festival",3);
+    await page.locator(".party-listing canvas").nth(3).waitFor();
+    await shot("tabs-festival");
+    await filter("raid",2);
+    assert.equal(await page.locator(".pd-maps [data-directory-map]").count(),3);
+    await page.locator(".party-listing canvas").nth(4).waitFor();
+    for(const row of await page.locator(".party-listing").all())assert.equal(await row.locator(".rx-slot").count(),5);
+    for(const width of [320,390,1280]){
+      await page.setViewportSize({width,height:width===1280?900:844});
+      await page.waitForFunction(()=>[...document.querySelectorAll(".pd-tabs,.sg-layout,.sg-card,.sg-copy")].every(el=>el.scrollWidth<=el.clientWidth+1));
+      await shot("tabs-raid-"+width);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await filter("all",9);
+    assert.equal(await page.locator(".party-listing.pd-raid").count(),2);
+    await page.locator('[data-directory-map="labyrinth"]').click();
+    await page.locator(".party-listing canvas").nth(4).waitFor();
+    assert.equal(await page.locator(".party-listing").count(),3);
+    assert.equal(await page.locator("[data-party-join]:enabled").count(),3);
+    await shot("directory-mobile");
+    for(const size of [{width:320,height:568},{width:844,height:390}]){
+      await page.setViewportSize(size);
+      await page.locator('.pd-maps [aria-pressed=true]').waitFor();
+      await page.waitForFunction(()=>{
+        const root=document.querySelector("#ro-exp");
+        const frame=root.querySelector(".sg-win").getBoundingClientRect();
+        const layout=root.querySelector(".sg-layout");
+        const footer=root.querySelector(".sg-footer").getBoundingClientRect();
+        const maps=root.querySelector(".pd-maps").getBoundingClientRect();
+        const selected=root.querySelector(".pd-maps [aria-pressed=true]").getBoundingClientRect();
+        return frame.left>=0&&frame.right<=innerWidth&&frame.top>=0&&frame.bottom<=innerHeight
+          &&layout.scrollWidth<=layout.clientWidth+1&&footer.bottom<=frame.bottom+1
+          &&selected.top>=maps.top-1&&selected.bottom<=maps.bottom+1;
+      });
+      await shot("directory-"+size.width);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator(".sg-avatars button").first().click();
+    await page.locator(".rx-focus canvas").waitFor();
+    await click("return");
+    await page.setViewportSize({width:1280,height:900});
+    await page.locator(".party-listing canvas").nth(4).waitFor();
+    await shot("directory-desktop");
+    await click("route");
+    await page.locator(".rx-route [data-directory-count]",{hasText:"3 支隊伍"}).waitFor();
+    await shot("directory-route");
+    await page.setViewportSize({width:390,height:844});
+    await shot("directory-route-mobile");
+    await click("create");
+    await page.locator("#party-open").check();
+    await page.locator("#party-auto").uncheck();
+    await page.locator(".rx-form canvas").waitFor();
+    await shot("directory-form");
+    await click("back");
+    await page.locator(".rx-route").waitFor();
+    await page.locator('.sg-footer [data-party-action="list"]').click();
+    await page.locator('.sg-card').nth(2).waitFor();
+    await click("close");
+    await page.evaluate(()=>window.__captainTest.originalSelector());
+    await page.locator("#stg-pages button").last().click();
+    const index=await page.evaluate(()=>window.__captainTest.stages().find(stage=>stage.id==="labyrinth").index);
+    await page.locator(`.stg-card[data-i="${index}"]`).click();
+    await page.locator("#stg-party").click();
+    await page.locator(".party-listing canvas").nth(4).waitFor();
+    assert.equal(await page.locator(".party-listing").count(),3);
+    assert.equal(await page.locator(".pd-maps").count(),0);
+    await shot("directory-stage");
+    await click("close");
+    await page.locator("#stg-close").click();
+    await page.locator('[data-town-service="festival"]').click();
+    await page.locator('#stg-list .stg-card:visible').last().click();
+    await page.screenshot({path:fileURLToPath(new URL("tabs-festival-entry.png",results)),animations:"disabled"});
+    await page.locator("#stg-party").click();
+    await scoped("小雨");
+    await shot("tabs-xmas");
+    await click("close");
+    await page.locator("#stg-festival").click();
+    await page.locator("#festival-party").click();
+    await scoped("小雨");
+    await click("close");
+    await page.locator("#festival-close").click();
+    await page.locator('[data-town-service="new-year"]').click();
+    await page.locator("#festival-party").waitFor();
+    await page.screenshot({path:fileURLToPath(new URL("tabs-year-entry.png",results)),animations:"disabled"});
+    await page.locator("#festival-party").click();
+    await scoped("初日");
+    await click("close");
+    await page.locator("#festival-close").click();
+    await page.locator('[data-town-service="event"]').click();
+    await page.locator('#sd-list [data-stage="abbey_03"]').click();
+    await page.locator("#sd-party").click();
+    await scoped("夏日");
+    await click("close");
+    await page.locator('#sd-list [data-stage="abyss_03"]').click();
+    await page.locator('#sd-detail [data-raid-raid="3"]').click();
+    await page.locator('#sd-detail [data-raid-pace="2"]').click();
+    await page.locator('#sd-detail [data-bank="1"]').click();
+    await page.screenshot({path:fileURLToPath(new URL("tabs-raid-entry.png",results)),animations:"disabled"});
+    await page.locator("#sd-party").click();
+    await scoped("伊芙");
+    await page.locator(".sg-avatars canvas").nth(3).waitFor();
+    await shot("tabs-abyss");
+    await click("create");
+    assert.equal(await page.locator("#pd-map").isDisabled(),true);
+    for(const [field,value] of Object.entries({map:"abyss_03",difficulty:"3",pace:"2",bank:"1"})){
+      assert.equal(await page.locator("#pd-"+field).inputValue(),value);
+    }
+    await page.locator("#party-open").check();
+    await shot("tabs-raid-create");
+    await click("confirm");
+    await page.locator(".pd-crew.pd-raid .rx-slot").nth(4).waitFor();
+    await page.locator("[data-party-view]").waitFor();
+    const code=await page.locator("#party-current-code").inputValue();
+    assert.deepEqual(battle.rooms.get(code).trip,raidTrip("abyss_03",{pace:2,raid:3,bank:1}));
+    await shot("tabs-raid-owner");
+    await click("leave");
+    await click("close");
+    await page.locator('[data-town-service="event"]').click();
+    await page.locator('#sd-list [data-stage="abyss_03"]').click();
+    await page.locator("#sd-party").click();
+    await scoped("伊芙");
+    await click("join-listing");
+    await page.locator(".party-members canvas").nth(4).waitFor();
+    assert.equal(await page.locator(".pd-crew .rx-slot").count(),5);
+    await shot("tabs-raid-crew");
+    await click("leave");
+    await click("close");
+    report.festivalAndRaidDirectories=true;
+    report.realListingsAndMapTabs=true;
+  }finally{for(const client of sessions)client.close();}
+}
 try{
   const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
@@ -123,9 +310,45 @@ try{
   await a.page.evaluate(()=>window.__captainTest.originalSelector());
   assert.deepEqual(await a.page.locator('.stg-card').evaluateAll(nodes=>nodes.map(node=>({index:node.dataset.i,locked:node.classList.contains('locked')}))),catalog);await a.page.locator('#stg-close').click();report.sharedStageCatalogAndLocks=true;
   await talk(a);await a.page.locator('[data-captain-action="party"]').click();await a.page.locator('.standalone-party').waitFor();
-  assert.equal(await a.page.locator('#npc-dialog .ro-title').textContent(),'組隊');
-  await a.page.locator('[data-party-action="create"]').click();await a.page.locator('.party-members').waitFor();const code=await a.page.locator('#party-current-code').inputValue();
-  await b.page.locator('#town-party').click();if(!await b.page.locator('.party-more').evaluate(node=>node.open))await b.page.locator('.party-more summary').click();await b.page.locator('#party-room-code').fill(code);await b.page.locator('[data-party-action="join"]').click();await b.page.locator('.party-members').waitFor();
+  assert.equal(await a.page.locator('#npc-dialog .ro-title').textContent(),'組隊列表');
+  await a.page.getByText("目前沒有開放的隊伍。").waitFor();
+  await a.page.locator('[data-party-action="create"]').click();
+  await a.page.locator('[data-party-action="characters"]').click();
+  await a.page.locator('.rx-choice .pw-portrait canvas').first().waitFor();
+  await a.page.locator('[data-party-action="return"]').click();
+  await a.page.locator('#party-open').check();
+  await a.page.locator('#party-auto').uncheck();
+  await a.page.locator('[data-party-action="confirm"]').click();await a.page.locator('.party-members').waitFor();const code=await a.page.locator('#party-current-code').inputValue();
+  await a.page.locator('[data-party-view]').click();
+  await a.page.locator('.pd-own .pw-portrait canvas').waitFor();
+  await a.page.locator('[data-party-action="overview"]').click();
+  await b.page.evaluate(()=>window.__captainTest.originalSelector());
+  await b.page.locator('.stg-card[data-i="1"]').click();
+  await b.page.locator('#stg-party').click();
+  await b.page.getByText('這個關卡目前沒有開放的隊伍。').waitFor();
+  assert.equal(await b.page.locator('.party-listing,.pd-maps,#party-room-code,.party-row-pvp').count(),0);
+  assert.equal(await b.page.locator('[data-party-action="create"]').isDisabled(),true);
+  await b.page.getByText(/尚未滿足組隊條件/).waitFor();
+  await b.page.locator('[data-party-action="close"]').click();
+  await b.page.locator('.stg-card.sel[data-i="1"]').waitFor();
+  await b.page.locator('.stg-card[data-i="0"]').click();
+  await b.page.screenshot({path:fileURLToPath(new URL('stage-party-entry.png',results)),animations:'disabled'});
+  await b.page.locator('#stg-party').click();
+  await b.page.locator('.party-listing .pw-portrait canvas').waitFor();
+  assert.equal(await b.page.locator('.pd-maps').count(),0);
+  assert.equal(await b.page.locator('[data-party-join]').textContent(),'申請');
+  await b.page.screenshot({path:fileURLToPath(new URL('stage-party-list.png',results)),animations:'disabled'});
+  await b.page.locator('[data-party-join]').tap();
+  await b.page.locator('.sg-center [data-party-action="cancel-apply"]').waitFor();
+  await a.page.locator('[data-admit]').waitFor();
+  assert.equal(battle.rooms.get(code).members.size,1);
+  await a.page.locator('.sg-applicant canvas').waitFor();
+  await a.page.screenshot({path:fileURLToPath(new URL('party-review-desktop.png',results)),animations:'disabled'});
+  await a.page.locator('[data-admit]').click();
+  await b.page.locator('.pd-crew li').nth(1).waitFor();
+  assert.equal(await b.page.locator('.pd-vacancy').count(),1);
+  assert.equal(battle.rooms.get(code).members.size,2);
+  report.filteredDirectoryAndApproval=true;
   assert.equal(await a.page.locator('[data-party-action="start"]').isDisabled(),true);await a.page.locator('[data-party-action="close"]').click();
   await talk(a);await a.page.locator('[data-captain-action="solo"]').click();await a.page.locator('[data-captain-action="cancel-solo"]').waitFor();
   assert.equal(battle.rooms.get(code).members.size,2);await a.page.locator('[data-captain-action="cancel-solo"]').click();assert.equal(battle.rooms.get(code).members.size,2);
@@ -151,6 +374,7 @@ try{
   await backToTown(a);
   assert.equal(await a.page.evaluate(()=>window.__captainTest.saved()),null);report.resumeSettlementReturn=true;
   await b.page.locator('[data-party-action="leave"]').click();await b.page.locator('[data-party-action="close"]').click();
+
   await b.page.evaluate(()=>window.__captainTest.near());await b.page.waitForTimeout(100);await b.page.keyboard.press('Space');await b.page.locator('[data-captain-action="solo"]').waitFor();
   await b.page.screenshot({path:fileURLToPath(new URL('captain-menu-mobile.png',results)),animations:'disabled'});
   await b.page.setViewportSize({width:844,height:390});await b.page.screenshot({path:fileURLToPath(new URL('captain-menu-landscape.png',results)),animations:'disabled'});
@@ -160,6 +384,28 @@ try{
   await checkPages(b.page);
   await b.page.locator('#stg-close').tap();
   report.mobileExpeditionPages=true;
+  await b.page.evaluate(()=>{window.__captainTest.unlockSewer();window.__captainTest.originalSelector();});
+  await b.page.locator('.stg-card[data-i="1"]').click();
+  await b.page.locator('#stg-party').click();
+  await b.page.getByText("這個關卡目前沒有開放的隊伍。").waitFor();
+  await b.page.locator('[data-party-action="create"]').tap();
+  assert.equal(await b.page.locator('#pd-map').isDisabled(),true);
+  await b.page.locator('#pd-difficulty').selectOption('1');
+  await b.page.locator('#pd-pace').selectOption('2');
+  await b.page.locator('#party-open').check();
+  await b.page.locator('.rx-form canvas').waitFor();
+  await b.page.screenshot({path:fileURLToPath(new URL('stage-party-create.png',results)),animations:'disabled'});
+  await b.page.locator('[data-party-action="confirm"]').tap();
+  await b.page.locator('.pd-crew .pw-portrait canvas').waitFor();
+  const scoped=battle.rooms.get(await b.page.locator('#party-current-code').inputValue());
+  assert.equal(scoped.trip.stage,'sewer');
+  assert.equal(scoped.trip.diff.pace,2);
+  assert.equal(scoped.trip.diff.easy,1);
+  assert.ok(scoped.listingId);
+  await b.page.screenshot({path:fileURLToPath(new URL('stage-party-crew.png',results)),animations:'disabled'});
+  await b.page.locator('[data-party-action="leave"]').click();
+  await b.page.locator('[data-party-action="close"]').click();
+  report.createFromStage=true;
   const story=await a.page.evaluate(()=>window.__captainTest.stages().find(stage=>stage.story||stage.storyOnly));
   const storyId=story.storyOnly?story.id:story.story;await a.page.evaluate(stage=>window.__captainTest.skipPrerequisite(stage),storyId);
   assert.equal(await a.page.evaluate(stage=>window.__captainTest.canSkip(stage),storyId),true);
@@ -181,6 +427,7 @@ try{
   await b.page.locator(`.stg-card[data-i="${story.index}"]`).click();
   await b.page.locator('#stg-story').click();await b.page.waitForFunction(()=>window.__captainTest.world()?.story&&window.__captainTest.world()?.southGateReturn,null,{timeout:60000});
   await b.page.evaluate(()=>window.__captainTest.end(false));await b.page.locator('#gameover:not(.hidden)').waitFor();await b.page.locator('#btn-restart').click();await backToTown(b);report.storyLaunchAndReturn=true;
+  await checkRecruitment(b.page);
   await a.page.locator('#town-exit').click();
   await a.page.locator('#btn-play').click();
   const plaza=async()=>{
@@ -207,6 +454,12 @@ try{
   await plaza();
   assert.equal(await selected.getAttribute('data-i'),'1','a lost battle still counts as the last expedition');
   report.spaceAndLastExpedition=true;
+  await a.page.locator('#stg-party').click();
+  await a.page.locator('.pd-locked .pd-banner strong',{hasText:'普隆德拉地下水道'}).waitFor();
+  assert.equal(await a.page.locator('.pd-maps,.party-row-pvp').count(),0);
+  await a.page.locator('[data-party-action="close"]').click();
+  await a.page.locator('#town-party').waitFor();
+  report.plazaDirectory=true;
 
   await a.page.reload();
   await a.page.waitForFunction(()=>window.__captainTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});

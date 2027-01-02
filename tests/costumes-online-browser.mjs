@@ -17,6 +17,7 @@ const main = await readFile(new URL("build/main-B5fPZH1M.js", game), "utf8");
 const town = JSON.parse(await readFile(new URL("standalone-town-config.json", game), "utf8"));
 town.room += "-costume-test-" + crypto.randomUUID().slice(0, 8);
 delete town.chatRelay;
+delete town.roomsUrl;
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const battle = createPartyServer(), battleURL = await battle.listen(), bus = await townRealtimeFixture();
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0", "--party-server", battleURL], { cwd: repo });
@@ -43,6 +44,7 @@ try {
         window.dispatchEvent(new Event("ro-local-save-imported"));
       },
       plaza:()=>ce, world:()=>W, designer:()=>ce?.npcs.find(npc=>npc.id==="costume-designer"),
+      savedLook:()=>st("online").look,
       other:()=>[...(ce?.others.values()??[])][0]?.player, mate:()=>[...(W?.coop?.mates.values()??[])][0]?.avatar?.player,
       wears:player=>player ? player.sprite.sheets.custom?.id ?? "normal" : null,
       roles:player=>[...player.sprite.sprites].filter(([,s])=>s.visible).map(([role])=>role),
@@ -74,8 +76,11 @@ try {
     people.push(page);
     return page;
   }
-  // The second player wears a costume that this copy of the game does not have.
-  const [a, b] = await Promise.all([join("時裝甲", { gender: "f" }), join("時裝乙", { gender: "m", costume: "not-here" })]);
+  // A stale hairstyle would also fail the party protocol if sent unchanged.
+  const oldLook = {gender:"m", hair:999, hairColor:3, cloth:2, costume:"not-here"};
+  const [a, b] = await Promise.all([join("時裝甲", { gender: "f" }), join("時裝乙", oldLook)]);
+  assert.equal(await b.evaluate(() => costumeTest.plaza().look.hair), 1);
+  assert.deepEqual(await b.evaluate(() => costumeTest.savedLook()), oldLook);
   await b.waitForFunction(() => costumeTest.wears(costumeTest.other()) === "normal");
 
   // She stands in the bottom left corner, out of sight from the arrival point.
@@ -83,9 +88,10 @@ try {
   const place = await a.evaluate(() => { const { x, y } = costumeTest.designer(), p = costumeTest.plaza().player; return { x: x / 32, y: y / 32, away: Math.hypot(x - p.x, y - p.y) / 32 }; });
   assert.ok(place.x < 140 && place.y > 105 && place.away > 50, JSON.stringify(place));
   assert.ok(!await a.evaluate(() => { const r = costumeTest.designer().label.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && r.width > 0; }), "not visible on arrival");
-  // Walk the whole way, as a player would.
-  await a.evaluate(() => { const { x, y } = costumeTest.designer(); costumeTest.plaza().moveTo(x, y); });
-  await a.locator(".costume-list").waitFor({ timeout: 60000 });
+  // Walk into talking range and use the prompt, independent of auto-talk timing.
+  await a.evaluate(() => { const { x, y } = costumeTest.designer(); costumeTest.plaza().moveTo(x + 96, y); });
+  await a.locator("#lobby-prompt").filter({ hasText:"時裝設計師" }).click({ timeout:60000 });
+  await a.locator(".costume-list").waitFor();
   assert.deepEqual(await a.locator(".costume-option").evaluateAll(nodes => nodes.map(n => n.dataset.costume)),
     ["", ...Object.keys(COSTUMES)], "south gate offers the full costume catalog");
   await a.locator('.costume-option[data-costume="mint"]').click();
@@ -106,6 +112,7 @@ try {
   const open = async page => { if (!await page.locator(".standalone-party").isVisible()) await page.locator("#town-party").click(); };
   await open(a);
   await a.locator('[data-party-action="create"]').click();
+  await a.locator('[data-party-action="confirm"]').click();
   await a.locator(".party-members").waitFor();
   // The code arrives a moment after the window opens.
   await a.waitForFunction(() => /^[A-Z0-9]{6}$/.test(document.querySelector("#party-current-code")?.value ?? ""));
@@ -130,6 +137,7 @@ try {
   assert.equal(await a.evaluate(() => costumeTest.wears(costumeTest.mate())), "normal");
   // The other player's attacks flash on this screen as well.
   await b.waitForFunction(() => costumeTest.roles(costumeTest.mate()).includes("customTop"), null, { polling: 30 });
+  assert.deepEqual(await b.evaluate(() => costumeTest.savedLook()), oldLook);
   await b.screenshot({ path: `${results}online-battle.png` });
   for (const page of [a, b]) assert.deepEqual(page.errors, []);
   console.log("Battle: the costume and its attack flashes are seen.");

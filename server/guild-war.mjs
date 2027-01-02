@@ -1,6 +1,7 @@
 // The browser supplies movement and cast intentions. Only the server computes
 // combat results, spends cooldowns, updates HP and settles the standings.
 import {setBattleArtifact,battleArtifact,createWarCombat,prepareCombat,combatProgress,skillReach,gainPersonal,pickLoot,train,walkPace} from "./guild-war-combat.mjs";
+import {holdLook} from "./battle-card-triggers.mjs";
 import {WALK_START,slowDown,walkCredit,walkRate} from "./walking.mjs";
 import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {validGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-emblem.js";
@@ -67,7 +68,11 @@ function migrateSeat(p,catalog){
 function pose(a,at){
   const row=[a.id,a.x,a.y,Math.ceil(a.hp),a.face,a.respawn||0,a.life||0,a.attack||0,a.ready?1:0];
   if(a.respawn)row.push(a.deaths,a.respawnMs);
-  if(a.stunnedUntil>at)row[11]=a.stunnedUntil;
+  if(a.stunnedUntil>at){
+    row[11]=a.stunnedUntil;
+    const look=holdLook(a,at);
+    if(look)row[12]=look;
+  }
   return row;
 }
 // Damage allowance per attacker and target: a full burst, refilled per second.

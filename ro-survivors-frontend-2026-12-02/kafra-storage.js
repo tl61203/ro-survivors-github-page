@@ -11,12 +11,23 @@ export const WAREHOUSE = "ro-survivors.warehouse.v1";
 export const RESERVE = "ro-survivors.reserve.v1";
 export const STORAGE_KEYS = [WAREHOUSE, RESERVE];
 
+// Match the gear catalogue's starter flag and ro_guard.unequipped_count.
+// The save contains item IDs, not definitions. Other bound items still use slots.
+const starterIds = new Set([1101,1201,1301,1501,1601,1701,1801,2101,2301,13101]);
+export function isStarterGear(item) {
+  return starterIds.has(item.itemId);
+}
+
 export function wornGear(characters) {
   return new Set(characters.flatMap(hero => Object.values(hero.equipped ?? {})).filter(Boolean));
 }
 
+export function usesBagSlot(item, worn) {
+  return !worn.has(item.uid) && !isStarterGear(item);
+}
+
 export function bagCount(items, worn) {
-  return items.reduce((n, item) => n + Number(!worn.has(item.uid)), 0);
+  return items.reduce((n, item) => n + Number(usesBagSlot(item, worn)), 0);
 }
 
 export function splitBag(items, worn, released) {
@@ -28,13 +39,13 @@ export function splitBag(items, worn, released) {
   // With a full bag, put the just-removed piece away before touching other gear.
   if (released) {
     for (let i = items.length - 1; i >= 0 && moved.size < excess; i--) {
-      if (released.has(items[i].uid) && !worn.has(items[i].uid)) moved.add(i);
+      if (released.has(items[i].uid) && usesBagSlot(items[i], worn)) moved.add(i);
     }
   }
   for (const protectedItem of [false, true]) {
     for (let i = items.length - 1; i >= 0 && moved.size < excess; i--) {
       const item = items[i];
-      if (!worn.has(item.uid) && Boolean(item.safe) === protectedItem) moved.add(i);
+      if (usesBagSlot(item, worn) && Boolean(item.safe) === protectedItem) moved.add(i);
     }
   }
   const kept = [], stored = [];
@@ -42,10 +53,14 @@ export function splitBag(items, worn, released) {
   return {kept, stored};
 }
 
-export function readGear(storage, key) {
-  const items = JSON.parse(storage.getItem(key) ?? "[]");
+function parseGear(value) {
+  const items = JSON.parse(value ?? "[]");
   if (!Array.isArray(items)) throw new Error("Invalid equipment storage");
   return items;
+}
+
+export function readGear(storage, key) {
+  return parseGear(storage.getItem(key));
 }
 
 // IndexedDB batches same-turn writes in a single revision-checked transaction.
@@ -70,6 +85,52 @@ export function writeLists(storage, changes) {
   }
 }
 
+// Character reads are frequent. Skip parsing unchanged lists once we know
+// they contain no starters. A restored backup is checked by content again.
+const starterFree = new WeakMap();
+export function returnStoredStarters(storage, keyFor, characters) {
+  if (!characters.length) return 0;
+  const keys = STORAGE_KEYS.map(keyFor);
+  const raw = keys.map(key => storage.getItem(key));
+  const checked = starterFree.get(storage);
+  if (raw.every((value,i) => value === null || value === checked?.[i])) return 0;
+  const lists = raw.map(parseGear);
+  if (!lists.some(items => items.some(isStarterGear))) {
+    starterFree.set(storage,raw);
+    return 0;
+  }
+
+  const bagKey = keyFor(BAG);
+  const stash = JSON.parse(storage.getItem(bagKey) ?? "null");
+  if (!Array.isArray(stash?.inventory)) return 0;
+  const owners = new Set(characters.map(hero => hero.id).filter(Boolean));
+  const used = wornGear(characters);
+  for (const item of stash.inventory) used.add(item.uid);
+  // A duplicate in either storage list makes both copies ambiguous.
+  const stored = new Set();
+  for (const items of lists) for (const item of items) {
+    if (stored.has(item.uid)) used.add(item.uid);
+    stored.add(item.uid);
+  }
+  const returned = [], changes = [];
+  for (const [index, items] of lists.entries()) {
+    const kept = items.filter(item => {
+      // Never guess an owner or activate a stale equipment reference.
+      if (!isStarterGear(item) || !owners.has(item.owner) || !item.uid || used.has(item.uid)) return true;
+      returned.push(item);
+      return false;
+    });
+    if (kept.length !== items.length) changes.push([keys[index],kept]);
+  }
+  if (!returned.length) return 0;
+  // Keep the original owner and item data. No character slots are written.
+  const inventory = stash.inventory.concat(returned);
+  transferGear(stash.inventory,inventory,returned,"withdraw");
+  changes.push([bagKey,{...stash,inventory}]);
+  writeLists(storage,changes);
+  return returned.length;
+}
+
 // Character deletion also removes that character's bound starter pieces.
 export function removeBoundGear(storage, keyFor, owner) {
   const changes = [];
@@ -92,7 +153,7 @@ export function gearSpace(storage, keyFor, items, worn) {
 export function markOverflow(loot, free) {
   let sold = 0;
   for (const item of loot) {
-    if (item.autoSold) continue;
+    if (item.autoSold || starterIds.has(item.id)) continue;
     if (free > 0) free--;
     else { item.autoSold = true; sold++; }
   }

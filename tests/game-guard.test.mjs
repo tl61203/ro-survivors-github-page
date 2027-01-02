@@ -372,7 +372,25 @@ test("the SQL catalog matches the released game",async()=>{
     set("window",{addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}})});
     set("localStorage",{getItem(){},setItem(){}});
     set("location",new URL("http://localhost/"));
-    const {bg:items,bG:cards}=await import("../ro-survivors-frontend-2026-12-02/build/soul_linker-JI7_ZzFw.js");
+    const {bg:items,bG:cards,bw:monsters}=await import("../ro-survivors-frontend-2026-12-02/build/soul_linker-JI7_ZzFw.js");
+    const {isStarterGear}=await import("../ro-survivors-frontend-2026-12-02/kafra-storage.js");
+    const starters=Object.keys(items).filter(id=>items[id].starter);
+    assert.deepEqual(Object.keys(items).filter(id=>isStarterGear({itemId:Number(id)})),starters);
+    const bag=await readFile(new URL("../server/cloud-bag.sql",import.meta.url),"utf8");
+    assert.ok(bag.includes("select '{"+starters.join(",")+"}'::jsonb[]"));
+    // Mirror the original ore merchant. Unknown gear, including starter
+    // items with a zero sell price, must never be inferred to have been sold.
+    const gearPrices={}, cardPrices={};
+    for (const [id,item] of Object.entries(items)) if (!item.starter) {
+      const weapon=["weapon","acc","head_mid","head_low"].includes(item.slot);
+      gearPrices[id]=[(20+10*item.bonuses.length)*(item.rare?3:1),weapon?175:125];
+    }
+    for (const [id,card] of Object.entries(cards)) {
+      const base={normal:150,mini:3400,mvp:9000}[monsters[card.monster]?.boss??"normal"];
+      cardPrices[id]=Math.round(base*1.35**Math.max(0,(card.tier??1)-1));
+    }
+    assert.deepEqual(JSON.parse(bag.match(/gear_prices constant jsonb := '([^']+)'/)[1]),gearPrices);
+    assert.deepEqual(JSON.parse(bag.match(/card_prices constant jsonb := '([^']+)'/)[1]),cardPrices);
     const sql=await readFile(new URL("../server/game-security.sql",import.meta.url),"utf8");
     for(const [label,ids] of Object.entries({
       items:Object.keys(items),cards:Object.keys(cards),

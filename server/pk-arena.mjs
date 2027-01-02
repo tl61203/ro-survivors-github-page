@@ -14,11 +14,12 @@ import { WebSocket, WebSocketServer } from "ws";
 import {
   PK_PROTOCOL, PK_CAP, PK_TEAM_CAP, PK_LEVELS, PK_BATTLE_LEVEL, PK_TICK_MS, PK_PROTECT_MS, PK_COMBAT_MS, PK_OFFLINE_MS, PK_SEAT_MS,
   PK_MAX_ACTIONS, PK_REACH, PK_MAP, PK_CELL, PK_WIDTH, PK_HALL, PK_SPAWNS,
-  PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE,
+  PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_FROZEN, PK_ASLEEP, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE,
   pkHours, pkLevel, pkPicks, pkSeed, pkTag, pkToken,
 } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { validatePartyProfile } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { createWarCombat, prepareCombat, train, artifactPace, setBattleArtifact, battleArtifact } from "./guild-war-combat.mjs";
+import { holdLook } from "./battle-card-triggers.mjs";
 import { WALK_START, slowDown, walkCredit, walkRate } from "./walking.mjs";
 import { createPkSettings } from "./pk-arena-settings.mjs";
 import { pkKit } from "./pk-arena-kit.mjs";
@@ -46,7 +47,7 @@ function clear(from, x, y) {
 
 function createRoom(id, code, level, { now, random, cap, settings, depart }) {
   const players = new Map(), budgets = new Map();
-  let ticks = 0, effects = new Map(), casts = [];
+  let ticks = 0, effects = new Map(), casts = [], cards = [];
   const say = (p, message) => { if (p.online) p.send(JSON.stringify(message)); };
   function shout(message, except = null) {
     const text = JSON.stringify(message);
@@ -55,7 +56,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
   const alive = p => p.ready && p.hp > 0;
   const row = p => [p.id, p.name, p.shown, p.team, p.kills, p.deaths, p.streak, p.ready ? 1 : 0, p.mhp, battleArtifact(p) ?? 0];
   const held = (p, at) => p.stunnedUntil > at;
-  const state = (p, at) => (p.ready ? PK_IN : 0) | (p.ready && p.hp <= 0 ? PK_DOWN : 0) | (p.protect > at ? PK_SAFE : 0) | (held(p, at) ? PK_HELD : 0) | (p.online ? 0 : PK_AWAY);
+  const state = (p, at) => (p.ready ? PK_IN : 0) | (p.ready && p.hp <= 0 ? PK_DOWN : 0) | (p.protect > at ? PK_SAFE : 0) | (held(p, at) ? PK_HELD | [0, PK_FROZEN, PK_ASLEEP][holdLook(p, at)] : 0) | (p.online ? 0 : PK_AWAY);
 
   // Same pair and kind within one tick become one row, so an area skill with many
   // hits costs one message.
@@ -64,7 +65,8 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
     if (old) old[2] += amount; else effects.set(key, [from, to, amount, kind]);
   }
   function record(kind, detail) {
-    if (kind === "cast") { if (casts.length < 60) casts.push([detail.from, detail.cast[0], detail.cast[2]]); }
+    if (kind === "cast") { if (casts.length < 60) casts.push([detail.from, detail.cast[0], detail.cast[2], ...detail.card ? [1] : []]); }
+    else if (kind === "card") { if (cards.length < 60) cards.push([detail.card, detail.x, detail.y, ...detail.to ? [detail.to] : []]); }
     else if (kind === "miss") effect(detail.to, detail.to, 0, PK_MISS);
     // Regeneration is not reported, as in the guild war.
     else if (kind === "heal") effect(detail.from, detail.to, detail.amount, PK_HEAL);
@@ -73,7 +75,7 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
       if (!target) return;
       target.dirty = true;
       slowDown(target, at, detail.slow);
-      say(target, { t: "hold", stun: detail.stun, slow: detail.slow, x: target.x, y: target.y });
+      say(target, { t: "hold", stun: detail.stun, slow: detail.slow, x: target.x, y: target.y, ...detail.free ? { free: true } : {} });
     }
   }
   const targets = (p, at) => [...players.values()].filter(q => alive(q) && q.protect <= at && q.guild !== p.guild);
@@ -283,8 +285,8 @@ function createRoom(id, code, level, { now, random, cap, settings, depart }) {
       rows.push([p.id, Math.round(p.x), Math.round(p.y), p.f, Math.ceil(p.hp), p.told]);
     }
     const seen = [...effects.values()].map(([from, to, amount, kind]) => [from, to, Math.ceil(amount), kind]);
-    if (rows.length || seen.length || casts.length) shout({ t: "f", ...rows.length ? { p: rows } : {}, ...seen.length ? { e: seen } : {}, ...casts.length ? { c: casts } : {} });
-    effects = new Map(); casts = [];
+    if (rows.length || seen.length || casts.length || cards.length) shout({ t: "f", ...rows.length ? { p: rows } : {}, ...seen.length ? { e: seen } : {}, ...casts.length ? { c: casts } : {}, ...cards.length ? { x: cards } : {} });
+    effects = new Map(); casts = []; cards = [];
     // A forgotten allowance starts full again, so keep it until it would have refilled.
     if (all) for (const [key, budget] of budgets) if (at - budget.at > 1000 * settings.rules.pvpBurst / settings.rules.pvpRefill) budgets.delete(key);
   }

@@ -186,6 +186,7 @@ try {
   // A player who has already created a room need not disband to go alone.
   const single=await player("獨行劍士","swordsman");pages.push(single);
   await open(single);await action(single,"create").click();
+  await action(single,"confirm").click();
   await single.locator(".party-members").waitFor();
   await action(single,"close").click();
   await dungeon(single);
@@ -204,7 +205,8 @@ try {
   console.log("Single-member raid room launched and finished at full strength");
   for (const args of [["遠征武道","monk"],["遠征坦克","blacksmith"],["遠征補師","acolyte"]])pages.push(await player(...args));
   const [leader,tank,healer]=pages;
-  await open(leader);await action(leader,"create").click();await leader.locator(".party-members").waitFor();
+  await open(leader);await action(leader,"create").click();
+  await action(leader,"confirm").click();await leader.locator(".party-members").waitFor();
   const code=await leader.locator("#party-current-code").inputValue();
   assert.match(code,/^[A-Z2-9]{6}$/);
   async function join(p){

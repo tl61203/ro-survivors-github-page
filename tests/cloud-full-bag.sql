@@ -41,6 +41,11 @@ begin
   assert not has_function_privilege('authenticated','ro_guard.unequipped_count(jsonb,jsonb)','execute');
   assert ro_guard.unequipped_count('[{"uid":"42"},{"uid":"g1"}]',
     '[{"equipped":{"weapon":42,"shield":"g1"}}]')=1;
+  assert ro_guard.unequipped_count('[{"uid":"shirt","itemId":2301},{"uid":"bow","itemId":1701,"owner":"a"},
+    {"uid":"bound","itemId":1105,"owner":"b"}]','[]')=1;
+  assert ro_guard.unequipped_count('[{"uid":"shirt","itemId":2301},{"uid":"shield","itemId":2101},
+    {"uid":"worn","itemId":1105},{"uid":"loose","itemId":1105}]',
+    '[{"equipped":{"armor":"shirt","weapon":"worn"}}]')=1;
   select jsonb_agg(jsonb_build_object('uid','g'||i,'itemId',1105,'cards','[]'::jsonb) order by i)
     into fixture from generate_series(0,1199) i;
   select jsonb_agg(jsonb_build_object('id','h'||i,'slot',i,'equipped',
@@ -90,7 +95,7 @@ begin
         ref))->>'revision')::uuid=rev;
       reset role;
       assert (select (jsonb_typeof(run_account)='array')=scenario.eligible
-        and bag_unworn is not distinct from
+        and bag_used is not distinct from
           (case when scenario.total>1000 then scenario.total-scenario.worn end)
         and (save#>vault is null)=scenario.eligible and bag_slots is null
         and (not scenario.eligible or (save=body and (run_account->0)->'ro-survivors.warehouse.v1'=ref))

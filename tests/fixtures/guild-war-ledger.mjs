@@ -20,6 +20,7 @@ export function createLedger(options={},live=false){
     return p&&{hp:p.hp,mhp:p.mhp,life:p.life,respawn:p.respawn,deaths:p.deaths,ready:p.ready};
   };
   arena.player=id=>world.players.get(id);
+  arena.record=(kind,detail)=>world.record(kind,detail);
   arena.blow=(id,hits)=>{
     const p=world.players.get(id);
     if(!p?.ready||p.offline||!p.hp)return;

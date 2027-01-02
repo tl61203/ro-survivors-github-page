@@ -110,7 +110,8 @@ try {
   full = await visitors(7, "Full", 1);
   const [leader, member] = await Promise.all([person("王城隊長", "knight", { width: 1280, height: 860 }), person("王城隊員", "wizard", { width: 390, height: 844 }, true)]);
   const both = [leader, member];
-  await openParty(leader); await leader.page.locator('[data-party-action="create"]').click(); await leader.page.locator(".party-members").waitFor();
+  await openParty(leader); await leader.page.locator('[data-party-action="create"]').click();
+  await leader.page.locator('[data-party-action="confirm"]').click(); await leader.page.locator(".party-members").waitFor();
   const code = await leader.page.locator("#party-current-code").inputValue();
   await openParty(member); await member.page.locator(".party-more summary").click();
   await member.page.locator("#party-room-code").fill(code); await member.page.locator('[data-party-action="join"]').click();

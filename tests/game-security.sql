@@ -209,6 +209,20 @@ begin
   assert head is not null;
   doc := jsonb_set(doc,'{data,ro-survivors.run.v1.hero,runCards}','[4001]');
   head := (public.ro_cloud_commit(lease,head,doc)->>'revision')::uuid;
+  -- This flat account has not split yet. Verify pacing first, then expire
+  -- only the test clock so both malformed requests still reach validation.
+  reset role;
+  if to_regclass('ro_guard.legacy_save_pacing') is not null then
+    set local role authenticated;
+    begin
+      perform public.ro_cloud_commit(lease,head,doc);
+      raise exception 'Unpaced unsplit bag';
+    exception when sqlstate 'PT429' then null; end;
+    reset role;
+    update ro_guard.legacy_save_pacing set next_at='-infinity' where owner_id=player;
+    assert found;
+  end if;
+  set local role authenticated;
   begin
     perform public.ro_cloud_commit(lease,head,jsonb_set(doc,
       '{data,ro-survivors.account.v1,inventory,7999,cards}','["bad"]'));

@@ -146,8 +146,9 @@ export async function verifySecondJobTalents(page) {
             : left <= 0), id + " burn rank " + rank, [hits.length, left, enemy.burnDps, enemy.poisons.size]);
           if (rank) {
             for (let i = 0; i < 7; i++) {
-              game.updateEnemies(.5, 500);
+              // The game loop moves the clock before the enemies.
               game.time += .5;
+              game.updateEnemies(.5, 500);
             }
             check(before - enemy.hp === 9 * rank && !enemy.burnDps, id + " burn total", before - enemy.hp);
           }

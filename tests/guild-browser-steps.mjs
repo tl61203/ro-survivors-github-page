@@ -1035,6 +1035,15 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     await line(a,"前綴公會回覆").waitFor();
     await tab(b).click();
     assert.equal(await line(b,note).count(),1);
+    // Both views should use Bob's display name and fall back to Alice's ID.
+    for (const page of [a,b]) {
+      for (const [text,expected,sender] of [[note,alice.handle,a],["快捷公會回覆",bob.display_name,b]]) {
+        const row = line(page,text);
+        const label = await row.locator("b").textContent();
+        assert.equal(label.replace(/^\d{2}:\d{2} /, ""),expected+": ");
+        assert.equal(await row.evaluate(node=>node.classList.contains("self")),page===sender);
+      }
+    }
     await b.route("**/rpc/ro_guild_action", route => route.fulfill({status:429,json:{code:"PT429",message:"wait"}}), {times:1});
     await input(b).fill("傳送失敗的公會草稿");
     await input(b).press("Enter");

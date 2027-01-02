@@ -30,6 +30,9 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-skill-damage.js
 !ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js
 !ro-survivors-frontend-2026-12-02/standalone-card-triggers.js
+!ro-survivors-frontend-2026-12-02/standalone-mirror-image.js
+!ro-survivors-frontend-2026-12-02/standalone-clock-tower-cards.js
+!ro-survivors-frontend-2026-12-02/standalone-xmas-cards.js
 !ro-survivors-frontend-2026-12-02/standalone-stealth.js
 !ro-survivors-frontend-2026-12-02/standalone-awakening.js
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-history.css

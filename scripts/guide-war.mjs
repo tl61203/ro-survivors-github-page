@@ -51,6 +51,8 @@ export async function warDocs({ names, cardLines }) {
       parts.push(`${chance}使${primaryStun ? "主目標" : "目標"}暈眩 ${stun ?? primaryStun} 秒（基礎）`);
     } else if (controls.some(row => row.stun)) parts.push("控場 1 秒");
     if (controls.some(({ slow }) => slow)) parts.push("緩速");
+    // Rolled for every blow, which one cast cannot show.
+    if (id === "storm_gust") parts.push("每一擊有 12% 機率凍結 1.5 秒，每升一級 +3%，最高 45%");
     return parts;
   }
   function skill(id, job) {
@@ -73,6 +75,10 @@ export async function warDocs({ names, cardLines }) {
       `對華麗金屬與魔物，每名玩家對每個目標一次最多 ${many(maxHit)} 傷害，額度每秒恢復 ${many(refill)}。金屬基礎 HP ${many(defaults.hp)}，單人全力攻擊至少要 ${Math.ceil((defaults.hp - maxHit) / refill)} 秒，人越多越快。`,
       `金屬連續 ${defaults.regenDelay} 秒沒受傷後，每 ${defaults.regenInterval} 秒回復 ${defaults.regenPercent}%。被攻佔後 ${rules.WAR_RESTART_MS / 1000} 秒重開，金屬有 ${defaults.protection} 秒保護。`,
       `陣亡後第一次 ${defaults.respawn} 秒復活，每次多 ${defaults.respawnStep} 秒，最多 ${defaults.respawnMax} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。擊破後再陣亡會計入新一輪。有守方時，守方比攻方早 ${rules.DEFENDER_PRIORITY_MS / 1000} 秒進場。`].join("\n") },
+    { ...base, id: "war:card-triggers", words: ["公會戰:", "公會戰卡片:"], title: "公會戰與 PK 場的卡片觸發效果", text: ["卡片的觸發效果在公會戰與 PK 場都會生效，機率、秒數與冷卻和卡片說明相同。1v1 決鬥只保留能力值。",
+      "觸發傷害照樣乘上玩家對玩家的比例，也計入同一名對手的瞬間上限。卡片造成的傷害不會再觸發其他卡片。",
+      "已經暈眩、凍結或睡眠時，卡片不能再疊加或延長，效果結束後就能再次觸發，技能不受此限。暈眩以總 VIT 縮短，凍結與睡眠不受 VIT 影響。睡眠中受傷會醒來。守城 MVP 不會被卡片控住。",
+      "時間支配者只會停住公會戰的魔物，對玩家無效。天狗的移動速度要吃到補血肉才有，PK 場沒有補血肉。"].join("\n") },
     { ...base, id: "war:lock", words: ["公會戰:"], title: "公會戰鎖定目標", text: ["點擊敵方玩家或華麗金屬即可鎖定，技能優先攻擊鎖定的目標，一次只能鎖一個。魔物不能鎖定。",
       "按 Tab 由近到遠切換畫面內的敵方玩家。「鎖定金屬」按鈕會鎖定金屬並走過去。",
       "鎖定的玩家超出技能射程時，技能改打附近的敵人，鎖定保留。鎖定金屬時，打不到金屬的攻擊技能會先不放，普攻、補血和增益照常。",

@@ -156,7 +156,8 @@
 @media (prefers-reduced-motion: no-preference) {
   #pb-name.gm-roster-name,
   #charselect:has(#pb-name.gm-roster-name) .phone-account span {
-    animation: gm-roster-glow 4s ease-in-out infinite alternate;
+    /* Interpolate the same colours without repainting text at monitor Hz. */
+    animation: gm-roster-glow 4s steps(28, end) infinite alternate;
   }
 }
 @keyframes gm-roster-glow {
@@ -1414,4 +1415,24 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 /* The Festival Host's list has two actions: keep both on one row on a phone. */
 @media (max-width: 480px) {
   #stg-festival:not(.hidden), #stg-festival:not(.hidden) ~ .stg-go { min-width: 0; padding-inline: 14px; }
+}
+
+/* The picture question before a hunt (standalone-battle-entry.js). */
+dialog.battle-quiz { box-sizing:border-box; width:min(320px,calc(100vw - 16px)); margin:auto; padding:14px; color:#263b56; text-align:center; overflow-y:auto; }
+dialog.battle-quiz:not([open]) { display:none; }
+dialog.battle-quiz::backdrop { background:#0008; }
+.battle-quiz h3, .battle-quiz p { margin:0 0 8px; }
+.battle-quiz-ask { font-size:18px; font-weight:800; }
+.battle-quiz-board { flex:none; display:grid; grid-template-columns:repeat(3,1fr); width:min(264px,100%,calc(100dvh - 210px)); min-width:180px; aspect-ratio:1; margin:0 auto 10px; background-size:100% 100%; image-rendering:pixelated; }
+.battle-quiz-board button { min-width:0; padding:0; border:0; border-radius:0; background:none; cursor:pointer; }
+.battle-quiz-board button[aria-pressed="true"] { box-shadow:inset 0 0 0 4px #ffd84a,inset 0 0 0 6px #263b56; }
+.battle-quiz-board button:focus-visible { outline:3px solid #fff; outline-offset:-3px; }
+.battle-quiz-note { color:#445878; font-size:13px; }
+.battle-quiz-note.wrong { color:#9b2f24; font-weight:700; }
+.battle-quiz-actions { display:flex; gap:8px; }
+.battle-quiz-actions .ro-btn { flex:1; min-height:44px; margin:0; }
+@media (max-height:480px) and (orientation:landscape) {
+  dialog.battle-quiz[open] { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto 1fr auto; column-gap:14px; width:min(540px,calc(100vw - 16px)); }
+  .battle-quiz-board { grid-row:1/-1; width:min(264px,calc(100dvh - 48px)); margin:0; }
+  .battle-quiz > :not(.battle-quiz-board) { grid-column:2; }
 }

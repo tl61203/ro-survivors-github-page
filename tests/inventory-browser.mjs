@@ -43,6 +43,37 @@ try {
           st("seller");
         },
         warehouse: () => k9("seller", () => {}),
+        looseStarters() {
+          const heroes = ["swordsman","archer"].map((job,slot) => ({
+            ...OI(job), id:slot ? "archer" : "seller", name:slot ? "弓手" : "劍士", slot, job,
+            look:{gender:"m",hair:1,hairColor:0,cloth:0}, record:II(), createdAt:Date.now(),
+          }));
+          sd(heroes);
+          jw(xa(Ir), {...Pt(), inventory:[]});
+          for (const key of STORAGE_KEYS) fixtureProgress.setItem(saveKey(key),"[]");
+          const hero = st("archer");
+          hero.equipped = {};
+          io(hero);
+          A3(hero.id);
+        },
+        async fullWithLegacyGear() {
+          const hero = st("archer"), weapon = Lh(1702), armor = Lh(2302);
+          hero.inventory.push(weapon,armor,...Array.from({length:1000}, () => Lh(1105)));
+          hero.equipped = {weapon:weapon.uid,armor:armor.uid};
+          io(hero);
+          const shirt = {...Lh(2301),owner:"archer",safe:true};
+          const bow = {...Lh(1701),owner:"archer"};
+          fixtureProgress.setItem(saveKey(STORAGE_KEYS[0]),JSON.stringify([shirt,Lh(1105)]));
+          fixtureProgress.setItem(saveKey(STORAGE_KEYS[1]),JSON.stringify([bow]));
+          await fixtureProgress.flush();
+          return {equipped:hero.equipped, returned:[shirt,bow]};
+        },
+        returnedGear() {
+          const hero = Tn().find(character => character.id === "archer");
+          const returned = Pt().inventory.slice(-2);
+          if (!returned.every(item => Lo(hero,item) && !Lo({id:"seller"},item))) throw Error("Changed owner");
+          return {equipped:hero.equipped,returned};
+        },
         entry() {
           for (const key of STORAGE_KEYS) fixtureProgress.removeItem(saveKey(key));
           this.make();
@@ -525,6 +556,41 @@ try {
     assert.deepEqual(await whipState(), baseline);
   }
   await click("#cp-back");
+  await page.evaluate(() => window.stockTest.looseStarters());
+  await click('#charpanel [data-tab="inv"]');
+  await click('#cp-inv-filters [data-f="all"]');
+  assert.match(await page.locator("#cp-kafra").innerText(),/^0\/1000/);
+  assert.equal(await count("#cp-inventory [data-uid]"),2,"both loose starters remain usable by the archer");
+  await click("#cp-back");
+  await openWarehouse();
+  const bagTab = page.locator('.kw-tabs [data-list="0"]');
+  assert.equal(await bagTab.innerText(),"背包 0/1000");
+  assert.equal(await count(".kw-item"),0);
+  assert.match(await page.locator(".kw-note").innerText(),/初始裝備不占格/);
+  await closeWarehouse();
+  const legacy = await page.evaluate(() => window.stockTest.fullWithLegacyGear());
+  await page.setViewportSize({width:390,height:844});
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#sp-play:enabled").waitFor({timeout:90000});
+  await click("#sp-play");
+  await page.locator("#charselect:not(.hidden)").waitFor();
+  const recovered = await snapshot();
+  assert.deepEqual([recovered.stored,recovered.reserved,recovered.count],[1,0,1009]);
+  assert.deepEqual(await page.evaluate(() => window.stockTest.returnedGear()),legacy,
+    "loading the roster returns both pieces without equipping them or switching to the owner");
+  await openWarehouse();
+  assert.equal(await bagTab.innerText(),"背包 1000/1000");
+  assert.equal(await page.locator('.kw-tabs [data-list="1"]').innerText(),"倉庫 1/5000");
+  assert.equal(await count('.kw-tabs [data-list="2"]'),0);
+  assert.equal(await count(".kw-item"),1);
+  assert.deepEqual(await snapshot(),recovered);
+  await bagTab.click();
+  await page.locator(".kw-search").fill("棉襯衫");
+  assert.equal(await count(".kw-item"),0);
+  await page.locator(".kw-search").clear();
+  assert.equal(await count(".kw-item"),24);
+  await closeWarehouse();
+  await page.setViewportSize({width:1200,height:850});
   await page.evaluate(()=>window.stockTest.entry());
   await page.locator("#npc-dialog:not(.hidden)").waitFor();
   assert.match(await page.locator("#npc-text").innerText(),/背包和倉庫已滿.*包含稀有裝備.*自動賣出/);

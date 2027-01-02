@@ -6,7 +6,7 @@
 import { uiText } from "../../standalone-ui-text.js";
 import {
   PK_PROTOCOL, PK_PICKS, PK_SEND_MS, PK_COMBAT_MS, PK_MAX_ACTIONS, PK_CELL, PK_HALL, PK_SPAWNS,
-  PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE, pkNid,
+  PK_IN, PK_DOWN, PK_SAFE, PK_HELD, PK_AWAY, PK_FROZEN, PK_ASLEEP, PK_HIT, PK_MISS, PK_HEAL, PK_REVIVE, pkNid,
 } from "./protocol.js";
 import { arenaName } from "../../standalone-world-boss-arena.js";
 import { aimAtLocked, aimAgain, playerAt, nextTarget, onTab, createReticle } from "./targets.js";
@@ -218,13 +218,15 @@ export function mountArena({ game: g, native, server, entry, code = null, ticket
     for (const [id, total, max] of rows) {
       if (!(total > 0) || !/^[a-z0-9_]+$/.test(id)) continue;
       // "Golpe" is the engine's primary hit (one named row per skill).
-      const part = id === "reflect" ? uiText("反射傷害") : "Golpe";
+      const part = id === "reflect" ? uiText("反射傷害") : id === "cards" ? uiText("卡片效果") : "Golpe";
       if (!g.dmgSince.has(id)) g.dmgSince.set(id, g.time);
       g.dmgLog.set(id, new Map([[part, total]]));
       g.dmgMax.set(`${id}|${part}`, max);
     }
   }
-  function hold({ stun, x, y }) {
+  function hold({ stun, x, y, free }) {
+    // Hit while asleep: awake at once, unless something else still holds.
+    if (free) heldUntil = clock() + stun * 1000;
     if (!stun || dead) return;
     heldUntil = Math.max(heldUntil, clock() + stun * 1000);
     heldX = x ?? g.player.x; heldY = y ?? g.player.y;
@@ -281,7 +283,7 @@ export function mountArena({ game: g, native, server, entry, code = null, ticket
     else if (m.t === "damage") damage(m.rows);
     else if (m.t === "hold") { if (m.slow) g.addBuff("slow", .5, m.slow); hold(m); }
     else if (m.t === "kill") defeated(m);
-    else if (m.t === "f") { m.p?.forEach(rowUpdate); m.c?.forEach(castShown); m.e?.forEach(effectShown); }
+    else if (m.t === "f") { m.p?.forEach(rowUpdate); m.c?.forEach(castShown); m.e?.forEach(effectShown); m.x?.forEach(cardShown); }
   }
   function scored() { g.kills = own.kills; hud.score(standings(), own.id, locked?.id); }
   // Also after a reconnect: the revival itself may have been missed.
@@ -308,6 +310,7 @@ export function mountArena({ game: g, native, server, entry, code = null, ticket
   }
   function rowUpdate([id, x, y, f, health, state]) {
     if (id === own.id) {
+      own.state = state;
       if (!dead && !(state & PK_DOWN)) { hp = health; g.hp = hp; if (!(state & PK_SAFE)) safeUntil = 0; }
       return;
     }
@@ -325,8 +328,16 @@ export function mountArena({ game: g, native, server, entry, code = null, ticket
     refresh(peer);
     if (peer === locked) hud.target(peer);
   }
-  function castShown([id, effect, shot]) {
+  const holdLook = state => state & PK_FROZEN ? 1 : state & PK_ASLEEP ? 2 : 0;
+  function cardShown([card, x, y, to]) {
+    if (!native.room()) return;
+    const mine = to === own.id;
+    native.cards.show({ card, x, y }, mine ? g.player : people.get(to)?.avatar?.player, mine);
+  }
+  function castShown([id, effect, shot, byCard]) {
     const avatar = people.get(id)?.avatar;
+    // The player's own skills were drawn when they used them, but not those a card casts.
+    if (id === own.id && byCard && native.room()) native.cards.cast([effect, 1, shot], stands);
     if (id === own.id || !avatar?.player) return;
     avatar.player.attack();
     if (!native.room()) return;
@@ -437,14 +448,14 @@ export function mountArena({ game: g, native, server, entry, code = null, ticket
       if (!online && at - lostAt > GIVE_UP_MS) return finish(own.entered ? uiText("連線中斷太久，已離開 PK 場。") : uiText("連不上 PK 場，請稍後再試。"));
       if (own.entered && at - lastInput > IDLE_MS) return finish(uiText(FINAL.idle));
       if (controlled()) g.holdPvpPlayer(heldX, heldY);
-      g.renderPvpStun(g.player, controlled(), dt);
+      g.renderPvpStun(g.player, controlled(), dt, holdLook(own.state));
       let changed = false;
       for (const peer of people.values()) {
         const { avatar, label, target } = peer;
         if ((!!avatar && hittable(peer)) !== g.enemies.includes(target)) changed = true;
         if (!avatar) continue;
         avatar.update(dt);
-        g.renderPvpStun(avatar.player, !!(peer.state & PK_HELD), dt);
+        g.renderPvpStun(avatar.player, !!(peer.state & PK_HELD), dt, holdLook(peer.state));
         target.x = avatar.x; target.y = avatar.y; target.view.visible = false;
         if (avatar.player && avatar.player.dead !== peer.down) { if (peer.down) avatar.player.die(); else avatar.player.revive(); }
         label.classList.toggle("pka-down", peer.down); label.classList.toggle("away", (peer.state & (PK_SAFE | PK_AWAY)) !== 0); label.classList.toggle("pka-held", (peer.state & PK_HELD) !== 0);

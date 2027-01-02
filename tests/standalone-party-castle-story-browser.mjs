@@ -92,7 +92,8 @@ try{
   const leader=await person("城堡隊長"),member=await person("城堡隊員");
 
   for(const person of [leader,member])await enterTown(person);
-  await openPartyUI(leader);await leader.page.locator('[data-party-action="create"]').click();await leader.page.locator(".party-members").waitFor();
+  await openPartyUI(leader);await leader.page.locator('[data-party-action="create"]').click();
+  await leader.page.locator('[data-party-action="confirm"]').click();await leader.page.locator(".party-members").waitFor();
   const code=await leader.page.locator("#party-current-code").inputValue();
   await openPartyUI(member);
   if(!await member.page.locator('.party-more').evaluate(node=>node.open))await member.page.locator('.party-more summary').click();

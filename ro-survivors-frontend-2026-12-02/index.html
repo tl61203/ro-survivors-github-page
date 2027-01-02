@@ -238,7 +238,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-news.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-orc-village.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-parade.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-client.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-combat.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-healing.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-invite.js" />
@@ -260,7 +259,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-animations.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-damage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-jewels.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-test.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-toggle.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-sphinx.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-startup-assets.js" />
@@ -855,6 +853,7 @@
         <div class="btn-row pad">
           <button class="ro-btn" id="stg-close">Cerrar</button>
           <span class="spacer"></span>
+          <button type="button" class="ro-btn hidden" id="stg-party"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 5"/></svg><span>組隊列表</span></button>
           <button class="ro-btn stg-go hidden" id="stg-skip">Saltar historia</button>
           <button class="ro-btn stg-go hidden" id="stg-story">Historia</button>
           <button class="ro-btn stg-go hidden" id="stg-festival">Gacha y colección</button>
@@ -873,6 +872,7 @@
         <div class="btn-row pad">
           <button class="ro-btn" id="sd-close"></button>
           <span class="spacer"></span>
+          <button type="button" class="ro-btn hidden" id="sd-party"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 5"/></svg><span>組隊列表</span></button>
           <button class="ro-btn primary stg-go" id="sd-go"></button>
         </div>
       </div>
@@ -994,6 +994,7 @@
             <div id="fe-inc" class="fe-tab hidden"></div>
           </div>
           <label class="fe-inc hidden" id="festival-inc"></label>
+          <button type="button" class="ro-btn hidden" id="festival-party"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 5"/></svg><span>組隊列表</span></button>
           <button class="ro-btn primary fe-play" id="festival-play">Jugar</button>
         </div>
       </div>

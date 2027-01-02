@@ -512,7 +512,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     if(packet.restartAt||defense||metalWait)remove(0);
     else ensure(0,null,CENTER.x,CENTER.y,packet.hp,session.maxMetal);
     let guardian;
-    for(const [id,x,y,hp,face,,spawn,attack,ready,,,stunnedUntil] of packet.entities){
+    for(const [id,x,y,hp,face,,spawn,attack,ready,,,stunnedUntil,look] of packet.entities){
       if(id===me)continue;
       const other=people.get(id);if(!other)continue;
       other.hp=hp;
@@ -528,7 +528,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
           if(host){monster.x=x;monster.y=y;}
         }
       }else{
-        other.online=!!ready;other.life=spawn;other.stunnedUntil=stunnedUntil;
+        other.online=!!ready;other.life=spawn;other.stunnedUntil=stunnedUntil;other.holdLook=look;
         if(ready&&other.guild===myGuild)mates.set(id,other);
         else mates.delete(id);
         const peer=other.avatar,alive=ready&&hp>0;
@@ -563,11 +563,14 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       }
       if(event.kind==="control"&&event.to<0&&host){
         const e=targets.get(event.to);
-        if(e){e.stunUntil=Math.max(e.stunUntil,g.time+event.stun);e.slowUntil=Math.max(e.slowUntil,g.time+event.slow);}
+        if(e){e.stunUntil=event.free?g.time+event.stun:Math.max(e.stunUntil,g.time+event.stun);e.slowUntil=Math.max(e.slowUntil,g.time+event.slow);}
       }
       if(event.kind==="control"&&event.to===me){
         if(event.slow)g.addBuff("slow",.5,event.slow);
       }
+      // This player's own skills were drawn when they used them, but not those a card casts.
+      if(event.kind==="cast"&&event.from===me&&event.card)native.cards.cast(event.cast,byNid);
+      if(event.kind==="card")native.cards.show(event,event.to===me?g.player:people.get(event.to)?.avatar?.player,event.to===me);
       if(event.kind==="cast"&&event.from!==me){
         const other=people.get(event.from);
         if(other?.avatar?.player){
@@ -594,7 +597,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
   function update(dt){
     if(!active||!loaded)return;
     if(controlled())g.holdPvpPlayer(ownPose[1],ownPose[2]);
-    g.renderPvpStun(g.player,controlled(),dt);
+    g.renderPvpStun(g.player,controlled(),dt,ownPose[12]);
     metal.update();
     if(friendlyGuard){
       g.followHost(friendlyGuard,dt);
@@ -612,7 +615,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       if(!other.avatar||!other.positioned)continue;
       const a=other.avatar;
       a.update(dt);
-      g.renderPvpStun(a.player,other.stunnedUntil>t(),dt);
+      g.renderPvpStun(a.player,other.stunnedUntil>t(),dt,other.holdLook);
       if(a.player)a.player.warPeer=id;
       native.place(g,a);
       const target=targets.get(id);

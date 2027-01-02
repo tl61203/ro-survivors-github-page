@@ -94,6 +94,7 @@ try {
   const [leader, healer, mage] = pages;
   await open(leader);
   await act(leader, "create").click();
+  await act(leader, "confirm").click();
   await leader.locator(".party-members").waitFor();
   const code = await leader.locator("#party-current-code").inputValue();
   // Four gather while the party still points at an ordinary expedition.

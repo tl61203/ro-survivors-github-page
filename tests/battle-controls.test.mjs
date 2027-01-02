@@ -1,7 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys, pickSkillDeity, wantsAutoDeity, wantsAutoSell, readAutoSell, readDropMode } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
-import { createBattleEffects, renderWithoutEffects } from "../ro-survivors-frontend-2026-12-02/standalone-battle-effects.js";
+import { createBattleEffects, renderWithoutEffects, hiddenFlight, discardBattleVisual } from "../ro-survivors-frontend-2026-12-02/standalone-battle-effects.js";
+
+test("off releases the view and external resources without advancing an animation", () => {
+  const events = [];
+  const fx = {
+    visualOnly: true, update() { assert.fail("hidden animation advanced"); },
+    cancelVisual() { events.push("mesh"); },
+    view: { destroy({children}) { assert.equal(children, true); events.push("view"); } },
+  };
+  assert.equal(discardBattleVisual(fx), true);
+  assert.deepEqual(events, ["mesh", "view"]);
+});
+
+test("hidden projectiles keep their original FX clock and hit on the crossing tick", () => {
+  for (const steps of [[150,149,1], [250,100], [500]]) {
+    let hits = 0;
+    const flight = hiddenFlight({}, 300, () => hits++);
+    assert.equal(discardBattleVisual(flight), false);
+    for (const ms of steps.slice(0,-1)) assert.equal(flight.update(ms), false);
+    assert.equal(hits, 0);
+    assert.equal(flight.update(steps.at(-1)), true);
+    assert.equal(hits, 1);
+  }
+});
 
 function battleEffects(options = {}) {
   const settings = { fxQuality:"high", resolution:"high", fpsCap:false, fpsLimit:60, ...options };

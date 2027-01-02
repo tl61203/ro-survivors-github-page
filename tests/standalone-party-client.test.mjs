@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {WebSocket} from "ws";
 import {createPartyServer} from "../server/party-server.mjs";
-import {openParty,partyServerURL,partyHeartbeat,savedParty,waitingPartyBattle,subscribeBattleCount} from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
+import {openParty,listOpenParties,partyServerURL,partyHeartbeat,savedParty,waitingPartyBattle,subscribeBattleCount} from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
 import {createSharedPartyLoot} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
-import {PARTY_VERSION,validatePartyTrip} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import {PARTY_VERSION,validatePartyTrip,raidTrip} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import {createWorldBoss} from "../server/world-boss.mjs";
 import {createWorldBossArena} from "../server/world-boss-arena.mjs";
 
@@ -16,6 +16,135 @@ test("character PvP never creates a room on a server without character rules",as
   assert.deepEqual(calls,[{path:"/health",method:"GET"}]);
 });
 async function until(predicate){const end=Date.now()+5000;while(!predicate()){if(Date.now()>end)throw Error("party client did not converge");await new Promise(r=>setTimeout(r,10));}}
+
+test("a public join uses the regular party session and pauses recruitment during quick PvP",async t=>{
+  const app=createPartyServer(),serverUrl=await app.listen();
+  class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}
+  const clients=[];
+  t.after(async()=>{for(const client of clients)client.close();await app.close();});
+  async function enter(name,options){
+    const client=await openParty({serverUrl,profile:profile(name),WebSocketImpl:LocalSocket,storage:null,...options});
+    clients.push(client);await until(()=>client.online);return client;
+  }
+  const leader=await enter("甲",{open:true});
+  const [entry]=await listOpenParties(serverUrl);
+  assert.equal(entry.leader,"玩家甲");
+  const guest=await enter("乙",{listingId:entry.id});
+  assert.equal(guest.room.code,leader.room.code);
+  await until(()=>leader.room.members.length===2&&leader.room.members.every(m=>m.online));
+  leader.queuePvp(2);await until(()=>guest.room.quickQueue);
+  assert.deepEqual(await listOpenParties(serverUrl),[]);
+  await assert.rejects(enter("丙",{listingId:entry.id}),/not_open/);
+  leader.cancelQuick();await until(()=>!guest.room.quickQueue);
+  assert.equal((await listOpenParties(serverUrl))[0].size,2);
+  leader.setOpen(false);await until(()=>!guest.room.open);
+  await assert.rejects(enter("丙",{listingId:entry.id}),/not_open/);
+  assert.deepEqual(await listOpenParties(serverUrl),[]);
+});
+
+test("raid recruitment stays visible at four, accepts a fifth portrait and hides the full room",async t=>{
+  const app=createPartyServer(),serverUrl=await app.listen();
+  class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}
+  const clients=[];
+  t.after(async()=>{for(const client of clients)client.close();await app.close();});
+  const enter=async(name,options)=>{
+    const client=await openParty({serverUrl,profile:profile(name),WebSocketImpl:LocalSocket,storage:null,...options});
+    clients.push(client);await until(()=>client.online);return client;
+  };
+  const list=()=>listOpenParties(serverUrl,{stage:"abyss_03"});
+  const leader=await enter("甲",{open:true,trip:raidTrip("abyss_03",{raid:3,pace:2,bank:1})});
+  const listingId=leader.room.listingId;
+  await enter("乙",{listingId});await enter("丙",{listingId});await enter("丁",{listingId});
+  const [entry]=await list();
+  assert.equal(entry.size,4);
+  assert.equal(entry.looks.length,4);
+  assert.equal(entry.trip.diff.raid,3);
+  assert.deepEqual(await listOpenParties(serverUrl,{stage:"abbey_03"}),[]);
+  leader.setOpen(true,true);
+  await until(()=>leader.room.review);
+  const fifth=enter("戊",{listingId:leader.room.listingId,review:true});
+  await until(()=>leader.room.applicants?.length===1);
+  assert.equal((await list())[0].size,4);
+  leader.admit(leader.room.applicants[0].id,true);
+  const player=await fifth;
+  await until(()=>leader.room.members.length===5);
+  assert.deepEqual(await list(),[]);
+  player.close();
+  await until(()=>leader.room.members.length===4);
+  assert.equal((await list())[0].looks.length,4);
+});
+
+test("the stage directory exposes only portrait layers and applies its filter even with a legacy response",async t=>{
+  const app=createPartyServer(),serverUrl=await app.listen();
+  class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}
+  const clients=[];
+  t.after(async()=>{for(const client of clients)client.close();await app.close();});
+  const open=async(name,options={})=>{
+    const hero=profile(name);
+    hero.look.equip={weapon:1101,shield:2101,headTop:2254};
+    const client=await openParty({serverUrl,profile:hero,WebSocketImpl:LocalSocket,storage:null,...options});
+    clients.push(client);
+    await until(()=>client.online);
+    return client;
+  };
+  const host=await open("甲",{open:true,review:true});
+  const second=await open("乙",{open:true,trip:{...host.room.trip,stage:"labyrinth"}});
+  const all=await listOpenParties(serverUrl);
+  assert.equal(all.length,2);
+  const [entry]=await listOpenParties(serverUrl,{stage:"prontera"});
+  assert.equal(entry.leader,"玩家甲");
+  assert.equal(entry.review,true);
+  assert.deepEqual(entry.looks[0].equip,{headTop:2254});
+  assert.equal((await listOpenParties(serverUrl,{stage:"labyrinth"}))[0].id,second.room.listingId);
+  assert.deepEqual(await listOpenParties(serverUrl,{stage:"orc_village"}),[]);
+  const legacy=await listOpenParties(serverUrl,{stage:"labyrinth",fetchImpl:()=>fetch(serverUrl+"/rooms/open")});
+  assert.deepEqual(legacy.map(item=>item.leader),["玩家乙"]);
+  const raw=await (await fetch(serverUrl+"/rooms/open?portraits=1&stage=prontera")).json();
+  assert.equal(raw.rooms.length,1);
+  assert.equal(JSON.stringify(raw).includes(host.room.code),false);
+  assert.equal(raw.rooms[0].looks[0].equip.weapon,undefined);
+  assert.equal(raw.rooms[0].looks[0].equip.shield,undefined);
+  assert.equal(raw.rooms[0].looks[0].equip.headTop,2254);
+});
+
+test("reviewed parties hold no seats for applicants and invalidate pending joins on changes or cancellation",async t=>{
+  const app=createPartyServer(),serverUrl=await app.listen();
+  class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}
+  const clients=[];
+  t.after(async()=>{for(const client of clients)client.close();await app.close();});
+  const open=async(name,options)=>{
+    const client=await openParty({serverUrl,profile:profile(name),WebSocketImpl:LocalSocket,storage:null,...options});
+    clients.push(client);await until(()=>client.online);return client;
+  };
+  const host=await open("甲",{open:true,review:true});
+  const apply=(name,options)=>open(name,{listingId:host.room.listingId,review:true,...options});
+  const ready=async()=>{await until(()=>host.room.applicants?.length===1);return host.room.applicants[0].id;};
+  await assert.rejects(apply("乙",{review:false}),/upgrade_required/);
+  const rejected=assert.rejects(apply("乙"),/application_denied/);
+  host.admit(await ready(),false);await rejected;
+  await until(()=>!host.room.applicants);
+  const abort=new AbortController();
+  const cancelled=assert.rejects(apply("乙",{requestSignal:abort.signal}),{name:"AbortError"});
+  await ready();abort.abort();await cancelled;
+  await until(()=>!host.room.applicants);
+  const changed=assert.rejects(apply("乙"),/not_open/);
+  await ready();host.setTrip({...host.room.trip,stage:"labyrinth"});await changed;
+  await until(()=>host.room.trip.stage==="labyrinth"&&!host.room.applicants);
+  const guest=apply("乙");
+  const id=await ready();
+  assert.equal(host.room.members.length,1);
+  host.admit(id,true);const member=await guest;
+  await until(()=>!host.room.applicants&&host.room.members.length===2);
+  const last=apply("丙");
+  const pending=await ready();
+  assert.equal(member.room.applicants,undefined);
+  member.admit(pending,true);
+  const overflow=assert.rejects(apply("丁"),/not_open/);
+  await until(()=>host.room.applicants?.length===2);
+  host.admit(pending,true);await last;await overflow;
+  await until(()=>host.room.members.length===3&&!host.room.applicants);
+  assert.deepEqual(await listOpenParties(serverUrl),[]);
+});
 
 test("town counts distinguish zero from a stale, missing or disconnected battle service", t=>{
   t.mock.timers.enable({apis:["setTimeout"]});

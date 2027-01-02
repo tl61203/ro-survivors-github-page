@@ -11,6 +11,8 @@ import {SAMURAI_CURSE,iceSpellFactor} from "../ro-survivors-frontend-2026-12-02/
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import {BOWLING_COLLISION,CHAIN_CRUSH_FINISHER,skillDamageFactor} from "../ro-survivors-frontend-2026-12-02/standalone-skill-damage.js";
 import {abbeyDamageFactor,controlTime} from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
+import {createCardTriggers,isCold,markChill,markHold} from "./battle-card-triggers.mjs";
+import {tags as skillTags} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rewards.js";
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const basic=p=>WAR_WEAPONS[p.build.gear.weapon].attack;
@@ -238,6 +240,7 @@ function outgoing(p,id,a,m,target,level,at,random,skillScale){
   if(target.id<0&&a.school!=="magic")scale*=1+(s.physicalMobDamage??0);
   if(a.school!=="magic")scale*=1+(s.physicalDamage??0);
   if(target.kind?.startsWith("orc_"))scale*=1+(s.orcDamage??0);
+  if(s.xmasFrozenDamage&&isCold(target,at))scale*=1+s.xmasFrozenDamage;
   scale*=1+buff(target,"marked",at);
   scale*=1-buff(p,"weakened",at);
   const crit=random()<critWithBonus(s,buff(p,"crit",at)+(id==="advanced_sharpshot" ? .15 : 0));
@@ -250,11 +253,23 @@ function outgoing(p,id,a,m,target,level,at,random,skillScale){
   if(a.basic&&(s.hindAlways||buff(p,"hindsight",at))&&random()<.3+(s.hindChance??0)){
     total+=24*powers.magic*(1+(s.hindDmg??0))*(s.hindTwice?2:1);
   }
-  return {amount:Math.round(total*scale*(.9+random()*.2)),basicShare:total>base?base/total:1};
+  return {crit,amount:Math.round(total*scale*(.9+random()*.2)),basicShare:total>base?base/total:1};
+}
+
+// Each blow of a Storm Gust may freeze, with the skill's own chance and time.
+// The service folds them into one hit, so roll them all at once.
+const STORM_FREEZE={chance:.12,step:.03,max:.45,seconds:1.5,maxSlow:3};
+function stormFreeze(a,m,rank,random){
+  const chance=Math.min(STORM_FREEZE.max,STORM_FREEZE.chance+STORM_FREEZE.step*(rank-1));
+  for(let blow=a.count+(m.count??0);blow>0;blow--)if(random()<chance)return Math.max(STORM_FREEZE.seconds,m.freeze??0);
+  return m.freeze??0;
 }
 
 export function createWarCombat({players,targets,level,random,record,strike,drain,onDamage,siege=false}){
   const hpScale=p=>stats.get(p).s.hpScale*(1+.005*(level()+p.bonus-1));
+  // The blow being dealt now: cast() and defend() know more about it than strike() passes on.
+  let projectile=false,magicBlow=false;
+  const cards=createCardTriggers({siege,targets,stats:p=>stats.get(p),level,random,record,strike,outgoing,skillMods,hpScale,put,onDamage});
   function heal(p,value,src,from=p){
     if(!alive(p)||!Number.isFinite(value)||value<=0)return;
     const amount=Math.min(p.mhp-p.hp,value);
@@ -267,6 +282,7 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
   }
   function potion(p){
     heal(p,p.mhp*.15*stats.get(p).s.potion,"meat");
+    cards.ate(p);
   }
   function monsterKill(p){
     const {s}=stats.get(p);
@@ -283,16 +299,29 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
   }
   function defend(p,raw,at,from,magic=false,fire=false){
     const {s}=stats.get(p);
+    magicBlow=magic;
+    const shot=projectile;
+    projectile=false;
+    // Burning and bleeding cannot be dodged or blocked, only waited out.
+    if(cards.own==="dot"){
+      if(buff(p,"immune",at))return 0;
+      return wound(p,Math.max(1,Math.round(raw*(1-(fire?s.fireResist??0:0))))/hpScale(p),at);
+    }
     const flee=1-(1-s.flee)*(1-buff(p,"flee",at));
     const miss=()=>{record("miss",{to:p.id});return 0;};
-    if(buff(p,"immune",at)||buff(p,"hidden",at)||random()<flee)return miss();
+    if(buff(p,"immune",at)||buff(p,"hidden",at))return miss();
+    if(random()<flee){cards.dodged(p,at);return miss();}
+    if(cards.umbrella(p,at,shot))return miss();
     if(random()<buff(p,"autoguard",at)){
       if(s.guardHeal)heal(p,p.mhp*s.guardHeal,"auto_guard");
       return miss();
     }
     if(magic&&magicWarded(p,s,at,random,1000))return miss();
-    if(s.mayaCounter&&random()<s.mayaCounter)return miss();
-    for(const name of ["kaupe","mirror_image","safety_wall"]){
+    if(s.mayaCounter&&random()<s.mayaCounter){
+      if(!cards.own)cards.counter(p,from,at);
+      return miss();
+    }
+    for(const name of ["marionette","kaupe","mirror_image","safety_wall"]){
       if(!spend(p,name,"charges",at))continue;
       if(name==="safety_wall"&&s.wallHeal)heal(p,p.mhp*s.wallHeal,name);
       return miss();
@@ -312,6 +341,11 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
     if(s.guardUp)p.guardReadyAt=at+3000;
     const taken=damage/hpScale(p);
     if(buff(p,"kaahi",at))heal(p,p.mhp*(.02+(s.kaahiHeal??0)),"kaahi");
+    return wound(p,taken,at);
+  }
+  // What the last-moment effects make of the HP about to be lost.
+  function wound(p,taken,at){
+    const {s}=stats.get(p);
     if(taken>=p.hp&&s.lastBreath&&!(p.lastBreathAt>at)){
       p.lastBreathAt=at+90000;
       heal(p,p.mhp,"last_breath");
@@ -321,12 +355,15 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
     if(s.xmasHowl&&!(p.howlAt>at)&&p.hp>.3*p.mhp&&p.hp-taken<=.3*p.mhp&&taken<p.hp){
       p.howlAt=at+60000;
       put(p,"howl",at,2,{immune:1});
+      cards.howl(p,at);
     }
     return taken;
   }
   function reflect(p,from,amount,at){
     const {s}=stats.get(p);
     const melee=dist(p,from)<=90;
+    // A reflected blow below goes through defend() too.
+    const magic=magicBlow;
     const active=buff(p,"advancedReject",at);
     const ratio=active+(s.reflect??0)+(melee?s.meleeReflect??0:0);
     if(ratio>0){
@@ -338,10 +375,7 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
         if(dealt>share)onDamage(p,"reflect",dealt-share);
       }
     }
-    if(melee&&from.id<0&&!from.guardianGuild&&s.xmasIceGuard&&random()<s.xmasIceGuard){
-      from.stunnedUntil=Math.max(from.stunnedUntil??0,at+2000);
-      record("control",{to:from.id,stun:2,slow:0});
-    }
+    if(p.hp>0)cards.struck(p,from,at,{magic,melee});
   }
   function sustain(p,at){
     if(!alive(p))return;
@@ -493,11 +527,14 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
         pierced:q!==primary,finisher:id==="advanced_chain_crush"});
       if(collision)factor*=BOWLING_COLLISION.ratio;
       if(id==="advanced_chain_crush")factor=(a.count-1+CHAIN_CRUSH_FINISHER*factor)/a.count;
-      const {amount,basicShare}=outgoing(p,id,a,m,q,level(),at,random,rankScale*factor);
+      const {amount,basicShare,crit}=outgoing(p,id,a,m,q,level(),at,random,rankScale*factor);
       if(amount>0){
+        projectile=!!skillTags[effect]?.includes("projectile");
         const dealt=strike(p,q.id,amount,at,false,a.school==="magic",a.element==="fire");
+        projectile=false;
         // An evaded or blocked hit cannot also deliver an on-hit status.
         if(!dealt)continue;
+        cards.wake(q,at);
         // PK credits the equipped skill, even if its visual effect is a clone.
         // Hindsight shares one hit roll, defence and cap with the basic attack.
         if(onDamage){
@@ -510,6 +547,7 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
         // Players and the orc raiders are Demi-Human. The Emperium, guardians and skeletons are not.
         if(s.humanDrain&&a.school==="melee"&&(q.id>0||q.kind?.startsWith("orc_")))heal(p,dealt*s.humanDrain/hpScale(p),"phendark");
         if(id==="advanced_soul_drain"&&q.hp<=0)heal(p,p.mhp*.03,id);
+        if(alive(p)&&(q.hp<=0||q.life===life))cards.hit(p,q,at,{effect,amount,crit});
       }
       if(q.id===0||q.hp<=0||q.life!==life)continue;
       if(id==="provoke")put(q,id,at,5,{marked:.2});
@@ -527,17 +565,24 @@ export function createWarCombat({players,targets,level,random,record,strike,drai
       if(base&&chance<1&&random()>=chance)base=0;
       if(s.stunChance>0&&random()<s.stunChance)base=Math.max(base,1);
       const stun=base?stunMs(base,q.id>0?stats.get(q).vit:0):0;
-      const ms=q.guardianGuild?0:Math.max(otherControl?1000:0,stun);
-      const slow=["decrease_agi","coldbolt","storm_gust","advanced_gravity","advanced_fog"].includes(effect)?1:0;
+      const frost=effect==="storm_gust"?1000*stormFreeze(a,m,p.levels[id]?.rank??1,random):
+        effect==="frost_diver"||effect==="frost_nova"?1000:0;
+      const ms=q.guardianGuild?0:Math.max(otherControl?1000:0,stun,frost);
+      const slow=effect==="storm_gust"?Math.min(STORM_FREEZE.maxSlow,1+(m.slow??0)):
+        ["decrease_agi","coldbolt","advanced_gravity","advanced_fog"].includes(effect)?1:0;
       if(ms||slow){
         const resisted=time=>q.id>0?controlTime(stats.get(q).s,time):time;
-        if(ms)q.stunnedUntil=Math.max(q.stunnedUntil??0,at+resisted(ms));
+        if(ms&&frost)markHold(q,"freeze",resisted(frost),at);
+        if(ms)markHold(q,"stun",resisted(ms),at);
+        if(slow&&(effect==="storm_gust"||effect==="coldbolt"))markChill(q,1000*resisted(slow),at);
         record("control",{to:q.id,stun:resisted(ms/1000),slow:resisted(slow)});
       }
     }
   }
   function step(p,at){
     sustain(p,at);
+    if(!alive(p))return;
+    cards.step(p,at);
     if(!alive(p))return;
     for(const [id,field] of Object.entries(p.fields)){
       if(field.next<=Math.min(at,field.until)){

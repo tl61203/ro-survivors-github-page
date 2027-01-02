@@ -96,6 +96,7 @@ try{
   }
   await page.locator('#town-party').click();
   if(index===0){
+   await page.locator('[data-extras] summary').click();
    if(duel){
     await page.setViewportSize({width:390,height:844});await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-mode-selector-mobile.png',results))});
     assert.equal(await page.locator('[data-party-action="create-pvp-1v1"]').isVisible(),true);assert.equal(await page.locator('[data-party-action="create-pvp"]').isVisible(),true);await page.setViewportSize({width:1280,height:900});
@@ -278,7 +279,7 @@ try{
  await pages[0].getByRole('button',{name:'返回南門',exact:true}).click();await pages[0].locator('#south-gate-town').waitFor();
  report.checks.push('2v2 elimination ends the match on every client before the 600-second limit; return to town');
  assert.equal(await pages[0].evaluate(()=>window.__pvpTest.snapshot()),originalCharacters);
- await pages[0].locator('#town-party').click();await pages[0].locator('[data-party-action="create-pvp"]').click();await pages[0].locator('[data-party-action="build"]').click();
+ await pages[0].locator('#town-party').click();await pages[0].locator('[data-extras] summary').click();await pages[0].locator('[data-party-action="create-pvp"]').click();await pages[0].locator('[data-party-action="build"]').click();
  await pages[0].locator('#pvp-build-editor').waitFor();assert.equal(await pages[0].locator('[data-load="last"]').isDisabled(),false);
  await pages[0].locator('#pvp-stat-str').fill('45');await pages[0].locator('#pvp-stat-str').press('Tab');
  await pages[0].locator('[data-load="last"]').click();assert.equal(await pages[0].locator('#pvp-stat-str').inputValue(),'45');

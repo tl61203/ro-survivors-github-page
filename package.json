@@ -39,6 +39,8 @@
     "test:skill-test": "node tests/skill-test-browser.mjs",
     "test:skill-seals": "node --test tests/standalone-skill-seals.test.mjs && node tests/skill-seals-browser.mjs",
     "test:revive": "node --test tests/standalone-revive-perk.test.mjs && node tests/revive-perk-browser.mjs",
+    "test:boss-effects": "node --test tests/boss-effects.test.mjs && node tests/boss-effects-browser.mjs",
+    "test:battle-quiz": "node --test tests/battle-quiz.test.mjs && node tests/battle-quiz-browser.mjs",
     "test:guild-war": "node scripts/build-guild-war-catalog.mjs --check && node tests/game-friends-browser.mjs --guilds --war",
     "build:admin": "node scripts/build-emblem-admin.mjs",
     "start:admin": "npm run build:admin && python3 -m http.server 4180 --bind 127.0.0.1 --directory test-results/admin-site",

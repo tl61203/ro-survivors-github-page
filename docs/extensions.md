@@ -11,10 +11,10 @@
 
 ```js
 import { fieldStudy } from "./examples/field-study.js";
-const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
+const mods = [p2p, fullarea, costumes, guide, pkArena, bossEffects, fieldStudy];
 ```
 
-完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p`、`fullarea`、`costumes`、`guide` 與 `pk-arena`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
+完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p`、`fullarea`、`costumes`、`guide`、`pk-arena` 與 `boss-effects`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
 
 建議每個 MOD 使用自己的 `extensions/<id>/` 目錄，入口只需匯出含有 `id`、`apiVersion` 與 `hooks` 的物件。重型功能可等玩家操作後再以相對路徑動態匯入。離線清單會自動包含目錄中的 JS、CSS、JSON。請避免從查詢參數讀取模組路徑或執行遠端程式碼。
 
@@ -29,6 +29,10 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 ### 問圖書館員
 
 `guide` 在 Wiki 加入「問圖書館員」一頁，只在繁體中文介面顯示。Wiki 首頁與搜尋結果也有入口。AI 依 Wiki 與目前角色進度回答，每段附上按鈕，直接翻到對應條目，按「返回」回到對話。只有登入的註冊玩家可以發問，頁面會顯示當天剩餘題數。回答來自獨立的問答服務，架設與更新方式見 [server/GAME-GUIDE.md](../server/GAME-GUIDE.md)。網址加上 `?nomod=guide` 即可停用。
+
+### 頭目身上的持續傷害
+
+`boss-effects` 在頭目血條下方顯示自己造成的燃燒、流血與中毒。燃燒會累積，所以顯示剩餘傷害。流血顯示每秒傷害與剩餘秒數，永久傷口沒有秒數。中毒顯示層數與剩餘秒數。手機沒有上方血條，改在頭目頭上顯示簡寫。公會戰不顯示。網址加上 `?nomod=boss-effects` 即可停用。
 
 ### 單人倍速戰鬥的省效能更新
 
@@ -56,7 +60,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 | --- | --- |
 | `ready` | 首頁就緒後收到 `language`，頁面結束時清理。 |
 | `town` | 地圖就緒後收到 `map`、`language`、`say(es, en, zh, pt, ja)`、`addNpc(npc)`、`openStylist(opener, title)` 與 `announce(title, detail)`。`announce` 在南門顯示公告條並寫入自己的聊天列，其他玩家看不到，在噴泉廣場沒有作用。噴泉廣場為 `prontera_plaza`，南門為 `prt_fild08`。一般角色在噴泉廣場另有選用的 `usePlaza`。 |
-| `battle` | 戰鬥建立後收到 `stage`、`job`、`party`、`resumed`、`language` 與 `stats()`。一般戰鬥讀檔與無盡之塔續玩都會將 `resumed` 設為真。呼叫 `stats()` 取得當下的 `time`、`kills`、`level` 快照。 |
+| `battle` | 戰鬥建立後收到 `stage`、`job`、`party`、`resumed`、`language`、`stats()` 與 `bosses()`。一般戰鬥讀檔與無盡之塔續玩都會將 `resumed` 設為真。呼叫 `stats()` 取得當下的 `time`、`kills`、`level` 快照。`bosses()` 依上方血條的順序回傳場上頭目的 `id`、`hp`、`maxHp`、`effects` 與 `note(text)`。`effects` 是自己造成的持續傷害：`burn.left`、`bleed.perSecond`、`bleed.seconds`、`poison.layers`、`poison.seconds`，沒有的項目不會出現。`note(text)` 在頭目頭上的血條加一行短字，傳入空字串即清除。公會戰回傳空陣列。 |
 | `stylist` | 開啟造型師視窗時收到 `opener`（造型師本人為 `stylist`，其他為 `openStylist` 傳入的代號）、`panel`（視窗元素）、`draft`（尚未套用的外觀，可以修改）、`say(es, en, zh, pt, ja)`、`changed()` 與 `useTab(tab)`。修改 `draft` 後呼叫 `changed()`。`tab` 提供 `refresh()`、`note()` 與 `showsCustomLook()`。目前存檔只保留 `costume` 與 `costumeFx` 兩個擴充欄位。關閉視窗時清理。 |
 | `wiki` | 開啟 Wiki 時收到 `language`、`addPage(page)`、`character()` 與 `account()`。關閉 Wiki 時清理。 |
 

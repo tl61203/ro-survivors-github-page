@@ -159,7 +159,17 @@ try{
     report.directInviteAccepted=true;report.directInviteDeclined=true;
   }
   report.jobCatalog=await a.page.evaluate(()=>window.__partyTest.jobs());
-  await openPartyUI(a);if(!directInvites)await a.page.locator('[data-party-action="create"]').click();await a.page.locator(".party-members").waitFor();
+  await openPartyUI(a);
+  if(!directInvites){
+    await a.page.locator(".party-directory").getByText("目前沒有開放的隊伍。").waitFor();
+    await a.page.locator('[data-party-action="create"]').click();
+    assert.equal(await a.page.locator("#party-open").isChecked(),false);
+    await a.page.locator("#pd-pace").selectOption("1");
+    await a.page.locator("#party-open").check();
+    await a.page.locator('[data-party-action="confirm"]').click();
+    await a.page.locator(".pw-heading",{hasText:"招募中"}).waitFor();
+  }
+  await a.page.locator(".party-members").waitFor();
   // The link and room code are folded under 其他加入方式, closed by default.
   assert.equal(await a.page.locator('.party-more').evaluate(node=>node.open),false);
   assert.equal(await a.page.locator('#party-invite-link').isVisible(),false);
@@ -175,6 +185,30 @@ try{
   await a.page.locator('[data-party-action="close"]').click();
   for(const person of directInvites?[c]:[b,c]){
     await openPartyUI(person);
+    if(!directInvites&&person===c){
+      // Dismiss the link and find the party independently on a phone.
+      await c.page.locator('[data-party-action="close"]').click();
+      await openPartyUI(c);
+      const listing=c.page.locator(".party-listing",{hasText:a.name});
+      await listing.getByText(/2\s*\/\s*3 人/).waitFor();
+      assert.match(await listing.innerText(),/普隆德拉原野/);
+      assert.ok(!(await listing.innerText()).includes(code));
+      await c.page.screenshot({path:fileURLToPath(new URL("party-directory-mobile.png",results)),animations:"disabled"});
+      await openPartyUI(a);
+      await a.page.locator("#party-open").click();
+      await a.page.locator('#party-open:enabled[aria-checked="false"]').waitFor();
+      await c.page.locator("[data-party-refresh]").click();
+      await c.page.getByText("目前沒有開放的隊伍。").waitFor();
+      await a.page.locator("#party-open").click();
+      await a.page.locator(".pw-heading",{hasText:"招募中"}).waitFor();
+      await a.page.locator('[data-party-action="close"]').click();
+      await listing.locator("[data-party-join]").tap({timeout:15000});
+      await c.page.locator(".party-members li").nth(2).waitFor();
+      assert.equal(await c.page.locator("#party-current-code").inputValue(),code);
+      assert.equal(await c.page.locator("#party-open").count(),0);
+      report.openPartyJoined=true;
+      continue;
+    }
     if(person===(directInvites?c:b)){
       await person.page.locator("#party-room-code").fill(code==="ZZZZZZ"?"YYYYYY":"ZZZZZZ");await person.page.locator('[data-party-action="join"]').click();
       await person.page.getByRole("alert").waitFor();await person.page.screenshot({path:fileURLToPath(new URL("party-room-error.png",results)),animations:"disabled"});
@@ -184,17 +218,30 @@ try{
     assert.equal(await person.page.locator('.party-more').evaluate(node=>node.open),false,"section folds again after joining");
   }
   report.invalidRoomRecovery=true;
-  // Five may gather; the party server tests cover the fourth, the fifth and where they can go.
-  assert.equal(await a.page.locator("#town-party").textContent(),"組隊 3/5");report.fiveSeats=true;
+  // Direct invitations keep five seats for raids. Public expeditions take three.
+  const roomLabel=directInvites?"組隊 3/5":"組隊 3/3";
+  assert.equal(await a.page.locator("#town-party").textContent(),roomLabel);report.seats=directInvites?5:3;
   if(directInvites){assert.ok(!JSON.stringify(townBus.packets.filter(p=>p.event==="whisper")).includes(code));report.invitesEncrypted=true;}
   const observer=await person("南門測試丁","swordsman");
-  // Opening room-code entry focuses the field and puts joining first.
+  // Older servers can still create private parties and take invitations.
+  await observer.page.route("**/rooms/open?*",route=>route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},json:{error:"missing"}}),{times:1});
   await openPartyUI(observer);
+  await observer.page.locator(".party-directory .error",{hasText:"尚未支援開放組隊"}).waitFor();
+  await observer.page.locator('[data-party-action="create"]').click();
+  assert.ok(await observer.page.locator("#party-open").isDisabled());
+  assert.ok(await observer.page.locator('[data-party-action="confirm"]').isEnabled());
+  await observer.page.locator('[data-party-action="back"]').click();
+  await observer.page.locator(".party-directory").getByText("目前沒有開放的隊伍。").waitFor();
+  await observer.page.locator('[data-party-action="create"]').click();
+  assert.ok(await observer.page.locator("#party-open").isEnabled());
+  await observer.page.locator('[data-party-action="back"]').click();
+  await observer.page.locator('.party-more summary').click();
   await observer.page.locator('[data-party-action="quick-party"]').click();
   await observer.page.locator('#stages:not(.hidden)').waitFor();
   assert.equal(await observer.page.locator('#stg-go').textContent(),"開始配對");
   await observer.page.locator('#stg-close').click();
   await observer.page.locator('.standalone-party').waitFor();
+  // Opening room-code entry focuses the field and puts joining first.
   assert.equal(await observer.page.locator('.party-more').evaluate(node=>node.open),false);
   assert.equal(await observer.page.locator('[data-party-action="join"]').count(),0,"join by code stays folded");
   await observer.page.locator('.party-more summary').click();await observer.page.locator('#party-room-code').waitFor();
@@ -301,7 +348,7 @@ try{
   for(const person of people){
     const panel=person.page.locator('#town-party-window');await panel.waitFor();
     await person.page.waitForFunction(()=>document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===2);
-    assert.equal(await panel.locator('.pw-heading').textContent(),'組隊 3/5');
+    assert.equal(await panel.locator('.pw-heading').textContent(),roomLabel);
     assert.deepEqual(await panel.locator('.pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
     assert.equal(await panel.locator('.pw-member').first().locator('.pw-leader').getAttribute('aria-label'),'隊長');
     assert.equal(await panel.locator('.pw-member.is-me .pw-name').evaluate(node=>node.firstChild.textContent),person.name);
@@ -349,7 +396,7 @@ try{
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
   assert.equal(await a.page.locator('#town-party-window .pw-body').isHidden(),true);
-  assert.equal(await a.page.locator('#town-party-window .pw-heading').textContent(),'組隊 3/5・隊員準備 2/2');
+  assert.equal(await a.page.locator('#town-party-window .pw-heading').textContent(),roomLabel+'・隊員準備 2/2');
   assert.deepEqual(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('ro-survivors.party-window.v1'))),{collapsed:true});
   await a.page.screenshot({path:fileURLToPath(new URL("party-window-collapsed.png",results)),animations:"disabled"});
   await a.page.waitForTimeout(300);
@@ -396,7 +443,7 @@ try{
   // 退出 takes two taps: the first only arms it (and disarms after a moment), the second leaves.
   {
     const o=observer.page;
-    await openPartyUI(observer);await o.locator('[data-party-action="create"]').click();await o.locator('.party-members').waitFor();
+    await openPartyUI(observer);await o.locator('[data-party-action="create"]').click();await o.locator('[data-party-action="confirm"]').click();await o.locator('.party-members').waitFor();
     await o.locator('[data-party-action="close"]').click();
     await o.locator("#chat-tabs .party").click();
     await o.locator("#chat-input").fill("離隊時清除");
@@ -747,7 +794,7 @@ try{
   // The team survives the battle: same three members back in the lobby, nobody ready,
   // the leader still leads and can take everyone out again.
   for(const person of people){
-    await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/5'&&document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===0,null,{timeout:15000});
+    await person.page.waitForFunction(label=>document.querySelector('#town-party-window .pw-heading')?.textContent===label&&document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===0,roomLabel,{timeout:15000});
     assert.deepEqual(await person.page.locator('#town-party-window .pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
     await person.page.locator('#chat-log .chat-line').filter({hasText:'隊伍仍保留'}).first().waitFor({state:'attached'});
   }
@@ -760,7 +807,7 @@ try{
   await a.page.locator("#sp-play").click();await a.page.locator("#charselect:not(.hidden)").waitFor();
   await a.page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name:a.name,job:a.job});await a.page.locator("#btn-town").click();
   await a.page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:20000});await a.page.locator("#loading").waitFor({state:"hidden",timeout:120000});
-  for(const person of people)await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/5',null,{timeout:20000});
+  for(const person of people)await person.page.waitForFunction(label=>document.querySelector('#town-party-window .pw-heading')?.textContent===label,roomLabel,{timeout:20000});
   assert.equal(await savedSlot(),leaderSlot,"the reloaded page reuses its slot");
   report.reloadKeepsPartySlot=true;console.log("Reload keeps the party slot passed");
   const depart=a.page.locator('[data-party-window="start"]');

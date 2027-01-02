@@ -1,7 +1,7 @@
 // A draft may be discarded (cancel, practice mode, stale character). Keep its
 // edits with the actual array until the game writes that array to a save slot.
 export const BAG = "ro-survivors.account.v1";
-// Includes up to 20 heroes × 10 equipped pieces in addition to 1,000 unequipped items.
+// Transport limit only. Extra worn and starter gear can require a full upload.
 export const maxBagDeltaItems = 1200;
 const drafts = new WeakMap();
 

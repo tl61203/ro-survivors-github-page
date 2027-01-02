@@ -121,6 +121,7 @@ export function createFalconFlight(game, sheet, target, deps, { out = 150, stay 
     return true;
   };
   return {
+    visualOnly: true, cancelVisual: finish,
     view: new deps.Container(),
     update(ms) {
       if (done) return true;

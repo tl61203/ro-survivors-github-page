@@ -139,7 +139,7 @@ begin
       ||jsonb_build_object('uploadId',gen_random_uuid()));
   rev:=(public.ro_cloud_commit(lease,rev,compact)->>'revision')::uuid;
   reset role;
-  select ctid into strict head_pos from ro_guard.cloud_save_heads where owner_id=actor and bag_unworn=1000;
+  select ctid into strict head_pos from ro_guard.cloud_save_heads where owner_id=actor and bag_used=1000;
   set local role authenticated;
   assert public.ro_cloud_bag_over_limit() is false; -- 1,001 total, one worn.
   for i in 1..3 loop
@@ -148,7 +148,7 @@ begin
   reset role;
   assert (select ctid=head_pos and revision=rev from ro_guard.cloud_save_heads where owner_id=actor);
   -- Simulate a pre-upgrade row. A missing cache may never mean an empty bag.
-  update ro_guard.cloud_save_heads set bag_unworn=null,gear_pending=null where owner_id=actor;
+  update ro_guard.cloud_save_heads set bag_used=null,gear_pending=null where owner_id=actor;
   set local role authenticated;
   select revision into strict rev from public.ro_cloud_saves;
   assert public.ro_cloud_bag_over_limit() is false; -- Old save, no cached count.
@@ -163,7 +163,7 @@ begin
   assert public.ro_cloud_bag_over_limit() is true; -- 1,001 unworn.
   assert public.ro_cloud_claim(device) ? 'defer_gear';
   reset role;
-  assert (select bag_unworn=1001 from ro_guard.cloud_save_heads where owner_id=actor);
+  assert (select bag_used=1001 from ro_guard.cloud_save_heads where owner_id=actor);
   set local role authenticated;
   rev:=(public.ro_cloud_commit(lease,rev,doc)->>'revision')::uuid;
   assert not (public.ro_cloud_claim(device) ? 'defer_gear');
@@ -175,7 +175,7 @@ begin
   rev:=(public.ro_cloud_commit(lease,rev,null,saved)->>'revision')::uuid;
   assert rev is not null and not (public.ro_cloud_claim(device) ? 'defer_gear');
   reset role;
-  assert (select bag_unworn=1000 from ro_guard.cloud_save_heads where owner_id=actor);
+  assert (select bag_used=1000 from ro_guard.cloud_save_heads where owner_id=actor);
 
   -- Small bags can rule out migration without counting worn UIDs. The
   -- marker must survive run-only writes but never an over-limit edit.
@@ -187,7 +187,7 @@ begin
   assert rev is not null;
   reset role;
   select ctid into strict head_pos from ro_guard.cloud_save_heads
-    where owner_id=actor and bag_unworn=-1 and run_account is not null;
+    where owner_id=actor and bag_used=-1 and run_account is not null;
   set local role authenticated;
   assert not (public.ro_cloud_claim(device) ? 'defer_gear');
   reset role;
@@ -197,7 +197,7 @@ begin
   rev:=(public.ro_cloud_commit(lease,rev,edited)->>'revision')::uuid;
   assert rev is not null and public.ro_cloud_claim(device) ? 'defer_gear';
   reset role;
-  assert (select bag_unworn=1001 from ro_guard.cloud_save_heads where owner_id=actor);
+  assert (select bag_used=1001 from ro_guard.cloud_save_heads where owner_id=actor);
 end;
 $$;
 reset role;
