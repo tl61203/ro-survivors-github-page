@@ -1,11 +1,17 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {PNG} from "pngjs";
 import {battleEntryFromEnv,createBattleEntry} from "../server/battle-entry.mjs";
 import {createBattleQuiz,QUIZ_KINDS} from "../server/battle-quiz.mjs";
+import {quizDefaults} from "../server/battle-quiz-settings.mjs";
+import {createGuildWar} from "../server/guild-war.mjs";
+import {createPartyServer} from "../server/party-server.mjs";
 
 const MIN=60_000, HOUR=60*MIN, host="http://localhost:8214";
 // The picture is replaced by the list of its squares, so a test can solve it.
@@ -197,10 +203,8 @@ test("a page from before the question passes and is logged once per hunt",async(
 });
 
 test("strict asks old pages too",async()=>{
-  const {strictQuiz,quiz}=battleEntryFromEnv({BATTLE_ENTRY:"on",BATTLE_QUIZ:"strict"});
-  assert.equal(quiz,true);
-  assert.equal(battleEntryFromEnv({BATTLE_ENTRY:"on",BATTLE_QUIZ:"on"}).strictQuiz,false);
-  const lines=[], w=world({strictQuiz,log:line=>lines.push(line)}), me=w.guard.device();
+  const {quizLevel}=battleEntryFromEnv({BATTLE_ENTRY:"on",BATTLE_QUIZ:"strict"});
+  const lines=[], w=world({quizLevel,log:line=>lines.push(line)}), me=w.guard.device();
   await w.untilAsked(me);
   assert.equal((await w.ask(me,"world",{quiz:undefined})).error,"battle_quiz");
   assert.deepEqual(lines,[]);
@@ -209,9 +213,84 @@ test("strict asks old pages too",async()=>{
 test("PK never asks and the question can be switched off",async()=>{
   const w=world(), me=w.guard.device();
   for(let i=0;i<5;i++){const seat=await w.ask(me,"pk");assert.ok(seat.entry);w.guard.joined(seat.entry);w.guard.release(seat.entry,"192.0.2.1");}
-  const off=world({quiz:battleEntryFromEnv({BATTLE_ENTRY:"on",BATTLE_QUIZ:"off"}).quiz}), d=off.guard.device();
+  const off=world({quizLevel:battleEntryFromEnv({BATTLE_ENTRY:"on",BATTLE_QUIZ:"off"}).quizLevel}), d=off.guard.device();
   for(let i=0;i<5;i++){off.next("world");assert.ok((await off.play(d,"world")).entry);}
-  assert.equal(battleEntryFromEnv({BATTLE_ENTRY:"on"}).quiz,true);
+  for(const env of [{},{BATTLE_QUIZ:"on"},{BATTLE_QUIZ:"typo"}])assert.equal(battleEntryFromEnv({BATTLE_ENTRY:"on",...env}).quizLevel,1);
+});
+
+test("an administrator changes the numbers while it runs, and a restart keeps them",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"battle-quiz-")), quizFile=join(dir,"quiz");
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const w=world({quizFile}), me=w.guard.device(), {control}=w.guard;
+  const set=(change,version=control.manage("op",{mode:"read"}).version)=>control.manage("op",{mode:"now",version,rules:change});
+  assert.deepEqual(control.manage("op",{mode:"read"}).rules,{...quizDefaults});
+  assert.equal(control.manage("",{mode:"read"}).error,"denied");
+  for(const bad of [{guestHunts:0},{guestHunts:1.5},{accountHunts:49},{breakMinutes:29},{guestMinutes:1441},{level:3},{extra:1},{level:"2"}])
+    assert.equal(set(bad).error,"invalid",JSON.stringify(bad));
+  // One hunt instead of two, from the next entry on.
+  await w.play(me,"world");w.next("world");
+  assert.equal(set({guestHunts:1}).version,1);
+  assert.equal(set({guestHunts:5},0).error,"changed");
+  const due=await w.ask(me,"world");
+  assert.equal(due.error,"battle_quiz");
+  assert.ok((await w.play(me,"world",{answer:solve(due)})).entry);
+  // A shorter time for the answer applies to those who already gave one.
+  w.advance(45*MIN);w.next("world");
+  assert.ok((await w.play(me,"world")).entry);
+  set({guestMinutes:45});w.next("world");
+  assert.equal((await w.ask(me,"world")).error,"battle_quiz");
+  // Off lets everybody in at once, and a question left unanswered is there again afterwards.
+  set({level:0});
+  const free=await w.ask(me,"world");
+  assert.ok(free.entry);
+  w.guard.release(free.entry,"192.0.2.1");
+  set({level:2});
+  assert.equal((await w.ask(me,"world",{quiz:undefined})).error,"battle_quiz");
+  w.guard.close();
+  const later=world({quizFile,quizLevel:1}), saved=later.guard.control.manage("op",{mode:"read"});
+  assert.deepEqual(saved.rules,{level:2,guestHunts:1,guestMinutes:45,accountHunts:3,breakMinutes:120});
+  assert.equal(saved.history.length,4);
+  assert.deepEqual([saved.history[0].actor,saved.history[0].prior.level,saved.history[0].rules.level],["op",0,2]);
+  later.guard.close();
+  // An unreadable file stops changes, not the hunts.
+  writeFileSync(join(dir,"bad.settings.sqlite"),"not a database, but long enough to be read as one".repeat(20));
+  const lines=[], broken=world({quizFile:join(dir,"bad"),log:line=>lines.push(line)});
+  assert.equal(broken.guard.control.manage("op",{mode:"read"}).error,"unavailable");
+  assert.ok((await broken.play(broken.guard.device(),"world")).entry);
+  assert.match(lines[0],/^Battle question settings unavailable/);
+});
+
+test("the admin site sees how often it asked and which sites are behind, nobody's name",async()=>{
+  const w=world(), me=w.guard.device(), other=w.guard.device();
+  await w.untilAsked(me);
+  const wrong=await w.ask(me,"world",{answer:miss(await w.ask(me,"world"))});
+  assert.ok((await w.play(me,"world",{answer:solve(wrong)})).entry);
+  for(let i=0;i<4;i++){w.next("world");await w.play(other,"world",{quiz:undefined});}
+  const {counts,sites}=w.guard.control.manage("op",{mode:"read"});
+  // Asking the same player again is one stop.
+  assert.deepEqual({...counts,since:0},{since:0,asked:1,right:1,wrong:1,passed:2});
+  assert.deepEqual(sites,[{site:"localhost:8214",hunts:2}]);
+});
+
+test("only the admin site with a fresh pass reaches the settings",async t=>{
+  const origin="https://admin.example.test", passes=new Set(), pass=()=>{const id=randomUUID();passes.add(id);return id;};
+  const app=createPartyServer({battleEntry:{},guildWar:{arena:createGuildWar({}),adminOrigin:origin,redeemAdmin:id=>passes.delete(id)?"operator":null}});
+  t.after(()=>app.close());
+  const url=await app.listen();
+  const post=(data,from=origin)=>fetch(url+"/battle-entry/control",{method:"POST",headers:{origin:from,"content-type":"application/json"},body:JSON.stringify(data)});
+  assert.equal((await post({mode:"read",pass:pass()},"https://elsewhere.invalid")).status,403);
+  for(const bad of [undefined,"",randomUUID()])assert.equal((await post({mode:"read",pass:bad})).status,403);
+  assert.equal((await fetch(url+"/battle-entry/control",{headers:{origin}})).status,405);
+  const state=await (await post({mode:"read",pass:pass()})).json();
+  assert.equal((await post({mode:"now",version:state.version,rules:{guestHunts:0},pass:pass()})).status,422);
+  assert.equal((await post({mode:"now",version:state.version,rules:{guestHunts:4},pass:pass()})).status,200);
+  assert.equal((await post({mode:"now",version:state.version,rules:{guestHunts:3},pass:pass()})).status,409);
+  // A service without the entry check has no such page.
+  const none=createPartyServer({guildWar:{arena:createGuildWar({}),adminOrigin:origin,redeemAdmin:()=>"operator"}});
+  t.after(()=>none.close());
+  const bare=await fetch(await none.listen()+"/battle-entry/control",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({mode:"read",pass:randomUUID()})});
+  assert.equal(bare.status,403);
+  assert.equal(bare.headers.get("access-control-allow-origin"),null,"the admin site sees a missing service, not a refused administrator");
 });
 
 test("the picture is a fresh image and the reply does not hold the answer",()=>{

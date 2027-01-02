@@ -5,10 +5,11 @@ import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {battleAccounts} from "./fixtures/battle-artifacts.mjs";
+import {createPkArena} from '../server/pk-arena.mjs';
 import {createPartyServer} from '../server/party-server.mjs';
 const root=new URL('../',import.meta.url),results=new URL('../test-results/pvp/',import.meta.url);await mkdir(results,{recursive:true});
 const artifactService=battleAccounts();
-let time=Date.now();const app=createPartyServer({artifactService,now:()=>time,rateNow:Date.now}),base=await app.listen();
+let time=Date.now();const app=createPartyServer({pkArena:createPkArena(),artifactService,now:()=>time,rateNow:Date.now}),base=await app.listen();
 const server=spawn('python3',['serve_local.py','--no-browser','--port','0','--party-server',base],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{let output='';server.stdout.on('data',data=>{output+=data;const m=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once('error',reject);});
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
@@ -68,7 +69,7 @@ try{
  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  const people=[];
  for(const [index,job] of (buildOnly?['swordsman']:duel?['swordsman','mage']:['swordsman','mage','archer','acolyte']).entries()){
-  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();
+  const context=await browser.newContext({locale:'zh-TW',viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();
   page.on('response',async response=>{if(response.url().startsWith(base)&&response.status()>=400)console.error('Room API',index,response.status(),await response.text().catch(()=>'<response disposed>'));});
   page.on('console',message=>{if(message.type()==='error'&&!/Content Security Policy|Service Worker|service worker:|Failed to load resource/.test(message.text()))console.error('Game console',index,message.text().slice(0,600));});
   page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
@@ -97,14 +98,18 @@ try{
   await page.locator('#town-party').click();
   if(index===0){
    await page.locator('[data-extras] summary').click();
+   await page.locator('[data-party-action="build"]').click();await page.locator('#pvp-build-editor').waitFor();await page.locator('[data-close]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});
+   await page.locator('[data-party-action="close"]').click();
+   await page.locator('[data-town-service="pk-arena"]').click();
+   await page.locator('#pka-entry[open] #pka-entry-tab-rush').click();
+   assert.equal(await page.locator('#pka-entry-rules').inputValue(),'fair');
    if(duel){
     await page.setViewportSize({width:390,height:844});await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-mode-selector-mobile.png',results))});
-    assert.equal(await page.locator('[data-party-action="create-pvp-1v1"]').isVisible(),true);assert.equal(await page.locator('[data-party-action="create-pvp"]').isVisible(),true);await page.setViewportSize({width:1280,height:900});
+    assert.equal(await page.locator('[data-pka-rush="1"]').isVisible(),true);assert.equal(await page.locator('[data-pka-rush="2"]').isVisible(),true);await page.setViewportSize({width:1280,height:900});
    }
-   await page.locator('[data-party-action="build"]').click();await page.locator('#pvp-build-editor').waitFor();await page.locator('[data-close]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});
    let releaseCreate,creationRequested;const requested=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Creation request was not intercepted")),10000);creationRequested=()=>{clearTimeout(timer);resolve();};});
    await page.route(base+'/rooms',async route=>{creationRequested();await new Promise(r=>releaseCreate=r);await route.continue();});
-   await page.locator(`[data-party-action="${duel?'create-pvp-1v1':'create-pvp'}"]`).click();await requested;
+   await page.locator(`[data-pka-rush="${duel?1:2}"]`).click();await requested;
    await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-config-creating-room.png',results))});
    await page.locator('[data-party-action="build"]:not(:disabled)').click();await page.locator('#pvp-build-editor').waitFor();
    await page.locator('#pvp-stat-str').fill('20');await page.locator('#pvp-stat-str').press('Tab');await page.locator('[data-apply]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});
@@ -279,7 +284,7 @@ try{
  await pages[0].getByRole('button',{name:'返回南門',exact:true}).click();await pages[0].locator('#south-gate-town').waitFor();
  report.checks.push('2v2 elimination ends the match on every client before the 600-second limit; return to town');
  assert.equal(await pages[0].evaluate(()=>window.__pvpTest.snapshot()),originalCharacters);
- await pages[0].locator('#town-party').click();await pages[0].locator('[data-extras] summary').click();await pages[0].locator('[data-party-action="create-pvp"]').click();await pages[0].locator('[data-party-action="build"]').click();
+ await pages[0].locator('[data-town-service="pk-arena"]').click();await pages[0].locator('#pka-entry-tab-rush').click();await pages[0].locator('[data-pka-rush="2"]').click();await pages[0].locator('[data-party-action="build"]').click();
  await pages[0].locator('#pvp-build-editor').waitFor();assert.equal(await pages[0].locator('[data-load="last"]').isDisabled(),false);
  await pages[0].locator('#pvp-stat-str').fill('45');await pages[0].locator('#pvp-stat-str').press('Tab');
  await pages[0].locator('[data-load="last"]').click();assert.equal(await pages[0].locator('#pvp-stat-str').inputValue(),'45');

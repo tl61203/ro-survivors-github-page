@@ -849,6 +849,7 @@ function cancelText(text, mode) {
 // Why a player had to leave the shared map (failed() in standalone-world-boss-arena.js).
 export function arenaEndings(text) {
   return {
+    bad_request: text("El mapa compartido rechazó los datos del juego. Recarga la página y vuelve a entrar.", "The shared map rejected the game data. Reload the page and rejoin.", "多人戰場無法接受遊戲資料，請重新整理頁面後再進場。", "O mapa compartilhado recusou os dados do jogo. Recarregue a página e entre novamente.", "共有マップでゲームデータを受け付けられませんでした。ページを再読み込みしてから再入場してください。"),
     lost: text("No se pudo recuperar la conexión con el mapa compartido.", "The connection to the shared map could not be restored.", "無法恢復多人戰場的連線，本場結束。", "Não foi possível restaurar a conexão com o mapa compartilhado.", "共有マップへの接続を回復できませんでした。"),
     battle_expired: text("No se pudo confirmar tu acceso al combate. Comprueba la conexión y vuelve a entrar.", "Could not verify your battle entry. Check your connection and rejoin.", "無法確認參戰資格，請檢查網路後重新進場。", "Não foi possível confirmar sua entrada na batalha. Verifique a conexão e entre novamente.", "参戦資格を確認できませんでした。通信環境を確認して再入場してください。"),
     replaced: text("Has entrado en el mapa desde otra ventana.", "You joined the shared map from another window.", "你已在另一個視窗進入多人戰場，本場結束。", "Você entrou no mapa por outra janela.", "別のウィンドウで共有マップに入場しました。"),

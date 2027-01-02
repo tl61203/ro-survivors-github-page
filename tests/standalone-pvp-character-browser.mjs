@@ -4,15 +4,16 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {existsSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {createPkArena} from '../server/pk-arena.mjs';
 import {createPartyServer} from '../server/party-server.mjs';
 const root=new URL('../',import.meta.url),results=new URL('../test-results/pvp-character/',import.meta.url);await mkdir(results,{recursive:true});
-let time=Date.now();const app=createPartyServer({now:()=>time,rateNow:Date.now}),base=await app.listen();
+let time=Date.now();const app=createPartyServer({pkArena:createPkArena(),now:()=>time,rateNow:Date.now}),base=await app.listen();
 const server=spawn('python3',['serve_local.py','--no-browser','--port','0','--party-server',base],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{let output='';server.stdout.on('data',d=>{output+=d;const m=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once('error',reject);});
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
 const hook=`
 Be.fpsCap=true;Be.fpsLimit=15;
-window.__characterPvp={world:()=>W,saved:()=>progressSaved(),spawn:()=>{const g=W,start=g.map.start.map(n=>(n+.5)*(dt/2)),expected=g.walk?g.walk.nearestWalkable(...start):start;return {actual:[g.player.x,g.player.y],expected,cell:dt/2,reachable:!g.walk||g.walk.reachable(g.player.x,g.player.y)};},launch:()=>standalonePartyLaunch,character:()=>st(window.__characterId),snapshot:()=>JSON.stringify({characters:Tn(),pets:Ln(),perks:wa()}),
+window.__characterPvp={lobby:()=>ce,world:()=>W,saved:()=>progressSaved(),spawn:()=>{const g=W,start=g.map.start.map(n=>(n+.5)*(dt/2)),expected=g.walk?g.walk.nearestWalkable(...start):start;return {actual:[g.player.x,g.player.y],expected,cell:dt/2,reachable:!g.walk||g.walk.reachable(g.player.x,g.player.y)};},launch:()=>standalonePartyLaunch,character:()=>st(window.__characterId),snapshot:()=>JSON.stringify({characters:Tn(),pets:Ln(),perks:wa()}),
  stats(character){const s=K5(character);return Object.fromEntries(['str','agi','vit','int','dex','luk','atk','matk','def'].map(k=>[k,s[k]]));},
  make(index){const c={...OI('swordsman'),id:crypto.randomUUID(),name:'裝備戰測試'+index,slot:0,job:'swordsman',look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:60,jobLevel:50};io(c);window.__characterId=c.id;const current=st(c.id);rC(current);current.stats.str=30+index;current.stats.vit=20;const weapon=current.inventory.find(i=>Ae[i.itemId]?.slot==='weapon');if(!weapon)throw Error('No fixture weapon');weapon.refine=4;weapon.cards=[Number(Object.keys(Zt)[0])];const talent=Object.values(It).find(t=>t.job==='swordsman'&&t.row===0&&!t.req&&t.start)??Object.values(It).find(t=>t.job==='swordsman'&&t.row===0&&!t.req);current.talents[talent.id]=Math.min(3,talent.maxRank);const pets=Bc();pets.pets.poring={intimacy:1000,at:Date.now(),acc:true};ww(pets);current.pet='poring';const account=wa();account.perks={reroll:3,reroll_card:2,banish:1,focus:1,revive:1};ad(account);io(current);window.dispatchEvent(new Event('ro-local-save-imported'));},
  change(){const c=st(window.__characterId);c.stats.str=1;c.stats.vit=1;c.equipped={};c.talents={};delete c.pet;io(c);const pets=Bc();pets.pets.poring.intimacy=0;pets.pets.poring.acc=false;ww(pets);const account=wa();account.perks={};ad(account);},
@@ -31,20 +32,66 @@ try{
  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  for(let index=0;index<count;index++){
-  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
+  const context=await browser.newContext({locale:'zh-TW',viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
   await page.route('**/build/main-B5fPZH1M.js',r=>r.fulfill({contentType:'text/javascript',body:main+hook}));await page.route('**/standalone-town-network.js',r=>r.fulfill({contentType:'text/javascript',body:fixture}));
   await page.route('**/assets/**',async route=>{const relative=decodeURIComponent(new URL(route.request().url()).pathname.split('/assets/')[1]??'');if(!relative||relative.split('/').includes('..'))return route.abort();const path=new URL('../ro-survivors-frontend-2026-12-02/assets/'+relative,import.meta.url);try{if(!assets.has(path.href))assets.set(path.href,await readFile(path));await route.fulfill({body:assets.get(path.href),contentType:({png:'image/png',json:'application/json',mp3:'audio/mpeg',woff2:'font/woff2'})[relative.split('.').at(-1)]??'application/octet-stream'});}catch{await route.continue();}});
   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__characterPvp&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(index=>window.__characterPvp.make(index),index);
-  const original=await page.evaluate(()=>window.__characterPvp.character());await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});await page.locator('#town-party').click();
-  assert.equal(await page.locator('[name="party-pvp-rules"][value="fair"]').count(),0);
+  const original=await page.evaluate(()=>window.__characterPvp.character());await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});
+  if(quick||uiOnly)await page.locator('#town-party').click();
+  assert.equal(await page.locator('#npc-dialog [data-party-action^="create-pvp"]').count(),0);
   assert.equal(await page.locator('#town-pvp-build').count(),0);
   assert.equal(await page.evaluate(()=>['btn-pvp-build','cp-pvp-build','lobby-pvp-build','pause-pvp-build'].every(id=>getComputedStyle(document.getElementById(id)).display==='none')),true);
   if(uiOnly){people.push({page,context,original});break;}
   if(!quick){
-   if(index===0)await page.locator('[data-extras] summary').click();
-   if(index===0){await page.setViewportSize({width:390,height:844});await page.screenshot({path:fileURLToPath(new URL('selector-'+report.format+'.png',results)),animations:'disabled'});await page.setViewportSize({width:1280,height:900});await page.locator(`[data-party-action="${duel?'create-pvp-1v1':'create-pvp'}"]`).click();}
-   else{const code=[...app.rooms.keys()][0];await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill(code);await page.locator('[data-party-action="join"]').click();}
+   if(index===1){
+    // At 20 FPS this approach used to bounce across the last waypoint forever.
+    await page.evaluate(()=>{
+     const lobby=window.__characterPvp.lobby(),npc=lobby.npcs.find(n=>n.id==='pk-arena');
+     lobby.player.x=npc.x+267;lobby.player.y=npc.y-351;
+     lobby.moveTo(npc.x,npc.y);
+     for(let step=0;step<40&&lobby.talkTo;step++)lobby.tick(.05);
+     if(lobby.talkTo)throw Error("NPC approach did not finish");
+    });
+   }else await page.locator('[data-town-service="pk-arena"]').click();
+   await page.locator('#pka-entry[open]').waitFor();
+   const arena=page.getByRole('tab',{name:'PK 混戰'}),rush=page.getByRole('tab',{name:'送怪戰'});
+   assert.equal(await arena.getAttribute('aria-selected'),'true');
+   assert.ok(await page.locator('#pka-entry-rush').isHidden());
+   await rush.click();
+   assert.ok(await page.locator('#pka-entry-arena').isHidden());
+   assert.equal(await page.locator('#pka-entry-code').getAttribute('aria-describedby'),'pka-entry-rush-help');
+   assert.deepEqual(await page.locator('[data-pka-rush]:enabled').allTextContents(),['1v1 送怪戰','2v2 送怪戰']);
+   assert.equal(await page.locator('#pka-entry-rules').count(),0);
+   const input=page.locator('#pka-entry-code'),join=page.locator(`[data-pka-rush="${duel?1:2}"]`);
+   if(index===0){
+    await input.fill('<bad>');await join.click();
+    assert.match(await page.locator('#pka-entry-note').innerText(),/只能用文字/);
+    assert.equal(app.rooms.size,0);
+    if(!duel){
+     await input.fill('滿房測試');
+     await page.route(base+'/rooms',r=>r.fulfill({status:409,json:{error:'full'},headers:{'access-control-allow-origin':'*'}}),{times:1});
+     await join.click();
+     await page.locator('#pka-entry[open] #pka-entry-note').filter({hasText:'房間已滿'}).waitFor();
+     assert.equal(await input.inputValue(),'滿房測試');
+     assert.equal(await rush.getAttribute('aria-selected'),'true');
+     assert.ok(await page.locator('#pka-entry-arena').isHidden());
+     assert.equal(app.rooms.size,0);
+    }
+    await input.fill(duel?'':'波利  ８８a');
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:fileURLToPath(new URL('selector-'+report.format+'.png',results)),animations:'disabled'});
+   }else{
+    const code=await people[0].page.locator('#party-current-code').inputValue();
+    await input.fill(duel?code.toLowerCase():'波利 88A');
+   }
+   await join.click();
    await page.locator('.party-members').waitFor();
+   assert.equal(await page.locator('#pka-entry').isVisible(),false);
+   assert.equal(app.rooms.size,1);
+   const displayed=await page.locator('#party-current-code').inputValue();
+   if(duel)assert.match(displayed,/^[A-Z2-9]{6}$/);
+   else assert.equal(displayed,'波利 88A');
+   assert.equal(await page.locator('.party-rush-code').innerText(),'房號 '+displayed);
    if(index===0){
     for(const [label,viewport]of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}],['landscape',{width:844,height:390}]]){
      await page.setViewportSize(viewport);await page.waitForTimeout(200);assert.match(await page.locator('.party-trip-text').innerText(),/獸人村/);await page.screenshot({path:fileURLToPath(new URL('orc-room-'+report.format+'-'+label+'.png',results)),animations:'disabled'});

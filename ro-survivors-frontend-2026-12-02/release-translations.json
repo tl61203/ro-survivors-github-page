@@ -1,4 +1,38 @@
 {
+  "2.18.1": {
+    "en": [
+      "[New] When you rent Sleipnir, you leave a trail of feathers as you move. If you rent Mjolnir on a character outside the Swordsman, Acolyte or Merchant job lines, you keep your usual weapon and the hammer floats beside you.",
+      "[Change] The Chronicler of Deeds now offers one more level each for Reroll deck, Reroll card, Banish, Banish card improvement and Focus. Each perk you upgrade gets one extra use per run.",
+      "[Fix] You stay ready when you open the character window or talk to the Expedition Captain, and when the party leader selects the same settings again. If you briefly lose connection, your ready status is restored when you reconnect as long as the party’s objective hasn’t changed.",
+      "[Fix] Fixed an issue that could leave your old slot reserved when you challenged a World Boss again after dying.",
+      "[Fix] The Swordsman talents Wall and Last Breath now appear on the buff bar with their own icons and names.",
+      "[Fix] Fixed an issue that could make your character stop on the way to an NPC at low frame rates."
+    ],
+    "es": [
+      "[Nuevo] Al alquilar Sleipnir, dejas un rastro de plumas al moverte. Si tu personaje no pertenece a las ramas de Espadachín, Acólito o Mercader, al alquilar Mjolnir conservas tu arma habitual y el martillo flota a tu lado.",
+      "[Cambio] El Cronista de hazañas ofrece un nivel más de «Reroll deck», «Reroll card», «Banish», «Banish card improvement» y «Focus». Cada opción que mejores se podrá usar una vez más por partida.",
+      "[Arreglo] Ya no pierdes el estado de preparado si abres la ventana del personaje, hablas con el Capitán de expedición o el líder del grupo vuelve a elegir los mismos ajustes. Tras una breve desconexión, recuperas ese estado al reconectarte si el objetivo del grupo no ha cambiado.",
+      "[Arreglo] Se corrigió un error que podía dejar tu plaza anterior reservada al volver a desafiar al jefe mundial tras morir.",
+      "[Arreglo] Los talentos de Espadachín «Muro» y «Último aliento» ahora aparecen en la barra de efectos con sus propios iconos y nombres.",
+      "[Arreglo] Se corrigió un error que podía hacer que tu personaje se detuviera de camino a un NPC cuando la tasa de fotogramas era baja."
+    ],
+    "pt-BR": [
+      "[Novo] Ao alugar Sleipnir, você deixa um rastro de penas ao se mover. Ao alugar Mjolnir, você mantém sua arma habitual e o martelo flutua ao seu lado. Esse efeito não se aplica a Espadachins, Noviços, Mercadores e suas evoluções.",
+      "[Ajuste] O Cronista de Feitos agora oferece mais um nível de “Reroll deck”, “Reroll card”, “Banish”, “Banish card improvement” e “Focus”. Cada opção aprimorada pode ser usada mais uma vez por partida.",
+      "[Correção] Você continua pronto ao abrir a janela do personagem, ao falar com o Capitão da Expedição ou quando o líder do grupo seleciona as mesmas configurações de novo. Após uma breve desconexão, você volta a ficar pronto ao se reconectar se o objetivo do grupo não mudou.",
+      "[Correção] Corrigido um problema que podia deixar sua vaga anterior reservada ao enfrentar o chefe mundial de novo após morrer.",
+      "[Correção] Os talentos de Espadachim “Muralha” e “Último Suspiro” agora aparecem na barra de efeitos com seus próprios ícones e nomes.",
+      "[Correção] Corrigido um problema que podia fazer o personagem parar no caminho até um NPC quando a taxa de quadros estava baixa."
+    ],
+    "ja": [
+      "[新規] アーティファクトの演出　スレイプニールをレンタルすると、移動した跡に羽が残ります。ソードマン・アコライト・マーチャント系以外の職業でミョルニールをレンタルすると、元の武器を装備したまま、ハンマーがキャラクターの横に浮かびます。",
+      "[調整] 偉業の記録者　「リロール(全体)」「リロール(1枚)」「除外」「強化除外」「フォーカス」をそれぞれもう一段階強化できます。強化した項目は、ランごとに使える回数が一回増えます。",
+      "[修正] パーティの準備　キャラクター画面を開いたり、遠征隊長と話したりしても、準備完了の状態が解除されなくなりました。リーダーが同じ設定を選び直した場合も同様です。短時間の切断後は、パーティの目標が変わっていなければ再接続時に自動で準備完了に戻ります。",
+      "[修正] ワールドボス　戦闘不能後に再挑戦した際、前回の参加枠が解放されないことがある不具合を修正しました。",
+      "[修正] ソードマンのタレント　「壁」と「最後の息」のバフにそれぞれ専用のアイコンと名前を表示します。",
+      "[修正] キャラクターの移動　フレームレートが低いときに、NPCへ向かう途中で立ち止まってしまう不具合を修正しました。"
+    ]
+  },
   "2.18.0": {
     "en": [
       "[New] When you sign in, your Kafra presets sync with your cloud save.",

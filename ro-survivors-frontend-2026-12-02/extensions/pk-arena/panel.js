@@ -2,6 +2,7 @@
 import { enterBattle, leaveBattle, battleMessage } from "../../standalone-battle-entry.js";
 import { uiText } from "../../standalone-ui-text.js";
 import { PARTY_PK_ARENA_STAGE, validatePartyTrip } from "../../standalone-party-protocol.js";
+import { PVP_DELAY_MS, PVP_FAIR_UI_ENABLED, PVP_MAP_NAME, PVP_TEAM_SIZES, pvpRulesName } from "../../standalone-pvp-protocol.js";
 import { PK_CAP, PK_LEVEL_NAMES, PK_MAP, PK_TEAM_CAP, pkLevel, pkTag } from "./protocol.js";
 import { savedChoice, savedRoom, saveRoom } from "./picks.js";
 import { mountArena } from "./arena.js";
@@ -52,26 +53,52 @@ function openable(id, markup) {
 function build() {
   const node = openable("pka-entry", `
     <header class="ro-title"><strong id="pka-entry-title">${uiText("PK 場")}</strong><button type="button" id="pka-entry-close" aria-label="${uiText("關閉")}">×</button></header>
+    <div class="pka-tabs" role="tablist" aria-labelledby="pka-entry-title">
+      <button type="button" role="tab" id="pka-entry-tab-arena" aria-controls="pka-entry-arena" aria-selected="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 3 5 1 12 16m-5-1 5-5m-1 5 2 2M21 3l-5 1-3 4m-3 6-6 6m5-1-5-5m1 5-2 2M3 3l1 5 10 8M21 3l-1 5-4 3"/></svg>
+        ${uiText("PK 混戰")}
+      </button>
+      <button type="button" role="tab" id="pka-entry-tab-rush" aria-controls="pka-entry-rush" aria-selected="false" tabindex="-1">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7 3 3v4l1.5 3A8 8 0 0 0 4 13c0 5 3 8 8 8s8-3 8-8a8 8 0 0 0-.5-3L21 7V3l-5 4a10 10 0 0 0-8 0Z"/><path d="m8 12 2 1m6-1-2 1m-4 4h4"/></svg>
+        ${uiText("送怪戰")}
+      </button>
+    </div>
     <form method="dialog">
-      <p id="pka-entry-status" role="status"></p>
-      <div id="pka-entry-crowds" role="group" aria-label="${uiText("公開場各級人數")}">${PK_LEVEL_NAMES.map(name => `<div><span>${uiText(name)}</span><b>–</b></div>`).join("")}</div>
-      <p id="pka-entry-level"></p>
-      <ul>
-        <li id="pka-entry-hours"></li>
-        <li>${uiText("最多 {0} 人同場，隨時進出；裝備、卡片、天賦和寵物都照角色現況生效。", PK_CAP)}</li>
-        <li>${uiText("戰鬥規則和公會戰相同，傷害、補血和冷卻都由伺服器計算。")}</li>
-        <li>${uiText("點一下其他玩家就會鎖定，技能優先攻擊鎖定的人；點別人即可換目標。")}</li>
-        <li><span id="pka-entry-respawn"></span> ${uiText("這裡不會獲得或損失任何經驗、物品。")}</li>
-      </ul>
-      <label>${uiText("房號")}<input id="pka-entry-code" maxlength="12" autocomplete="off" placeholder="${uiText("不填＝公開場")}"></label>
-      <p class="pka-help">${uiText("填同一個房號就會進到同一場，不分戰力。")}</p>
-      <p class="pka-team" id="pka-entry-team"></p>
+      <label>${uiText("房號")}<input id="pka-entry-code" maxlength="12" autocomplete="off" placeholder="${uiText("最多 12 個字")}"></label>
       <p id="pka-entry-note" role="alert"></p>
-      <div class="pka-actions">
-        <button type="button" class="ro-btn" id="pka-entry-pick">${uiText("選技能進場")}</button>
-        <button type="button" class="ro-btn primary" id="pka-entry-last">${uiText("沿用上次技能")}</button>
-        <button type="button" class="ro-btn primary" id="pka-entry-party">${uiText("設為隊伍目標")}</button>
-      </div>
+      <section id="pka-entry-arena" role="tabpanel" aria-labelledby="pka-entry-tab-arena">
+        <p id="pka-entry-arena-help" class="pka-help">${uiText("PK 混戰留空進公開場，填相同房號可同場對戰，不分戰力。")}</p>
+        <p id="pka-entry-status" role="status"></p>
+        <div id="pka-entry-crowds" role="group" aria-label="${uiText("公開場各級人數")}">${PK_LEVEL_NAMES.map(name => `<div><span>${uiText(name)}</span><b>–</b></div>`).join("")}</div>
+        <p id="pka-entry-level"></p>
+        <details id="pka-entry-info">
+          <summary>${uiText("混戰規則與開放時段")}</summary>
+          <ul>
+            <li id="pka-entry-hours"></li>
+            <li>${uiText("最多 {0} 人同場，隨時進出；裝備、卡片、天賦和寵物都照角色現況生效。", PK_CAP)}</li>
+            <li>${uiText("戰鬥規則和公會戰相同，傷害、補血和冷卻都由伺服器計算。")}</li>
+            <li>${uiText("點一下其他玩家就會鎖定，技能優先攻擊鎖定的人；點別人即可換目標。")}</li>
+            <li><span id="pka-entry-respawn"></span> ${uiText("這裡不會獲得或損失任何經驗、物品。")}</li>
+          </ul>
+        </details>
+        <p class="pka-team" id="pka-entry-team"></p>
+        <div class="pka-actions">
+          <button type="button" class="ro-btn" id="pka-entry-pick">${uiText("選技能進場")}</button>
+          <button type="button" class="ro-btn primary" id="pka-entry-last">${uiText("沿用上次技能")}</button>
+          <button type="button" class="ro-btn primary" id="pka-entry-party">${uiText("設為隊伍目標")}</button>
+        </div>
+      </section>
+      <section id="pka-entry-rush" role="tabpanel" aria-labelledby="pka-entry-tab-rush" hidden>
+        <p id="pka-entry-rush-help" class="pka-help"></p>
+        <div class="pka-team">
+          <strong>${uiText(PVP_MAP_NAME)}${uiText(" · 十分鐘生存戰")}</strong>
+          <div>${uiText("擊殺的怪物會在 {0} 秒後出現在對手場上。", PVP_DELAY_MS / 1000)}</div>
+        </div>
+        ${PVP_FAIR_UI_ENABLED ? `<label>${uiText("PVP 規則")} <select id="pka-entry-rules">${["fair", "character"].map(pvpRules => `<option value="${pvpRules}">${uiText(pvpRulesName({ pvpRules }))}</option>`).join("")}</select></label>` : ""}
+        <div class="pka-actions">
+          ${PVP_TEAM_SIZES.map(size => `<button type="button" class="ro-btn" data-pka-rush="${size}">${uiText("{0}v{1} 送怪戰", size, size)}</button>`).join("")}
+        </div>
+      </section>
     </form>`);
   node.querySelector("#pka-entry-close").onclick = () => node.close();
   return node;
@@ -88,16 +115,66 @@ function teamText(party) {
   return uiText(party.members < 2 ? "整隊會一起進場，自動成為隊友：不會互相攻擊，還能互相補血。設定後全員準備，由隊長出發；至少要 2 人。" : "整隊會一起進場，自動成為隊友：不會互相攻擊，還能互相補血。設定後全員準備，由隊長出發。");
 }
 
-export function openPanel(context) {
+export function openPanel(context, initialTab = "arena") {
   // The language can change between visits.
   if (dialog && !dialog.open && dialog.lang !== uiText("zh-Hant")) { dialog.remove(); dialog = null; }
   dialog ??= build();
   if (dialog.open) return;
   const get = id => dialog.querySelector("#pka-entry-" + id), hero = context.character(), last = hero && savedChoice(hero.id);
-  const status = get("status"), note = get("note"), start = [get("pick"), get("last"), get("party")];
+  const status = get("status"), note = get("note"), input = get("code");
   const party = context.party(), signs = !party || party.leader && party.members <= PK_TEAM_CAP;
-  get("code").value = party?.trip?.stage === PARTY_PK_ARENA_STAGE ? party.trip.code ?? "" : savedRoom(); get("code").disabled = !signs;
+  input.value = party?.trip?.stage === PARTY_PK_ARENA_STAGE ? party.trip.code ?? "" : savedRoom();
   get("team").textContent = teamText(party);
+  get("info").open = false;
+
+  // The same input identifies separate rooms for each format, even outside public hours.
+  const rushHelp = get("rush-help"), rushButtons = dialog.querySelectorAll("[data-pka-rush]");
+  function updateRush() {
+    const available = !!context.enterMonsterRush;
+    rushHelp.textContent = available ? uiText("填相同房號、選相同送怪戰模式即可同場。留空會自動產生房號。") : uiText("請先離開目前的隊伍再建立送怪戰房間。");
+    for (const button of rushButtons) button.disabled = !available;
+  }
+  for (const button of rushButtons) {
+    button.onclick = () => {
+      const code = roomCode();
+      if (code === undefined) return;
+      const failed = message => {
+        openPanel(context, "rush");
+        get("note").textContent = message;
+        input.focus();
+      };
+      if (context.enterMonsterRush?.(Number(button.dataset.pkaRush), get("rules")?.value, code, failed)) dialog.close();
+      else if (!context.enterMonsterRush) updateRush();
+      else rushHelp.textContent = uiText("正在處理組隊或出發，請稍候再試。");
+    };
+  }
+
+  // One code field survives tab changes. Only the active mode's help and actions apply.
+  const tabs = [get("tab-arena"), get("tab-rush")];
+  function selectTab(active) {
+    for (const tab of tabs) {
+      const selected = tab === active;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      dialog.querySelector("#" + tab.getAttribute("aria-controls")).hidden = !selected;
+    }
+    input.setAttribute("aria-describedby", active.getAttribute("aria-controls") + "-help");
+    note.textContent = "";
+    input.form.scrollTop = 0;
+    ready();
+  }
+  for (const tab of tabs) {
+    tab.onclick = () => selectTab(tab);
+    tab.onkeydown = event => {
+      const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1]
+        : ["ArrowLeft", "ArrowRight"].includes(event.key) ? tabs.find(other => other !== tab) : null;
+      if (!next) return;
+      event.preventDefault();
+      selectTab(next);
+      next.focus();
+    };
+  }
+
   const level = pkLevel(hero?.gearScore ?? 0);
   get("level").textContent = party ? uiText("你的戰力（裝備分數）{0}，隊伍進公開場時，依戰力最高的隊員分級。", hero?.gearScore ?? 0)
     : uiText("你的戰力（裝備分數）{0}，公開場會進「{1}」，不會遇到其他級別的人。", hero?.gearScore ?? 0, uiText(PK_LEVEL_NAMES[level]));
@@ -111,7 +188,9 @@ export function openPanel(context) {
   let server = null, open = null, timer = null;
   // Closed: only a room code leads in now. A party may already choose where it goes later.
   const ready = () => {
-    const shut = open === null || !signs, wait = !open && !get("code").value.trim();
+    updateRush();
+    input.disabled = get("rush").hidden ? !signs : !context.enterMonsterRush;
+    const shut = open === null || !signs, wait = !open && !input.value.trim();
     get("pick").disabled = get("last").disabled = shut || wait; get("party").disabled = shut;
   };
   async function check() {
@@ -134,12 +213,12 @@ export function openPanel(context) {
     // The counts change, and somebody may be waiting for the doors to open.
     if (dialog.open) timer = setTimeout(check, REFRESH_MS);
   }
-  get("code").oninput = ready;
+  input.oninput = () => { note.textContent = ""; ready(); };
   dialog.onclose = () => clearTimeout(timer);
   function roomCode() {
-    const code = pkTag(get("code").value);
-    if (code === undefined) { note.textContent = uiText("房號只能用文字、數字、空格、- 和 _，最多 12 個字。"); get("code").focus(); return undefined; }
-    saveRoom(get("code").value.trim());
+    const code = pkTag(input.value);
+    if (code === undefined) { note.textContent = uiText("房號只能用文字、數字、空格、- 和 _，最多 12 個字。"); input.focus(); return undefined; }
+    saveRoom(input.value.trim());
     return code;
   }
   function enter(choice) {
@@ -158,7 +237,8 @@ export function openPanel(context) {
     if (!context.party()?.setTrip(trip)) { note.textContent = uiText("目前無法設定隊伍目標，請確認你是隊長、隊伍連線正常，再試一次。"); return; }
     dialog.close();
   };
-  status.textContent = uiText("正在查詢 PK 場…"); ready();
+  status.textContent = uiText("正在查詢 PK 場…");
+  selectTab(initialTab === "rush" ? tabs[1] : tabs[0]);
   dialog.showModal();
   void check();
 }

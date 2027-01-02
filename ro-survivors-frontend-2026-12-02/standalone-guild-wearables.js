@@ -1,3 +1,5 @@
+import { walkingAnkles } from "./standalone-guild-ankles.js";
+
 // A costume owns only the layers passed to the renderer. The character's real
 // equipment, original animation clock, hit timing and rental stats stay intact.
 const hammerJobs = new Set([
@@ -90,7 +92,7 @@ function bodyPose(sprite,index,compose) {
 // may finish after a recall, a job change, or a different rental.
 export function syncGuildOutfit(sprite, item, loadHammer, loadHelmet) {
   const base = sprite.sheets;
-  const next = item === 2410 || item === 2629 || (item === 5022 && base.headTopId !== 5022 && loadHelmet) ||
+  const next = (item === 2410 && canShowBoots(base)) || item === 2629 || (item === 5022 && base.headTopId !== 5022 && loadHelmet) ||
     (item === 1530 && canHoldGuildHammer(base.bodyJob)) ? item : undefined;
   const previous = sprite.guildOutfit;
   if (previous?.item === next && (!previous || previous.base === base)) return;
@@ -138,13 +140,45 @@ async function loadGuildHammer(sprite,outfit,loadHammer) {
   sprite.refresh();
 }
 
+// A few poses reuse a body frame for opposite facings, e.g. the male
+// rogue's ready stance. Split just those frames in the boot sheet. Keep
+// the original motion, head offsets and all shared sheet data untouched.
+function outfitFrames(body,boots) {
+  const sources = body.frames.map((_,id) => id);
+  const poses = [], opposite = new Map();
+  const actions = {...body.actions};
+  for (const [action,sequence] of Object.entries(body.actions)) {
+    if (action === "dead" || action.startsWith("freeze")) continue;
+    const {dirs} = sequence;
+    const paired = dirs[0][0][0] === dirs[1][0][0];
+    for (const [i,steps] of dirs.entries()) {
+      const dir = paired ? (i|1) : i;
+      for (const [step,[frame,x,y]] of steps.entries()) {
+        let id = frame;
+        if (boots && poses[frame] && (poses[frame].dir > 4) !== (dir > 4)) {
+          if (!opposite.has(frame)) opposite.set(frame,sources.push(frame)-1);
+          id = opposite.get(frame);
+          if (actions[action] === sequence) {
+            actions[action] = {...sequence,dirs:dirs.map(steps => steps.slice())};
+          }
+          actions[action].dirs[i][step] = [id,x,y];
+        }
+        poses[id] ??= {action,dir,x,y,step};
+      }
+    }
+  }
+  return {sources,poses,actions};
+}
+
 // Pack the existing frames into a private sheet. Leave room outside each
 // silhouette for the little feathers. Never write into a shared body palette.
 function dressBody({body,bodyJob,gender},item) {
   const pad = item === 2410 ? 11 : 0;
   const width = Math.max(1024,body.canvas.width);
   let left = 0, top = 0, height = 0;
-  const frames = body.frames.map(({w,h,ox,oy}) => {
+  const {sources,poses,actions} = outfitFrames(body,item === 2410);
+  const frames = sources.map(source => {
+    let {w,h,ox,oy} = body.frames[source];
     w += 2*pad;
     if (left + w > width) { left = 0; top = height; }
     const frame = [left,top,w,h,ox+pad,oy];
@@ -153,31 +187,43 @@ function dressBody({body,bodyJob,gender},item) {
     return frame;
   });
   const c = surface(width,height);
-  const poses = [];
-  for (const [action,{dirs}] of Object.entries(body.actions)) {
-    if (action === "dead" || action.startsWith("freeze")) continue;
-    const paired = dirs[0][0][0] === dirs[1][0][0];
-    dirs.forEach((steps,i) => {
-      for (const [frame,x,y] of steps) {
-        poses[frame] ??= {action,dir:paired ? (i|1) : i,x,y};
-      }
-    });
-  }
-  const mounted = bodyJob.endsWith("_peco");
-  for (const [id,f] of body.frames.entries()) {
-    const [x,y,w,h,ox,oy] = frames[id];
-    c.drawImage(body.canvas,f.x,f.y,f.w,f.h,x+pad,y,f.w,f.h);
-    if (!poses[id]) continue;
+  const ankles = mountedBoots[bodyJob]?.[gender];
+  const walkAnchors = [];
+  function beginFrame([x,y,w,h,ox,oy]) {
     c.save();
     c.beginPath();
     c.rect(x,y,w,h);
     c.clip();
     c.translate(x+ox,y+oy);
+  }
+  for (const [id,source] of sources.entries()) {
+    const f = body.frames[source];
+    const [x,y,,,ox,oy] = frames[id];
+    c.drawImage(body.canvas,f.x,f.y,f.w,f.h,x+pad,y,f.w,f.h);
+    if (!poses[id]) continue;
+    beginFrame(frames[id]);
     if (item === 2629) belt(c,poses[id],gender);
-    else fitBoots(c,f,x+pad,y,id,poses[id],bodyJob,gender,mounted);
+    else if (ankles) stirrups(c,body,ankles,source,poses[id],x+ox,y+oy);
+    else {
+      const anchors = fitBoots(c,body,x+pad,y,source,poses[id],bodyJob,gender);
+      if (anchors) walkAnchors[id] = anchors;
+    }
     c.restore();
   }
-  return new body.constructor(c.canvas,{frames,actions:body.actions});
+  // Decide for a whole direction after fitting the visible boots. A covered
+  // ankle in one stride must not suppress wings in other directions.
+  if (walkAnchors.length) {
+    for (const steps of actions.walk.dirs) {
+      const count = walkAnchors[steps[0][0]]?.length;
+      if (!count || !steps.every(([id]) => walkAnchors[id]?.length === count)) continue;
+      for (const [id] of steps) {
+        beginFrame(frames[id]);
+        for (const point of walkAnchors[id]) wing(c,...point);
+        c.restore();
+      }
+    }
+  }
+  return new body.constructor(c.canvas,{frames,actions});
 }
 
 const colors = {
@@ -255,30 +301,30 @@ const feathers = [
   "  dndd",
 ];
 const clasp = ["  kk  "," bgck ","kgutbk","kctvbk"," bgbk ","  kk  "];
+// Left cuff, right cuff and split between feet for the base male swordsman.
+// Only stationary poses specify anchors here. Walks use per-step ankle positions.
 const swordsmanBoots = {
-  // Tuned for the base male swordsman. Each frame lists the visible ankle
-  // anchors [x,y,side], left and right cuff heights, and the split between feet.
-  0: [[-9,-11,-1],[11,-2,1],-14,-9,0],
-  1: [null,[5,-2,1],-15,-9,-3],
-  2: [null,[-2,-2,1],-10,-12,0],
-  4: [[-10,-7,-1],[9,2,1],-13,-6,-1],
-  6: [null,[1,-2,-1],-12,-10,0],
-  8: [[-10,-3,-1],[10,-5,1],-11,-7,0],
-  9: [[-9,-7,-1],[10,-3,1],-13,-9,0],
-  10: [[-9,-8,-1],[10,3,1],-12,-7,0],
-  11: [[-11,-6,-1],[10,1,1],-8,-8,0],
-  12: [[-10,-4,-1],[10,-5,1],-7,-11,0],
-  13: [[-9,-2,-1],[10,-7,1],-9,-13,0],
-  14: [[-9,4,-1],[10,-8,1],-7,-12,0],
-  15: [[-9,1,-1],[10,-6,1],-8,-8,0],
-  24: [null,[3,0,1],-9,-9,0],
-  25: [null,[7,0,1],-10,-9,-3],
-  26: [null,[13,-1,1],-12,-9,0],
-  27: [null,[8,-3,1],-7,-10,-3],
-  28: [null,[-1,-4,1],-9,-13,0],
-  29: [[11,-5,1],[-1,-3,1],-11,-15,3],
-  30: [[11,-7,1],[-7,0,1],-9,-14,0],
-  31: [[8,-8,1],[-4,1,1],-10,-13,0]
+  0: [-14,-9,0,[-9,-11,-1],[11,-2,1]],
+  1: [-15,-9,-3,[5,-2,1]],
+  2: [-10,-12,0,[-2,-2,1]],
+  4: [-13,-6,-1,[-10,-7,-1],[9,2,1]],
+  6: [-12,-10,0,[1,-2,-1]],
+  8: [-11,-7,0],
+  9: [-13,-9,0],
+  10: [-12,-7,0],
+  11: [-8,-8,0],
+  12: [-7,-11,0],
+  13: [-9,-13,0],
+  14: [-7,-12,0],
+  15: [-8,-8,0],
+  24: [-9,-9,0],
+  25: [-10,-9,-3],
+  26: [-12,-9,0],
+  27: [-7,-10,-3],
+  28: [-9,-13,0],
+  29: [-11,-15,3],
+  30: [-9,-14,0],
+  31: [-10,-13,0],
 };
 const enamel = {
   0xffdebf:0xffffff, 0xebc4a8:0xfffdf7, 0xd7aa91:0xfffbee, 0xc3907a:0xfdf6e5,
@@ -288,11 +334,23 @@ const enamel = {
 };
 
 // For other palettes keep the original sprite's folds and shading.
-function silver(data,i) {
+function silver(data,i,leather) {
   const rgb = data[i] << 16 | data[i+1] << 8 | data[i+2];
   const value = (data[i]*3 + data[i+1]*6 + data[i+2]) / 10;
-  const dye = enamel[rgb] ?? (value < 48 ? 0x373349 : value < 73 ? 0x595775 :
-    value < 95 ? 0x9298ad : value < 126 ? 0xc5d3e3 : value < 165 ? 0xe9eef6 : 0xfffbed);
+  let dye;
+  if (leather === "mage_m") {
+    // The palette mask already excludes the dark outline.
+    dye = value < 80 ? 0xaac6de : 0xf3eeeb;
+  } else if (leather === "wizard_f") {
+    // The sheet alternates light and dark leather mid-stride. Compress
+    // the highlights so a raised toe doesn't flash white.
+    dye = value < 65 ? 0x45425a : value < 95 ? 0x8996b0 :
+      value < 125 ? 0xa8b7cd : value < 165 ? 0xc0cfe1 : 0xd6e2f1;
+  } else {
+    dye = enamel[rgb] ?? (value < 48 ? 0x373349 : value < 73 ? 0x595775 :
+      value < 95 ? 0x868aa8 : value < 125 ? 0xb2bfd7 : value < 150 ? 0xd2e0f3 :
+      value < 185 ? 0xe9f0fa : value < 215 ? 0xf8fbff : 0xfffbed);
+  }
   data[i] = dye >> 16;
   data[i+1] = dye >> 8 & 255;
   data[i+2] = dye & 255;
@@ -303,59 +361,262 @@ function wing(c,x,y,side) {
   stamp(c,x-3*side,y-3,clasp,side);
 }
 
-// Riders' feet are in stirrups. In the rear view the cape covers them,
-// and the crusader's barding hides the lower legs from all directions.
-function stirrups(c,{dir,y},job) {
-  if (dir === 4 || job === "crusader_peco") return;
+// Crusaders and Paladins ride with their boots hidden. Only mounted bodies
+// with visible heels have anchors. The rental and footsteps are independent.
+function canShowBoots({bodyJob,gender}) {
+  return !bodyJob.endsWith("_peco") || !!mountedBoots[bodyJob]?.[gender];
+}
+
+// Body-frame coordinates [ankleX, ankleY, optional second ankleX].
+const mountedBoots = {
+  knight_peco: {
+    f: {
+      0:[12,-30,-16], 1:[-8,-29], 2:[-17,-32], 3:[-16,-36],
+      8:[12,-26,-16], 9:[13,-25,-17], 10:[12,-26,-16], 11:[13,-25,-17], 12:[-4,-22], 13:[-4,-21],
+      14:[-4,-22], 15:[-4,-21], 16:[-11,-26], 17:[-11,-25], 18:[-11,-26], 19:[-11,-25],
+      20:[-14,-28], 21:[-14,-27], 22:[-14,-28], 23:[-14,-27],
+      40:[12,-13,-16], 41:[-7,-12], 42:[-16,-17], 43:[-19,-21],
+      48:[-2,-32], 49:[-10,-14], 50:[-18,-32], 51:[-22,-23],
+      56:[-3,-32], 57:[-3,-33], 58:[-2,-33], 59:[-2,-34], 60:[-2,-33], 61:[-3,-32],
+      62:[-13,-34], 63:[-13,-35], 64:[-13,-36], 65:[-13,-37],
+      76:[6,-35], 77:[6,-34], 78:[-3,-30], 79:[-10,-19], 80:[-10,-19], 81:[-7,-28],
+      82:[-6,-27], 83:[-18,-29], 84:[-27,-26], 85:[-27,-26],
+      96:[0,-32], 97:[1,-39], 98:[-14,-34], 99:[-8,-34],
+      113:[8,-34], 114:[8,-34], 115:[-6,-29], 116:[-18,-17], 117:[-18,-17], 118:[-18,-17],
+      119:[-7,-29], 120:[-14,-30], 121:[-29,-28], 122:[-29,-28], 123:[-29,-28],
+    },
+    m: {
+      0:[15,-33,-18], 1:[2,-34], 2:[-6,-36], 3:[-15,-36],
+      8:[15,-30,-19], 9:[15,-29,-19], 10:[15,-30,-19], 11:[15,-29,-19], 12:[3,-32], 13:[3,-31],
+      14:[3,-32], 15:[3,-31], 16:[-5,-32], 17:[-6,-31], 18:[-6,-31], 19:[-5,-31],
+      20:[-17,-34], 21:[-18,-34], 22:[-18,-33], 23:[-17,-33],
+      40:[15,-16,-18], 41:[-3,-18], 42:[-11,-21], 43:[-20,-27],
+      45:[19,-23], 46:[10,-17], 47:[2,-16], 48:[2,-32], 49:[-6,-15], 50:[-18,-36],
+      51:[-23,-27],
+      56:[1,-32], 57:[1,-33], 58:[2,-33], 59:[2,-34], 60:[2,-32], 61:[-15,-38],
+      62:[-16,-37], 63:[-16,-38], 64:[-16,-39], 65:[-16,-38],
+      76:[-3,-34], 77:[-3,-35], 78:[-13,-34], 79:[-23,-20], 80:[-23,-20], 81:[-14,-37],
+      82:[-13,-36], 83:[-19,-35], 84:[-27,-32], 85:[-27,-32],
+      96:[4,-32], 97:[-2,-37], 98:[-14,-38], 99:[-11,-41],
+      112:[-1,-33], 113:[-1,-34], 114:[-1,-34], 115:[-11,-33], 116:[-22,-19], 117:[-22,-19],
+      118:[-22,-19], 119:[-29,-34], 120:[-29,-34], 121:[-29,-33],
+    },
+  },
+  lord_knight_peco: {
+    f: {
+      0:[12,-22,-16], 1:[-7,-22], 2:[-17,-28], 3:[-18,-35],
+      8:[16,-17,-19], 9:[16,-16,-19], 10:[15,-17,-20], 11:[15,-16,-20], 12:[-3,-20], 13:[-3,-19],
+      14:[-3,-20], 15:[-3,-19], 16:[-15,-20], 17:[-15,-19], 18:[-15,-20], 19:[-15,-19],
+      20:[-22,-25], 21:[-22,-24], 22:[-22,-25], 23:[-22,-24],
+      40:[12,-8,-16], 41:[-7,-8], 42:[-17,-14], 43:[-18,-21],
+      48:[-7,-15], 49:[-7,-1], 50:[-19,-30], 51:[-19,-16],
+      56:[4,-31], 57:[4,-32], 58:[5,-32], 59:[4,-33], 60:[5,-32], 61:[5,-31],
+      62:[-8,-34], 63:[-9,-35], 64:[-9,-36], 65:[-9,-37],
+      76:[-1,-31], 77:[-1,-31], 78:[-11,-30], 79:[-22,-17], 80:[-22,-16], 81:[-19,-43],
+      82:[-19,-43], 83:[-25,-41], 84:[-34,-41], 85:[-34,-40],
+      96:[-3,-20], 97:[-12,-22], 98:[-20,-35], 99:[-17,-37],
+      112:[-1,-31], 113:[-22,-16], 114:[-10,-36], 115:[-10,-36], 116:[-16,-34], 117:[-28,-39],
+      118:[-28,-38], 119:[-28,-38],
+    },
+    m: {
+      0:[15,-19,-19], 1:[3,-17], 2:[-5,-20], 3:[-15,-26],
+      8:[15,-26,-19], 9:[15,-25,-19], 10:[15,-26,-19], 11:[15,-25,-19], 12:[4,-25], 13:[4,-24],
+      14:[4,-25], 15:[4,-24], 16:[-4,-28], 17:[-4,-27], 18:[-4,-28], 19:[-4,-27],
+      20:[-17,-33], 21:[-17,-32], 22:[-17,-33], 23:[-17,-32],
+      40:[15,-10,-19], 41:[3,-8], 42:[-5,-11], 43:[-15,-17],
+      48:[3,-32], 49:[3,-23], 50:[-15,-36], 51:[-15,-27],
+      56:[2,-32], 57:[2,-33], 58:[3,-33], 59:[3,-34], 60:[3,-33], 61:[3,-32],
+      62:[-11,-37], 63:[-12,-36], 64:[-12,-37], 65:[-11,-38], 66:[-11,-36],
+      78:[-2,-34], 79:[-2,-35], 80:[-12,-34], 81:[-25,-19], 82:[-24,-19], 83:[-14,-31],
+      84:[-11,-34], 85:[-18,-29], 86:[-29,-30], 87:[-28,-30],
+      98:[3,-35], 99:[-3,-40], 100:[-17,-40], 101:[-14,-43],
+      115:[-1,-31], 116:[-1,-32], 117:[-1,-32], 118:[-11,-31], 119:[-22,-17], 120:[-22,-17],
+      121:[-22,-17], 122:[-14,-30], 123:[-12,-33], 124:[-19,-28], 125:[-28,-31], 126:[-28,-31],
+      127:[-28,-30],
+    },
+  },
+};
+
+function marked(mask,pixel) {
+  return mask[pixel >> 3] & (1 << (pixel & 7));
+}
+
+// Work in the original body frame. The mount, reins and saddle use the
+// upper palette indices even when their RGB values match the rider's.
+function silverStirrup(c,body,f,ox,oy,x,y,side,front) {
+  if (!body.bootMask) return;
+  const left = Math.max(-f.ox, x-(front ? 8 : side===1 ? 18 : 6));
+  const top = Math.max(-f.oy, y-6);
+  const w = Math.min(f.w-f.ox, x+(front ? 8 : side===1 ? 6 : 18)+1)-left;
+  const h = Math.min(f.h-f.oy, y+(front ? 14 : 11))-top;
+  if (w <= 0 || h <= 0) return;
+  const image = c.getImageData(ox+left,oy+top,w,h);
+  for (let j=0; j<h; j++) {
+    const row = (f.y+f.oy+top+j)*body.canvas.width+f.x+f.ox+left;
+    for (let i=0; i<w; i++) {
+      if (marked(body.bootMask,row+i)) silver(image.data,(j*w+i)*4);
+    }
+  }
+  c.putImageData(image,ox+left,oy+top);
+}
+
+function stirrups(c,body,ankles,id,{action,dir,step},ox,oy) {
+  // Right-facing frames mirror their opposite, except for the male knight's
+  // seated poses. Those frames have their own entries.
+  const mirror = dir > 4 && !ankles[id];
+  const frame = mirror ? body.actions[action].dirs[8-dir][step][0] : id;
+  const point = ankles[frame];
+  if (!point) return;
+  const [x,y,other] = point;
+  const heel = mirror ? -x-1 : x;
   const side = dir > 4 ? -1 : 1;
-  const view = Math.min(dir,8-dir);
-  if (job === "paladin_peco") {
-    if (view === 1 || view === 2) wing(c,side*(view === 1 ? 22 : 16),y+46,side);
-    return;
-  }
-  if (view === 0) {
-    for (const d of [-1,1]) wing(c,18*d,y+48,d);
-  } else {
-    wing(c,[0,4,-6,-13][view]*side,y+(view === 3 ? 56 : 46),side);
-  }
+  silverStirrup(c,body,body.frames[id],ox,oy,heel,y,side,other !== undefined);
+  if (other !== undefined) silverStirrup(c,body,body.frames[id],ox,oy,other,y,-1,true);
+  wing(c,heel,y,side);
+  if (other !== undefined) wing(c,other,y,-1);
 }
 
 const robes = new Set(["priest","high_priest","wizard","high_wizard","professor",
   "crusader","soul_linker","gunslinger","alchemist","paladin"]);
 
+// In these diagonal idle frames the rear toe is higher than the normal
+// sole scan, sometimes joined to the front leg. [width from far edge,
+// cuff height from bottom] is shared by the mirrored pose.
+const raisedToes = {
+  archer_m:[10,23], thief_m:[14,22], merchant_m:[13,23], bard_m:[12,20],
+  hunter_m:[11,21], sniper_m:[11,21], swordsman_m:[12,23], swordsman_f:[12,19],
+  archer_f:[12,20], wizard_f:[14,21], priest_f:[15,20],
+};
+
+// The robe lining and the soles can use the same palette slots. Only
+// these male mage poses expose a shoe outside the hem (including mirrors).
+function mageBootVisible(action, facing, step) {
+  switch (action) {
+    case "walk":
+      if (facing === 0) return [2,3,5,6].includes(step);
+      if (facing === 1) return step !== 0;
+      return facing === 2 && step >= 2 && step !== 4;
+    case "sit": return facing !== 0;
+    case "attack": return facing === 1 && (step === 1 || step === 2);
+    case "attack3": return facing === 1 || step >= 4;
+    case "ready":
+    case "attack2":
+    case "cast": return facing === 1;
+    default: return false;
+  }
+}
+
+// A seated character may tuck both feet under a skirt or behind a cape.
+// Directions 0..4 go from front to back. The other three are mirrors.
+const seatedHidden = {
+  assassin_m:[0,1,2,3,4], high_priest_f:[0,1,2,3,4], wizard_f:[0,1,2,3,4],
+  acolyte_m:[0,1], acolyte_f:[0,1], bard_f:[0], creator_f:[0], priest_f:[0],
+  high_wizard_f:[0], sage_f:[0], professor_f:[0,4],
+  knight_m:[3,4], lord_knight_m:[3,4], wizard_m:[3,4], high_wizard_m:[3,4],
+  soul_linker_f:[3,4], monk_m:[3,4], taekwon_m:[3,4],
+  alchemist_m:[4], assassin_cross_m:[4], assassin_cross_f:[4], assassin_f:[4],
+  bard_m:[4], champion_m:[4], clown_m:[4], creator_m:[4], crusader_m:[4], crusader_f:[4],
+  gunslinger_m:[4], gypsy_f:[4], high_priest_m:[4], mage_f:[4], paladin_m:[4], paladin_f:[4],
+  rogue_f:[4], stalker_m:[4], stalker_f:[4], star_gladiator_f:[4], star_gladiator_m:[4],
+  swordsman_f:[4],
+};
+
+function anklesCovered(job,gender,{action,dir,step}) {
+  const facing = Math.min(dir,8-dir);
+  if (job === "mage" && gender === "m") return !mageBootVisible(action,facing,step);
+  if (action === "sit") return seatedHidden[job+"_"+gender]?.includes(facing) ?? false;
+  if (job === "wizard") {
+    if (gender === "m") return facing === 4;
+    if (facing === 2 && action === "walk") return step === 0 || step === 4;
+    return facing >= 3 && !(action === "attack2" && step >= 4);
+  }
+  if (facing < 3) return false;
+  if (job === "high_wizard" && gender === "m") {
+    if (action === "attack") return step < 3;
+    if (action === "attack2" || action === "attack3") return step < 4;
+    return action !== "hurt" && action !== "cast";
+  }
+  if (job === "crusader" || job === "paladin") {
+    if (action === "hurt") return true;
+    if (action === "idle") return facing === 4;
+    if (action === "walk") return facing === 4 || step === 4 ||
+      (job === "paladin" && gender === "m" && step >= 1 && step <= 5);
+  }
+  return false;
+}
+
+// Female wizard walk, in body coordinates [left top, right top, split x].
+// Only palette slots in the boot mask below the cuff can be recolored.
+const wizardCuffs = [
+  [[-5,-11],[-9,-5],[-12,-2],[-13,3],[-11,-5],[-6,-10],[-2,-12],[3,-13]],
+  [[-13,-4,-6],[-9,-7,-4],[-6,-7,-3],[-2,-7,-2],[-7],[-2],[0],[3]],
+  [[-5],[-10],[-7],[-5],[-4],[-7],[-5],[-2]],
+];
+
 // Find the soles once per frame, not during animation. The gap between
 // the two legs can move substantially during a stride or a melee attack.
-function fitBoots(c,f,x,y,id,pose,job,gender,mounted) {
-  if (mounted) return stirrups(c,pose,job);
+function fitBoots(c,body,x,y,id,pose,job,gender) {
+  const f = body.frames[id], mask = body.bootMask, stride = body.canvas.width;
   const {w,h,ox,oy} = f;
   const {dir,action} = pose;
   const seated = action === "sit";
-  if (seated && (job === "acolyte" || (gender === "f" && ["bard","creator","priest"].includes(job)))) return;
+  const walking = action === "walk";
+  const covered = anklesCovered(job,gender,pose);
+  const leather = job+"_"+gender;
+  const wizard = leather === "wizard_f";
+  // Her profile still shows part of the toe when the ankle is hidden.
+  if (covered && !(wizard && walking && (dir === 2 || dir === 6))) return;
+  const mage = job === "mage" && gender === "m";
   const image = c.getImageData(x,y,w,h);
   const {data} = image;
   const opaque = (a,b) => data[(b*w+a)*4+3] === 255;
+  const boot = (i,j) => opaque(i,j) && (!mask || marked(mask,(f.y+j)*stride+f.x+i));
+  // A knight's cape trim shares indices with the boot. At rest the
+  // standing male shows just the soles below it.
+  const knight = job === "knight" || job === "lord_knight";
+  const cape = knight && gender === "m" && action === "idle" && dir >= 3 && dir <= 5;
+  const toe = action === "idle" && (dir === 1 || dir === 7) && raisedToes[job+"_"+gender];
   const anchors = [];
-  function dye(a,b,top,sole) {
+  function dye(a,b,top,sole,raised=false) {
+    let painted = false;
+    if (cape) top = Math.max(top,h-11);
     for (let j = Math.max(0,top); j <= sole; j++) {
-      for (let i = a; i < b; i++) if (opaque(i,j)) silver(data,(j*w+i)*4);
+      for (let i = a; i < b; i++) {
+        if (toe && !raised && (dir === 1 ? i : w-1-i) < toe[0]) continue;
+        if (!boot(i,j)) continue;
+        silver(data,(j*w+i)*4,leather);
+        painted = true;
+      }
     }
+    return painted;
   }
   const known = job === "swordsman" && gender === "m" && swordsmanBoots[id];
-  if (known) {
-    const [left,right,l,r,split] = known;
+  if (wizard && walking) {
+    // The raised boot can sit above the lower boot's entire scan area.
+    // Dye each cuff independently, mirroring the split for right views.
+    const [l,r=l,split=0] = wizardCuffs[Math.min(dir,8-dir)][pose.step];
+    const edge = ox + (dir > 4 ? -split : split);
+    dye(0,edge,(dir > 4 ? r : l)+oy,h-1);
+    dye(edge,w,(dir > 4 ? l : r)+oy,h-1);
+  } else if (known) {
+    const [l,r,split,...points] = known;
     dye(0,split+ox,l+oy,h-1);
     dye(split+ox,w,r+oy,h-1);
-    if (left) anchors.push(left);
-    if (right) anchors.push(right);
+    anchors.push(...points);
   } else {
-    const robe = robes.has(job) || (job === "mage" && gender === "m") ||
+    const robe = robes.has(job) || mage ||
       (gender === "f" && ["swordsman","acolyte","gypsy"].includes(job));
-    const height = seated ? 8 : robe ? 11 : 17;
-    const bottom = new Int16Array(w).fill(-1);
+    const height = seated ? 8 : robe ? 11 : 15;
+    const profile = dir === 2 || dir === 6;
+    const bottom = new Int16Array(w);
+    // Never substitute the silhouette of a robe for a missing boot mask.
     let start = w, end = 0;
+    bottom.fill(-1);
     for (let i = 0; i < w; i++) {
-      for (let j = h-1; j >= Math.max(h-16,0); j--) {
-        if (!opaque(i,j)) continue;
+      // On a side stride only the leading foot emerges from the mage's robe.
+      if (mage && walking && profile && (dir === 2 ? i : w-1-i) >= w/2) continue;
+      for (let j = h-1; j >= Math.max(h-(cape ? 11 : 16),0); j--) {
+        if (!boot(i,j)) continue;
         bottom[i] = j;
         start = Math.min(start,i);
         end = i+1;
@@ -370,10 +631,11 @@ function fitBoots(c,f,x,y,id,pose,job,gender,mounted) {
       const value = gap - Math.abs(i-mid)*.7;
       if (value > score) { score = value; split = i; }
     }
-    const profile = dir === 2 || dir === 6;
     const separate = end-start >= 20 && (score > 3 || !profile && end-start >= 25);
-    const sections = separate ? [[start,split,-1],[split,end,1]] : [[start,end,dir > 4 ? -1 : 1]];
-    for (const [a,b,side] of sections) {
+    const straight = dir === 0 || dir === 4;
+    const sections = separate ? [[start,split,-1],[split,end,1]] : [[start,end,0]];
+    const feet = [];
+    for (const [a,b,foot] of sections) {
       let sole = -1;
       for (let i = a; i < b; i++) sole = Math.max(sole,bottom[i]);
       if (sole < 0) continue;
@@ -384,14 +646,36 @@ function fitBoots(c,f,x,y,id,pose,job,gender,mounted) {
         left = Math.min(left,i);
         right = i;
       }
-      if (right-left < 3) continue;
-      const center = Math.round((left+right)/2);
-      dye(Math.max(a,center-10), Math.min(b,center+11), sole-height+1, sole);
-      if (dir === 0 || dir === 4 || !separate || side === (dir > 4 ? -1 : 1)) {
-        anchors.push([center-ox+3*side,ankle-oy,side]);
-      }
+      // The toe of the far foot can peek out without a visible ankle.
+      // Include that toe, but stop before the trouser leg above it.
+      const narrow = right-left < 3;
+      const center = narrow ? Math.floor((a+b)/2) : Math.round((left+right)/2);
+      const cuff = narrow ? 8 : height;
+      if (!dye(Math.max(a,center-10),Math.min(b,center+11),sole-cuff+1,sole)) continue;
+      if (walking) continue;
+      // When the legs cross, the visible heel can change. The wing still
+      // trails the character. Only straight front/back views fan out.
+      const outward = foot || (center < ox ? -1 : 1);
+      const side = straight ? outward : (dir > 4 ? -1 : 1);
+      feet.push([center-ox+3*side,ankle-oy,side]);
+    }
+    if (straight || feet.length < 2) anchors.push(...feet);
+    else {
+      const near = dir > 4 ? 0 : 1;
+      // Some poses cross their legs. Choose the lower heel when the
+      // nominal near ankle is a full shoe above the other one.
+      anchors.push(feet[near][1]+8 < feet[1-near][1] ? feet[1-near] : feet[near]);
     }
   }
+  if (toe) {
+    const [width,height] = toe;
+    const start = dir === 1 ? 0 : w-width;
+    dye(start,start+width,h-height,h-1,true);
+  }
   c.putImageData(image,x,y);
+  if (walking) {
+    if (covered) return;
+    return walkingAnkles(job,gender,dir,pose.step);
+  }
   for (const point of anchors) wing(c,...point);
 }

@@ -143,6 +143,11 @@ try {
   await act(healer, "ready").click();
   await act(healer, "ready").filter({ hasText: "取消準備" }).waitFor();
   await act(leader, "trip").click();
+  await leader.locator("#sd-go").click();
+  await leader.locator(".standalone-party").waitFor();
+  await leader.waitForTimeout(500);
+  assert.match(await act(healer, "ready").textContent(), /取消準備/, "confirming the same raid keeps the team ready");
+  await act(leader, "trip").click();
   await leader.locator(`#sd-list [data-stage="${stageId}"]`).click();
   await leader.locator("#sd-go").click();
   for (const page of pages) {

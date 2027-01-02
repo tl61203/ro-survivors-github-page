@@ -1,3 +1,4 @@
+import {isGuildArtifact} from "./standalone-guild-artifacts.js";
 import {validPeerId} from "./standalone-town-protocol.js";
 
 // The equipment profile another south-gate player shows through 查看裝備: the
@@ -23,7 +24,10 @@ function affix(value) {
 function gear(value) {
   if (!record(value) || !INSPECT_SLOTS.includes(value.slot)) return null;
   const itemId = int(value.itemId, 1, 9999999);
-  if (!itemId || (value.cards !== undefined && !Array.isArray(value.cards)) || (value.cards?.length ?? 0) > 4) return null;
+  // Guild loans live outside the save. Neither a peer's gear nor their
+  // cosmetic appearance proves a rental. Filter on both send and receive.
+  if (!itemId || isGuildArtifact(itemId)) return null;
+  if ((value.cards !== undefined && !Array.isArray(value.cards)) || (value.cards?.length ?? 0) > 4) return null;
   const cards = (value.cards ?? []).map(card => int(card, 1, 9999999) ?? null);
   const affixes = Array.isArray(value.affixes) ? value.affixes.slice(0, 8).map(affix).filter(Boolean) : undefined;
   const item = {slot:value.slot, itemId, cards};
@@ -56,7 +60,8 @@ export function sanitizeInspectProfile(value) {
   const profile = {level, jobLevel, stats, talents, gear:items,
     record:{stage:int(source.stage, 0, 999) ?? 0, bestLevel:count(source.bestLevel), wins:count(source.wins), runs:count(source.runs), totalKills:count(source.totalKills), mvps:count(source.mvps)},
     ...(advancedJob ? {advancedJob} : {}),
-    ...(typeof value.gs === "number" && Number.isFinite(value.gs) && value.gs >= 0 ? {gs:Math.min(Math.round(value.gs), 1e9)} : {})};
+    // If gear was dropped, let the panel score the remaining equipment.
+    ...(items.length === value.gear.length && typeof value.gs === "number" && Number.isFinite(value.gs) && value.gs >= 0 ? {gs:Math.min(Math.round(value.gs), 1e9)} : {})};
   return JSON.stringify(profile).length <= MAX_INSPECT_JSON ? profile : null;
 }
 

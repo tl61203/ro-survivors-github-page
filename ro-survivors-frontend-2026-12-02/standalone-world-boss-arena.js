@@ -6,8 +6,9 @@
 // of the world boss to go on against.
 import {
   ARENA_PROTOCOL, ARENA_NEAR, ARENA_INPUT_MS, ARENA_IDLE_INPUT_MS, ARENA_MAX_ACTS, ARENA_SKILLS, ARENA_ALIVE, ARENA_DEAD, ARENA_BUSY,
-  ARENA_HELP_MS, ARENA_MAX_HELP, validArenaHelp, decodeArenaFrame, encodeArenaInput,
+  ARENA_HELP_MS, ARENA_MAX_HELP, validArenaAct, validArenaHelp, decodeArenaFrame, encodeArenaInput,
 } from "./standalone-world-boss-arena-protocol.js";
+import { partyText, validatePartyProfile } from "./standalone-party-protocol.js";
 import { WORLD_BOSS_PACE, WORLD_BOSS_REPORT_SECS } from "./standalone-world-boss-protocol.js";
 
 export const ARENA_TOUCH_AVATARS = 15;
@@ -26,10 +27,10 @@ export function worldBossArenaUrl(endpoint) {
   } catch { return null; }
 }
 
-// The service checks names like a party does.
+// The service counts Unicode characters after NFC normalization, like a party does.
 export function arenaName(name) {
-  const clean = String(name ?? "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 16).trim();
-  return clean.length >= 2 ? clean : "Hunter " + clean;
+  const clean = partyText(name, 16).replace(/[^\p{L}\p{N} _-]/gu, "").trim();
+  return Array.from(clean).length >= 2 ? clean : ("Hunter " + clean).trimEnd();
 }
 
 // party: this member's ticket when a party came in together (server/party-server.mjs).
@@ -37,6 +38,11 @@ export function arenaName(name) {
 export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party = null, native, text = (es, en) => en, touch = false, WebSocketImpl = globalThis.WebSocket, clock = () => performance.now() }) {
   const people = new Map(), byNid = new Map([[BOSS_NID, boss]]), limit = touch ? ARENA_TOUCH_AVATARS : ARENA_NEAR;
   const url = worldBossArenaUrl(endpoint);
+  // Only the appearance shown to other hunters can fall back. Keep the same
+  // character, battle entry and party ticket, including on reconnect.
+  const name = arenaName(run.name);
+  const basic = validatePartyProfile({ name, look: { job: look?.job, gender: look?.gender } });
+  let profile = validatePartyProfile({ name, look }) ?? basic;
   let ws = null, me = null, destroyed = false, final = "", closedAt = 0, askedAt = -Infinity, failures = 0, retry = 0, placed = false;
   let heardAt = 0, checkedAt = clock(), rechecking = false;
   let frame = null, frameAt = -Infinity, points = 0, acts = [], actsAt = -Infinity, sentAt = -Infinity, sentKey = "", pickedAt = -Infinity;
@@ -50,7 +56,7 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   // hunt report brings the result; this is only for when it does not come.
   function failed() {
     if (destroyed || live() || run.over()) return null;
-    if (["battle_expired", "replaced", "full", "version"].includes(final)) return final;
+    if (["battle_expired", "replaced", "full", "version", "bad_request"].includes(final)) return final;
     const event = run.state?.event, serverNow = (run.state?.now ?? Date.now()) + Date.now() - run.receivedAt;
     if (final && clock() - closedAt > GIVE_UP_MS || event && serverNow > event.endsAt + GIVE_UP_MS) return "lost";
     return null;
@@ -100,14 +106,14 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
 
   function connect() {
     if (destroyed || final || run.expired) return;
-    if (!url) { final = "bad_request"; closedAt = clock(); return; }
+    if (!url || !profile) { final = "bad_request"; closedAt = clock(); return; }
     let socket;
     try { socket = new WebSocketImpl(url); } catch { return again(); }
     ws = socket; heardAt = clock();
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
       if (ws !== socket || destroyed || run.expired) return;
-      socket.send(JSON.stringify({ t: "hello", v: ARENA_PROTOCOL, kind: "anon", id: run.pid, entry:run.entry, profile: { name: arenaName(run.name), look }, ...party ? { party } : {} }));
+      socket.send(JSON.stringify({ t: "hello", v: ARENA_PROTOCOL, kind: "anon", id: run.pid, entry:run.entry, profile, ...party ? { party } : {} }));
     };
     socket.onmessage = event => {
       if (ws !== socket || destroyed) return;
@@ -118,7 +124,14 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
     };
     socket.onclose = event => {
       if (ws !== socket) return;
+      const joining = me === null;
       lose();
+      // An older battle service may not accept a newer cosmetic. Retry the
+      // handshake once with the basic look, never a rejected gameplay packet.
+      if (joining && event.reason === "bad_request" && basic && profile !== basic) {
+        profile = basic;
+        return again();
+      }
       if (event.reason === "battle_expired" && run.entry && !rechecking) {
         rechecking = true;
         return again();
@@ -232,7 +245,7 @@ export function mountWorldBossArena({ game: g, boss, run, endpoint, look, party 
   g.onSkillCast = weapon => {
     onSkillCast(weapon);
     if (!live() || g.player.dead || acts.length >= ARENA_MAX_ACTS) return;
-    const act = native.act(weapon);
+    const act = validArenaAct(native.act(weapon));
     if (act) acts.push(act);
   };
 

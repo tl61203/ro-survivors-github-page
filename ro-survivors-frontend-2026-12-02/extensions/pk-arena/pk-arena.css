@@ -6,6 +6,32 @@
 #pka-entry-close { width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 24px; cursor: pointer; }
 .pka-window form { padding: 14px 18px 18px; }
 .pka-window p { margin: 0 0 10px; }
+/* Keep the tabs in place as the panel changes height. Only the body scrolls. */
+#pka-entry[open] {
+  --entry-top: max(12px, 50dvh - 262px);
+  margin-top: var(--entry-top); max-height: calc(100dvh - var(--entry-top) - 12px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#pka-entry-info { margin: 0 0 10px; border-block: 1px solid #d2def1; }
+#pka-entry-info summary { cursor: pointer; color: #2f4e85; font-weight: 700; padding-block: 10px; }
+#pka-entry > :is(header, .pka-tabs) { flex: none; }
+#pka-entry form { overflow: auto; overscroll-behavior: contain; }
+#pka-entry .pka-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #e6eefb; border-bottom: 1px solid #b6c8e5; }
+#pka-entry [role="tab"] {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 46px; padding: 8px; border: 0; cursor: pointer;
+  color: #496186; background: transparent; font: 700 15px/1.3 system-ui, sans-serif;
+}
+#pka-entry [role="tab"]:hover { background: #f2f6fe; }
+#pka-entry [role="tab"][aria-selected="true"] { color: #234b95; background: #fff; box-shadow: inset 0 -3px #3c69bc; }
+#pka-entry [role="tab"]:focus-visible { outline: 2px solid #274e92; outline-offset: -4px; }
+#pka-entry [role="tab"] svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#pka-entry-rush .pka-team { margin-bottom: 16px; }
+#pka-entry-rush select { margin-bottom: 8px; }
+@media (max-height: 420px) {
+  #pka-entry form { padding-block: 6px 10px; }
+  #pka-entry-rush .pka-team { margin-bottom: 8px; padding-block: 5px; }
+}
 #pka-entry-status { font-weight: 700; color: #2f4e85; }
 #pka-entry-crowds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 8px; }
 #pka-entry-crowds div { padding: 6px 4px; border: 2px solid #c3d1e6; border-radius: 8px; background: #fff; text-align: center; line-height: 1.35; }

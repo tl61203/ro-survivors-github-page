@@ -1,4 +1,4 @@
-// A party of two enters the shared world boss from the south gate. The busiest map
+// A solo player returns after dying, then a party of two enters from the south gate. The busiest map
 // has a single seat left, so the service must put both on another one together.
 // They see each other marked among strangers, score their own points, chat, heal and
 // bless each other. The one who falls first can go back to the other, or wait in the
@@ -87,11 +87,11 @@ async function atGate(p) {
   await p.page.locator("#loading").waitFor({ state: "hidden", timeout: 60000 }); await p.page.locator("#town-party").waitFor();
 }
 async function openParty(p) { if (!await p.page.locator(".standalone-party").isVisible()) await p.page.locator("#town-party").click(); await p.page.locator(".standalone-party").waitFor(); }
-async function panel(p) {
+async function panel(p, action = "設為隊伍目標") {
   await p.page.evaluate(() => window.__t.talk("event"));
   await p.page.locator('#sd-list [data-stage="shared_boss"]').click();
   await wait(p, () => !document.querySelector("#sd-go").disabled);
-  assert.equal(await p.page.locator("#sd-go").textContent(), "設為隊伍目標");
+  assert.equal(await p.page.locator("#sd-go").textContent(), action);
   await p.page.locator("#sd-go").click();
 }
 async function depart(list, leader) {
@@ -108,6 +108,51 @@ try {
   browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), headless: true,
     args: ["--enable-unsafe-swiftshader", "--use-angle=metal", "--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
   full = await visitors(7, "Full", 1);
+  // The character picker allows these two letters. They compose to one in NFC.
+  // Departing without a party must still take the last seat on the shared map.
+  const solo = await person("\u110b\u1175", "knight", { width: 1100, height: 800 });
+  const soloHunt = async () => {
+    await panel(solo, "出發");
+    await wait(solo, () => {
+      const state = window.__t.state();
+      return state?.status === "live" && state.count === 8 && state.strangers > 0;
+    }, undefined, 90000);
+    await solo.page.evaluate(() => { const run = window.__t.run(); run.add(10); return run.flush(); });
+    await wait(solo, () => window.__t.state()?.sent >= 10);
+    const state = await solo.state();
+    assert.equal(state.status, "live");
+    assert.equal(state.map, 1);
+    assert.deepEqual(state.mates, []);
+    return state;
+  };
+  report.solo = await soloHunt();
+  // Lose the leave request at the result screen. The next solo departure must
+  // return that seat before starting a fresh run for the same ranked player.
+  let leaves = 0;
+  await solo.page.route("**/battle-entry", route => {
+    const request = route.request();
+    if (request.method() === "POST" && request.postDataJSON().action === "leave" && ++leaves === 1) return route.abort();
+    return route.continue();
+  });
+  await solo.page.evaluate(() => {
+    const w = window.__t.world();
+    w.revivesUsed = 99; w.perksLeft.revive = 0; w.god = false; w.hp = 1; w.pickShieldUntil = 0;
+    for (let i = 0; i < 40 && w.state !== "over"; i++) w.hurtPlayer(1e9);
+  });
+  await solo.page.locator("#wb-result").waitFor();
+  assert.equal(await solo.page.evaluate(() => window.__t.run().ended), "dead");
+  await solo.page.locator("#btn-restart").click();
+  await atGate(solo);
+  report.returned = await soloHunt();
+  assert.equal(leaves, 2);
+  assert.ok(await solo.page.evaluate(() => window.__t.run().state.me.points >= 20), "both hunts counted");
+  // Return the last seat before the two party members use the same network.
+  await Promise.all([
+    solo.page.waitForResponse(r => r.url().endsWith("/battle-entry") && r.request().method() === "POST" && r.ok()),
+    solo.page.evaluate(() => window.__t.run().release()),
+  ]);
+  await solo.page.context().close();
+
   const [leader, member] = await Promise.all([person("王城隊長", "knight", { width: 1280, height: 860 }), person("王城隊員", "wizard", { width: 390, height: 844 }, true)]);
   const both = [leader, member];
   await openParty(leader); await leader.page.locator('[data-party-action="create"]').click();

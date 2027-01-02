@@ -1,5 +1,6 @@
 // Shows your burn, bleed and poison on each boss. They appear under its bar at the
 // top of the screen, or over its head where that bar is hidden, as on phones.
+// A raid hides that bar, so there they go in its own panel. Raids on phones leave them out.
 // Turn it off with ?nomod=boss-effects.
 
 const icons = { burn: "🔥", bleed: "🩸", poison: "☠️" };
@@ -56,17 +57,29 @@ export function showBossEffects({ bosses, language }) {
   const bar = document.getElementById("boss-bar");
   const update = () => {
     const visible = bar.getClientRects().length > 0;
+    const raid = document.getElementById("dark-lord-raid");
+    const phoneRaid = raid && document.documentElement.classList.contains("phone-ui");
+    let inPanel = false;
     bosses().forEach((boss, i) => {
+      if (phoneRaid) return boss.note("");
       const list = describeEffects(boss.effects, language);
+      // The panel follows one boss at a time.
+      if (raid && !inPanel && raid.dataset.boss === boss.id) {
+        inPanel = true;
+        showUnderBar(raid, list);
+        return boss.note("");
+      }
       // The bar has one row per boss, in this order. Past its limit, the last row only counts them.
       const row = visible && bar.children[i]?.matches(":not(.boss-more)") ? bar.children[i] : null;
       if (row) showUnderBar(row, list);
       boss.note(row ? "" : list.map(effect => effect.short).join("  "));
     });
+    // Between bosses the panel stays on screen.
+    if (raid && !inPanel) showUnderBar(raid, []);
   };
   const timer = setInterval(update, 250);
   return () => {
     clearInterval(timer);
-    for (const box of bar.querySelectorAll(".boss-effects")) box.remove();
+    for (const box of document.querySelectorAll("#boss-bar .boss-effects, #dark-lord-raid .boss-effects")) box.remove();
   };
 }

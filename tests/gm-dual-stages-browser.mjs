@@ -50,6 +50,14 @@ try {
       Es.ticker.stop();
       check(trainerDualWield(w)&&w.loadout.trainerOffhand?.itemId===1105,"offhand missing");
       const tower=w.endless;
+      const artifacts=w.trainerGuildStats;
+      check(artifacts && !w.guildArtifact,"missing personal artifacts");
+      const enhanced=w.startStats();
+      w.trainerGuildStats=undefined;
+      const plain=w.startStats();
+      w.trainerGuildStats=artifacts;
+      check(enhanced.speedMult>plain.speedMult && enhanced.damageMult>plain.damageMult &&
+        enhanced.maxHp>plain.maxHp,"missing stat bonus");
       check(tower?Rf.every(({id})=>w.endlessUps?.[id]===yv(id)):w.endlessUps==null,
         "tower upgrades applied in wrong mode");
       const choose=()=>{

@@ -54,6 +54,12 @@ window.expedition={
     const w=W, hero=this.saved();
     const check=(ok,msg)=>{if(!ok)throw Error(msg)};
     check(trainerParty(w)&&!trainerSolo(w)&&trainerBackground(w),"GM party");
+    const artifacts=w.trainerGuildStats, buffed=w.startStats();
+    w.trainerGuildStats=undefined;
+    const ordinary=w.startStats();
+    w.trainerGuildStats=artifacts;
+    check(artifacts && buffed.maxHp>ordinary.maxHp && buffed.damageMult>ordinary.damageMult &&
+      buffed.speedMult>ordinary.speedMult,"Local party artifact bonuses");
     check(hero.lastExpeditionStage===w.stageId,"party stage bookmark");
     check(w.difficulty.pace===1&&!w.banking,"party pace and level-up");
     check(trainerShared(w)===w.coop.isHost,"authority");

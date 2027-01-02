@@ -34,6 +34,8 @@ try {
         const hero = { ...OI("swordsman"), id: "boss-effects", name: "測試", slot: 0, job: "swordsman", look: { gender: "m", hair: 1, hairColor: 0, cloth: 0 }, record: II(), createdAt: Date.now(), level: 1, jobLevel: 1 };
         io(hero); window.dispatchEvent(new Event("ro-local-save-imported")); Gt.hide(); Ws();
         await Zi(st("boss-effects"), undefined, { ...An }, "prontera"); await W.world3d.whenReady();
+      }, async raid() {
+        cl(); await Zi(st("boss-effects"), undefined, { ...An, raidTank: false }, ABBEY_ID); await W.world3d.whenReady();
       } };` }));
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.bossTest && !document.querySelector("#sp-play").disabled, null, { timeout: 90000 });
@@ -86,6 +88,33 @@ try {
     if (name === "desktop") assert.deepEqual(state.all.rows[1], ["🩸 流血 每秒 40"], "the second boss has its own row");
     else assert.match(state.all.notes[0], /🔥.*🩸250\/s.*×2/);
     assert.deepEqual(flat(end.after[shown]), [], "nothing stays after the effects end");
+    // A raid hides the bar at the top, so its own panel shows them. On phones it shows none.
+    const raid = await page.evaluate(async () => {
+      await bossTest.raid();
+      const g = bossTest.world();
+      g.god = true; g.spawn = () => {};
+      const step = () => { g.state = "playing"; g.tick(1 / 60); bossTest.draw(); };
+      const read = async () => {
+        step(); await new Promise(done => setTimeout(done, 600)); step();
+        return { chips: [...document.querySelectorAll("#dark-lord-raid .boss-effects span")].map(chip => chip.textContent), note: g.hpBars.get(boss)?.note?.text ?? "", height: document.getElementById("dark-lord-raid").offsetHeight };
+      };
+      const boss = g.spawnBoss("beelzebub", g.player.x + 150, g.player.y);
+      const before = await read();
+      g.ignite(boss, 10000, "magnum", false, 8); boss.wound = 40; boss.woundSrc = "caltrops";
+      g.addPoison(boss, "envenom", "Veneno", 90, 8);
+      const all = await read();
+      window.endRaidBoss = async () => { g.vanishEnemy(boss); g.bosses = g.bosses.filter(b => b !== boss); return read(); };
+      return { before, all };
+    });
+    await page.screenshot({ path: results + name + "-raid.png" });
+    const gone = await page.evaluate(() => window.endRaidBoss());
+    console.log(name, "raid", JSON.stringify({ ...raid, gone }));
+    assert.deepEqual(raid.before.chips, []); assert.equal(raid.before.note, "");
+    assert.equal(raid.all.chips.length, phone ? 0 : 3, name + " raid panel");
+    if (phone) assert.equal(raid.all.height, raid.before.height, name + " raid panel keeps its height");
+    else assert.match(raid.all.chips[0], /燃燒 剩餘/);
+    assert.equal(raid.all.note, "", "not over the head");
+    assert.deepEqual(gone.chips, [], "nothing stays once the boss is gone");
     assert.deepEqual(errors, []);
     await context.close();
   }));

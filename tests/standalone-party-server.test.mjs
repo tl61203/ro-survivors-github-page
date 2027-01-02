@@ -600,6 +600,34 @@ test("Caddy clients have separate room request and world boss stream limits", as
   }
 });
 
+test("the leader can remove a member who is online, and that character cannot come back",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲"),open:true,v:PARTY_VERSION}),people=[owner];
+  for(const name of ["乙","丙"])people.push(await request(base,`/rooms/${owner.code}/join`,{profile:profile(name)}));
+  const peers=[];for(const {code,mid,token} of people)peers.push(await connect(base,{code,mid,token}));
+  const [a,b,c]=peers,refused=async(peer,packet)=>{const error=peer.next(m=>m.t==="error");peer.send(packet);return (await error).error;};
+  assert.equal(a.messages.find(m=>m.t==="welcome").removeOnline,true);
+  assert.equal(await refused(b,{t:"kick",mid:3,online:true}),"leader_only");
+  assert.equal(await refused(a,{t:"kick",mid:1,online:true}),"member_online","not yourself");
+  assert.equal(await refused(a,{t:"kick",mid:3}),"member_online","they came back before an offline removal arrived");
+  const closed=new Promise(resolve=>c.ws.once("close",(code,reason)=>resolve([code,String(reason)])));
+  const left=b.next(m=>m.t==="room"&&m.room.members.length===2);
+  a.send({t:"kick",mid:3,online:true});
+  // A packet sent before the page hears about it changes nothing.
+  c.send({t:"chat",text:"還在嗎"});
+  assert.deepEqual((await left).room.members.map(m=>m.mid),[1,2]);
+  assert.deepEqual(await closed,[1008,"removed"]);
+  assert.equal(b.messages.some(m=>m.t==="chat"),false);
+  const join=(path,name,more={})=>fetch(base+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:profile(name),...more})}).then(async r=>[r.status,(await r.json()).error]);
+  const {listingId}=(await left).room;
+  assert.deepEqual(await join(`/rooms/${owner.code}/join`,"丙"),[403,"removed"]);
+  assert.deepEqual(await join("/rooms/open/join","丙",{listingId}),[403,"removed"]);
+  // Someone else takes the seat, and the removed character is free to join another party.
+  assert.deepEqual(await join(`/rooms/${owner.code}/join`,"丁"),[201,undefined]);
+  const other=await request(base,"/rooms",{profile:profile("戊")});
+  assert.deepEqual(await join(`/rooms/${other.code}/join`,"丙"),[201,undefined]);
+});
+
 test("an offline member can be removed at once, but not while they still fight on the shared map",async t=>{
   const boss=createWorldBoss({mode:"world",times:"always",minutes:60}),arena=createWorldBossArena({worldBoss:boss});
   const app=createPartyServer({sharedBoss:boss,sharedBossArena:arena}),base=await app.listen();t.after(()=>app.close());
@@ -618,6 +646,7 @@ test("an offline member can be removed at once, but not while they still fight o
   await settled(a,room=>room.members.every(m=>m.ready));a.send({t:"start"});
   const tickets=(await Promise.all(hunts)).map(m=>m.hunt.ticket);
   const player=arena.join({key:"anon:c",token:tickets[2],profile:profile("丙"),send(){},close(){}}).player;
+  assert.equal(await refused(a,{t:"kick",mid:3,online:true}),"member_hunting");
   // Only the party connection dropped: they are still on the map.
   c.ws.terminate();await settled(a,room=>online(room,3)===false);
   assert.equal(await refused(a,{t:"kick",mid:3}),"member_online");

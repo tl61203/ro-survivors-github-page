@@ -180,6 +180,41 @@ test("town counts distinguish zero from a stale, missing or disconnected battle 
   assert.equal(counts.at(-1),2);
 });
 
+test("the PK manager never asks an older server to create an unrelated room",async()=>{
+  const calls=[];
+  await assert.rejects(openParty({serverUrl:"https://party.example/",profile:profile("甲"),mode:"pvp",pvpRules:"character",rushCode:"約戰",storage:null,
+    fetchImpl:async url=>{calls.push(url.pathname);return {ok:true,json:async()=>({pvpRules:["character"]})};}}),/pvp_upgrade_required/);
+  assert.deepEqual(calls,["/health"]);
+});
+
+test("Monster Rush codes match atomically by format and rules, including at server capacity",async t=>{
+  const app=createPartyServer({maxRooms:3}),url=await app.listen();
+  class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}
+  const clients=[];
+  t.after(async()=>{for(const c of clients)c.close();await app.close();});
+  const play=async(name,teamSize,rushCode,pvpRules="character")=>{
+    const client=await openParty({serverUrl:url,profile:profile(name),mode:"pvp",teamSize,rushCode,pvpRules,storage:null,WebSocketImpl:LocalSocket});
+    clients.push(client);await until(()=>client.online);return client;
+  };
+  const tag="南門 01-A";
+  for(const bad of ["A&B","1234567890123",42,{}])await assert.rejects(play("無效",1,bad),/bad_request/);
+  assert.equal(app.rooms.size,0);
+  const [a,b]=await Promise.all([play("甲",1," 南門  ０１-a "),play("乙",1,tag)]);
+  assert.equal(app.rooms.size,1);assert.equal(a.room.code,b.room.code);
+  assert.equal(a.room.rushCode,tag);
+  await until(()=>a.room.members.length===2&&b.room.members.length===2);
+  const other=await play("丙",2,tag),fair=await play("丁",1,tag,"fair");
+  assert.equal(new Set([a.room.code,other.room.code,fair.room.code]).size,3);
+  await assert.rejects(play("戊",1,tag),/full/);
+  await assert.rejects(play("己",2,"另一房"),/capacity/);
+  assert.equal((await play("戊",2,tag)).room.code,other.room.code);
+  assert.deepEqual(await listOpenParties(url),[],"the public co-op directory never lists Monster Rush rooms");
+  assert.ok(!JSON.stringify(await (await fetch(url+"/health")).json()).includes(tag));
+  a.close();b.close();await until(()=>app.rooms.size===2);
+  const next=await play("甲",1,tag);
+  assert.notEqual(next.room.code,a.room.code);
+});
+
 test("browser transport connects three guests, relays combat, and rejoins its original slot after a drop",async t=>{
   const app=createPartyServer(),url=await app.listen();t.after(()=>app.close());
   const sockets=[],clients=[],events=[[],[],[]];
@@ -207,6 +242,31 @@ test("browser transport connects three guests, relays combat, and rejoins its or
   const rejoined=events[0].filter(e=>e.kind==="welcome").at(-1);
   assert.equal(rejoined.me,1);assert.equal(rejoined.host,2);
   assert.deepEqual(events.flat().filter(e=>["fatal","error"].includes(e.kind)),[]);
+});
+
+test("a removed member hears why and does not reconnect; older services do not offer it",async t=>{
+  const app=createPartyServer(),url=await app.listen();t.after(()=>app.close());
+  const errors=[[],[]],opened=[0,0];
+  const socketFor=index=>class extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});opened[index]++;}};
+  const make=async(index,code,WebSocketImpl=socketFor(index))=>{
+    const client=await openParty({serverUrl:url,profile:profile(["甲","乙"][index]),code,WebSocketImpl,onError:reason=>errors[index].push(reason)});
+    t.after(()=>client.close());await until(()=>client.online);return client;
+  };
+  const a=await make(0,null),b=await make(1,a.room.code);
+  await until(()=>a.room.members.length===2&&a.room.members.every(m=>m.online));
+  assert.equal(a.supportsRemoval,true);
+  a.removeMember(2);await until(()=>errors[0].length);
+  assert.deepEqual(errors[0],["member_online"]);assert.equal(b.online,true);
+  a.removeMember(2,true);await until(()=>b.closed);
+  await until(()=>a.room.members.length===1);
+  await new Promise(resolve=>setTimeout(resolve,700));
+  assert.deepEqual(errors[1],["removed"]);assert.equal(opened[1],1);
+  await assert.rejects(make(1,a.room.code),{message:"removed"});
+  class OlderService extends WebSocket {
+    constructor(url){super(url,{origin:"http://127.0.0.1"});}
+    addEventListener(type,listener){super.addEventListener(type,type!=="message"?listener:event=>{const {removeOnline,...message}=JSON.parse(event.data);listener({data:JSON.stringify(message)});});}
+  }
+  assert.equal((await make(1,null,OlderService)).supportsRemoval,false);
 });
 
 test("350% parties relay a full horde in order without duplicating rewards or hits", async t => {

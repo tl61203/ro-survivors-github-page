@@ -26,13 +26,25 @@
 4. 依 [Caddy 與玩家 IP](../server/README.md#caddy-與玩家-ip) 設定 `PARTY_TRUSTED_PROXIES`。只信任實際的代理。代理須轉發 `POST /battle-entry`、兩種王的 `/participation`、原有 HTTP 和 WebSocket 路徑。確認兩個不同網路的測試裝置不會共用代理 IP。
 5. 先發佈新版遊戲，再於場次之間更新戰鬥服務。Compose 與正式環境預設開啟。自行以 Node 在開發環境執行時設定 `BATTLE_ENTRY=on`。保留 `BATTLE_DEVICE_KEY_FILE` 指向的金鑰檔，Compose 預設為資料卷中的 `/data/battle-device.key`。金鑰輪替會改變裝置驗證及討伐身分。檢查 `GET /shared-boss` 的 `battleEntry.accounts`，並用訪客測試同裝置重複入場與正常離場。舊版遊戲沒有入場憑證，開啟限制後須重新整理。需要回退時設 `BATTLE_ENTRY=off` 並重啟戰鬥服務。
 
-出戰確認由 `BATTLE_QUIZ` 控制，更改後要重啟戰鬥服務：
+出戰確認可由有公會戰管理權限的管理員在後台調整，下次進場就生效，重啟後仍保留：
+
+| 欄位 | 預設 | 範圍 |
+|---|---|---|
+| `level` 出題方式 | 1 | 0 關閉、1 舊版免答、2 全部都要答 |
+| `guestHunts` 訪客連續幾場後答題 | 2 | 1–48 |
+| `guestMinutes` 訪客答對後幾分鐘內免答 | 120 | 30–1,440 |
+| `accountHunts` 登入玩家連續幾場後答題 | 3 | 1–48 |
+| `breakMinutes` 休息幾分鐘後重新計算 | 120 | 30–1,440 |
+
+後台使用 `POST /battle-entry/control`，授權方式與 PK 場相同，需要設定 `RO_ADMIN_ORIGIN`。變更存在 `BATTLE_QUIZ_FILE`（Compose 預設為資料卷中的 `/data/battle-quiz`，實際檔名加上 `.settings.sqlite`），最近 30 筆可在後台查看。沒有設定檔案時，重啟後會還原。讀取時也會回報啟動後的攔下人次、答對和答錯次數、舊版免答場數及各網站場數，不含角色名稱。
+
+`BATTLE_QUIZ` 決定還沒在後台改過時的出題方式，後台改過之後以後台為準：
 
 - `on`（預設）：新版遊戲要答題。舊版遊戲無法顯示題目，先免答放行並留下紀錄。
 - `strict`：舊版遊戲也要答題，因此從需要答題的那場起會無法進場，更新遊戲後才能繼續。
 - `off`：所有人都不用答題。
 
-舊版免答時，每人每場記錄一行，以 `[battle quiz]` 開頭，可用 `docker compose logs party | grep "battle quiz"` 查看。`hunts` 是上次答對或休息後連續打的場數，`site` 是遊戲網站的網域，`player` 只分訪客和登入玩家，不記錄角色名稱、帳號或網路位址。新舊版由遊戲進場時送出的 `quiz` 欄位判斷，最早有答題畫面的版本（2027-01-02 發布）還沒有這個欄位，也算舊版，因此要先發布含此欄位的網頁，再更新戰鬥服務。改過的遊戲可以假裝成舊版來免答。等舊版夠少，或有人這樣規避時，再改成 `strict`。
+舊版免答時，每人每場記錄一行，以 `[battle quiz]` 開頭，可用 `docker compose logs party | grep "battle quiz"` 查看。`hunts` 是上次答對或休息後連續打的場數，`site` 是遊戲網站的網域，`player` 只分訪客和登入玩家，不記錄角色名稱、帳號或網路位址。新舊版由遊戲進場時送出的 `quiz` 欄位判斷，最早有答題畫面的版本（2027-01-02 發布）還沒有這個欄位，也算舊版，因此要先發布含此欄位的網頁，再更新戰鬥服務。改過的遊戲可以假裝成舊版來免答。等舊版夠少，或有人這樣規避時，再於後台改成全部都要答，或設定 `strict`。
 
 題目圖片由 `node scripts/build-battle-quiz.mjs` 從遊戲圖檔產生。
 

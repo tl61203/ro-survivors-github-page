@@ -4,14 +4,9 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { quizDefaults } from "./battle-quiz-settings.mjs";
 
-const HOUR = 60 * 60_000;
-// A guest answers after this many hunts in a row, then once the last answer is this old.
-export const GUEST_HUNTS = 2, GUEST_ANSWER = 2 * HOUR;
-// A signed-in player answers after every this many hunts in a row.
-export const ACCOUNT_HUNTS = 3;
-// A break this long ends the row.
-export const BREAK = 2 * HOUR;
+const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const OPEN = 2 * 60_000;            // time to answer one question
 // Every third wrong answer pauses the questions, longer each time, so guessing
 // does not pay. A right answer starts over.
@@ -72,12 +67,16 @@ export function picture(cells) {
   return "data:image/png;base64," + png(rgb).toString("base64");
 }
 
-export function createBattleQuiz({now = Date.now, draw = picture} = {}) {
+// rules: the numbers in force now (battle-quiz-settings.mjs). A change counts from the next entry on.
+export function createBattleQuiz({now = Date.now, draw = picture, rules = () => quizDefaults} = {}) {
   // Per player key: the last hunt of each kind, hunts since the last answer.
   // Kept in memory only; after a restart everyone counts from the start.
   const players = new Map(), open = new Map();
+  // For the admin site, since the service started. asked: players stopped by a
+  // question, not the questions drawn. Nobody is named.
+  const counts = {since:now(), asked:0, right:0, wrong:0};
 
-  const rested = player => now() - Math.max(player.seenAt, player.answeredAt ?? 0) >= BREAK;
+  const rested = player => now() - Math.max(player.seenAt, player.answeredAt ?? 0) >= rules().breakMinutes * MINUTE;
   function needed(pid, account, mode, eventId) {
     const player = players.get(pid);
     // Nobody is asked twice to return to a hunt they already joined.
@@ -85,8 +84,8 @@ export function createBattleQuiz({now = Date.now, draw = picture} = {}) {
     // Once asked, only a right answer helps: waiting at the question is no break.
     if (player.due) return true;
     if (rested(player)) return false;
-    if (!account && player.answeredAt !== null) return now() - player.answeredAt >= GUEST_ANSWER;
-    return player.hunts >= (account ? ACCOUNT_HUNTS : GUEST_HUNTS);
+    if (!account && player.answeredAt !== null) return now() - player.answeredAt >= rules().guestMinutes * MINUTE;
+    return player.hunts >= (account ? rules().accountHunts : rules().guestHunts);
   }
   function remember(pid) {
     const player = players.get(pid) ?? {hunts:0, last:{}, answeredAt:null, due:false, seenAt:0, misses:0, pauses:0, until:0, missedAt:0};
@@ -110,7 +109,7 @@ export function createBattleQuiz({now = Date.now, draw = picture} = {}) {
   // bond: what the answer must come back with (device, network, traits).
   function ask(pid, bond, wrong = false) {
     const player = players.get(pid);
-    if (player) player.due = true;
+    if (player && !player.due) { player.due = true; counts.asked++; }
     if (player?.until > now()) return {error:"battle_quiz_wait", minutes:Math.ceil((player.until - now()) / 60_000)};
     // One open question per player; a new one replaces it.
     for (const [id, quiz] of open) if (quiz.pid === pid) open.delete(id);
@@ -129,6 +128,7 @@ export function createBattleQuiz({now = Date.now, draw = picture} = {}) {
     const picks = Array.isArray(value.picks) ? value.picks : [];
     const right = picks.length === quiz.want.length && quiz.want.every(kind => picks.includes(quiz.cells.indexOf(kind)));
     const player = remember(quiz.pid);
+    counts[right ? "right" : "wrong"]++;
     if (right) Object.assign(player, {answeredAt:now(), due:false, hunts:0, misses:0, pauses:0});
     else {
       player.missedAt = now();
@@ -146,5 +146,5 @@ export function createBattleQuiz({now = Date.now, draw = picture} = {}) {
       players.delete(pid);
     }
   }
-  return {needed, attended, ask, answer, sweep};
+  return {needed, attended, ask, answer, sweep, counts};
 }

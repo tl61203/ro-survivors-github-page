@@ -273,7 +273,8 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     guild: guildService, getParty: () => partyUI, official:whisperIdentity.whisper ? whisperIdentity : null,
     roomCommand: text => guildService?.command(text) || rooms?.command(text) || false });
   lobby.chat = chatUI.chat;
-  const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
+  const ui = createUI(lobby, area, onExit, onCharacter, () => void boot(), chatUI);
+  lobby.characterClosed = () => partyUI?.characterClosed();
   rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const inspector = inspect ? createTownInspect({getNetwork:()=>network,readProfile:inspect.profile,system:chatUI.system,
@@ -315,6 +316,14 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     actions.insertBefore(configure,actions.querySelector("#town-exit"));
   }
   const partyWindow = party ? mountPartyWindow({root:ui.root,jobName:party.jobName,drawPortrait:party.drawPortrait,labels:party.windowLabels,stageName:party.stageName,onOpen:()=>partyUI?.open(),onReady:()=>partyUI?.toggleReady(),onTrip:()=>partyUI?.pickTrip(),onDepart:()=>partyUI?.depart(),onRejoin:()=>partyUI?.rejoin(),onLeave:()=>partyUI?.quit(),guard:()=>{lobby.keys.clear();lobby.movePath=null;}}) : null;
+  // The leader can depart while this player has a window open. Each one closes
+  // the way its own button does. Cloud save prompts stay: they need an answer.
+  const closeWindows = () => {
+    for (const [panel,close] of [["smith","smith-close"],["jeweler","jw-close"],["special-dungeons","sd-close"],["stages","stg-close"],["options","opt-close"]]) {
+      if (document.getElementById(panel)?.classList.contains("hidden") === false) document.getElementById(close).click();
+    }
+    for (const dialog of document.querySelectorAll(["kafra-warehouse","pka-entry","game-friends","game-guild"].map(id => `#${id}[open]`).join())) dialog.close();
+  };
   // A quick-party match lasts one battle: back in the south gate it breaks up
   // instead of staying together like a party the players built themselves.
   const quickEnded = !!party?.resume && isQuickPartyClient(party.resume);
@@ -325,8 +334,8 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     peers:()=>[...(network?.peers?.()??[])].filter(peer=>peer.partyInvites&&peer.id!==id),
     invite:peerId=>partyInvites?.invite(peerId),
     onQuick:party.chooseQuickTrip?(cancel,trip)=>chooseQuick(cancel,trip):null,onChat:chatUI.partyMessage,onBattleCount:ui.battleCount,onWarNotice:warNotices.show,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);chatUI.syncParty(state);syncQuickEntry();refreshPartyPresence();},
-    onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);},
-    onHunt:party.onHunt&&((client,hunt)=>{if(quickParty?.owns(client.room))markQuickPartyClient(client);party.onHunt(client,hunt);})}).then(controller => {
+    onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);closeWindows();party.onStart(client,room);},
+    onHunt:party.onHunt&&((client,hunt)=>{if(quickParty?.owns(client.room))markQuickPartyClient(client);closeWindows();party.onHunt(client,hunt);})}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
     if (!disposed && quickEnded) chatUI.system(uiText("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。"));
     else if (!disposed && controller?.room && party.resume) chatUI.system(controller.expedition ? uiText("隊伍仍保留。隊員按「準備」後，隊長就能在組隊小視窗按「出發」。") : uiText("戰鬥結束，隊伍仍保留。全員準備後，隊長可以再次出發；不想繼續可在組隊視窗離開隊伍。"));

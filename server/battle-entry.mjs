@@ -4,6 +4,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pkNetwork } from "./pk-arena.mjs";
 import { createBattleQuiz } from "./battle-quiz.mjs";
+import { createQuizSettings, quizLevels } from "./battle-quiz-settings.mjs";
 
 const HOLD = 60_000;
 const opaque = () => randomBytes(24).toString("base64url");
@@ -36,10 +37,10 @@ export function battleEntryFromEnv(env) {
       if (!res.ok) throw Error("Account service unavailable");
       return res.status === 204 ? null : res.json();
     }),
-    quiz: env.BATTLE_QUIZ !== "off",
-    // Pages from before the question cannot show it. They pass, and each such
-    // hunt is logged, until BATTLE_QUIZ=strict asks them too.
-    strictQuiz: env.BATTLE_QUIZ === "strict",
+    // BATTLE_QUIZ is where the question starts from. What an administrator
+    // changed later is in the file and comes first.
+    quizLevel: quizLevels[env.BATTLE_QUIZ || "on"] ?? quizLevels.on,
+    quizFile: env.BATTLE_QUIZ_FILE || null,
     log: line => console.log(line),
     sitekey,
     verify: secret && (async (proof, ip, origin) => {
@@ -54,8 +55,11 @@ export function battleEntryFromEnv(env) {
   };
 }
 
-export function createBattleEntry({secret = randomBytes(32), sitekey, verify, redeem, quiz = true, strictQuiz = false, log, now = Date.now}) {
-  const questions = quiz ? createBattleQuiz({now, ...quiz === true ? {} : quiz}) : null;
+export function createBattleEntry({secret = randomBytes(32), sitekey, verify, redeem, quiz, quizLevel, quizFile, log, now = Date.now}) {
+  const settings = createQuizSettings({level:quizLevel, file:quizFile, now, log});
+  const questions = createBattleQuiz({now, rules:() => settings.rules, ...quiz});
+  // Hunts of pages from before the question, per site. Only allowed origins get here.
+  const old = new Map();
   const seats = new Map(), devices = new Map(), accounts = new Map(), networks = new Map();
   const sign = value => createHmac("sha256", secret).update(value).digest("base64url");
   function device() {
@@ -81,7 +85,7 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     drop(seat);
     return false;
   }
-  function sweep() { questions?.sweep(); for (const seat of seats.values()) alive(seat); }
+  function sweep() { questions.sweep(); for (const seat of seats.values()) alive(seat); }
   function lookup(token, mode, ip) {
     const seat = seats.get(token);
     return alive(seat) && seat.mode === mode && seat.net === pkNetwork(ip) ? seat : null;
@@ -107,9 +111,11 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
   function attend(seat) {
     seat.joined = true;
     if (!seat.eventId) return;
-    const hunts = questions?.attended(seat.pid, seat.mode, seat.eventId);
+    const hunts = questions.attended(seat.pid, seat.mode, seat.eventId);
     // No player key, name or address: how long the row is and which site is old.
-    if (hunts && seat.unasked) log?.("[battle quiz] " + JSON.stringify({at:new Date(now()).toISOString(), event:"unasked",
+    if (!hunts || !seat.unasked) return;
+    old.set(seat.unasked, (old.get(seat.unasked) ?? 0) + 1);
+    log?.("[battle quiz] " + JSON.stringify({at:new Date(now()).toISOString(), event:"unasked",
       mode:seat.mode, player:seat.account ? "account" : "guest", hunts, site:seat.unasked}));
   }
   async function enter(value, ip, origin, currentEvent) {
@@ -121,7 +127,7 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     let verified = false, account = null;
     // The network proof and the question may both be due. Turnstile accepts a
     // proof once, so the question remembers that it was already accepted.
-    const answered = value.answer == null ? null : questions?.answer(value.answer,
+    const answered = value.answer == null ? null : questions.answer(value.answer,
       bond => bond.device === id && bond.net === net && bond.fingerprint === fingerprint);
     if (answered?.bond.verified) verified = true;
     const challenge = () => sitekey && verify
@@ -151,8 +157,11 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     if (hunt && (!event || value.eventId != null && value.eventId !== event.id ||
         value.boss != null && value.boss !== event.boss)) return denied("battle_closed");
     const pid = event && sign(account ? "account:"+account : "guest:"+id).slice(0,32);
-    const due = !!event && !!questions?.needed(pid, account, mode, event.id);
-    if (due && (strictQuiz || value.quiz === true || value.answer != null))
+    // Pages from before the question cannot show it. They pass, and each such
+    // hunt is logged, until an administrator asks them too.
+    const {level} = settings.rules;
+    const due = !!event && level !== quizLevels.off && questions.needed(pid, account, mode, event.id);
+    if (due && (level === quizLevels.strict || value.quiz === true || value.answer != null))
       return questions.ask(pid, {device:id, net, fingerprint, verified}, !!answered && !answered.right && !answered.skipped);
     const token = opaque();
     const seat = {mode, token, account, device:id, net, fingerprint, until:now()+HOLD};
@@ -234,5 +243,15 @@ export function createBattleEntry({secret = randomBytes(32), sitekey, verify, re
     if (!seat.socket) drop(seat);
     else if (seat.mode === "world" || seat.mode === "guild") seat.released = true;
   }
-  return {device, enter, waitForGuild, holdReady, attach, joined, release, lookup, report, sweep, accountsEnabled:!!redeem};
+  // For the admin site: the numbers, and what the question did since the start.
+  const control = {
+    manage(actor, request) {
+      const result = settings.manage(actor, request);
+      if (result.error) return result;
+      const sites = [...old].sort((a, b) => b[1] - a[1]);
+      return {...result, counts:{...questions.counts, passed:sites.reduce((n, [, hunts]) => n + hunts, 0)},
+        sites:sites.slice(0, 20).map(([site, hunts]) => ({site, hunts}))};
+    },
+  };
+  return {control, close:settings.close, device, enter, waitForGuild, holdReady, attach, joined, release, lookup, report, sweep, accountsEnabled:!!redeem};
 }

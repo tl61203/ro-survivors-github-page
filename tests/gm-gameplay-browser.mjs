@@ -75,6 +75,14 @@ try {
         },
         checkRun(){
           const r=W, upgrades=r.endlessUps;
+          const artifacts=r.trainerGuildStats;
+          check(artifacts && !r.guildArtifact,"Missing independent GM artifact bonuses");
+          const enhanced=r.startStats();
+          r.trainerGuildStats=undefined;
+          const normal=r.startStats();
+          r.trainerGuildStats=artifacts;
+          check(enhanced.maxHp>normal.maxHp && enhanced.damageMult>normal.damageMult &&
+            enhanced.speedMult>normal.speedMult,"Missing expedition/tower artifact multipliers");
           const hp=r.stats.maxHp;
           if(r.endless){
             check(Rf.every(({id})=>upgrades[id]===yv(id)),"Tower bonuses incomplete");

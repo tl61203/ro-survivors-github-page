@@ -10,8 +10,10 @@ services:
       # Host Caddy, one hop to this loopback-published port.
       PARTY_TRUSTED_PROXIES: "${PARTY_TRUSTED_PROXIES-127.0.0.1,::1,docker-gateway}"
       BATTLE_ENTRY: ${BATTLE_ENTRY:-on}
-      # on lets game pages from before the question pass and logs them, strict asks them too, off asks nobody.
+      # Where the question starts from: on lets game pages from before it pass and logs them, strict asks
+      # them too, off asks nobody. Changes made on the admin site are kept in the file and come first.
       BATTLE_QUIZ: ${BATTLE_QUIZ:-on}
+      BATTLE_QUIZ_FILE: /data/battle-quiz
       BATTLE_DEVICE_KEY_FILE: /data/battle-device.key
       BATTLE_TURNSTILE_SITE_KEY: ${BATTLE_TURNSTILE_SITE_KEY:-}
       BATTLE_TURNSTILE_SECRET: ${BATTLE_TURNSTILE_SECRET:-}

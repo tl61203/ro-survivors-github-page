@@ -147,10 +147,7 @@ export async function enterBattle(base, mode, config, eventId) {
     let code = await device(base), proof, answer;
     const fingerprint = await similarity();
     const held = seatModes.includes(mode) && heldSeat();
-    if (held) {
-      await request(base,{action:"leave",entry:held}).catch(()=>{});
-      heldSeat(null);
-    }
+    if (held) await leaveBattle(base,held);
     // Leaves room for swapped questions.
     for (let i=0; i<30; i++) {
       const pass = mode!=="guild" && config.accounts ? await (await import("./cloud-save.js")).requestEntryPass() : null;
@@ -178,7 +175,11 @@ export async function enterBattle(base, mode, config, eventId) {
   throw Error("battle_failed");
 }
 
-export function leaveBattle(base, entry) {
-  if (entry && heldSeat()===entry) heldSeat(null);
-  if (entry) void request(base,{action:"leave",entry},true).catch(()=>{}); // server timeout is the fallback
+export async function leaveBattle(base, entry) {
+  if (!entry) return;
+  // The map keeps a disconnected seat for a minute. If leaving after death
+  // fails, this tab can return it on the next departure. A late acknowledgement
+  // for the old fight must never clear the new ticket.
+  const reply = await request(base,{action:"leave",entry},true).catch(()=>null);
+  if (reply?.ok && heldSeat()===entry) heldSeat(null);
 }

@@ -2,11 +2,71 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
+import {PNG} from "pngjs";
+import {walkingAnkles} from "../ro-survivors-frontend-2026-12-02/standalone-guild-ankles.js";
 import {createGuildRental, applyGuildAttributes, applyGuildBoots, guildTownEquip, refreshGuildArtifact,
   setGuildArtifact} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
 import {canHoldGuildHammer, syncGuildOutfit} from "../ro-survivors-frontend-2026-12-02/standalone-guild-wearables.js";
-import {drawGuildNecklace} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifact-fx.js";
+import {drawGuildNecklace, renderGuildArtifacts} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifact-fx.js";
 import {createSharedPartyLoot} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
+import {bootMask} from "../ro-survivors-frontend-2026-12-02/standalone-boot-mask.js";
+
+test("Sleipnir uses original palette slots to protect mounts and clothing across dye colors",()=>{
+  const data=new Uint8ClampedArray([0,1,199,200,255,64,63,71,72,88].flatMap(index=>[index,0,0,255]));
+  data[7]=0; // transparent rider pixel
+  const mask=name=>Array.from(bootMask("parts/body_"+name+".json",{data}));
+  assert.deepEqual(mask("knight_peco_f"),[228,3]);
+  assert.deepEqual(mask("lord_knight_peco_m"),[228,3]);
+  assert.deepEqual(mask("crusader_f"),[64,0]);
+  assert.deepEqual(mask("wizard_m"),[160,0]);
+  assert.deepEqual(mask("wizard_f"),[160,0]);
+  assert.equal(bootMask("parts/body_thief_m.json",{data}),undefined);
+  assert.equal(bootMask("parts/equip/sh_knight_peco_f.json",{data}),undefined);
+});
+
+test("Sleipnir walk clasps stay on the indexed body through each eight-step loop",()=>{
+  const assets=new URL("../ro-survivors-frontend-2026-12-02/assets/",import.meta.url);
+  const {characters}=JSON.parse(readFileSync(new URL("manifest.json",assets)));
+  // The rider sheets use separate anchors. A concealed ankle skips the whole
+  // direction, including the opposite view for mirrored poses.
+  const hidden={
+    mage_m:[0,1,2,3,4], wizard_m:[4], wizard_f:[2,3,4], high_wizard_m:[2,3,4],
+    crusader_m:[3,4], crusader_f:[3,4], paladin_m:[3,4], paladin_f:[3,4],
+    sage_m:[4], sage_f:[4], priest_f:[4], assassin_m:[4], high_priest_m:[4],
+    professor_f:[4], high_priest_f:[4], stalker_f:[4],
+  };
+  for (const [job,variants] of Object.entries(characters.bodies)) {
+    if (job.endsWith("_peco")) continue;
+    for (const [gender,{json}] of Object.entries(variants)) {
+      const key=job+"_"+gender;
+      const {frames,actions}=JSON.parse(readFileSync(new URL(json,assets)));
+      const sheet=PNG.sync.read(readFileSync(new URL(json.replace(/\.json$/,".png"),assets)));
+      const mask=bootMask(json,sheet);
+      assert.equal(actions.walk.dirs.length,8);
+      for (const [dir,steps] of actions.walk.dirs.entries()) {
+        assert.equal(steps.length,8);
+        const facing=Math.min(dir,8-dir);
+        const sides=hidden[key]?.includes(facing)?[]:
+          facing===0 || facing===4 ? [-1,1] : [dir>4?-1:1];
+        const cycle=steps.map((_,i)=>walkingAnkles(job,gender,dir,i) ?? []);
+        for (const [i,[id]] of steps.entries()) {
+          const at=key+" direction "+dir+" step "+(i+1);
+          const [u,v,w,h,ox,oy]=frames[id];
+          assert.deepEqual(cycle[i].map(p=>p[2]),sides,at);
+          for (const [j,[x,y,side]] of cycle[i].entries()) {
+            assert.ok(x+ox>=0 && x+ox<w && y+oy>=0 && y+oy<h,at);
+            const pixel=(v+y+oy)*sheet.width+u+x+ox;
+            assert.equal(sheet.data[4*pixel+3],255,at+" on body");
+            if (mask) assert.ok(mask[pixel>>3] & (1<<(pixel&7)),at+" on boot");
+            const [nx,ny]=cycle[(i+1)%8][j];
+            assert.ok(Math.abs(nx-x)<=9 && Math.abs(ny-y)<=9,at+" continuity");
+            if (dir>4) assert.deepEqual(walkingAnkles(job,gender,facing,i),[[-1-x,y,-side]],at);
+          }
+        }
+      }
+    }
+  }
+});
 
 const server = Date.UTC(2026,0,1);
 const at = ms=>new Date(server+ms).toISOString();
@@ -144,6 +204,43 @@ test("the necklace follows body frames, stays under hair and shows a clasp from 
   assert.equal(pose("idle",0),undefined);
 });
 
+test("a mounted Crusader keeps rental footsteps without changing the rider or following a teleport",()=>{
+  const sprite={sheets:{bodyJob:"crusader_peco",gender:"m"},visible:true,alpha:1};
+  const player={x:0,y:0,view:{visible:true,alpha:1},sprite,equip:{shoes:2410}};
+  const centers=[],tiles=[];
+  const scene={player,guildExpedition:true,guildFeathers:{
+    center(x,y){centers.push([x,y]);},draw(tile){tiles.push(tile);},flush(){},
+  }};
+  function frame(time,x,item,quality) {
+    scene.time=time;
+    player.x=x;
+    centers.length=tiles.length=0;
+    renderGuildArtifacts(scene,()=>({}),item,undefined,quality);
+    assert.equal(sprite.guildOutfit,undefined);
+    return centers.length;
+  }
+  assert.equal(frame(0,0),0);
+  assert.equal(frame(.2,40),0); // A shoe in the loadout is not a rental.
+  assert.equal(frame(.3,40,2410),0);
+  assert.equal(frame(.4,40,2410),0);
+  assert.equal(frame(.6,76,2410),1);
+  assert.equal(frame(.8,83,2410),1);
+  assert.deepEqual(centers,[[40,4]]);
+  assert.ok(tiles.includes(3));
+  assert.equal(frame(1,83,2410,"low"),1);
+  assert.deepEqual(tiles,[0]);
+  for (const time of [1.4,1.8,2.1]) assert.equal(frame(time,83,2410),1);
+  assert.equal(frame(2.2,83,2410),0);
+  assert.equal(frame(2.4,120,2410),1);
+  assert.equal(frame(2.6,800,2410),0);
+  assert.equal(frame(2.8,840,2410),1);
+  assert.equal(frame(3,840,2410,"off"),0);
+  assert.equal(frame(3.1,840,2410),0);
+  assert.equal(frame(3.3,880,2410),1);
+  assert.equal(frame(3.4,880),0);
+  assert.equal(frame(3.5,880,2410),0);
+});
+
 test("the necklace leaves ordinary and boss drop rates and the ordinary monster cap intact",()=>{
   const main=readFileSync(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js",import.meta.url),"utf8");
   const begin=main.indexOf("dropEnemyGear(enemy,");
@@ -209,6 +306,73 @@ test("hammer costumes cover exactly the three job families with native sheets, i
     applyGuildAttributes(stats,1530);
     assert.equal(stats.damageMult,1.1);
   }
+});
+
+test("rented hammers float beside non-wielders without taking over the weapon layer",()=>{
+  const makePlayer=x=>({
+    x,y:26,view:{visible:true,alpha:.8,groundLift:2},
+    sprite:{sheets:{bodyJob:"archer",weapon:{}},visible:true,alpha:.5,dir:1,actionName:"ready"},
+  });
+  const player=makePlayer(31), other=makePlayer(54);
+  const weapon=player.sprite.sheets.weapon;
+  const peers=new Map([["guest",{player:other,look:{}}]]);
+  let loaded=false;
+  const draws=[];
+  const scene={player,guildExpedition:true,time:0,guildFx:{
+    hammerReady:()=>loaded, center(x,y,lift){this.position=[x,y,lift];},
+    draw(tile,x,y,w,h,color,alpha){draws.push({position:this.position,x,y,w,h,alpha});},flush(){},
+  }};
+  function frame(item) {
+    draws.length=0;
+    renderGuildArtifacts(scene,()=>({}),item,peers);
+    assert.equal(player.sprite.sheets.weapon,weapon);
+    assert.equal(player.sprite.guildOutfit,undefined);
+    return draws.length;
+  }
+  assert.equal(frame(1530),0); // no placeholder while loading
+  loaded=true;
+  assert.equal(frame(),0); // recalled before the texture arrived
+  assert.equal(frame(1530),1);
+  const start=draws[0];
+  assert.deepEqual(start.position,[31,26,2]);
+  assert.equal(start.alpha,.4);
+  assert.deepEqual([start.x,start.y,start.w,start.h],[44,84,-50,50]);
+  // A wizard and a bow user share the same height and grip orientation.
+  player.sprite.sheets.weaponType="활";
+  assert.equal(frame(1530),1);
+  assert.deepEqual(draws[0],start);
+  other.sprite.sheets.bodyJob="wizard";
+  peers.get("guest").look.artifact=1530;
+  assert.equal(frame(1530),2);
+  assert.deepEqual(draws[0],{...start,position:[54,26,2]});
+  delete peers.get("guest").look.artifact;
+  player.x+=20;
+  player.sprite.dir=7;
+  player.sprite.actionName="attack2";
+  scene.time=.5;
+  assert.equal(frame(1530),1);
+  assert.deepEqual(draws[0].position,[51,26,2]);
+  assert.equal(draws[0].x,start.x);
+  assert.ok(draws[0].y>start.y);
+  player.sprite.actionName="sit";
+  assert.equal(frame(1530),1);
+  assert.ok(draws[0].y<start.y);
+  peers.get("guest").look.artifact=1530;
+  assert.equal(frame(1530),2);
+  assert.equal(frame(),1);
+  assert.deepEqual(draws[0].position,[54,26,2]);
+  other.view.visible=false;
+  assert.equal(frame(),0);
+  other.view.visible=true;
+  other.dead=true;
+  assert.equal(frame(),0);
+  other.dead=false;
+  peers.set("guest",{avatar:{player:other},look:{artifact:1530}});
+  assert.equal(frame(),0);
+  peers.get("guest").artifact=1530;
+  assert.equal(frame(),1);
+  other.sprite.actionName="dead";
+  assert.equal(frame(),0);
 });
 
 test("recall or change of job prevents a late hammer load from replacing the equipped weapon",async()=>{

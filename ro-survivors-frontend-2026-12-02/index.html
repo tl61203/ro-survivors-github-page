@@ -205,6 +205,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-aura.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-boot-mask.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-boss-fury.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-boss-summons.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-card-triggers.js" />
@@ -1461,6 +1462,8 @@
   });
   const root = document.createElement('div');
   root.id = 'trainer-ui';
+  const modRows = rows => rows.map(([scope,title,detail]) =>
+    `<div data-scope="${scope}"><b>${title}</b><small>${detail}</small></div>`).join('');
   root.innerHTML = `<style>
   #trainer-ui {position:fixed;top:var(--trainer-y,12px);right:12px;z-index:2147483647;max-width:calc(100vw - 16px)}
   /* Keep the tower defense controls reachable without moving the saved panel. */
@@ -1632,146 +1635,182 @@
     <p class="scope-note">「個人」在單人和組隊副本都對自己生效。「主機共享」單人也有效，組隊時由戰鬥主機決定，影響全隊。隊長負責選關，戰鬥主機可能是另一名隊員。組隊規則不含對戰、公會戰和南門世界王。</p>
     <div class="fixed-rates">
       <strong>雙持與裝備</strong>
-      <div data-scope="personal"><b>主副手屬性</b><small>兩件裝備的數值各計一次。組隊時副手留在身上，主手拿雙手武器只會隱藏副手外觀。</small></div>
-      <div data-scope="personal"><b>本職全詞綴</b><small>同時加成普攻及本職符合裝備和階級的所有可抽技能。轉職或換裝後自動重算。</small></div>
-      <div data-scope="personal"><b>精煉加成</b><small>精煉上限 +10，基礎屬性提升至 1.70 倍。</small></div>
-      <div data-scope="personal"><b>卡片屬性</b><small>已插入裝備的卡片依各自效果作用於角色。</small></div>
-      <div data-scope="personal"><b>寶石屬性</b><small>已鑲嵌的寶石提供相應屬性，背包中的寶石不計。</small></div>
-      <div data-scope="personal"><b>雙持武器普攻</b><small>兩手各裝一把可用武器，普攻每輪各打一次，兩手分別判斷射程。盾牌或空副手不追加。</small></div>
-      <div data-scope="personal"><b>雙持攻擊技能</b><small>每段命中再結算一擊，包含範圍與持續傷害。特效只播一次，輔助、治療與召喚不重複。</small></div>
-      <div data-scope="personal"><b>副手解鎖技能</b><small>任一把武器都能滿足本職的武器條件。需要盾牌的技能仍要裝盾。</small></div>
-      <div data-scope="personal"><b>副手解鎖天賦</b><small>兩手都能滿足武器條件，同一天賦只套用一次，仍需投入天賦點。</small></div>
+      ${modRows([
+        ["personal", "主副手屬性", "兩件裝備的數值各計一次。組隊時副手留在身上，主手拿雙手武器只會隱藏副手外觀。"],
+        ["personal", "本職全詞綴", "同時加成普攻及本職符合裝備和階級的所有可抽技能。轉職或換裝後自動重算。"],
+        ["personal", "精煉加成", "精煉上限 +10，基礎屬性提升至 1.70 倍。"],
+        ["personal", "卡片屬性", "已插入裝備的卡片依各自效果作用於角色。"],
+        ["personal", "寶石屬性", "已鑲嵌的寶石提供相應屬性，背包中的寶石不計。"],
+        ["personal", "雙持武器普攻", "兩手各裝一把可用武器，普攻每輪各打一次，兩手分別判斷射程。盾牌或空副手不追加。"],
+        ["personal", "雙持攻擊技能", "每段命中再結算一擊，包含範圍與持續傷害。特效只播一次，輔助、治療與召喚不重複。"],
+        ["personal", "副手解鎖技能", "任一把武器都能滿足本職的武器條件。需要盾牌的技能仍要裝盾。"],
+        ["personal", "副手解鎖天賦", "兩手都能滿足武器條件，同一天賦只套用一次，仍需投入天賦點。"],
+      ])}
+    </div>
+    <div class="fixed-rates">
+      <strong>神器加成 · 限本人</strong>
+      ${modRows([
+        ["personal", "雷神之錘", "造成的傷害 +10%。五件神器在單人副本、塔內及本機角色組隊遠征同時生效，無須租用，已租用的不重複計算。"],
+        ["personal", "史雷普尼爾之靴", "移動速度 +12%，最大 HP +12%。"],
+        ["personal", "雷神腰帶", "STR、INT、DEX 各 +15，與女神頸鍊合計各 +23。"],
+        ["personal", "女神頸鍊", "STR、AGI、VIT、INT、DEX、LUK 各 +8。"],
+        ["personal", "太陽神頭盔", "減傷 +10%，受原有減傷上限限制。保留原頭飾。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>移動與防護</strong>
-      <div data-scope="personal"><b>副本自動尋怪與閃避</b><small>AI Auto 先避開攻擊和地面警示，再找 MVP、其他首領、最近的怪。手動移動結束 1.5 秒後恢復。</small></div>
-      <div data-scope="personal"><b>絕對迴避</b><small>迴避自身受到的近戰、遠距、魔法傷害及陷阱攻擊，不保護隊友。</small></div>
-      <div data-scope="personal"><b>免疫負面效果</b><small>防止敵人造成的緩速、冰封、沉默等效果。任務條件與副本倒數仍會進行。</small></div>
-      <div data-scope="personal"><b>每秒回復 100% HP</b><small>存活時每秒回復相當於自身生命上限的血量。</small></div>
-      <div data-scope="personal"><b>優先攻擊護盾</b><small>優先瞄準射程內正在倒數的副本首領護盾。</small></div>
-      <div data-scope="shared"><b>自動破盾</b><small>倒數剩 1 秒時由主機解除剩餘護盾。只有隊員開 MOD 時，仍須靠隊伍傷害破盾。</small></div>
-      <div data-scope="shared"><b>全圖吸取薩滿</b><small>將新出現的薩滿拉到主機角色附近可站立的位置。</small></div>
-      <div data-scope="shared"><b>全圖吸取圖騰</b><small>將新出現的圖騰拉到主機角色附近。</small></div>
-      <div data-scope="solo"><b>劇情自動對話</b><small>自動接續一般對話，轉職與獎勵由你選擇。</small></div>
-      <div data-scope="solo"><b>劇情自動移動</b><small>沿箭頭前往任務點，沒有目標標誌時尋怪。</small></div>
+      ${modRows([
+        ["personal", "副本自動尋怪與閃避", "AI Auto 先避開攻擊和地面警示，再找 MVP、其他首領、最近的怪。手動移動結束 1.5 秒後恢復。"],
+        ["personal", "絕對迴避", "迴避自身受到的近戰、遠距、魔法傷害及陷阱攻擊，不保護隊友。"],
+        ["personal", "免疫負面效果", "防止敵人造成的緩速、冰封、沉默等效果。任務條件與副本倒數仍會進行。"],
+        ["personal", "每秒回復 100% HP", "存活時每秒回復相當於自身生命上限的血量。"],
+        ["personal", "優先攻擊護盾", "優先瞄準射程內正在倒數的副本首領護盾。"],
+        ["shared", "自動破盾", "倒數剩 1 秒時由主機解除剩餘護盾。只有隊員開 MOD 時，仍須靠隊伍傷害破盾。"],
+        ["shared", "全圖吸取薩滿", "將新出現的薩滿拉到主機角色附近可站立的位置。"],
+        ["shared", "全圖吸取圖騰", "將新出現的圖騰拉到主機角色附近。"],
+        ["solo", "劇情自動對話", "自動接續一般對話，轉職與獎勵由你選擇。"],
+        ["solo", "劇情自動移動", "沿箭頭前往任務點，沒有目標標誌時尋怪。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>技能與選卡</strong>
-      <div data-scope="personal"><b>技能欄保留 8 格</b><small>各職業可自行搭配，天賦起始技能改放入選卡池，普攻不占格。</small></div>
-      <div data-scope="personal"><b>普攻冷卻 1 秒</b><small>雙持共用一輪普攻的冷卻。</small></div>
-      <div data-scope="personal"><b>攻擊技能冷卻 0.5 秒</b><small>一般攻擊技能適用，輔助技能沿用原冷卻。</small></div>
-      <div data-scope="personal"><b>指定技能冷卻 10 秒</b><small>衝鋒攻擊、生物調撥、生命體召喚各為 10 秒。</small></div>
-      <div data-scope="personal"><b>優先範圍攻擊</b><small>範圍技能 → 範圍普攻 → 單體技能 → 一般普攻。</small></div>
-      <div data-scope="personal"><b>技能增益延長</b><small>自身技能的持續增益保留到本局結束，次數型效果仍會消耗。</small></div>
-      <div data-scope="personal"><b>自動選卡</b><small>優先選最高轉傷害技能，其次反擊、輔助。塔內另依樓層提供的卡片選擇。</small></div>
-      <div data-scope="personal"><b>無限重抽</b><small>最高轉傷害技能還沒學齊時優先重抽。</small></div>
-      <div data-scope="personal"><b>無限放逐</b><small>排除較低轉的技能卡，保留高轉傷害技能的機會。</small></div>
-      <div data-scope="personal"><b>無限專注</b><small>學齊傷害技能後只專注最高轉，依傷害、反擊、輔助排序。</small></div>
-      <div data-scope="personal"><b>自動選取神祇</b><small>副本 Lv1 解鎖。金框星徽標示神祇強化的技能。先附在第一招攻擊技能，每秒改選最近 10 秒最常施放的攻擊技能，平手不換。多段和雙持只算一次，不選普攻、增益或被動。神祇從第 1 階開始，副本每升 10 級升一階（Lv11、21、31…），切換不降階。無盡之塔每 10 層升一階。</small></div>
-      <div data-scope="personal"><b>自動選取寶箱</b><small>寶箱開啟後優先選空位或能升級的物品。</small></div>
-      <div data-scope="personal"><b>背景戰鬥</b><small>分頁切到背景後繼續戰鬥與選卡。瀏覽器凍結、斷線或電腦休眠會中斷。</small></div>
+      ${modRows([
+        ["personal", "技能欄保留 8 格", "各職業可自行搭配，天賦起始技能改放入選卡池，普攻不占格。"],
+        ["personal", "普攻冷卻 1 秒", "雙持共用一輪普攻的冷卻。"],
+        ["personal", "攻擊技能冷卻 0.5 秒", "一般攻擊技能適用，輔助技能沿用原冷卻。"],
+        ["personal", "指定技能冷卻 10 秒", "衝鋒攻擊、生物調撥、生命體召喚各為 10 秒。"],
+        ["personal", "優先範圍攻擊", "範圍技能 → 範圍普攻 → 單體技能 → 一般普攻。"],
+        ["personal", "技能增益延長", "自身技能的持續增益保留到本局結束，次數型效果仍會消耗。"],
+        ["personal", "自動選卡", "優先選最高轉傷害技能，其次反擊、輔助。塔內另依樓層提供的卡片選擇。"],
+        ["personal", "無限重抽", "最高轉傷害技能還沒學齊時優先重抽。"],
+        ["personal", "無限放逐", "排除較低轉的技能卡，保留高轉傷害技能的機會。"],
+        ["personal", "無限專注", "學齊傷害技能後只專注最高轉，依傷害、反擊、輔助排序。"],
+        ["personal", "自動選取神祇", "副本 Lv1 解鎖。金框星徽標示神祇強化的技能。先附在第一招攻擊技能，每秒改選最近 10 秒最常施放的攻擊技能，平手不換。多段和雙持只算一次，不選普攻、增益或被動。神祇從第 1 階開始，副本每升 10 級升一階（Lv11、21、31…），切換不降階。無盡之塔每 10 層升一階。"],
+        ["personal", "自動選取寶箱", "寶箱開啟後優先選空位或能升級的物品。"],
+        ["personal", "背景戰鬥", "分頁切到背景後繼續戰鬥與選卡。瀏覽器凍結、斷線或電腦休眠會中斷。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>拾取與獎勵</strong>
       <label data-scope="personal"><b>拾取範圍</b><select name="pickup"><option value="1">原範圍</option><option value="0">全圖</option></select><small>選擇自己吸取物品的距離，共用掉落仍由隊伍確認。</small></label>
       <output data-settings-status role="status"></output>
-      <div data-scope="personal"><b>自動收取裝備</b><small>收到裝備時直接放入本局戰利品，結算再判斷去留。</small></div>
-      <div data-scope="personal"><b>自動收取卡片</b><small>拾取後直接記入本局卡片，免手動關閉展示。</small></div>
-      <div data-scope="personal"><b>王卡一次 20 張</b><small>收到符合條件的頭目卡片時，自己的本局獲得量為 20 張。結算仍適用保留上限。</small></div>
-      <div data-scope="shared"><b>拾取金幣 ×20</b><small>套用在副本內共用的拾取金幣，開寶箱仍會扣款。</small></div>
-      <div data-scope="shared"><b>副本內 EXP ×2</b><small>影響本局升級與選卡，全隊共用一次倍率。</small></div>
-      <div data-scope="shared"><b>掉寶率 100%</b><small>保證通過適用的裝備、卡片、寵物蛋機率判定。掉落表、關卡條件和次數上限仍有效。</small></div>
-      <div data-scope="personal"><b>結算基本經驗 ×1000</b><small>正常結算時套用在自己取得的 Base EXP，等級上限不變。</small></div>
-      <div data-scope="personal"><b>結算職業經驗 ×20</b><small>正常結算時套用在自己取得的 Job EXP，職業上限與轉職規則不變。</small></div>
+      ${modRows([
+        ["personal", "自動收取裝備", "收到裝備時直接放入本局戰利品，結算再判斷去留。"],
+        ["personal", "自動收取卡片", "拾取後直接記入本局卡片，免手動關閉展示。"],
+        ["personal", "王卡一次 20 張", "收到符合條件的頭目卡片時，自己的本局獲得量為 20 張。結算仍適用保留上限。"],
+        ["shared", "拾取金幣 ×20", "套用在副本內共用的拾取金幣，開寶箱仍會扣款。"],
+        ["shared", "副本內 EXP ×2", "影響本局升級與選卡，全隊共用一次倍率。"],
+        ["shared", "掉寶率 100%", "保證通過適用的裝備、卡片、寵物蛋機率判定。掉落表、關卡條件和次數上限仍有效。"],
+        ["personal", "結算基本經驗 ×1000", "正常結算時套用在自己取得的 Base EXP，等級上限不變。"],
+        ["personal", "結算職業經驗 ×20", "正常結算時套用在自己取得的 Job EXP，職業上限與轉職規則不變。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>遠征結算 · 自動出售</strong>
-      <div data-scope="personal"><b>背包格數無上限</b><small>使用本機 GM 角色時，保留的裝備都放在背包。卡普拉倉庫可手動存取。</small></div>
-      <div data-scope="personal"><b>保留換裝後總 GS 提升的裝備</b><small>每場重算新掉裝和本角色自本版起自動保留的掉裝。按現有精煉、卡片、寶石和本職詞綴試算，主副手與飾品分開比較。保留可補空位、鎖定和未鑑定裝備。穿戴、強化或手動入庫後停止追蹤。</small></div>
-      <div data-scope="personal"><b>每種卡片留 20 張</b><small>出售背包中可販售卡片超過 20 張的部分，已插卡片不受影響。</small></div>
+      ${modRows([
+        ["personal", "背包格數無上限", "使用本機 GM 角色時，保留的裝備都放在背包。卡普拉倉庫可手動存取。"],
+        ["personal", "保留換裝後總 GS 提升的裝備", "每場重算新掉裝和本角色自本版起自動保留的掉裝。按現有精煉、卡片、寶石和本職詞綴試算，主副手與飾品分開比較。保留可補空位、鎖定和未鑑定裝備。穿戴、強化或手動入庫後停止追蹤。"],
+        ["personal", "每種卡片留 20 張", "出售背包中可販售卡片超過 20 張的部分，已插卡片不受影響。"],
+      ])}
       <div data-scope="personal" class="sale-note"><b>出售所有未鑲嵌寶石</b><small>包含共用袋內的舊寶石和製作品，每顆換 20～160 卡普拉點數。已鑲嵌的寶石保留。</small></div>
     </div>
     <div class="fixed-rates">
       <strong>遠征 · 出發設定</strong>
-      <div data-scope="personal"><b>記住遠征地圖</b><small>出發後記住這個角色上次進入的一般遠征。選關時優先顯示仍可進入的地圖。</small></div>
-      <div data-scope="leader"><b>組隊遠征難度</b><small>隊長在這版選關時套用組隊難度上限。依全隊最低 GS 開啟可用的挑戰。</small></div>
-      <div data-scope="leader"><b>組隊大型遠征難度</b><small>隊長在這版選擇深淵湖或無名島時，難度固定為噩夢。</small></div>
-      <div data-scope="leader"><b>組隊速度 ×1</b><small>隊長在這版設定的一般及大型遠征都以正常速度進行。加入其他隊伍時跟隨該隊設定。</small></div>
-      <div data-scope="leader"><b>組隊立即升級</b><small>隊長在這版出發時，升級就會發牌。是否自動選卡由每位玩家的遊戲決定。</small></div>
-      <div data-scope="member"><b>組隊坦克姿態</b><small>大型遠征出發前，每人可在組隊視窗自行勾選。單人記住的坦克姿態不會帶進隊伍。</small></div>
+      ${modRows([
+        ["personal", "記住遠征地圖", "出發後記住這個角色上次進入的一般遠征。選關時優先顯示仍可進入的地圖。"],
+        ["leader", "組隊遠征難度", "隊長在這版選關時套用組隊難度上限。依全隊最低 GS 開啟可用的挑戰。"],
+        ["leader", "組隊大型遠征難度", "隊長在這版選擇深淵湖或無名島時，難度固定為噩夢。"],
+        ["leader", "組隊速度 ×1", "隊長在這版設定的一般及大型遠征都以正常速度進行。加入其他隊伍時跟隨該隊設定。"],
+        ["leader", "組隊立即升級", "隊長在這版出發時，升級就會發牌。是否自動選卡由每位玩家的遊戲決定。"],
+        ["member", "組隊坦克姿態", "大型遠征出發前，每人可在組隊視窗自行勾選。單人記住的坦克姿態不會帶進隊伍。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>畫面與操作</strong>
-      <div data-scope="personal"><b>技能特效不透明度 20%</b><small>隕石術、暴風雪、天使之光、聖母之祈福、盾牌衝擊、亡命之徒、火力全開。兩招槍手技能的擴散光圈從第一幀就套用，只影響自己的畫面。</small></div>
-      <div data-scope="personal"><b>十字驅魔攻擊不透明度 5%</b><small>只調整特效顯示，傷害不變。</small></div>
-      <div data-scope="personal"><b>拾取動畫半透明</b><small>物品被吸過來的途中降低不透明度。</small></div>
-      <div data-scope="personal"><b>前景幀率解鎖</b><small>前景取消遊戲內幀率上限，實際幀率依顯示器、瀏覽器及效能而定。</small></div>
-      <div data-scope="personal"><b>GM 名稱標示</b><small>自己的戰鬥面板顯示黃色粗體名稱，不會取得管理員權限。</small></div>
+      ${modRows([
+        ["personal", "神器羽毛足跡", "移動時留下白金色羽毛，停下後逐漸消散。只在自己的畫面顯示，不需租用神器。"],
+        ["personal", "雷神之錘漂浮特效", "全職業保留原武器，雷錘在身旁漂浮。關閉特效時隱藏，神器加成仍會生效。"],
+        ["personal", "技能特效不透明度 20%", "隕石術、暴風雪、天使之光、聖母之祈福、盾牌衝擊、亡命之徒、火力全開。兩招槍手技能的擴散光圈從第一幀就套用，只影響自己的畫面。"],
+        ["personal", "十字驅魔攻擊不透明度 5%", "只調整特效顯示，傷害不變。"],
+        ["personal", "拾取動畫半透明", "物品被吸過來的途中降低不透明度。"],
+        ["personal", "前景幀率解鎖", "前景取消遊戲內幀率上限，實際幀率依顯示器、瀏覽器及效能而定。"],
+        ["personal", "GM 名稱標示", "自己的戰鬥面板顯示黃色粗體名稱，不會取得管理員權限。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>城鎮 · 裝備與背包</strong>
-      <div data-scope="town"><b>全身裝備可精煉</b><small>各部位精煉成功率 100%，不耗礦石。</small></div>
-      <div data-scope="town"><b>一鍵精煉 +10</b><small>選定一件裝備後，可直接升到上限。</small></div>
-      <div data-scope="town"><b>技能洗鍊 · 免費</b><small>傳說、聖物裝備的技能或普攻詞綴，100% 洗出「本職全詞綴」。可一鍵洗鍊全身，已洗好的會跳過。</small></div>
-      <div data-scope="town"><b>換裝轉移</b><small>同部位轉移相容的精煉、卡片與寶石。本職全詞綴與新裝的技能或普攻詞綴互換。</small></div>
-      <div data-scope="town"><b>聖物裝備 6 卡槽</b><small>依聖物品質開放 6 個插卡位置。</small></div>
-      <div data-scope="town"><b>聖物裝備 6 寶石槽</b><small>依聖物品質開放 6 個鑲嵌位置。</small></div>
-      <div data-scope="town"><b>全身一鍵裝卡</b><small>在裝備頁選卡，依持有量補滿相容空槽，保留已插的卡片。單件聖物仍可一次插 6 張。</small></div>
-      <div data-scope="town"><b>全身一鍵裝滿寶石</b><small>在裝備頁切到寶石，或在珠寶商的鑲嵌頁選一種寶石。依持有量補滿全身相容空槽，保留已鑲嵌的寶石。也可全身卸下或單件裝 6 顆。</small></div>
-      <div data-scope="town"><b>批量製作傳說寶石</b><small>製作不耗寶石粉，品質固定為傳說。綠色範圍寶石僅有傳說，每顆 +2%，裝在雙手武器上每顆 +4%。傳說橘色範圍寶石維持 +9%。</small></div>
-      <div data-scope="town"><b>王卡商店</b><small>武器商人依持有量由少到多排列，預設購買 20 張。</small></div>
-      <div data-scope="town"><b>GM 卡專賣店</b><small>武器商人獨家販售「無法辨識的卡」。全裝備部位可用。每張全素質 +6、爆擊傷害 +15%，爆擊與傷害各 +4%，雙重詠唱與貫穿機率各 +3%。對菁英怪與頭目傷害、對頭目與不死族傷害各 +5%。</small></div>
-      <div data-scope="town"><b>卡片批量販售</b><small>可調整出售數量，批量清理時每種保留 20 張。</small></div>
-      <div data-scope="town"><b>裝備升級提示</b><small>綠色 UP 表示換裝後有提升，「新」只表示還沒查看。</small></div>
+      ${modRows([
+        ["town", "全身裝備可精煉", "各部位精煉成功率 100%，不耗礦石。"],
+        ["town", "一鍵精煉 +10", "選定一件裝備後，可直接升到上限。"],
+        ["town", "技能洗鍊 · 免費", "傳說、聖物裝備的技能或普攻詞綴，100% 洗出「本職全詞綴」。可一鍵洗鍊全身，已洗好的會跳過。"],
+        ["town", "換裝轉移", "同部位轉移相容的精煉、卡片與寶石。本職全詞綴與新裝的技能或普攻詞綴互換。"],
+        ["town", "聖物裝備 6 卡槽", "依聖物品質開放 6 個插卡位置。"],
+        ["town", "聖物裝備 6 寶石槽", "依聖物品質開放 6 個鑲嵌位置。"],
+        ["town", "全身一鍵裝卡", "在裝備頁選卡，依持有量補滿相容空槽，保留已插的卡片。單件聖物仍可一次插 6 張。"],
+        ["town", "全身一鍵裝滿寶石", "在裝備頁切到寶石，或在珠寶商的鑲嵌頁選一種寶石。依持有量補滿全身相容空槽，保留已鑲嵌的寶石。也可全身卸下或單件裝 6 顆。"],
+        ["town", "批量製作傳說寶石", "製作不耗寶石粉，品質固定為傳說。綠色範圍寶石僅有傳說，每顆 +2%，裝在雙手武器上每顆 +4%。傳說橘色範圍寶石維持 +9%。"],
+        ["town", "王卡商店", "武器商人依持有量由少到多排列，預設購買 20 張。"],
+        ["town", "GM 卡專賣店", "武器商人獨家販售「無法辨識的卡」。全裝備部位可用。每張全素質 +6、爆擊傷害 +15%，爆擊與傷害各 +4%，雙重詠唱與貫穿機率各 +3%。對菁英怪與頭目傷害、對頭目與不死族傷害各 +5%。"],
+        ["town", "卡片批量販售", "可調整出售數量，批量清理時每種保留 20 張。"],
+        ["town", "裝備升級提示", "綠色 UP 表示換裝後有提升，「新」只表示還沒查看。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>城鎮 · 角色與收藏</strong>
-      <div data-scope="town"><b>素質點數無限</b><small>可單獨加點或一鍵加滿。</small></div>
-      <div data-scope="town"><b>天賦點數無限</b><small>可一鍵加滿，多條分支和專精可同時選擇。</small></div>
-      <div data-scope="town"><b>事蹟點數無限</b><small>購買強化時不受剩餘事蹟點數限制。</small></div>
-      <div data-scope="town"><b>卡普拉點數無限</b><small>使用自己的單機角色時可用點數顯示為無限。</small></div>
-      <div data-scope="town"><b>免費卡片轉蛋</b><small>抽取卡片不消耗原本的抽取資源。</small></div>
-      <div data-scope="town"><b>無限扭蛋</b><small>其他支援的扭蛋可重複抽取。</small></div>
-      <div data-scope="town"><b>雪夜祭禮物</b><small>可重複領取雪夜祭禮物。</small></div>
-      <div data-scope="town"><b>解鎖全寵物</b><small>自動補齊目前圖鑑中的寵物，包含後續更新的種類。</small></div>
-      <div data-scope="town"><b>寵物親密度全滿</b><small>現有與新補齊的寵物親密度設為 1000。</small></div>
-      <div data-scope="town"><b>外觀與隱形盾</b><small>開放外觀及塔內服裝顏色。隱形盾保留盾牌屬性，隱藏盾牌與持盾待機動作。</small></div>
-      <div data-scope="town"><b>時裝設計師</b><small>造型師旁可管理時裝，使用與南門相同的清單。</small></div>
-      <div data-scope="town"><b>記住上次使用的角色</b><small>下次登入時依帳號選取上次使用的角色。</small></div>
-      <div data-scope="town"><b>城鎮坐姿</b><small>Insert 切換坐姿，坐下時按 Shift 加滑鼠右鍵轉向。關閉選單後維持坐姿。</small></div>
-      <div data-scope="town"><b>請勿觀看</b><small>南門不公開裝備、素質、天賦與戰績明細，仍可查看他人公開資料。職業及角色外觀仍會顯示。</small></div>
-      <div data-scope="town"><b>重設視角</b><small>連按兩下滑鼠中鍵重設視角。</small></div>
+      ${modRows([
+        ["town", "素質點數無限", "可單獨加點或一鍵加滿。"],
+        ["town", "天賦點數無限", "可一鍵加滿，多條分支和專精可同時選擇。"],
+        ["town", "事蹟點數無限", "購買強化時不受剩餘事蹟點數限制。"],
+        ["town", "卡普拉點數無限", "使用自己的單機角色時可用點數顯示為無限。"],
+        ["town", "免費卡片轉蛋", "抽取卡片不消耗原本的抽取資源。"],
+        ["town", "無限扭蛋", "其他支援的扭蛋可重複抽取。"],
+        ["town", "雪夜祭禮物", "可重複領取雪夜祭禮物。"],
+        ["town", "解鎖全寵物", "自動補齊目前圖鑑中的寵物，包含後續更新的種類。"],
+        ["town", "寵物親密度全滿", "現有與新補齊的寵物親密度設為 1000。"],
+        ["town", "外觀與隱形盾", "開放外觀及塔內服裝顏色。隱形盾保留盾牌屬性，隱藏盾牌與持盾待機動作。"],
+        ["town", "時裝設計師", "造型師旁可管理時裝，使用與南門相同的清單。"],
+        ["town", "記住上次使用的角色", "下次登入時依帳號選取上次使用的角色。"],
+        ["town", "城鎮坐姿", "Insert 切換坐姿，坐下時按 Shift 加滑鼠右鍵轉向。關閉選單後維持坐姿。"],
+        ["town", "請勿觀看", "南門不公開裝備、素質、天賦與戰績明細，仍可查看他人公開資料。職業及角色外觀仍會顯示。"],
+        ["town", "重設視角", "連按兩下滑鼠中鍵重設視角。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>單人副本</strong>
-      <div data-scope="solo"><b>單人特殊副本</b><small>可單人挑戰螞蟻地獄，依副本進度遭遇蟻后。</small></div>
-      <div data-scope="solo"><b>單人最高難度</b><small>一般遠征依 GS 開啟可用的最高挑戰，深淵湖與無名島選用噩夢。</small></div>
-      <div data-scope="solo"><b>記住特殊副本</b><small>下次開啟時優先顯示上次選取的單人特殊副本。</small></div>
-      <div data-scope="solo"><b>記住單人坦克姿態</b><small>依角色和副本分別記住勾選狀態。</small></div>
-      <div data-scope="solo"><b>單人速度 ×1</b><small>單人遠征及特殊副本固定使用正常速度。</small></div>
-      <div data-scope="solo"><b>單人立即升級</b><small>升級時立即選卡，不累積待選次數。</small></div>
+      ${modRows([
+        ["solo", "單人特殊副本", "可單人挑戰螞蟻地獄，依副本進度遭遇蟻后。"],
+        ["solo", "單人最高難度", "一般遠征依 GS 開啟可用的最高挑戰，深淵湖與無名島選用噩夢。"],
+        ["solo", "記住特殊副本", "下次開啟時優先顯示上次選取的單人特殊副本。"],
+        ["solo", "記住單人坦克姿態", "依角色和副本分別記住勾選狀態。"],
+        ["solo", "單人速度 ×1", "單人遠征及特殊副本固定使用正常速度。"],
+        ["solo", "單人立即升級", "升級時立即選卡，不累積待選次數。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>魔物終結塔 · 僅單人</strong>
-      <div data-scope="tower"><b>自由搭配 8 格技能</b><small>天賦起始技能不鎖格，依可用技能自由配置。</small></div>
-      <div data-scope="tower"><b>塔內自動選卡</b><small>從當層可選卡片中選最高轉，同階優先傷害、反擊，再選輔助。</small></div>
-      <div data-scope="tower"><b>塔點數無限</b><small>可自由分配塔內強化點數。</small></div>
-      <div data-scope="tower"><b>塔強化滿等</b><small>加成僅限塔內，不帶入遠征與組隊副本。</small></div>
-      <div data-scope="tower"><b>塔內速度 ×1</b><small>逐層與無盡模式都使用正常速度。</small></div>
+      ${modRows([
+        ["tower", "自由搭配 8 格技能", "天賦起始技能不鎖格，依可用技能自由配置。"],
+        ["tower", "塔內自動選卡", "從當層可選卡片中選最高轉，同階優先傷害、反擊，再選輔助。"],
+        ["tower", "塔點數無限", "可自由分配塔內強化點數。"],
+        ["tower", "塔強化滿等", "加成僅限塔內，不帶入遠征與組隊副本。"],
+        ["tower", "塔內速度 ×1", "逐層與無盡模式都使用正常速度。"],
+      ])}
     </div>
     <div class="fixed-rates">
       <strong>哥布靈營地防衛戰 · 塔防僅單人</strong>
-      <div data-scope="defense"><b>全部角色與傭兵</b><small>可攜帶所有可用角色和傭兵，透過分頁切換部署名單。</small></div>
-      <div data-scope="defense"><b>部署點數無限</b><small>部署時可用點數不會耗盡。</small></div>
-      <div data-scope="defense"><b>免費部署</b><small>角色部署費用為 0，人數不限。</small></div>
-      <div data-scope="defense"><b>撤退與再部署無冷卻</b><small>撤下後可立即再次放置。</small></div>
-      <div data-scope="defense"><b>自由放置</b><small>可部署於不同地形和敵人路線。</small></div>
-      <div data-scope="defense"><b>阻擋數無限</b><small>可沿路線阻擋地面與飛行敵人。</small></div>
-      <div data-scope="defense"><b>全圖攻擊</b><small>可對全地圖的空中及地面敵人發動攻擊。</small></div>
-      <div data-scope="defense"><b>技能自動施放</b><small>技能就緒且符合施放條件時自動使用。</small></div>
-      <div data-scope="defense"><b>我方角色無敵</b><small>只保護已部署的我方角色，敵人仍會受傷。</small></div>
-      <div data-scope="defense"><b>我方傷害 ×20</b><small>只提高我方輸出。</small></div>
-      <div data-scope="defense"><b>我方攻速 ×2</b><small>縮短我方攻擊間隔。</small></div>
+      ${modRows([
+        ["defense", "全部角色與傭兵", "可攜帶所有可用角色和傭兵，透過分頁切換部署名單。"],
+        ["defense", "部署點數無限", "部署時可用點數不會耗盡。"],
+        ["defense", "免費部署", "角色部署費用為 0，人數不限。"],
+        ["defense", "撤退與再部署無冷卻", "撤下後可立即再次放置。"],
+        ["defense", "自由放置", "可部署於不同地形和敵人路線。"],
+        ["defense", "阻擋數無限", "可沿路線阻擋地面與飛行敵人。"],
+        ["defense", "全圖攻擊", "可對全地圖的空中及地面敵人發動攻擊。"],
+        ["defense", "技能自動施放", "技能就緒且符合施放條件時自動使用。"],
+        ["defense", "我方角色無敵", "只保護已部署的我方角色，敵人仍會受傷。"],
+        ["defense", "我方傷害 ×20", "只提高我方輸出。"],
+        ["defense", "我方攻速 ×2", "縮短我方攻擊間隔。"],
+      ])}
     </div>
   </div></section>`;
   const panel = root.querySelector('#trainer-settings');

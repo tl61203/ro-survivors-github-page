@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="wing" x1="0" y1="0" x2=".82" y2=".92">
+      <stop stop-color="#fff6c3"/><stop offset=".45" stop-color="#fff"/>
+      <stop offset=".76" stop-color="#fffefa"/><stop offset="1" stop-color="#f8cf6c"/>
+    </linearGradient>
+    <linearGradient id="barb" x2=".3" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#ffe5a0"/>
+    </linearGradient>
+    <radialGradient id="glint">
+      <stop stop-color="#fff"/><stop offset=".38" stop-color="#ffec94" stop-opacity=".77"/>
+      <stop offset="1" stop-color="#ffc447" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pinion" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="url(#wing)" stroke="#c18b3a" stroke-width="4"
+        d="M32 92Q15 68 28 43L33 58Q30 26 67 14Q86 8 106 12Q89 21 88 41L72 46L86 46Q82 59 73 68L52 71L68 74Q55 89 32 92Z"/>
+      <path fill="url(#barb)" d="M33 89Q50 46 99 16Q89 24 85 38L64 46L81 49Q77 58 71 64L48 71L62 75Q49 85 33 89Z"/>
+      <path fill="none" stroke="#ba7a22" stroke-width="5" d="M15 112Q43 50 92 21"/>
+      <path fill="none" stroke="#fff5b7" stroke-width="3" d="M16 110Q46 46 95 19"/>
+    </g>
+    <path id="star" d="M0 -50L7 -9L36 0L7 8L0 50L-7 8L-36 0L-7 -9Z" fill="#fffbd4" stroke="#ffd05a" stroke-width="3"/>
+  </defs>
+  <use href="#pinion" transform="translate(7 2)"/>
+  <use href="#pinion" transform="translate(192 64) rotate(24) scale(.73 .94) translate(-60 -60)"/>
+  <use href="#pinion" transform="translate(64 192) rotate(-18) scale(.93 .68) translate(-60 -60)"/>
+  <circle cx="192" cy="192" r="62" fill="url(#glint)"/>
+  <use href="#star" transform="translate(192 192)"/>
+</svg>

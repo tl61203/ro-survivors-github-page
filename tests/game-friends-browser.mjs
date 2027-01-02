@@ -269,6 +269,117 @@ async function device(url, viewport, hasTouch=false) {
     const response=await route.fetch();
     await route.fulfill({response,body:await response.text()+`
       window.guildTownHat=()=>ce.look?.equip?.headTop;
+      window.guildFeathersVisible=()=>{
+        const mesh=ce.world3d.scene.getObjectByName("guild-feather-steps");
+        return !!(mesh?.visible && mesh.geometry.drawRange.count);
+      };
+      window.guildBootLooks=async(job,gender)=>{
+        const sheets=await Ta(job,{gender,hair:1,hairColor:0,cloth:17},{weapon:1452});
+        const sprite=new ce.player.sprite.constructor(sheets);
+        const scene={player:{sprite}};
+        try {
+          renderGuildArtifacts(scene,guildFxResources,2410);
+          if (!sprite.guildOutfit) return null;
+          const body=sprite.guildOutfit.parts.body;
+          const ctx=body.canvas.getContext("2d");
+          // Sample the toe beyond the wing, then compare the mount's feet with
+          // the undressed sheet. The dressed sheet adds padding on both sides.
+          function profile(dir,heelX,heelY) {
+            const [id]=body.action("idle").dirs[dir][0];
+            const f=body.frames[id], raw=sheets.body.frames[sheets.body.action("idle").dirs[dir][0][0]];
+            const source=sheets.body.canvas.getContext("2d");
+            const toe=dir===2 ? heelX-12 : -heelX+4;
+            const patch=ctx.getImageData(f.x+f.ox+toe,f.y+f.oy+heelY-3,8,6).data;
+            let silver=0;
+            for(let i=0;i<patch.length;i+=4) {
+              if(patch[i+3]===255 && patch[i]>150 && patch[i+2]>patch[i]) silver++;
+            }
+            const feet=(c,r)=>c.getImageData(r.x+r.ox-raw.ox,r.y+r.h-12,raw.w,12).data;
+            const original=feet(source,raw);
+            return {silver,unchanged:feet(ctx,f).every((v,i)=>v===original[i])};
+          }
+          // Read the turquoise clasp in body coordinates, independent of atlas packing.
+          function clasps(action,dir,step) {
+            const [id]=body.action(action).dirs[dir][step];
+            const {x,y,w,h,ox,oy}=body.frames[id];
+            const data=ctx.getImageData(x,y,w,h).data;
+            const points=[];
+            for(let i=0;i<data.length;i+=4) {
+              if(data[i]===108 && data[i+1]===242 && data[i+2]===251 && data[i+3]===255)
+                points.push([i/4%w-ox,Math.floor(i/4/w)-oy]);
+            }
+            return points;
+          }
+          // The two dark pixels at the tip sit eleven rows above the clasp.
+          // Check rendered pixels to catch flips even when both heels are visible.
+          function wingSides(action,dir,step) {
+            const [id]=body.action(action).dirs[dir][step];
+            const f=body.frames[id];
+            return clasps(action,dir,step).map(([x,y])=>{
+              const tips=ctx.getImageData(f.x+f.ox+x-9,f.y+f.oy+y-11,19,1).data;
+              const dark=i=>tips[i*4]===82 && tips[i*4+1]===92 && tips[i*4+2]===125;
+              return dark(0)&&dark(1) ? -1 : dark(17)&&dark(18) ? 1 : 0;
+            });
+          }
+          function sides(action,dir) {
+            return body.action(action).dirs[dir].map((_,i)=>wingSides(action,dir,i));
+          }
+          // The female wizard's raised boot and partially covered profile
+          // toes fall outside the generic scan from the lowest sole.
+          function wizardToes() {
+            // Sample exposed leather below the clasp on the raised left boot.
+            const samples=[[0,3,-9,-7],[1,0,-9,-11],[1,0,-5,3],[2,0,-12,-1],[2,4,-9,-3]];
+            return samples.flatMap(([dir,step,x,y])=>{
+              const pixel=(d,dx)=>{
+                const [id]=body.action("walk").dirs[d][step];
+                const f=body.frames[id];
+                return Array.from(ctx.getImageData(f.x+f.ox+dx,f.y+f.oy+y,1,1).data);
+              };
+              return dir ? [pixel(dir,x),pixel(8-dir,-1-x)] : [pixel(dir,x)];
+            });
+          }
+          // A covered pose must match the undressed sprite, even in the
+          // transparent side margins where the wings would normally extend.
+          function unchanged(action,dir,step=0) {
+            const [id]=body.action(action).dirs[dir][step];
+            const f=body.frames[id], raw=sheets.body.frames[sheets.body.action(action).dirs[dir][step][0]];
+            const source=sheets.body.canvas.getContext("2d").getImageData(raw.x,raw.y,raw.w,raw.h).data;
+            const pixels=ctx.getImageData(f.x,f.y,f.w,f.h).data;
+            const pad=f.ox-raw.ox;
+            for(let y=0;y<f.h;y++) for(let x=0;x<f.w;x++) {
+              const i=(y*f.w+x)*4;
+              if(x<pad || x>=pad+raw.w) {
+                if(pixels[i+3]) return false;
+              } else {
+                const j=(y*raw.w+x-pad)*4;
+                for(let k=0;k<4;k++) if(pixels[i+k]!==source[j+k]) return false;
+              }
+            }
+            return true;
+          }
+          const heel=job==="knight_peco" ? (gender==="f"?[-17,-32]:[-6,-36])
+            : job==="lord_knight_peco" ? (gender==="f"?[-17,-28]:[-5,-20]) : null;
+          return {
+            originalIdle:Array.from({length:8},(_,d)=>unchanged("idle",d)),
+            originalBack:unchanged("sit",4), seatedBack:clasps("sit",4,0),
+            rearStride:[3,4,5].every(dir=>unchanged("walk",dir,2)),
+            walks:body.action("walk").dirs.map((_,dir)=>sides("walk",dir)),
+            walkPoints:body.action("walk").dirs.map((seq,dir)=>seq.map((_,i)=>clasps("walk",dir,i))),
+            wizardToes:job==="wizard" && gender==="f" ? wizardToes() : undefined,
+            toe:[1,7].map(d=>[unchanged("walk",d,0),unchanged("walk",d,2)]),
+            idleSides:[1,7].map(d=>wingSides("idle",d,0)),
+            readySides:[1,5].map(d=>sides("ready",d)),
+            castSides:[1,7].map(d=>wingSides("cast",d,0)),
+            profiles:heel && [2,6].map(dir=>profile(dir,...heel)),
+            ready:clasps("ready",7,5), opposite:clasps("ready",1,5),
+            stride:clasps("walk",7,3), swing:clasps("attack2",7,5),
+            front:clasps("idle",0,0), back:clasps("idle",4,0),
+          };
+        } finally {
+          renderGuildArtifacts(scene,guildFxResources,undefined);
+          sprite.destroy({children:true});
+        }
+      };
       window.guildWeaponLooks=async()=>{
         const result={};
         for (const [job,gender,weapon] of [
@@ -277,7 +388,11 @@ async function device(url, viewport, hasTouch=false) {
         ]) {
           const sheets=await Ta(job,{gender,hair:1,hairColor:0,cloth:0},{weapon});
           const sprite=new ce.player.sprite.constructor(sheets);
-          const scene={player:{sprite}};
+          let mesh;
+          const world3d={shared:ce.world3d.shared,heightAt:()=>0,scene:{
+            add(m){mesh=m;},remove(m){if(mesh===m) mesh=undefined;},
+          }};
+          const scene={world3d,cleanup:[],player:{x:0,y:0,sprite,view:{visible:true,alpha:1}}};
           const layer=sprite.sprites.get("weapon");
           sprite.play("ready");
           const original=layer.texture;
@@ -299,12 +414,25 @@ async function device(url, viewport, hasTouch=false) {
               sprite.refresh();
               return layer.visible && hammer.textures.includes(layer.texture);
             });
-            if (!swing) throw Error(job+" missing swing");
+            if (!swing || mesh) throw Error(job+" expected only the held hammer");
+          } else {
+            const deadline=performance.now()+5000;
+            while (!mesh?.visible && performance.now()<deadline) {
+              await new Promise(requestAnimationFrame);
+              renderGuildArtifacts(scene,guildFxResources,1530);
+            }
+            if (!mesh?.visible || mesh.geometry.drawRange.count!==6) throw Error(job+" missing floating hammer");
+            const canvas=mesh.material.uniforms.atlas.value.image;
+            const pixels=canvas.getContext("2d").getImageData(128,128,128,128).data;
+            if (!pixels.some((v,i)=>i%4===3 && v)) throw Error(job+" empty hammer tile");
           }
           sprite.dir=0;
           sprite.play("ready",true,true);
           renderGuildArtifacts(scene,guildFxResources,undefined);
           if (sprite.sheets!==sheets || !layer.visible || layer.texture!==original) throw Error(job+" return");
+          if (mesh?.visible) throw Error(job+" floating hammer after return");
+          for (const dispose of scene.cleanup) dispose();
+          if (mesh) throw Error(job+" leaked hammer mesh");
           result[job]=!!hammer;
           sprite.destroy({children:true});
         }
@@ -315,7 +443,7 @@ async function device(url, viewport, hasTouch=false) {
         const mesh=ce.world3d.scene.getObjectByName("guild-artifact-fx");
         const drawn=!!(mesh?.visible && mesh.geometry.drawRange.count);
         const peer=[...ce.others.values()].find(peer=>peer.look?.artifact);
-        if (!item) return !drawn && !peer && !guildService.currentArtifact() && ce.others.size>0 &&
+        if (!item) return !drawn && !window.guildFeathersVisible() && !peer && !guildService.currentArtifact() && ce.others.size>0 &&
           !ce.player.sprite.guildOutfit && [...ce.others.values()].every(o=>!o.player?.sprite.guildOutfit);
         const sprite=(remote ? peer?.player : ce.player)?.sprite;
         if (!sprite || (remote ? peer?.look.artifact : guildService.currentArtifact())!==item) return false;

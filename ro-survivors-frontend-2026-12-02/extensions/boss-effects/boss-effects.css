@@ -6,3 +6,8 @@
 .boss-effects [data-effect=burn] { border-color:#ff9a4d; }
 .boss-effects [data-effect=bleed] { border-color:#ff6b78; }
 .boss-effects [data-effect=poison] { border-color:#c084f5; }
+#dark-lord-raid > .boss-effects { flex-wrap:wrap; justify-content:center; gap:4px; }
+/* On a narrow portrait screen the party's buffs sit right below the raid panel. */
+@media (orientation:portrait) and (max-width:720px) {
+  #hud:has(#dark-lord-raid > .boss-effects):has(#run-party.raid-compact) > #buffs { top:calc(var(--raid-top) + 80px); }
+}

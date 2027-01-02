@@ -1,5 +1,6 @@
 .standalone-party { display: grid; gap: 10px; color: #263b56; text-align: left; }
 .standalone-party p { margin: 0; }
+.standalone-party .party-rush-code { color: #2f4e85; user-select: text; overflow-wrap: anywhere; }
 .party-invite-hint { padding: 10px 12px; margin: 8px; border: 1px solid #6b80a5; border-radius: 4px; background: #eaf1fc; color: #263b56; }
 :is(#town-party-invitation, #town-friend-invitation) { position: fixed; z-index: 50; right: max(12px, env(safe-area-inset-right)); top: 270px; width: min(320px, calc(100vw - 24px)); color: #263b56; pointer-events: auto; }
 #lobby-ui > :is(#town-party-invitation, #town-friend-invitation) { zoom: 1; z-index: 65; }
@@ -303,8 +304,7 @@ body:has(#npc-dialog:not(.hidden) .pd-quick) #town-quick-party { visibility:hidd
 #ro-exp .pd-menu summary:before { content:none; }
 #ro-exp .pd-menu .sg-detail { position:absolute;top:calc(100% + 4px);right:8px;width:min(340px,95%);max-height:60dvh;overflow:auto;color:var(--ink);box-shadow:0 5px 13px #071d484a; }
 #ro-exp input[readonly] { min-width:0; }
-#ro-exp .pd-edit { position:absolute;top:5px;left:88px;display:flex;gap:5px; }
-#ro-exp .pd-edit .sg-btn { background:#152f57ac;padding:3px 7px;font-size:12px;min-height:27px;color:white;border-color:#ffffffa1;box-shadow:none;border-radius:15px; }
+#ro-exp .sg-btn.pd-edit { position:absolute;top:5px;left:88px;background:#152f57ac;padding:3px 7px;font-size:12px;min-height:27px;color:white;border-color:#ffffffa1;box-shadow:none;border-radius:15px; }
 #ro-exp .party-trip { display:block;position:relative;background:none;border:0;padding:0; }
 #ro-exp .party-trip summary { cursor:pointer;list-style:none; }
 #ro-exp .party-trip summary::-webkit-details-marker { display:none; }
@@ -352,8 +352,7 @@ body:has(#npc-dialog:not(.hidden) .pd-quick) #town-quick-party { visibility:hidd
   #ro-exp .sg-avatars .rx-slot { --stand:29px; }
   #ro-exp .pd-auto { font-size:12px; }
   #ro-exp .rx-person .sg-name { font-size:12px; }
-  #ro-exp .pd-edit { left:80px; }
-  #ro-exp .pd-edit .sg-btn { font-size:11px;padding-inline:4px; }
+  #ro-exp .sg-btn.pd-edit { left:80px;font-size:11px;padding-inline:4px; }
 }
 @media(max-height:700px) {
   #ro-exp .sg-footer { position:sticky;bottom:-7px;z-index:1;background:var(--ice);padding-block:6px 8px; }
@@ -400,6 +399,9 @@ body:has(#npc-dialog:not(.hidden) .pd-quick) #town-quick-party { visibility:hidd
 .party-members .party-offline { color: #8c3d26; }
 .party-members .party-remove { margin: 0 0 0 8px; min-height: 34px; color: #8c3d26; font-size: 13px; }
 .party-members .party-remove.armed { border-color: #a8442a; background: linear-gradient(#c4583b, #a8442a); color: #fff; }
+#ro-exp .pd-crew .party-remove { display:block;max-width:100%;min-height:34px;margin:5px auto 0;padding:3px 9px;color:#8c3d26;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere; }
+#ro-exp .pd-crew .party-remove.armed { border-color:#a8442a;background:linear-gradient(#c4583b,#a8442a);color:#fff; }
+#ro-exp .pd-raid .party-remove { padding-inline:4px;font-size:12px; }
 .party-members small, .party-members .party-empty { color: #445878; font-size: 13px; }
 #npc-options .party-action, #npc-options .town-captain-action, #town-party { min-height: 42px; color: #263b56; background: linear-gradient(#f9fbff, #dce6f7); }
 #npc-options .town-captain-action.town-captain-primary { color: #fff; background: linear-gradient(#3b65ac, #2f4e85); }
@@ -920,13 +922,6 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
 /* Opponents have status rows only; no opponent avatar enters the battlefield. */
 html[data-pvp-fair-ui="false"] :is(#btn-pvp-build, #cp-pvp-build, #lobby-pvp-build, #pause-pvp-build, #town-pvp-build) { display: none !important; }
 #pvp-opening-config[hidden] { display: none !important; }
-#npc-text .party-pvp-rules { margin: 10px 0 4px; padding: 4px 10px 8px; border: 1px solid #b8c6dd; border-radius: 6px; background: #f3f6fc; color: #263b56; }
-#npc-text .party-pvp-rules legend { padding: 0 5px; font-size: 13px; font-weight: 700; }
-#npc-text .party-pvp-rules > div { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-#npc-text .party-pvp-rules label { display: flex; flex: 1; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; font-size: 13px; font-weight: 700; cursor: pointer; }
-#npc-text .party-pvp-rules input { width: 16px; height: 16px; margin: 0; accent-color: #385da5; }
-#npc-text .party-pvp-rules .party-note { margin: 3px 0 0; }
-#npc-text .party-pvp-rules input:focus-visible { outline: 2px solid #385da5; outline-offset: 3px; }
 #pvp-scoreboard {
   position: absolute; right: var(--col-r, 10px); top: calc(var(--col-t, 8px) + var(--col-w, 112px) + 100px);
   width: min(260px, 42vw); box-sizing: border-box; padding: 9px 11px;

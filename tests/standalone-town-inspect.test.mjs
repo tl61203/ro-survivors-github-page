@@ -14,6 +14,28 @@ const profile = () => ({
   record: { stage: 5, bestLevel: 41, wins: 12, runs: 20, totalKills: 9001, mvps: 4 }, gs: 312.4,
 });
 
+test("查看裝備 drops all five guild artifacts and their gear score, even from an older sender", () => {
+  const normal = profile();
+  const artifacts = [
+    { slot: "weapon", itemId: 1530 }, { slot: "acc1", itemId: 2629 },
+    { slot: "shoes", itemId: 2410 }, { slot: "acc2", itemId: 2630 },
+    { slot: "head_top", itemId: 5022 },
+  ];
+  const saved = { ...normal, gear: [...artifacts, ...normal.gear], artifact: 2410, verified: true };
+  const expected = sanitizeInspectProfile(normal);
+  delete expected.gs;
+  const sent = sanitizeInspectProfile(saved);
+  assert.deepEqual(sent, expected, "a rejected artifact cannot reserve a slot before ordinary gear");
+  assert.equal(saved.gear.length, 7, "inspection leaves the original character untouched");
+  const requestId = crypto.randomUUID();
+  const reply = validTownInspectMessage({ type: "profile", requestId, profile: saved });
+  assert.deepEqual(reply.profile, expected);
+  assert.deepEqual(validTownInspectMessage(reply), reply);
+  const onlyBoots = sanitizeInspectProfile({ ...normal, gear: [{ slot: "shoes", itemId: 2410, refine: 10 }], gs: 999 });
+  assert.deepEqual(onlyBoots.gear, []);
+  assert.equal(onlyBoots.gs, undefined);
+});
+
 test("an equipment profile from another player keeps only bounded, typed fields", () => {
   const clean = sanitizeInspectProfile(profile());
   assert.equal(clean.advancedJob, undefined);

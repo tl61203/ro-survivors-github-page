@@ -4,9 +4,10 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {createPkArena} from '../server/pk-arena.mjs';
 import {createPartyServer} from '../server/party-server.mjs';
 const solo=process.argv.includes('--duel'),size=solo?1:2,format=`${size}v${size}`,root=new URL('../',import.meta.url),results=new URL(`../test-results/pvp-timed-${format}/`,import.meta.url);await mkdir(results,{recursive:true});
-let time=Date.now();const app=createPartyServer({now:()=>time,rateNow:Date.now}),base=await app.listen();
+let time=Date.now();const app=createPartyServer({pkArena:createPkArena(),now:()=>time,rateNow:Date.now}),base=await app.listen();
 const server=spawn('python3',['serve_local.py','--no-browser','--port','0','--party-server',base],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{let text='';server.stdout.on('data',d=>{text+=d;const m=text.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once('error',reject);});
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
@@ -19,13 +20,13 @@ async function picture(page,name,size){if(size)await page.setViewportSize(size);
 try{
  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  for(let index=0;index<size*2;index++){
-  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});page.on('console',m=>{if(m.type()==='error'&&/TypeError|ReferenceError|RangeError/.test(m.text())){report.errors.push(m.text());console.error(m.text());}});
+  const context=await browser.newContext({locale:'zh-TW',viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});page.on('console',m=>{if(m.type()==='error'&&/TypeError|ReferenceError|RangeError/.test(m.text())){report.errors.push(m.text());console.error(m.text());}});
   await page.route('**/build/main-B5fPZH1M.js',r=>r.fulfill({contentType:'text/javascript',body:main+hook}));await page.route('**/standalone-town-network.js',r=>r.fulfill({contentType:'text/javascript',body:town}));
   await page.route('**/assets/**',async route=>{const path=decodeURIComponent(new URL(route.request().url()).pathname.split('/assets/')[1]??'');if(!path||path.split('/').includes('..'))return route.abort();try{if(!assets.has(path))assets.set(path,await readFile(new URL('../ro-survivors-frontend-2026-12-02/assets/'+path,import.meta.url)));await route.fulfill({body:assets.get(path),contentType:({png:'image/png',json:'application/json',mp3:'audio/mpeg',woff2:'font/woff2'})[path.split('.').at(-1)]??'application/octet-stream'});}catch{await route.continue();}});
-  await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__timedTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(i=>window.__timedTest.make(i),index);await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});await page.locator('#town-party').click();
-  if(index===0)await page.locator('[data-extras] summary').click();
+  await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__timedTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(i=>window.__timedTest.make(i),index);await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});await page.locator(index===0?'[data-town-service="pk-arena"]':'#town-party').click();
   assert.equal(await page.locator('[data-party-action="create-duel"]').count(),0);
-  if(index===0)await page.locator(`[data-party-action="${solo?'create-pvp-1v1':'create-pvp'}"]`).click();else{await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill([...app.rooms.keys()][0]);await page.locator('[data-party-action="join"]').click();}
+  if(index===0)await page.locator('#pka-entry-tab-rush').click();
+  if(index===0)await page.locator(`[data-pka-rush="${size}"]`).click();else{await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill([...app.rooms.keys()][0]);await page.locator('[data-party-action="join"]').click();}
   await page.locator('.party-members').waitFor();people.push({page,context,save:await page.evaluate(()=>window.__timedTest.snapshot())});console.log('Timed chest player',index+1,'joined');
  }
  const room=[...app.rooms.values()][0],first=people[0].page,setTime=t=>{time=t;for(const m of room.members.values())m.lastSeenAt=time;room.pvp.tick();};

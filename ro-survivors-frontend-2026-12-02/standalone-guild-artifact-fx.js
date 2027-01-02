@@ -1,8 +1,8 @@
 // Shared by the lobby and expedition renderers. Town appearances only select
 // a visual here. The expedition gets its own authenticated artifact ID.
-import { syncGuildOutfit } from "./standalone-guild-wearables.js";
+import { canHoldGuildHammer, syncGuildOutfit } from "./standalone-guild-wearables.js";
 
-const PENDANT = 0, PROFILE = 1, CLASP = 2;
+const PENDANT = 0, PROFILE = 1, CLASP = 2, HAMMER = 3;
 const CELL = 128, ROW = 2;
 const WHITE = 0xffffff;
 
@@ -86,7 +86,7 @@ function paintNecklace(c, view) {
 
 // Draw the little sprites once. Animation only changes the quad transforms,
 // opacity and tint, even in a crowd of players with the same artifact.
-function makeAtlas({ Texture }) {
+function makeAtlas({ Texture, hammer }) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = CELL * ROW;
   const c = canvas.getContext("2d");
@@ -104,13 +104,47 @@ function makeAtlas({ Texture }) {
   }
   for (const view of [PENDANT, PROFILE, CLASP]) tile(view, () => paintNecklace(c,view));
   const texture = new Texture(canvas);
-  return { texture, destroy() { texture.dispose(); } };
+  // The front-facing blacksmith pose includes an unobstructed grip
+  // and pommel. Reuse its lightning in the last cell, without changing the
+  // weapon sheet or loading it for a scene that only displays necklaces.
+  let loading, ready = false, disposed = false;
+  async function loadHammer() {
+    let sheet;
+    try { sheet = await hammer("blacksmith","f"); } catch { return; }
+    if (!sheet || disposed) return;
+    const id = sheet.actions.ready?.dirs[0]?.[0]?.[0];
+    const frame = sheet.frames[id];
+    if (!frame) return;
+    const {x,y,w,h} = frame;
+    tile(HAMMER, () => {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(sheet.canvas,x,y,w,h,(64-w)/2,(64-h)/2,w,h);
+    });
+    texture.needsUpdate = true;
+    ready = true;
+  }
+  return {
+    texture,
+    hammerReady() {
+      loading ??= loadHammer();
+      return ready;
+    },
+    destroy() { disposed = true; texture.dispose(); },
+  };
 }
 
-// Batch all necklaces in the same camera plane as player sprites.
-function makeBatch(world, resources) {
+function makeFeatherAtlas({Texture}) {
+  const image = new Image();
+  const texture = new Texture(image);
+  image.onload = () => { texture.needsUpdate = true; };
+  image.src = new URL("./assets/fxtex/guild-feather-steps.svg",import.meta.url).href;
+  return { texture, destroy() { image.onload = null; texture.dispose(); } };
+}
+
+// Keep trails behind all riders and necklaces in front of their clothing.
+function makeBatch(world, resources, footsteps = false) {
   const { Geometry, Attribute, Material, Mesh, DoubleSide } = resources;
-  const atlas = makeAtlas(resources);
+  const atlas = footsteps ? makeFeatherAtlas(resources) : makeAtlas(resources);
   const { camRight, camUp, camBack } = world.shared;
   const material = new Material({
     uniforms: { camRight, camUp, camBack, atlas: { value: atlas.texture } },
@@ -149,36 +183,38 @@ function makeBatch(world, resources) {
     return geometry;
   }
   const mesh = new Mesh(allocate(),material);
-  mesh.name = "guild-artifact-fx";
+  mesh.name = footsteps ? "guild-feather-steps" : "guild-artifact-fx";
   mesh.frustumCulled = false;
-  mesh.renderOrder = 2.45;
+  mesh.renderOrder = footsteps ? 1.95 : 2.45;
+  mesh.visible = false;
   world.scene.add(mesh);
   let x, y, z;
-  function center(player) {
-    x = player.x;
-    z = player.y;
-    y = world.heightAt(x,z) + (player.view.groundLift ?? 0);
+  function center(px, pz, lift = 0) {
+    x = px;
+    z = pz;
+    y = world.heightAt(x,z) + lift;
   }
-  function draw(tile, dx, dy, width, height, color, alpha, depth) {
+  function draw(tile, dx, dy, width, height, color, alpha, depth, angle = 0) {
     if (alpha <= .005) return;
     if (count === capacity) {
       capacity *= 2;
       mesh.geometry = allocate(mesh.geometry);
     }
     const { position, offset, uv, tint } = mesh.geometry.attributes;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
     for (let corner = 0; corner < 4; corner++) {
       const i = count * 4 + corner;
       const right = +(corner === 1 || corner === 2), top = +(corner >= 2);
       const u = (right - .5) * width, v = (top - .5) * height;
       position.setXYZ(i,x,y,z);
-      offset.setXYZ(i,dx+u,dy+v,depth);
+      offset.setXYZ(i,dx+u*cos-v*sin,dy+v*cos+u*sin,depth);
       uv.setXY(i,(tile % ROW + right) / ROW,1 - (Math.floor(tile / ROW) + 1 - top) / ROW);
       tint.setXYZW(i,(color >> 16)/255,((color >> 8)&255)/255,(color&255)/255,alpha);
     }
     count++;
   }
   function flush() {
-    mesh.visible = count > 0;
+    mesh.visible = count > 0 && (!footsteps || atlas.texture.image.naturalWidth > 0);
     mesh.geometry.setDrawRange(0,count * 6);
     if (!count) return;
     for (const attr of Object.values(mesh.geometry.attributes)) {
@@ -194,7 +230,7 @@ function makeBatch(world, resources) {
     material.dispose();
     atlas.destroy();
   }
-  return { center, draw, flush, destroy };
+  return { center, draw, flush, destroy, hammerReady:atlas.hammerReady };
 }
 
 // Use the neck socket of the displayed body frame. The head can turn on its
@@ -230,25 +266,103 @@ export function drawGuildNecklace(sprite, draw, alpha) {
   }
 }
 
-export function renderGuildArtifacts(scene, resources, ownItem, others) {
-  function render(player,item) {
+const FEATHER_LIFE = 1.55;
+const featherFrames = [0,2,0,1,2,0,2,1];
+
+// Leave each print at its world position. Distance rejects idle animation
+// and network jitter, while the time limit bounds the trail at high speed.
+function drawFootsteps(scene, parts, player, now, quality) {
+  const trails = scene.guildTrails ??= new WeakMap();
+  const {x,y,view,sprite} = player;
+  const trail = trails.get(player);
+  const dx = trail ? x - trail.x : 0, dy = trail ? y - trail.y : 0;
+  const distance = Math.hypot(dx,dy);
+  if (!trail || distance > 128 || now - trail.seen > .5 || now < trail.seen) {
+    trails.set(player,{x,y,seen:now,last:-Infinity,index:0,steps:[]});
+    return;
+  }
+  trail.seen = now;
+  const {steps} = trail;
+  while (steps.length && now - steps[0].time >= FEATHER_LIFE) steps.shift();
+  if (distance >= 32 && now - trail.last >= .18) {
+    const index = trail.index++ % featherFrames.length;
+    const side = index % 2 ? -1 : 1;
+    steps.push({
+      x:trail.x-side*dy*4/distance, y:trail.y+side*dx*4/distance,
+      lift:view.groundLift, time:now, side, index,
+    });
+    trail.x = x;
+    trail.y = y;
+    trail.last = now;
+  }
+  if (!steps.length) return;
+  if (!scene.guildFeathers) {
+    scene.guildFeathers = makeBatch(scene.world3d,parts,true);
+    scene.cleanup.push(scene.guildFeathers.destroy);
+  }
+  const {center,draw} = scene.guildFeathers;
+  const alpha = view.alpha * sprite.alpha;
+  for (const step of steps) {
+    const {side,index} = step;
+    const q = (now-step.time)/FEATHER_LIFE;
+    const fade = alpha * Math.min(1,q*7,(1-q)*3);
+    const size = (26+5*Math.sin(q*Math.PI)+side*2) * Math.min(1,.62+q*2.3);
+    center(step.x,step.y,step.lift);
+    draw(featherFrames[index],side*5*Math.sin(6*q),5+(side===1?24:34)*Math.sin(2.8*q),
+      side*size,size,WHITE,fade,2,side*(.35-.65*Math.cos(6*q))-.4);
+    if (quality === "low") continue;
+    for (let j=0; j<4; j++) {
+      const t = q*1.35-j*.093;
+      if (t<=0 || t>=1) continue;
+      const wave = Math.sin(Math.PI*t), radius = (j%2 ? 4 : 8)*wave;
+      draw(3,Math.sin(index*4+j*2)*13*t,4+(12+((index+j)%5)*4)*Math.sqrt(t),
+        radius,radius,WHITE,fade*wave*(.64+.36*Math.cos(13*t)),2);
+    }
+  }
+}
+
+export function renderGuildArtifacts(scene, resources, ownItem, others, quality, personalFx = false) {
+  const now = scene.guildExpedition ? scene.time : performance.now()/1000;
+  // Only the local player can opt into both visuals. Never synthesize a loan
+  // or attach the cosmetic flag to a town look or a party member.
+  function render(player,item,localFx = false) {
     const sprite = player?.sprite;
-    if (!sprite || (!item && !sprite.guildOutfit)) return;
+    const footsteps = (localFx || item === 2410) && quality !== "off" && !player?.dead &&
+      player?.view?.visible && player.view.alpha > 0 && sprite?.visible &&
+      sprite.alpha > 0 && sprite.actionName !== "dead";
+    if (!footsteps) scene.guildTrails?.delete(player);
+    if (!sprite || (!localFx && !item && !sprite.guildOutfit)) return;
     const parts = scene.guildFxResources ??= resources();
-    syncGuildOutfit(sprite,item,parts.hammer,parts.helmet);
-    if (item !== 2630 || player.dead || !player.view.visible || !player.view.alpha) return;
+    // The floating hammer leaves both weapon layers free, even on melee jobs.
+    syncGuildOutfit(sprite,localFx && item === 1530 ? undefined : item,parts.hammer,parts.helmet);
+    if (footsteps) drawFootsteps(scene,parts,player,now,quality);
+    const floating = localFx || (item === 1530 && !!sprite.sheets.bodyJob && !canHoldGuildHammer(sprite.sheets.bodyJob));
+    if ((!floating && item !== 2630) || player.dead || !player.view?.visible || !player.view.alpha ||
+        !sprite.visible || sprite.actionName === "dead") return;
     if (!scene.guildFx) {
       scene.guildFx = makeBatch(scene.world3d,parts);
       scene.cleanup.push(scene.guildFx.destroy);
     }
-    scene.guildFx.center(player);
-    drawGuildNecklace(sprite,scene.guildFx.draw,player.view.alpha);
+    scene.guildFx.center(player.x,player.y,player.view.groundLift);
+    if (item === 2630) drawGuildNecklace(sprite,scene.guildFx.draw,player.view.alpha);
+    if (floating && scene.guildFx.hammerReady()) {
+      // Stay on the same screen side through turns. Follow the actor origin,
+      // independent of walk frames and the equipped weapon's attack clock.
+      const phase = now * Math.PI;
+      // All floating hammers use the same height and outward grip as the
+      // bow pose, so swapping weapons cannot move or flip the hammer.
+      const height = sprite.actionName === "sit" ? 34 : 84;
+      const side = localFx && sprite.sheets.falcon ? 88 : 44;
+      scene.guildFx.draw(HAMMER,side,height + 4*Math.sin(phase),-50,50,
+        WHITE,player.view.alpha*sprite.alpha,27,.07*Math.cos(phase));
+    }
   }
   if (others) for (const peer of others.values()) {
     // Battle rosters carry verified costumes outside the player-supplied look.
     if (peer.avatar) render(peer.avatar.player,peer.artifact);
     else render(peer.player,peer.look?.artifact);
   }
-  render(scene.player,ownItem);
+  render(scene.player,ownItem,personalFx && quality !== "off");
   scene.guildFx?.flush();
+  scene.guildFeathers?.flush();
 }

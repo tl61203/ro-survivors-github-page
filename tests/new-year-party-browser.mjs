@@ -59,7 +59,7 @@ async function person(name,job,mobile=false,invitation=null){
   page.on("console",message=>{if(message.type()==="error"&&!/Content Security Policy|Service Worker|service worker:|Failed to load resource/.test(message.text()))console.error(name,message.text().slice(0,500));});
   page.on("pageerror",error=>{report.errors.push(error.message);console.error(name,error.stack);});
   page.on("websocket",socket=>socket.on("framesent",frame=>{try{const packet=JSON.parse(frame.payload);if(packet.t==="loot")report.sharedReceipts.push(packet.d);if(packet.t==="run"){report.packetKinds[packet.d.k]=(report.packetKinds[packet.d.k]??0)+1;if(!report.battleDestinations.includes(socket.url()))report.battleDestinations.push(socket.url());}}catch{}}).on("framereceived",frame=>{try{const raw=JSON.parse(frame.payload),message=Array.isArray(raw)?raw[4]?.payload:raw.payload;if(personRef?.inBattle&&message?.kind==='motion'&&message.payload?.seq>=9000)personRef.receivedTownMotion++;}catch{}}));
-  await page.addInitScript(()=>{window.__partyErrors=[];Object.defineProperty(navigator,"share",{value:undefined});Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.__copiedPartyInvite=value;}}});});
+  await page.addInitScript(()=>{window.__partyErrors=[];});
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
   await page.route("**/standalone-party-client.js",r=>r.fulfill({contentType:"text/javascript",body:clientSource.replace('case "error": onError(message.error);break;','case "error": window.__partyErrors.push(message.error);onError(message.error);break;').replace('const ws=new WebSocketImpl(socketURL.href);socket=ws;','const ws=new WebSocketImpl(socketURL.href);socket=ws;window.__partyTestSocket=ws;').replace('function connect(){','function connect(){if(window.__holdPartyReconnect)return;')}));
   await page.route("**/standalone-town-chat-feed.js",r=>r.fulfill({contentType:"text/javascript",body:feedSource.replace("staleMs=30000","staleMs=3000")}));
@@ -87,8 +87,7 @@ try{
   await openPartyUI(a);await a.page.locator('[data-party-action="create"]').click();
   await a.page.locator('[data-party-action="confirm"]').click();await a.page.locator(".party-members").waitFor();
   const code=await a.page.locator("#party-current-code").inputValue();
-  await a.page.locator('[data-party-action="share"]').click();
-  const invitation=await a.page.evaluate(()=>window.__copiedPartyInvite);
+  const invitation=await a.page.locator("#party-invite-link").inputValue();
   const b=await person("跨年乙","mage",false,invitation),people=[a,b];
   await openPartyUI(b);
   if(await b.page.locator('.party-more').count()&&!await b.page.locator('.party-more').evaluate(node=>node.open))await b.page.locator('.party-more summary').click();

@@ -484,6 +484,8 @@ export function raidHud(name = () => uiText("黑暗之王")) {
       const heading = name(boss) + (tank ? uiText(" · 坦克姿態") : "");
       if (title.textContent !== heading) title.textContent = heading;
       if (root.dataset.phase !== kind) root.dataset.phase = kind;
+      const shown = boss?.def.id ?? "";
+      if (root.dataset.boss !== shown) root.dataset.boss = shown;
       if (threat.textContent !== text) threat.textContent = text;
       if (warning.textContent !== label) warning.textContent = label;
       hp.hidden = total.hidden = !boss;

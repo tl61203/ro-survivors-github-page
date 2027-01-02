@@ -27,7 +27,7 @@ export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsR
   }
   function open(){
     if(destroyed)return;stop();
-    const party=getParty();party?.hide();party?.editingCharacter();
+    const party=getParty();party?.hide();
     // 快速組隊 matches players here who chose the same map.
     const quick=onQuick&&!party?.room&&!getQuick()?.seeking;
     const quickHint=quick?`<p>${uiText("快速組隊會自動配對在南門選擇相同地圖的玩家。難度固定為一般，細項採用預設值，戰鬥速度固定為 ")}${QUICK_PARTY_PACE}${uiText("x。")}</p>`:'';

@@ -32,7 +32,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, bossEffects, fieldStudy];
 
 ### 頭目身上的持續傷害
 
-`boss-effects` 在頭目血條下方顯示自己造成的燃燒、流血與中毒。燃燒會累積，所以顯示剩餘傷害。流血顯示每秒傷害與剩餘秒數，永久傷口沒有秒數。中毒顯示層數與剩餘秒數。手機沒有上方血條，改在頭目頭上顯示簡寫。公會戰不顯示。網址加上 `?nomod=boss-effects` 即可停用。
+`boss-effects` 在頭目血條下方顯示自己造成的燃燒、流血與中毒。燃燒會累積，所以顯示剩餘傷害。流血顯示每秒傷害與剩餘秒數，永久傷口沒有秒數。中毒顯示層數與剩餘秒數。手機沒有上方血條，改在頭目頭上顯示簡寫。大型遠征隱藏上方血條，改顯示在頭目狀態面板內；手機的大型遠征不顯示，以免面板增高。公會戰不顯示。網址加上 `?nomod=boss-effects` 即可停用。
 
 ### 單人倍速戰鬥的省效能更新
 
@@ -106,6 +106,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, bossEffects, fieldStudy];
 | --- | --- |
 | `language`、`character()` | 目前語言，以及目前角色的 `id`、`name`、`look`、`gearScore`（裝備分數）。 |
 | `solo(title, launch)` | 玩家在隊伍中時提示先離隊，否則呼叫 `launch`。 |
+| `enterMonsterRush` | 未組隊時可呼叫 `enterMonsterRush(teamSize, rules, rushCode, onFailure)`。`teamSize` 為 1 或 2，`rushCode` 為 `pkTag` 格式的房號或 `null`（自動產生）。同房號、同模式會加入既有房間。已在房間內或組隊功能未啟用時，此屬性為 `null`。回傳 `true` 表示已開始連線，失敗時 `onFailure` 會收到提示文字。 |
 | `party()` | 南門隊伍的 `leader`（自己是不是隊長）、`members`（人數）、`trip` 與 `setTrip(trip)`。沒有隊伍或隊伍是 PVP 房間時為 `null`。`setTrip` 只有隊長能用，無法送出時回傳 `false`。 |
 | `showDialog(title, html, buttons)` | 遊戲的對話視窗。`html` 會直接插入頁面，請勿放入玩家輸入的文字。 |
 | `launchScene({ map, bgm, mood, areas, target, loading, title, mount })` | 以目前角色的裝備、卡片、天賦與寵物開啟一場戰鬥。`map` 為 `assets/manifest.json` 中的地圖，`target` 為替身敵人的怪物 ID。內建的 `mod_player` 是中型、無屬性的人形。`mood` 與 `areas` 選填，和關卡腳本相同：場地燈光（例如 `"hall"`），以及小地圖的分區與名稱。無法開啟時回傳 `false`。 |

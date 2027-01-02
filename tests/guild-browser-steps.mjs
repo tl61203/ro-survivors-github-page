@@ -951,6 +951,103 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
       await visible(id);
       assert.equal(await active(a),undefined);
       if (id===2410) {
+        const boots=(job,gender)=>b.evaluate(([job,gender])=>window.guildBootLooks(job,gender),[job,gender]);
+        function checkStride(walks,counts,name) {
+          assert.equal(walks.length,8);
+          for (const [dir,steps] of walks.entries()) {
+            assert.deepEqual(steps.map(frame=>frame.length),Array(8).fill(counts[dir]),name+" walk "+dir);
+          }
+        }
+        for (const job of ["crusader","paladin"]) {
+          for (const gender of ["f","m"]) {
+            assert.equal(await boots(job+"_peco",gender),null,job+" "+gender+" mounted");
+            const {front,walks,originalIdle,originalBack}=await boots(job,gender);
+            assert.ok(originalIdle[4] && originalBack,job+" "+gender+" behind cape");
+            assert.ok(front.length,job+" "+gender+" idle on foot");
+            checkStride(walks,[2,1,1,0,0,0,1,1],job+" "+gender);
+          }
+        }
+        const mage=await boots("mage","m");
+        assert.ok(mage.originalIdle.every(Boolean),"male mage robe in all idle directions");
+        assert.ok(mage.rearStride,"male mage walking away");
+        assert.deepEqual(mage.walks.flat(2),[],"no wings throughout the male mage walk");
+        assert.deepEqual(mage.toe,[[true,false],[true,false]],"exposed toes still change color");
+        assert.ok(mage.swing.length && (await boots("mage","f")).stride.length);
+        const wizard=await boots("wizard","f");
+        checkStride(wizard.walks,[2,1,0,0,0,0,0,1],"female wizard");
+        for (const [r,g,b,a] of wizard.wizardToes) {
+          assert.ok(a===255 && b>g && g>r && r>=130 && r<225,"silver wizard toe without white flash");
+        }
+        for (const [job,gender] of [["lord_knight","f"],["swordsman","m"],["priest","m"],["gypsy","f"]]) {
+          const {walkPoints}=await boots(job,gender);
+          for (const [dir,frames] of walkPoints.entries()) {
+            // Sort by side in straight views. Include the last-to-first transition.
+            const xs=frames.map(points=>points.map(([x])=>x).sort((a,b)=>a-b));
+            const name=job+" "+gender+" walk "+dir;
+            for (const [i,x] of xs.entries()) {
+              assert.equal(x.length,dir===0 || dir===4 ? 2 : 1,name+" count");
+              const next=xs[(i+1)%xs.length];
+              assert.ok(x.every((v,j)=>Math.abs(v-next[j])<=9),name+" at frame "+i);
+            }
+          }
+          if (job==="lord_knight") {
+            // The fourth diagonal frame used to jump to the opposite boot.
+            assert.ok(walkPoints[1].slice(2,5).every(([[x]])=>x>0));
+            assert.ok(walkPoints[7].slice(2,5).every(([[x]])=>x<0));
+            // In profile the foreground boot crosses the body center.
+            assert.ok(walkPoints[2][2][0][0]>0 && walkPoints[2][6][0][0]<0);
+          }
+        }
+        for (const job of ["wizard","knight","priest"]) {
+          const {idleSides,walks,walkPoints}=await boots(job,"m");
+          if (job==="wizard") {
+            // On the third stride the robe trim used to attract the clasp.
+            assert.deepEqual(walkPoints[1][2],[[6,-2]]);
+            assert.deepEqual(walkPoints[7][2],[[-7,-2]]);
+          }
+          assert.deepEqual(idleSides,[[1],[-1]],job+" diagonal idle");
+          for (const dir of [1,2,3,5,6,7]) {
+            assert.ok(walks[dir].every(frame=>frame.length && frame.every(side=>side===(dir>4?-1:1))),
+              job+" walking direction "+dir);
+          }
+        }
+        for (const job of ["rogue","stalker"]) {
+          const {readySides,castSides}=await boots(job,"m");
+          assert.deepEqual(readySides.map(steps=>[...new Set(steps.flat())]),[[1],[-1]],
+            job+" shared frame must respect facing");
+          if(job==="rogue") assert.deepEqual(castSides,[[1],[-1]]);
+        }
+        for(const [job,gender] of [["wizard","f"],["high_wizard","m"]]) {
+          const {originalIdle,front}=await boots(job,gender);
+          assert.ok([3,4,5].every(d=>originalIdle[d]) && front.length,job+" rear robe and front boots");
+        }
+        for (const job of ["knight","lord_knight"]) {
+          assert.ok((await boots(job,"m")).originalBack,job+" seated cape");
+          assert.ok((await boots(job,"f")).seatedBack.length,job+" visible seated boot");
+        }
+        for(const [job,gender,x,y] of [
+          ["knight_peco","f",18,-18],["knight_peco","m",22,-20],
+          ["lord_knight_peco","f",22,-17],["lord_knight_peco","m",22,-18],
+        ]) {
+          const {swing,back,profiles}=await boots(job,gender);
+          for (const {silver,unchanged} of profiles) {
+            assert.ok(silver>=6,job+" "+gender+" silver boot beyond wing: "+silver);
+            assert.ok(unchanged,job+" "+gender+" Peco feet");
+          }
+          assert.deepEqual(swing,[[x,y]],job+" "+gender+" attacking");
+          assert.deepEqual(back,[]);
+        }
+        await click(b,"關閉");
+        await b.keyboard.down("ArrowRight");
+        try {
+          await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.guildFeathersVisible(),null,{timeout:5000})));
+          if(process.env.GUILD_SCREENSHOTS) await b.screenshot({path:process.env.GUILD_SCREENSHOTS+"/feather-steps.png"});
+        } finally {
+          await b.keyboard.up("ArrowRight");
+        }
+        await b.locator("#town-guild").click();
+        await click(b,"寶箱");
+        await click(b,"神器租借");
         await artifact(a,id).getByText(/bob_hero 租用中/).waitFor();
         await artifact(a,id).getByRole("button",{name:"收回"}).click();
         await click(a,"確認收回");

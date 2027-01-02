@@ -51,7 +51,8 @@ try{
    assert.ok(await a.page.locator('[data-party-action="create"]').isVisible());
    await a.page.locator('[data-extras] summary').click();
    assert.equal(await a.page.locator('[data-party-action="create-duel"]').count(),0);
-   for(const action of ['create-pvp-1v1','create-pvp'])assert.equal(await a.page.locator(`[data-party-action="${action}"]`).count(),1);
+   assert.equal(await a.page.locator('[data-party-action^="create-pvp"]').count(),0);
+   assert.equal(await a.page.locator('[data-party-action="quick-pvp"]').count(),1);
    await shot(a.page,'hidden-selector-'+label);await a.page.locator('[data-party-action="close"]').click();
   }
   assert.equal(app.rooms.size,0);report.checks.push('production menus omit direct-duel creation and player invitation on desktop, portrait and landscape; co-op and the combined challenge remain');

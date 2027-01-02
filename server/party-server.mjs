@@ -12,7 +12,7 @@ import {PVP_LIMIT,PVP_TRIP,PVP_TEAM_SIZES,PVP_RULES,PVP_RULES_VERSION,PVP_CAPABI
 import {partyClientAddress} from "./party-address.mjs";
 import { createWorldBossArena, mountWorldBossArena } from "./world-boss-arena.mjs";
 import { createPkArena, mountPkArena } from "./pk-arena.mjs";
-import { pkPower } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
+import { pkPower, pkTag } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { ARENA_CAP } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-arena-protocol.js";
 import {createWorldBoss} from "./world-boss.mjs";
 import { NAMES as ITEM_NAMES } from "./pk-arena-data.mjs";
@@ -79,7 +79,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
   // means loading the game, picking the character and walking to the south gate.
   const graceOf = (room,member) => room.phase==="running" || member?.hunting || room.quickQueue&&member?.everConnected ? Math.max(reconnectMs,runReconnectMs) : reconnectMs;
   const sameToken = (a,b) => typeof a === "string" && typeof b === "string" && /^[A-Za-z0-9_-]{32}$/.test(b) && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
-  const errors = { unauthorized:401, bad_request:400, missing:404, full:409, started:409, not_open:409, name_taken:409, capacity:503, rate:429, upgrade_required:426, quick_cancelled:409 };
+  const errors = { unauthorized:401, bad_request:400, missing:404, full:409, started:409, not_open:409, name_taken:409, removed:403, capacity:503, rate:429, upgrade_required:426, quick_cancelled:409 };
   const fail = code => { throw Object.assign(Error(code),{code}); };
   const live = member => member?.ws?.readyState === WebSocket.OPEN;
   function send(member, message) {
@@ -105,7 +105,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
     room.members.size<partyRoomLimit(room) && live(room.members.get(room.leader));
   const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
     ...canList(room)?{open:!!room.listingId,review:!!room.review,...room.listingId?{listingId:room.listingId}:{}}:{},
-    trip:room.trip,run:room.run,...room.seats?{seats:room.seats}:{},...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready,...member.hunting?{hunting:true,where:member.hunting.stage}:{},
+    trip:room.trip,run:room.run,...room.rushCode?{rushCode:room.rushCode}:{},...room.seats?{seats:room.seats}:{},...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready,...member.hunting?{hunting:true,where:member.hunting.stage}:{},
       ...isRaidStage(room.trip.stage) && member.raidTank && (member.ready || room.phase==="running") ? {raidTank:true} : {},
       // What decides the PK arena's level, for everyone to see before they leave.
       ...room.trip.stage===PARTY_PK_ARENA_STAGE && member.ready ? {power:member.power} : {}}))});
@@ -213,6 +213,13 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
     return entry.count>maximum ? entry.at+windowMs-time : 0;
   }
   function credentials(room, member) { return {v:room.version,code:room.code,mid:member.mid,token:member.token,room:view(room)}; }
+  // Only rooms opened at the PK manager have a rushCode. The six-character
+  // party code still identifies the connection, invitations and reconnects.
+  function rushRoom(tag, size, rules) {
+    for (const room of rooms.values()) {
+      if (room.rushCode===tag && room.teamSize===size && room.pvpRules===rules) return room;
+    }
+  }
   function add(room, profile) {
     if (room.phase!=="lobby") fail("started");
     if (room.members.size>=partyRoomLimit(room)) fail("full");
@@ -299,14 +306,26 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
     return null;
   }
   // A member who closed the game would hold the others back until the slot expires.
-  function removeOffline(room,member,mid) {
+  // The leader can also remove someone who is still here (online:true). That character
+  // cannot return to this party. Without the flag a member who reconnected just
+  // before the tap stays, as does everyone an older page asks to remove.
+  function removeMember(room,member,mid,online) {
     if(partyDecider(room.leader,[...room.members.values()].map(m=>({mid:m.mid,online:live(m)})))!==member.mid)return "leader_only";
     const other=room.members.get(mid);
     if(!other)return "member_gone";
+    const chosen=online===true&&room.mode!=="pvp"&&other!==member;
+    if(chosen){
+      if(member.mid!==room.leader)return "leader_only";
+      if(playing(other)||live(other)&&other.hunting)return "member_hunting";
+    }
     // Their party connection can drop alone while they still fight on the shared map.
-    if(live(other)||playing(other))return "member_online";
-    log(`party removed room=${room.code} mid=${other.mid} by=${member.mid} phase=${room.phase}`);
+    else if(live(other)||playing(other))return "member_online";
+    log(`party removed room=${room.code} mid=${other.mid} by=${member.mid} phase=${room.phase}${chosen?" chosen":""}`);
+    if(chosen)(room.removed??=new Set()).add(other.profile.name.toLowerCase());
+    const ws=other.ws;
     remove(room,other);
+    // Pages that do not know the reason treat 1008 as an ended session and stop reconnecting.
+    ws?.close(1008,"removed");
     return null;
   }
   function startRoom(room) {
@@ -380,7 +399,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
       origin==="https://"+request.headers.host;
     // A separate dashboard origin cannot join rooms, play, or redeem game
     // tickets. Each admin read/write consumes a new, short-lived capability.
-    const manager=path==="/guild-war/control"?guildWar?.arena:path==="/pk-arena/control"?pkArena:bossEvents.find(event=>path===event.path+"/control")?.boss;
+    const manager=path==="/guild-war/control"?guildWar?.arena:path==="/pk-arena/control"?pkArena:path==="/battle-entry/control"?entry?.control:bossEvents.find(event=>path===event.path+"/control")?.boss;
     const admin=!!manager?.manage && !!guildWar?.redeemAdmin;
     const adminOrigin=admin && (origin===guildWar.adminOrigin && !!origin ||
       allowLocal && allowedOrigin(origin));
@@ -453,7 +472,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         onlineCount:[...room.members.values()].filter(live).length,
         battleCount:roomBattleCount(room),
       }));
-      json(200,{ok:true,v:PARTY_VERSION,...protection,...war?{guildWar:true}:{},worldBoss:!!worldBoss,sharedBoss:!!sharedBoss,...arena?{sharedBossArena:arena.status()}:{},...pk?{pkArena:pk.status()}:{},limit:PARTY_LIMIT,modes:["coop","pvp"],quickPvp:true,pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,pvpRules:PVP_RULES,pvpRulesVersion:PVP_RULES_VERSION,pvpStage:PVP_TRIP.stage,
+      json(200,{ok:true,v:PARTY_VERSION,...protection,...war?{guildWar:true}:{},worldBoss:!!worldBoss,sharedBoss:!!sharedBoss,...arena?{sharedBossArena:arena.status()}:{},...pk?{pkArena:pk.status()}:{},limit:PARTY_LIMIT,modes:["coop","pvp"],quickPvp:true,pvpRoomCodes:true,pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,pvpRules:PVP_RULES,pvpRulesVersion:PVP_RULES_VERSION,pvpStage:PVP_TRIP.stage,
         rooms:roomDetails.length,battleCount:roomDetails.reduce((total,r)=>total+r.battleCount,0),roomDetails});return;
     }
     // Boss events: GET is the public status; POST asks for one's own standing
@@ -574,14 +593,18 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         for(const room of rooms.values())if(room.quickRequestId===value.requestId&&room.phase==="lobby"&&room.quickQueue&&room.members.size===1){const member=[...room.members.values()][0];remove(room,member);member.ws?.close(1000,"cancelled");}
         json(200,{ok:true});return;
       }
+      const join = room => {
+        if(room.quickQueue)fail("started");
+        const member=add(room,profile);announce(room);json(201,credentials(room,member));
+      };
       if(path==="/rooms"||path==="/pvp/quick"){
         const quick=path==="/pvp/quick";
         if(quick&&(typeof value.requestId!=="string"||!/^[a-f0-9-]{36}$/i.test(value.requestId)))fail("bad_request");
         if(quick&&(cancelledQuick.get(value.requestId)??0)>rateNow())fail("quick_cancelled");
         if(quick&&(value.mode!=="pvp"||value.pvpRules!=="character"))fail("bad_request");
         if(quick&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-quick-v1")))fail("upgrade_required");
-        if(rooms.size>=maxRooms)fail("capacity");
         if(value.mode!==undefined&&!["coop","pvp"].includes(value.mode))fail("bad_request");
+        if(value.review!==undefined&&(typeof value.review!=="boolean"||!value.open))fail("bad_request");
         if(value.open!==undefined && (typeof value.open!=="boolean" || value.mode==="pvp" || version!==PARTY_VERSION))fail("bad_request");
         if(value.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes(PVP_CAPABILITY)))fail("upgrade_required");
         if(value.mode==="pvp"&&value.pvpRules==="duel"&&(value.teamSize!==1||(!Array.isArray(value.capabilities)||!value.capabilities.includes(DUEL_CAPABILITY))))fail("upgrade_required");
@@ -591,9 +614,21 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         if(value.mode==="pvp"&&value.teamSize===1&&!value.capabilities.includes("pvp-1v1-v1"))fail("upgrade_required");
         if(value.mode==="pvp"&&value.pvpRules==="character"&&!value.capabilities.includes("pvp-character-v1"))fail("upgrade_required");
         const trip=validatePartyTrip(value.mode==="pvp"?PVP_TRIP:value.trip ?? PARTY_DEFAULT_TRIP);if(!trip)fail("bad_request");
-        let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
+        // Look up and reserve the seat in one synchronous operation. At the
+        // room limit an existing lobby must still accept its remaining players.
+        const rush = value.rushCode!==undefined;
+        let tag;
+        if(rush){
+          tag=pkTag(value.rushCode);
+          if(quick||value.mode!=="pvp"||value.pvpRules==="duel"||tag===undefined)fail("bad_request");
+          const existing=tag && rushRoom(tag,value.teamSize??2,value.pvpRules??"fair");
+          if(existing)return join(existing);
+        }
+        if(rooms.size>=maxRooms)fail("capacity");
+        let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}
+        while(rooms.has(code)||rush&&!tag&&rushRoom(code,value.teamSize??2,value.pvpRules??"fair"));
         const room={code,monitorId:randomUUID(),version,mode:value.mode??"coop",pvpRules:value.mode==="pvp"?value.pvpRules??"fair":undefined,teamSize:value.mode==="pvp"?value.teamSize??2:undefined,...value.mode!=="pvp"&&value.seats===RAID_LIMIT?{seats:RAID_LIMIT}:{},hosts:{},phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
-        if(value.review!==undefined&&(typeof value.review!=="boolean"||!value.open))fail("bad_request");
+        if(rush)room.rushCode=tag??code;
         if(value.open===true){room.listingId=randomUUID();room.review=value.review===true;}
         const member=add(room,profile);member.capabilities=value.capabilities;if(quick)room.quickRequestId=value.requestId;rooms.set(code,room);
         if(quick){const error=queue.enqueue(room,member,value.teamSize??2,{initial:true});if(error){rooms.delete(code);fail(error);}}
@@ -610,17 +645,17 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         if(!match)fail("missing");
         room=rooms.get(match[1]);if(!room)fail("missing");
       }
+      if(room.removed?.has(profile.name.toLowerCase()))fail("removed");
       if(isDuel(room)&&(!Array.isArray(value.capabilities)||!value.capabilities.includes(DUEL_CAPABILITY)))fail("upgrade_required");
       if(room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes(PVP_CAPABILITY)))fail("upgrade_required");
       if(room.version!==version||room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
       if(room.mode==="pvp"&&pvpTeamSize(room)===1&&!value.capabilities.includes("pvp-1v1-v1"))fail("upgrade_required");
       if(room.mode==="pvp"&&pvpRules(room)==="character"&&!value.capabilities.includes("pvp-character-v1"))fail("upgrade_required");
-      if(room.quickQueue)fail("started");
       if(path==="/rooms/open/join"&&room.review){
         if(value.apply!==true)fail("upgrade_required");
         return applyToRoom(room,profile,response,json);
       }
-      const member=add(room,profile);announce(room);json(201,credentials(room,member));
+      join(room);
     }catch(error){json(errors[error.code] ?? 500,{error:error.code ?? "internal"});}
   });
   const sockets=new WebSocketServer({noServer:true,maxPayload:PARTY_MAX_PACKET,perMessageDeflate:false});
@@ -691,12 +726,14 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         if(war&&room.mode==="coop")ws.warKey=opaque();
         // A member whose connection was down at the start still has a ticket to use.
         const hunt=member.hunting&&groundOf(member)?.unused(member.hunting.ticket)?{hunt:member.hunting}:{};
-        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),...protection,...inDungeon?{dungeon:member.dungeon}:{},...artifacts&&fair(room)?{battlePass:true}:{},...hunt,warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),...protection,...inDungeon?{dungeon:member.dungeon}:{},...artifacts&&fair(room)?{battlePass:true}:{},...hunt,warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,removeOnline:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
       }
       if(member.ws!==ws){
         if(packet.t==="leave"&&member.movedTo){const next=member.movedTo;if(!next.member.ws&&rooms.get(next.room.code)===next.room)remove(next.room,next.member);}
         ws.close(PARTY_CLOSE.replaced,"replaced");return;
       }
+      // Packets already on their way when the leader removed this member.
+      if(room.members.get(member.mid)!==member)return;
       if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(PARTY_CLOSE.rate,"rate limit");return;}
       member.lastSeenAt=now();
       const reject=reason=>send(member,{t:"error",error:reason});
@@ -797,7 +834,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
       if(room.phase!=="lobby")return reject("already_running");
       if(packet.t==="rejoin"||packet.t==="kick"){
         if(room.quickQueue)return reject("quick_wait");
-        const refused=packet.t==="kick"?removeOffline(room,member,packet.mid):room.mode==="pvp"?"nobody_hunting":rejoinHunt(room,member,packet.power);
+        const refused=packet.t==="kick"?removeMember(room,member,packet.mid,packet.online):room.mode==="pvp"?"nobody_hunting":rejoinHunt(room,member,packet.power);
         if(refused)reject(refused);
         return;
       }
@@ -921,6 +958,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
       war?.close();
       arena?.close();
       pk?.close();
+      entry?.close();
       clearInterval(worldBossSave);
       clearInterval(worldBossStream);
       for(const unsubscribe of unsubscribeBosses)unsubscribe?.();

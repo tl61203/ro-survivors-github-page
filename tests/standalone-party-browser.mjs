@@ -65,6 +65,8 @@ window.__partyTest={
    W.loadout=yg(c);W.recomputeStats();
  },
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__partyCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
+ relook(hair){const c=st(window.__partyCharacter);c.look={...c.look,hair};io(c);},
+ gearGate(min){We[0].gsMin=min;},
  auto(){W.autoPick=true;W.autoChest=true;},
  choose(){const choice=W.hand?.level?.[0];if(choice){rf();W.choose(choice);}},
  end(win){W.events.onGameOver(win);}
@@ -84,7 +86,7 @@ async function person(name,job,mobile=false,invitation=null){
   page.on("console",message=>{if(message.type()==="error"&&!/Content Security Policy|Service Worker|service worker:|Failed to load resource/.test(message.text()))console.error(name,message.text().slice(0,500));});
   page.on("pageerror",error=>{report.errors.push(error.message);console.error(name,error.stack);});
   page.on("websocket",socket=>socket.on("framesent",frame=>{try{const packet=JSON.parse(frame.payload);if(packet.t==="loot")report.sharedReceipts.push(packet.d);if(packet.t==="run"){report.packetKinds[packet.d.k]=(report.packetKinds[packet.d.k]??0)+1;if(!report.battleDestinations.includes(socket.url()))report.battleDestinations.push(socket.url());}}catch{}}).on("framereceived",frame=>{try{const raw=JSON.parse(frame.payload),message=Array.isArray(raw)?raw[4]?.payload:raw.payload;if(personRef?.inBattle&&message?.kind==='motion'&&message.payload?.seq>=9000)personRef.receivedTownMotion++;}catch{}}));
-  await page.addInitScript(()=>{window.__partyErrors=[];Object.defineProperty(navigator,"share",{value:undefined});Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.__copiedPartyInvite=value;}}});});
+  await page.addInitScript(()=>{window.__partyErrors=[];});
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:instrumented+hook}));
   await page.route("**/standalone-party-client.js",r=>r.fulfill({contentType:"text/javascript",body:clientSource.replace('case "error": onError(message.error);break;','case "error": window.__partyErrors.push(message.error);onError(message.error);break;').replace('const ws=new WebSocketImpl(socketURL.href);socket=ws;','const ws=new WebSocketImpl(socketURL.href);socket=ws;window.__partyTestSocket=ws;').replace('function connect(){','function connect(){if(window.__holdPartyReconnect)return;')}));
   await page.route("**/standalone-town-chat-feed.js",r=>r.fulfill({contentType:"text/javascript",body:feedSource.replace("staleMs=30000","staleMs=3000")}));
@@ -170,15 +172,16 @@ try{
     await a.page.locator(".pw-heading",{hasText:"招募中"}).waitFor();
   }
   await a.page.locator(".party-members").waitFor();
-  // The link and room code are folded under 其他加入方式, closed by default.
+  // The invitation link stays in the collapsed menu, without a banner shortcut.
+  assert.equal(await a.page.locator('[data-party-action="share"]').count(),0);
   assert.equal(await a.page.locator('.party-more').evaluate(node=>node.open),false);
   assert.equal(await a.page.locator('#party-invite-link').isVisible(),false);
   await a.page.locator('.party-more summary').click();await a.page.locator('#party-invite-link').waitFor();
+  const invitation=await a.page.locator("#party-invite-link").inputValue();
+  const code=await a.page.locator("#party-current-code").inputValue();report.roomCode=code;
+  assert.equal(new URL(invitation).hash,`#party=${code}`);
   await a.page.screenshot({path:fileURLToPath(new URL("party-other-join.png",results)),animations:"disabled"});
   await a.page.locator('.party-more summary').click();await a.page.locator('#party-invite-link').waitFor({state:'hidden'});
-  const code=await a.page.locator("#party-current-code").inputValue();report.roomCode=code;
-  await a.page.locator('[data-party-action="share"]').click();
-  const invitation=await a.page.evaluate(()=>window.__copiedPartyInvite);assert.equal(new URL(invitation).hash,`#party=${code}`);
   const b=directB??await person("三人測試乙","mage",false,invitation),c=await person("三人測試丙","acolyte",true,invitation),people=[a,b,c];
   for(const person of [b,c])assert.equal(new URL(person.page.url()).hash,"");report.invitationLink=true;
   await a.page.screenshot({path:fileURLToPath(new URL("party-room-empty.png",results)),animations:"disabled"});
@@ -342,6 +345,41 @@ try{
     await action.click();
     await c.page.locator('.pw-member.is-me .pw-state[data-state="ready"]').waitFor();
     report.partyWindowReady=true;
+    // The character window keeps 準備, for the player and for teammates.
+    const sheet=c.page.locator('#charpanel');
+    const server=battle.rooms.get(code),member=()=>[...server.members.values()].find(m=>m.profile.name===c.name);
+    const openSheet=async()=>{await c.page.locator('#town-character').click();await sheet.waitFor();};
+    const closeSheet=async()=>{await c.page.locator('#cp-back').click();await sheet.waitFor({state:'hidden'});};
+    const mine=state=>c.page.locator(`.pw-member.is-me .pw-state[data-state="${state}"]`);
+    await openSheet();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,true,"opening the character window keeps the player ready");
+    await closeSheet();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,true,"closing it without changes keeps the player ready");
+    // A changed look reaches the room without another tap on 準備.
+    await openSheet();await c.page.evaluate(()=>window.__partyTest.relook(7));await closeSheet();
+    for(let i=0;i<50&&!(member().profile.look.hair===7&&member().ready);i++)await c.page.waitForTimeout(100);
+    assert.equal(member().profile.look.hair,7);assert.equal(member().ready,true);
+    // A character that no longer meets the requirements cannot stay ready.
+    await openSheet();await c.page.evaluate(()=>window.__partyTest.gearGate(99999));await closeSheet();
+    await mine("waiting").waitFor({state:'attached'});assert.equal(member().ready,false);
+    await c.page.evaluate(()=>window.__partyTest.gearGate(0));
+    await openSheet();await closeSheet();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,false,"closing the character window never readies a player up");
+    await action.click();await mine("ready").waitFor();
+    report.characterKeepsReady=true;
+    // So does talking to the captain.
+    await c.page.evaluate(()=>window.__partyTest.lobby().npcs.find(npc=>npc.id==='captain').onTalk());
+    await c.page.locator('[data-captain-action="close"]').click();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,true,"talking to the captain keeps the player ready");
+    // A dropped connection comes back ready, unless the destination changed meanwhile.
+    const drop=async()=>{const old=member().ws;old.terminate();for(let i=0;i<100&&(!member().ws||member().ws===old);i++)await c.page.waitForTimeout(50);await c.page.waitForTimeout(500);};
+    await drop();assert.equal(member().ready,true,"a short disconnection keeps the player ready");await mine("ready").waitFor();
+    const trip=server.trip;
+    server.trip={...trip,diff:{...trip.diff,pick:5}};
+    await drop();assert.equal(member().ready,false,"another destination needs a new 準備");
+    server.trip=trip;
+    await mine("waiting").waitFor();await action.click();await mine("ready").waitFor();
+    report.reconnectKeepsReady=true;
   }
   await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled);
   // Classic south-gate party window: roster, leader, jobs and readiness; collapsible and remembered.
@@ -464,9 +502,27 @@ try{
   }
   report.partyWindow=true;
   await observer.page.locator('#town-count').filter({hasText:'在線 5 / 南門 5 人'}).waitFor();
+  // Departing closes whatever windows the teammates have open.
+  const townWindows=['#smith','#jeweler','#special-dungeons','#stages','#options','#kafra-warehouse','#pka-entry','#game-friends','#game-guild'];
+  const windowsOpen=()=>b.page.evaluate(list=>list.filter(id=>{const node=document.querySelector(id);return node?.tagName==='DIALOG'?node.open:!!node&&!node.classList.contains('hidden');}),townWindows);
+  for(const id of ['smith','jeweler','event','festival','presets'])await b.page.evaluate(id=>window.__partyTest.lobby().npcs.find(npc=>npc.id===id).onTalk(),id);
+  await b.page.locator('#presets:not(.hidden)').waitFor({state:'attached'});
+  await b.page.evaluate(()=>{
+    [...document.querySelectorAll('#presets button')].find(button=>button.textContent.includes('倉庫')).click();
+    for(const id of ['town-guild','town-friends','lobby-options'])document.getElementById(id).click();
+  });
+  await b.page.locator('#game-friends[open]').waitFor();
+  // This battle service has no PK arena, so its panel is a stand-in.
+  await b.page.evaluate(()=>{const panel=document.createElement('dialog');panel.id='pka-entry';document.body.append(panel);panel.showModal();});
+  // Opening the friends list closes the guild, so bring that one back.
+  await b.page.evaluate(()=>{const guild=document.getElementById('game-guild');if(!guild.open)guild.showModal();});
+  assert.deepEqual(await windowsOpen(),townWindows);
+  await c.page.locator('#town-character').click();await c.page.locator('#charpanel').waitFor();
   await a.page.locator('[data-party-action="start"]').click();
   for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
   for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
+  assert.ok(await c.page.locator('#charpanel').isHidden(),"the character window does not cover the battle");
+  assert.deepEqual(await windowsOpen(),[],"no town window covers the battle");report.departureClosesWindows=true;
   report.threePlayersInCombat=true;console.log("Three real game clients entered the shared battle");
   for(const person of people){
     assert.equal(await person.page.locator('#town-party-window').count(),0,"party window stays in the south gate");
